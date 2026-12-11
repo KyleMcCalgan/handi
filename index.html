@@ -9,7 +9,7 @@
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%23d6edcc'/%3E%3Cg fill='none' stroke='%2320533c' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M30 82V20'/%3E%3Cpath d='M32 22h40L58 36l14 14H32'/%3E%3Cpath d='M20 82h60'/%3E%3C/g%3E%3C/svg%3E"
     />
     <link rel="stylesheet" href="css/styles.css?v=20261113-4" />
-    <link rel="stylesheet" href="game/game.css?v=20261114-3" />
+    <link rel="stylesheet" href="game/game.css?v=20261211-1" />
   </head>
   <body>
     <div class="auth" id="authScreen">
@@ -116,6 +116,11 @@
             ><button class="nav" data-view="play"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14V2.5"></path><path d="M4.5 3H12L9.6 5.2 12 7.4H4.5"></path><path d="M2.5 14h11"></path></svg></span>Play</button
             ><button class="nav" data-view="friends"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.5"></circle><path d="M1.8 13c.4-2.4 2.2-3.7 4.2-3.7s3.8 1.3 4.2 3.7"></path><circle cx="11.4" cy="5.2" r="1.9"></circle><path d="M11.6 9c1.6.1 3 1.2 3.3 3.2"></path></svg></span>Friends<span class="nav-badge" id="friendsNavBadge" hidden></span></button>
           </div>
+          <div class="nav-group" id="adminNavGroup" hidden>
+            <small>ADMIN</small
+            ><button class="nav" data-view="admin"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.8l5 2v3.6c0 3-2.1 5.2-5 6.8-2.9-1.6-5-3.8-5-6.8V3.8z"></path><path d="M5.8 8l1.6 1.6 3-3.2"></path></svg></span>Course admin</button
+            >
+          </div>
           <div class="nav-group">
             <small>GUIDE</small
             ><button class="nav" data-view="guide">
@@ -171,7 +176,7 @@
               ><input id="ratingModeToggle" type="checkbox" /><span
                 ><strong>Use Course Rating and Slope Rating</strong>
                 <div class="hint">
-                  When on, saved values for each course are used across every round at that course.
+                  When on, each round is scored with the rating and slope of the tees you played, using your account's rating table (men's or women's).
                 </div></span
               ></label
             >
@@ -545,19 +550,22 @@
           </div>
         </section>
         <section id="courses" class="view">
-          <div class="panel course-rating-panel">
+          <div class="panel course-lib-panel">
             <div class="panel-head">
               <div>
-                <h2>Course ratings and slopes</h2>
+                <h2>Course library</h2>
                 <p>
-                  The courses you play. Values come from the shared catalogue; save your own to override them for your
-                  account only. If you play several tee sets at one venue, add each one as its own course.
+                  The courses you play, and a shared library of courses golfers have added. Every tee set has its own
+                  rating and slope for men and women, tagged with who added it. Pick a course when you add a round, or
+                  add one yourself if it is missing.
                 </p>
               </div>
-              <button class="btn primary small" id="addCourseBtn" type="button">Add course</button>
             </div>
-            <div id="courseRatingTable" class="tablewrap"></div>
+            <div id="courseLibrary"></div>
           </div>
+        </section>
+        <section id="admin" class="view">
+          <div id="adminPanel" class="admin-panel"></div>
         </section>
         <section id="play" class="view">
           <div id="gameHost" class="game-host"></div>
@@ -590,6 +598,20 @@
                 </div>
                 <div class="hint">Share it so people can send you a friend request. Nothing is shared until you accept.</div>
               </div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2>Rating table</h2>
+                  <p>Courses publish separate ratings for men and women. This decides which one scores your rounds.</p>
+                </div>
+              </div>
+              <div class="rs-choices" id="ratingSetChoices" role="radiogroup" aria-label="Rating table">
+                <label class="rs-choice"><input type="radio" name="ratingSet" value="men" /> Men's ratings</label>
+                <label class="rs-choice"><input type="radio" name="ratingSet" value="women" /> Women's ratings</label>
+              </div>
+              <div class="hint" id="ratingSetHint" style="margin-top: 8px"></div>
             </div>
 
             <div class="panel">
@@ -662,8 +684,8 @@
                 <div>
                   <h2>Delete account</h2>
                   <p>
-                    Permanently deletes your rounds, course list, settings, profile, friendships, shared-round scores and Handi Golf stats.
-                    This cannot be undone. Courses you added to the shared catalogue stay, because other golfers' rounds
+                    Permanently deletes your rounds, starred courses, personal ratings, settings, profile, friendships, shared-round scores and Handi Golf stats.
+                    This cannot be undone. Courses and ratings you added to the shared library stay, because other golfers' rounds
                     use them.
                   </p>
                 </div>
@@ -925,14 +947,25 @@
               </div>
               <div class="guide-content">
                 <p>
-                  Courses are shared. When you add a course, everyone using the app can find it and use the same Course
-                  Rating and Slope Rating, so check the Courses page before creating a duplicate. If a value looks wrong
-                  for you, enter your own: your values apply only to your account, and to every round you have at that
-                  course.
+                  Courses are shared. Search the <strong>Courses</strong> page or the Add Round sheet before creating one:
+                  if it is already in the library you can use it straight away. Each course has one or more tee sets, and
+                  each tee set has its own Course Rating, Slope Rating and par for men and for women.
                 </p>
                 <p>
-                  Enter Course Rating and Slope Rating for the exact tees you played. If you use multiple tee sets at
-                  the same venue, add each set as its own course, for example “Royal Durban – White tees”.
+                  Every course and rating is tagged with where it came from. <strong>Handi official</strong> values
+                  were entered by the app's administrator or a course adder they trust. <strong>Community</strong>
+                  values were entered by other golfers: use them, and tell others whether they look right with “This is
+                  right” or “This looks wrong”. Anyone can fill in a missing rating; only an official source can replace
+                  an existing one, and what it replaced is kept in the history.
+                </p>
+                <p>
+                  If a value is wrong for you, save your own: it applies only to your account. Each round remembers the
+                  rating it was scored with, so a later correction never changes your past rounds unless you choose to
+                  apply it.
+                </p>
+                <p>
+                  Choose the tee set you played for every round, and use the 9-hole option for short rounds: these are
+                  recorded but do not count towards the estimate yet.
                 </p>
                 <p>
                   Your rounds, courses and settings are saved to your account, so they are there whenever you sign in.
@@ -944,115 +977,19 @@
         </section>
       </main>
     </div>
-    <div class="modal-backdrop" id="roundOverlay">
-      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="roundTitle">
+    <div class="modal-backdrop sheet-backdrop" id="roundOverlay">
+      <div class="modal sheet" role="dialog" aria-modal="true" aria-labelledby="roundTitle">
         <div class="modal-header">
           <h2 id="roundTitle">Add a round</h2>
           <button class="iconbtn" data-close="roundOverlay" aria-label="Close">×</button>
         </div>
-        <form id="roundForm">
-          <input type="hidden" id="editId" />
-          <div class="formgrid">
-            <div class="formfield"><label for="date">Date</label><input type="date" id="date" required /></div>
-            <div class="formfield">
-              <label for="course">Golf course</label
-              ><input
-                id="course"
-                type="text"
-                list="courseSuggestions"
-                maxlength="80"
-                autocomplete="off"
-                placeholder="Start typing a course name"
-                required
-              /><datalist id="courseSuggestions"></datalist
-              ><button class="link-btn" type="button" id="newCourseBtn">Can’t find it? Find or add a course</button>
-            </div>
-            <div class="formfield">
-              <label for="score">Gross score</label><input type="number" id="score" min="1" max="999" required />
-            </div>
-            <div class="formfield">
-              <label for="par">Course / round par</label
-              ><input type="number" id="par" min="1" max="200" value="72" required />
-            </div>
-            <div
-              class="formfield full"
-              id="overPreview"
-              style="background: #f2f7f2; padding: 11px; border-radius: 9px; color: #367150; font-weight: 800"
-            >
-              Over par: —
-            </div>
-            <div class="formfield full">
-              <label class="toggle"
-                ><input id="qualifying" type="checkbox" checked /><span
-                  ><strong>Include in handicap calculation</strong>
-                  <div class="hint">
-                    Turn off for scrambles, partial rounds, social formats or scores you don't want counted.
-                  </div></span
-                ></label
-              >
-            </div>
-            <div class="formfield full">
-              <label for="notes">Notes / format (optional)</label
-              ><textarea
-                id="notes"
-                rows="2"
-                maxlength="500"
-                placeholder="e.g. Scramble, 9 holes, playing partner…"
-              ></textarea>
-            </div>
-          </div>
+        <form id="roundForm" novalidate>
+          <div id="roundSheetBody"></div>
           <div class="modal-footer">
             <button class="btn danger" type="button" id="deleteRound" style="display: none">Delete round</button>
             <div style="margin-left: auto">
               <button class="btn" type="button" data-close="roundOverlay">Cancel</button
-              ><button class="btn primary" type="submit">Save round</button>
-            </div>
-          </div>
-        </form>
-      </div>
-    </div>
-    <div class="modal-backdrop" id="courseOverlay">
-      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="courseTitle">
-        <div class="modal-header">
-          <h2 id="courseTitle">Find or add a course</h2>
-          <button class="iconbtn" data-close="courseOverlay" aria-label="Close">×</button>
-        </div>
-        <form id="courseForm">
-          <div class="formgrid">
-            <div class="formfield full">
-              <label for="courseName">Course name</label
-              ><input
-                id="courseName"
-                type="text"
-                maxlength="80"
-                autocomplete="off"
-                placeholder="e.g. Royal Durban Golf Club"
-                required
-              />
-            </div>
-            <div class="formfield full" id="courseMatches"></div>
-            <div class="formfield full" id="courseValues">
-              <div class="formgrid">
-                <div class="formfield">
-                  <label for="courseRating">Course Rating (optional)</label
-                  ><input id="courseRating" type="number" min="50" max="90" step="0.1" />
-                </div>
-                <div class="formfield">
-                  <label for="courseSlope">Slope Rating (optional)</label
-                  ><input id="courseSlope" type="number" min="55" max="155" step="1" />
-                </div>
-              </div>
-              <div class="hint">
-                New courses are shared with everyone using the app. If you leave the values blank, the first person to
-                save values for this course sets the shared ones. You can always use your own values for yourself on the
-                Courses page.
-              </div>
-            </div>
-          </div>
-          <div class="modal-footer">
-            <div style="margin-left: auto">
-              <button class="btn" type="button" data-close="courseOverlay">Cancel</button
-              ><button class="btn primary" type="submit" id="courseSubmit">Create course</button>
+              ><button class="btn primary" type="submit" id="roundSave" disabled>Save round</button>
             </div>
           </div>
         </form>
@@ -1100,6 +1037,6 @@
       </div>
     </div>
     <div id="toast" class="toast" role="status"></div>
-    <script type="module" src="js/app.js?v=20261114-3"></script>
+    <script type="module" src="js/app.js?v=20261211-1"></script>
   </body>
 </html>

@@ -2,10 +2,15 @@ rules_version = '2';
 
 // Publish this file in: Firebase console → Firestore Database → Rules → Publish.
 //
-//   courses/{courseId}               shared catalogue: any signed-in user can read and add courses
+//   roles/{uid}                      'admin' (set by hand in the console) or 'adder' (granted by an admin)
+//   courses/{venueId}                shared course library: any signed-in user can read and add venues
+//   courses/{venueId}/tees/{teeId}   tee sets with men's/women's ratings, tagged official or community;
+//                                    only official users can replace a rating
+//   courseChecks/{id}                confirm / flag a shared rating
 //   users/{uid}                      settings,       private to that user
 //   users/{uid}/rounds/{roundId}     rounds,         private to that user
-//   users/{uid}/myCourses/{courseId} course list and personal rating/slope, private to that user
+//   users/{uid}/myCourses/{venueId}  starred venues, private to that user
+//   users/{uid}/myRatings/{id}       personal rating/slope overrides, private to that user
 //   users/{uid}/game/{docId}         Handi Golf stats, settings, profile and sharing choices, private to that user
 //   sharedStats/{uid}                what a player chooses to show friends (handicap, recent rounds, game
 //                                    stats); written by the owner, readable by the owner and accepted friends
@@ -43,8 +48,9 @@ service cloud.firestore {
     }
 
     function validSettings(data) {
-      return data.keys().hasOnly(['useCourseRatings', 'useCustomSelection', 'customBestCount', 'customWindowCount'])
+      return data.keys().hasOnly(['useCourseRatings', 'useCustomSelection', 'customBestCount', 'customWindowCount', 'ratingSet'])
         && data.keys().hasAll(['useCourseRatings', 'useCustomSelection', 'customBestCount', 'customWindowCount'])
+        && (!('ratingSet' in data) || data.ratingSet in ['men', 'women'])
         && data.useCourseRatings is bool
         && data.useCustomSelection is bool
         && data.customBestCount is int
@@ -54,9 +60,81 @@ service cloud.firestore {
         && data.customBestCount <= data.customWindowCount;
     }
 
+    // ---- Course library: roles and source tags --------------------------------
+    // roles/{uid} is written only by an admin (and the first admin by hand in the Firebase console).
+    //   'admin'  can do anything in the library, and grants or revokes the 'adder' role.
+    //   'adder'  a course adder: may tag what they add 'official' and may replace shared ratings.
+    // Everyone else is a community contributor: may add courses, tees and ratings tagged 'community',
+    // and may fill an empty rating slot, but never replace a value.
+    function userRole() {
+      return signedIn() && exists(/databases/$(database)/documents/roles/$(request.auth.uid))
+        ? get(/databases/$(database)/documents/roles/$(request.auth.uid)).data.role
+        : 'none';
+    }
+
+    function isAdmin() {
+      return userRole() == 'admin';
+    }
+
+    function isOfficial() {
+      return userRole() in ['admin', 'adder'];
+    }
+
+    // The tag a writer is allowed to attach: anyone may say 'community'; only official users 'official'.
+    function sourceAllowed(source) {
+      return source == 'community' || (source == 'official' && isOfficial());
+    }
+
+    function validName2(name, min, max) {
+      return name is string && name.size() >= min && name.size() <= max;
+    }
+
+    // One shared rating for one tee set and one rating set (men's or women's).
+    function validBlock(b) {
+      return b is map
+        && b.keys().hasOnly(['par', 'rating', 'slope', 'source', 'addedBy', 'addedByName', 'addedAt', 'sourceUrl'])
+        && b.keys().hasAll(['par', 'rating', 'slope', 'source', 'addedBy', 'addedByName', 'addedAt'])
+        && b.par is int && b.par >= 27 && b.par <= 80
+        && validRating(b.rating)
+        && validSlope(b.slope)
+        && b.source in ['official', 'community']
+        && b.addedBy is string
+        && validName2(b.addedByName, 0, 40)
+        && (!('sourceUrl' in b) || validName2(b.sourceUrl, 0, 300));
+    }
+
+    // A block being written must be stamped with the writer and the server time, and may only
+    // replace an existing value if the writer is official (and the new value is tagged official).
+    // An admin may write a block with its original author and date, which is how a merge copies
+    // ratings from a duplicate course without changing who added them.
+    function blockWriteOk(newB, oldB) {
+      return validBlock(newB)
+        && (isAdmin() || (newB.addedBy == request.auth.uid && newB.addedAt == request.time))
+        && (oldB == null ? sourceAllowed(newB.source) : (isOfficial() && newB.source == 'official'));
+    }
+
+    // A rating block is either left exactly as it was, or written through blockWriteOk.
+    function blockUntouchedOrOk(d, old, k) {
+      return d.get(k, null) == old.get(k, null)
+        || (d.get(k, null) != null && blockWriteOk(d.get(k, null), old.get(k, null)));
+    }
+
+    // A round points at a venue and a tee set, and carries a snapshot of the names and of the rating it
+    // was scored with, so later corrections to the shared library never rewrite someone's history.
     function validRound(data) {
-      return data.keys().hasOnly(['date', 'courseId', 'score', 'par', 'qualifying', 'notes'])
-        && data.keys().hasAll(['date', 'courseId', 'score', 'par', 'qualifying', 'notes'])
+      return data.keys().hasOnly(['date', 'courseId', 'teeId', 'courseName', 'teeName', 'holes', 'ratingSet',
+                                  'rating', 'slope', 'ratingSource', 'score', 'par', 'qualifying', 'notes'])
+        && data.keys().hasAll(['date', 'courseId', 'teeId', 'courseName', 'teeName', 'holes', 'ratingSet',
+                               'score', 'par', 'qualifying', 'notes'])
+        && data.courseName is string && data.courseName.size() >= 2 && data.courseName.size() <= 80
+        && data.teeName is string && data.teeName.size() >= 1 && data.teeName.size() <= 30
+        && data.teeId is string && data.teeId.size() > 0 && data.teeId.size() <= 200
+        && data.holes in [9, 18]
+        && data.ratingSet in ['men', 'women']
+        && (('rating' in data) == ('slope' in data))
+        && (('rating' in data) == ('ratingSource' in data))
+        && (!('rating' in data) || (validRating(data.rating) && validSlope(data.slope)
+                                    && data.ratingSource in ['official', 'community', 'mine']))
         && data.date is string
         && data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
         && data.courseId is string
@@ -233,28 +311,117 @@ service cloud.firestore {
         && (!('game' in d) || validGame(d.game));
     }
 
-    // Shared course catalogue.
-    // - Anyone signed in can add a course (once: the document id is derived from the name).
-    // - Values can be added later only while the course has none; after that they are fixed,
-    //   and anyone who disagrees stores their own values in users/{uid}/myCourses instead.
-    // - Courses are never deleted, because other users' rounds point at them.
-    match /courses/{courseId} {
+    // Roles. Only an admin writes these, and only ever the 'adder' role: the first admin is set by hand
+    // in the Firebase console (roles/{yourUid} = { role: 'admin' }), which no client can do.
+    match /roles/{roleUid} {
+      allow get: if isOwner(roleUid) || isAdmin();
+      allow list: if isAdmin();
+      allow create, update: if isAdmin()
+        && roleUid != request.auth.uid
+        && request.resource.data.keys().hasOnly(['role', 'name', 'grantedBy', 'grantedAt'])
+        && request.resource.data.keys().hasAll(['role', 'name', 'grantedBy', 'grantedAt'])
+        && request.resource.data.role == 'adder'
+        && validName2(request.resource.data.name, 0, 40)
+        && request.resource.data.grantedBy == request.auth.uid
+        && request.resource.data.grantedAt == request.time;
+      // A person can always drop their own role (needed when they delete their account).
+      allow delete: if isAdmin() || isOwner(roleUid);
+    }
+
+    // The shared course library.
+    //   courses/{venueId}                    a venue (the club or course). Anyone may add one; its id is derived
+    //                                        from the name so the same name can only exist once. Only an admin
+    //                                        may rename it, retag it or merge a duplicate into another (mergedInto).
+    //   courses/{venueId}/tees/{teeId}       a set of tees, with a men's and/or women's shared rating.
+    //   courses/{venueId}/tees/{teeId}/history/{id}   the value a rating had before an official user replaced it.
+    // Nothing here is ever deleted, because other people's rounds point at it.
+    match /courses/{venueId} {
       allow read: if signedIn();
 
       allow create: if signedIn()
-        && request.resource.data.keys().hasOnly(['name', 'createdBy', 'createdAt', 'rating', 'slope'])
-        && request.resource.data.keys().hasAll(['name', 'createdBy', 'createdAt'])
-        && request.resource.data.name is string
-        && request.resource.data.name.size() >= 2
-        && request.resource.data.name.size() <= 80
+        && request.resource.data.keys().hasOnly(['name', 'nameLower', 'nameTokens', 'town', 'country', 'source', 'createdBy', 'createdAt'])
+        && request.resource.data.keys().hasAll(['name', 'nameLower', 'nameTokens', 'source', 'createdBy', 'createdAt'])
+        && validName2(request.resource.data.name, 2, 80)
+        && validName2(request.resource.data.nameLower, 2, 80)
+        && request.resource.data.nameTokens is list
+        && request.resource.data.nameTokens.size() <= 70
+        && (!('town' in request.resource.data) || validName2(request.resource.data.town, 0, 60))
+        && (!('country' in request.resource.data) || validName2(request.resource.data.country, 0, 40))
+        && sourceAllowed(request.resource.data.source)
         && request.resource.data.createdBy == request.auth.uid
-        && request.resource.data.createdAt == request.time
-        && validValues(request.resource.data);
+        && request.resource.data.createdAt == request.time;
 
-      allow update: if signedIn()
-        && !('rating' in resource.data)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['rating', 'slope'])
-        && validValues(request.resource.data);
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['name', 'nameLower', 'nameTokens', 'town', 'country', 'source', 'mergedInto'])
+        && validName2(request.resource.data.name, 2, 80)
+        && validName2(request.resource.data.nameLower, 2, 80)
+        && request.resource.data.nameTokens is list
+        && request.resource.data.nameTokens.size() <= 70
+        && request.resource.data.source in ['official', 'community']
+        && (!('mergedInto' in request.resource.data) || validName2(request.resource.data.mergedInto, 1, 200));
+
+      match /tees/{teeId} {
+        allow read: if signedIn();
+
+        allow create: if signedIn()
+          && existsAfter(/databases/$(database)/documents/courses/$(venueId))
+          && request.resource.data.keys().hasOnly(['name', 'holes', 'source', 'createdBy', 'createdAt', 'men', 'women'])
+          && request.resource.data.keys().hasAll(['name', 'holes', 'source', 'createdBy', 'createdAt'])
+          && validName2(request.resource.data.name, 1, 30)
+          && request.resource.data.holes in [9, 18]
+          && sourceAllowed(request.resource.data.source)
+          && request.resource.data.createdBy is string
+          && (isAdmin()
+              || (request.resource.data.createdBy == request.auth.uid && request.resource.data.createdAt == request.time))
+          && (!('men' in request.resource.data) || blockWriteOk(request.resource.data.men, null))
+          && (!('women' in request.resource.data) || blockWriteOk(request.resource.data.women, null));
+
+        // Ratings: a community user may fill an empty slot; an official user may also replace a value.
+        // An admin may also rename the tee set.
+        allow update: if signedIn()
+          && ((request.resource.data.diff(resource.data).affectedKeys().hasOnly(['men', 'women'])
+               && blockUntouchedOrOk(request.resource.data, resource.data, 'men')
+               && blockUntouchedOrOk(request.resource.data, resource.data, 'women'))
+              || (isAdmin()
+                  && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'source'])
+                  && validName2(request.resource.data.name, 1, 30)
+                  && request.resource.data.source in ['official', 'community']));
+
+        match /history/{historyId} {
+          allow read: if signedIn();
+          allow create: if isOfficial()
+            && request.resource.data.keys().hasOnly(['set', 'par', 'rating', 'slope', 'source', 'addedBy', 'addedByName',
+                                                     'addedAt', 'sourceUrl', 'replacedBy', 'replacedByName', 'replacedAt'])
+            && request.resource.data.keys().hasAll(['set', 'rating', 'slope', 'source', 'replacedBy', 'replacedByName', 'replacedAt'])
+            && request.resource.data.set in ['men', 'women']
+            && validRating(request.resource.data.rating)
+            && validSlope(request.resource.data.slope)
+            && request.resource.data.replacedBy == request.auth.uid
+            && validName2(request.resource.data.replacedByName, 0, 40)
+            && request.resource.data.replacedAt == request.time;
+        }
+      }
+    }
+
+    // "I checked this rating and it is right" / "this rating looks wrong". One document per person, tee and
+    // rating set; it records the values that were checked, so it stops counting once the value changes.
+    match /courseChecks/{checkId} {
+      allow read: if signedIn();
+      allow create, update: if signedIn()
+        && request.resource.data.keys().hasOnly(['venueId', 'teeId', 'set', 'uid', 'kind', 'rating', 'slope', 'at', 'note'])
+        && request.resource.data.keys().hasAll(['venueId', 'teeId', 'set', 'uid', 'kind', 'rating', 'slope', 'at'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.set in ['men', 'women']
+        && request.resource.data.kind in ['confirm', 'flag']
+        && validRating(request.resource.data.rating)
+        && validSlope(request.resource.data.slope)
+        && request.resource.data.at == request.time
+        && (!('note' in request.resource.data) || validName2(request.resource.data.note, 0, 200))
+        && checkId == request.resource.data.venueId + '__' + request.resource.data.teeId + '__'
+                      + request.resource.data.set + '__' + request.auth.uid
+        && exists(/databases/$(database)/documents/courses/$(request.resource.data.venueId)/tees/$(request.resource.data.teeId));
+      allow delete: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
     }
 
     match /users/{uid} {
@@ -274,11 +441,24 @@ service cloud.firestore {
           && request.resource.data.keys().size() <= 40;
       }
 
+      // Venues you have starred. (rating/slope are the old personal overrides, kept readable until migrated.)
       match /myCourses/{courseId} {
         allow read, delete: if isOwner(uid);
         allow create, update: if isOwner(uid)
-          && request.resource.data.keys().hasOnly(['rating', 'slope'])
+          && request.resource.data.keys().hasOnly(['starred', 'rating', 'slope'])
+          && (!('starred' in request.resource.data) || request.resource.data.starred is bool)
           && validValues(request.resource.data);
+      }
+
+      // Your own rating and slope for one tee set and rating set, keyed venue__tee__men|women.
+      // They apply only to you and override the shared value.
+      match /myRatings/{ratingId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && request.resource.data.keys().hasOnly(['rating', 'slope'])
+          && request.resource.data.keys().hasAll(['rating', 'slope'])
+          && validRating(request.resource.data.rating)
+          && validSlope(request.resource.data.slope);
       }
 
       match /gameRounds/{roundId} {

@@ -8,12 +8,14 @@ A personal handicap tracker that runs entirely in the browser. It is a static si
 
 - Accounts: email + password or Google, with password reset, profile settings and account deletion.
 - Friends: find players by display name or add by code, accept or decline requests, and choose which handicap, round and game statistics accepted friends can see. Display names are searchable by signed-in players; existing players appear after they next sign in.
-- Rounds: add, edit, delete; mark rounds as qualifying or not.
+- Rounds: add, edit, delete; mark rounds as qualifying or not. Each round records the course, the tee set you played, 9 or 18 holes, and the rating it was scored with (9-hole rounds are recorded but not counted yet).
 - Handicap estimate in two modes: over par, or course differential `(score − Course Rating) × 113 / Slope Rating`.
 - WHS score-count schedule, or a custom "best X of latest Y" window.
 - Forecast of which scores drop out of the window, and a "what if I shoot…" simulator.
 - Statistics: trends, score distribution, per-course breakdown.
-- Shared course catalogue: search for a course before adding it, and use the rating and slope someone already entered. If a value is wrong for you, save your own; it applies only to your account.
+- Shared course library: courses have tee sets, and each tee set has its own Course Rating, Slope Rating and par for men and for women. Search for a course when adding a round, or add it yourself. Every course and rating is tagged **Handi official** or **Community** and shows who added it. Anyone can fill a missing rating and confirm or flag one; only official users can replace one (the old value is kept in history). If a value is wrong for you, save your own: it applies only to your account.
+- Rating table: choose men's or women's ratings in Settings; it decides which published rating scores your rounds.
+- Course admin (admins only): make other players course adders, rename, retag or merge duplicate courses, review flagged ratings, import official courses from a file.
 - JSON backup export and import.
 - **Play**: Handi Golf, a small golf minigame. Endless mode lets friends share a seed to play the same sequence of holes; Daily is the same three holes for everyone each day (UTC), one attempt, with a friends leaderboard and a global "better than X% of players" score. Invited rounds let any number of friends play the same nine holes in their own time, with a leaderboard and scorecards. See `docs/game.md`.
 
@@ -29,10 +31,15 @@ The scorecard is shared with everyone invited to that round; shot-by-shot progre
 
 | Path (Firestore)                   | Contents                                                          | Who can access          |
 | ---------------------------------- | ----------------------------------------------------------------- | ----------------------- |
-| `courses/{courseId}`               | Shared catalogue: name, rating, slope, who added it               | Any signed-in user      |
+| `roles/{uid}`                      | `admin` (set by hand) or `adder` (granted by an admin)            | You, and admins         |
+| `courses/{venueId}`                | Shared library: course name, town, source tag, who added it       | Any signed-in user      |
+| `courses/{venueId}/tees/{teeId}`   | A tee set with its men's and women's rating, slope and par        | Any signed-in user      |
+| `courses/{venueId}/tees/{teeId}/history/{id}` | What a rating used to be before an official user replaced it | Any signed-in user |
+| `courseChecks/{id}`                | "This rating is right" / "looks wrong"                            | Any signed-in user      |
 | `users/{uid}`                      | Your settings                                                     | Only you                |
-| `users/{uid}/rounds/{roundId}`     | Your rounds (each points at a course)                             | Only you                |
-| `users/{uid}/myCourses/{courseId}` | Your course list, plus optional personal rating and slope         | Only you                |
+| `users/{uid}/rounds/{roundId}`     | Your rounds: course, tee set, holes, and the rating used          | Only you                |
+| `users/{uid}/myCourses/{venueId}`  | Courses you have starred                                          | Only you                |
+| `users/{uid}/myRatings/{id}`       | Your own rating and slope for a tee set (overrides the shared one) | Only you               |
 | `users/{uid}/game/{docId}`         | Game stats, profile and sharing preferences                       | Only you                |
 | `friendCodes/{code}`               | Friend code lookup and display name                               | Signed-in users with the code |
 | `friendships/{pair}`               | Friend requests and accepted friendships                          | The two players         |
@@ -45,7 +52,17 @@ The scorecard is shared with everyone invited to that round; shot-by-shot progre
 | `gameRounds/{roundId}/progress/{uid}` | Saved shot progress                                            | Only the player         |
 | `gameRounds/{roundId}/scores/{uid}` | Finished game scorecard                                         | Invited players         |
 
-A course id is the name lower-cased with everything except letters and digits removed, so the same course can only exist once. Rules are in [`firestore.rules`](firestore.rules).
+A course (or tee set) id is the name lower-cased with everything except letters and digits removed, so the same course can only exist once. Rules are in [`firestore.rules`](firestore.rules); they are what stop anyone giving themselves a role or an `official` tag.
+
+### Roles and source tags
+
+| Who | Can add as | Shared ratings |
+| --- | --- | --- |
+| Admin (you) | Handi official, or community | Can replace any value; renames, retags and merges courses; grants the course-adder role |
+| Course adder | Handi official, or community | Can replace any value (the old one goes to history) |
+| Everyone else | Community | Can fill an empty rating, never replace one |
+
+The first admin is set by hand: in the Firebase console open **Firestore Database**, create the document `roles/YOUR_UID` with a field `role` = `admin` (your UID is under **Authentication → Users**). After that, use **Course admin** in the app to make others course adders.
 
 ## Setup
 
@@ -75,9 +92,22 @@ You need a free Firebase project. Do this once.
 
 The config only identifies your project and is safe to commit. Access is enforced by sign-in and the Firestore rules.
 
-### 5. GitHub Pages
+### 5. Move existing data to the course library model (once)
+
+If you used a version before tee sets existed, your courses, ratings and rounds need converting. Your existing ratings become White tees, men's ratings, tagged Handi official.
+
+1. **Run the migration first**, before publishing the new rules or deploying (see [`tools/migrate-courses.mjs`](tools/migrate-courses.mjs) for the steps; it needs a service-account key kept outside the repository, and it does nothing without `--apply`).
+2. Publish the new `firestore.rules`.
+3. Deploy the site.
+4. Run the migration again with `--cleanup` to remove the old fields.
+
+### 6. GitHub Pages
 
 **Settings → Pages → Build and deployment → Deploy from a branch → `main` / `/ (root)`.**
+
+## Tests
+
+`npm test` runs the unit tests and needs nothing installed. The security rules, the data layer and the app's main flows are also checked against the Firebase emulator; see [`tools/integration/README.md`](tools/integration/README.md).
 
 ## Run locally
 
@@ -104,13 +134,18 @@ Importing adds courses to the shared catalogue when they are new, reuses ones th
 │   └── styles.css        All styling
 ├── js/
 │   ├── app.js            Handicap logic, rendering and UI behaviour
-│   ├── firebase.js       Sign-in and every Firestore read/write
+│   ├── firebase.js       Sign-in and the player's own Firestore data
+│   ├── courses.js        Course library logic (ids, search, source tags, rating resolution)
+│   ├── course-data.js    Course library reads and writes
+│   ├── round-sheet.js    The Add / Edit round sheet
+│   ├── course-library.js The Courses page
+│   ├── admin.js          The Course admin page
 │   ├── firebase-config.js  Your Firebase project settings (the one file to edit)
 │   ├── play.js           The Play view and Friends dialog
 │   ├── game-firebase.js  Firestore adapters and friends logic for the game
 │   └── game/             Handi Golf itself (no Firebase, no app imports)
 ├── game/                 Standalone game page, game styles, local adapters
-├── tools/  tests/        Hole gallery, balance bot; `node --test`
+├── tools/  tests/        Hole gallery, balance bot, migration and import tools, emulator checks; `node --test`
 ├── docs/game.md          How the game works
 ├── firestore.rules       Firestore security rules (publish after every change)
 └── README.md

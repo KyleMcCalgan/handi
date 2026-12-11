@@ -1,0 +1,241 @@
+// Checks the course-library part of firestore.rules against the Firebase emulator: who can create what,
+// who can replace a shared rating, and that nobody can give themselves a role or a source tag they should not have.
+//
+// Run it with the other emulator checks: see tools/integration/README.md
+
+import { readFileSync } from 'node:fs';
+import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebase/rules-unit-testing';
+import { doc, setDoc, updateDoc, getDoc, getDocs, deleteDoc, collection, query, where, writeBatch, serverTimestamp, Timestamp } from 'firebase/firestore';
+
+const [host, port] = (process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8080').split(':');
+const env = await initializeTestEnvironment({
+  projectId: 'demo-handi',
+  firestore: { rules: readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8'), host, port: Number(port) },
+});
+
+let passed = 0;
+const failures = [];
+async function check(name, fn) {
+  try {
+    await fn();
+    passed++;
+  } catch (e) {
+    failures.push(`${name}\n      ${String(e.message || e).split('\n')[0]}`);
+  }
+}
+const ok = (p) => assertSucceeds(p);
+const no = (p) => assertFails(p);
+
+const as = (uid) => env.authenticatedContext(uid).firestore();
+const seed = (fn) => env.withSecurityRulesDisabled(async (ctx) => fn(ctx.firestore()));
+
+const venue = (uid, source = 'community', extra = {}) => ({
+  name: 'Royal Durban', nameLower: 'royal durban', nameTokens: ['roy', 'royal', 'dur', 'durb', 'durban'],
+  source, createdBy: uid, createdAt: serverTimestamp(), ...extra,
+});
+const block = (uid, source = 'community', extra = {}) => ({
+  par: 72, rating: 71.2, slope: 128, source, addedBy: uid, addedByName: 'Someone', addedAt: serverTimestamp(), ...extra,
+});
+const tee = (uid, source = 'community', blocks = {}, extra = {}) => ({
+  name: 'White', holes: 18, source, createdBy: uid, createdAt: serverTimestamp(), ...blocks, ...extra,
+});
+const round = (extra = {}) => ({
+  date: '2026-12-01', courseId: 'royaldurban', teeId: 'white', courseName: 'Royal Durban', teeName: 'White', holes: 18,
+  ratingSet: 'men', score: 90, par: 72, qualifying: true, notes: '', rating: 71.2, slope: 128, ratingSource: 'community', ...extra,
+});
+
+async function reset() {
+  await env.clearFirestore();
+  await seed(async (db) => {
+    await setDoc(doc(db, 'roles/admin1'), { role: 'admin' });
+    await setDoc(doc(db, 'roles/adder1'), { role: 'adder', name: 'Adder', grantedBy: 'admin1', grantedAt: Timestamp.now() });
+  });
+}
+async function seedVenue(withBlock = true) {
+  await seed(async (db) => {
+    const t = Timestamp.now();
+    await setDoc(doc(db, 'courses/royaldurban'), { name: 'Royal Durban', nameLower: 'royal durban', nameTokens: ['roy'], source: 'community', createdBy: 'u1', createdAt: t });
+    const b = { par: 72, rating: 71.2, slope: 128, source: 'community', addedBy: 'u1', addedByName: 'U1', addedAt: t };
+    await setDoc(doc(db, 'courses/royaldurban/tees/white'), { name: 'White', holes: 18, source: 'community', createdBy: 'u1', createdAt: t, ...(withBlock ? { men: b } : {}) });
+  });
+}
+
+/* ---------------------------------------------------------------- roles */
+await reset();
+await check('admin can grant the adder role', () => ok(setDoc(doc(as('admin1'), 'roles/u2'), { role: 'adder', name: 'U2', grantedBy: 'admin1', grantedAt: serverTimestamp() })));
+await check('an adder cannot grant roles', () => no(setDoc(doc(as('adder1'), 'roles/u3'), { role: 'adder', name: 'U3', grantedBy: 'adder1', grantedAt: serverTimestamp() })));
+await check('a plain user cannot give themselves a role', () => no(setDoc(doc(as('u1'), 'roles/u1'), { role: 'adder', name: 'Me', grantedBy: 'u1', grantedAt: serverTimestamp() })));
+await check('a plain user cannot make themselves admin', () => no(setDoc(doc(as('u1'), 'roles/u1'), { role: 'admin', name: 'Me', grantedBy: 'u1', grantedAt: serverTimestamp() })));
+await check('even an admin cannot create another admin from the app', () => no(setDoc(doc(as('admin1'), 'roles/u4'), { role: 'admin', name: 'U4', grantedBy: 'admin1', grantedAt: serverTimestamp() })));
+await check('an admin cannot rewrite their own role', () => no(setDoc(doc(as('admin1'), 'roles/admin1'), { role: 'adder', name: 'A', grantedBy: 'admin1', grantedAt: serverTimestamp() })));
+await check('a user can read their own role', () => ok(getDoc(doc(as('adder1'), 'roles/adder1'))));
+await check('a user cannot read someone else\'s role', () => no(getDoc(doc(as('u1'), 'roles/adder1'))));
+await check('only an admin can list roles', async () => {
+  await ok(getDocs(collection(as('admin1'), 'roles')));
+  await no(getDocs(collection(as('u1'), 'roles')));
+});
+await check('an admin can revoke; a user can drop their own role; nobody else can', async () => {
+  await no(deleteDoc(doc(as('u1'), 'roles/adder1')));
+  await ok(deleteDoc(doc(as('adder1'), 'roles/adder1')));
+  await ok(deleteDoc(doc(as('admin1'), 'roles/u2')));
+});
+
+/* --------------------------------------------------------------- venues */
+await reset();
+await check('anyone can add a community venue', () => ok(setDoc(doc(as('u1'), 'courses/royaldurban'), venue('u1'))));
+await reset();
+await check('a plain user cannot tag a venue official', () => no(setDoc(doc(as('u1'), 'courses/royaldurban'), venue('u1', 'official'))));
+await check('an adder can tag a venue official', () => ok(setDoc(doc(as('adder1'), 'courses/royaldurban'), venue('adder1', 'official'))));
+await reset();
+await check('a venue must name its real creator', () => no(setDoc(doc(as('u1'), 'courses/royaldurban'), venue('someone-else'))));
+await check('a venue needs the server time', () => no(setDoc(doc(as('u1'), 'courses/royaldurban'), venue('u1', 'community', { createdAt: Timestamp.fromMillis(1000) }))));
+await check('a venue cannot carry unknown fields', () => no(setDoc(doc(as('u1'), 'courses/royaldurban'), venue('u1', 'community', { rating: 70, slope: 120 }))));
+await check('signed-out users cannot read the library', () => no(getDoc(doc(env.unauthenticatedContext().firestore(), 'courses/royaldurban'))));
+await seedVenue();
+await check('a plain user cannot rename or retag a venue', async () => {
+  await no(updateDoc(doc(as('u1'), 'courses/royaldurban'), { name: 'Hijacked', nameLower: 'hijacked', nameTokens: ['hij'] }));
+  await no(updateDoc(doc(as('u1'), 'courses/royaldurban'), { source: 'official' }));
+});
+await check('an adder cannot rename a venue (admin only)', () => no(updateDoc(doc(as('adder1'), 'courses/royaldurban'), { name: 'X Y', nameLower: 'x y', nameTokens: ['x'] })));
+await check('an admin can rename, retag and merge', async () => {
+  await ok(updateDoc(doc(as('admin1'), 'courses/royaldurban'), { name: 'Royal Durban GC', nameLower: 'royal durban gc', nameTokens: ['roy'] }));
+  await ok(updateDoc(doc(as('admin1'), 'courses/royaldurban'), { source: 'official' }));
+  await ok(updateDoc(doc(as('admin1'), 'courses/royaldurban'), { mergedInto: 'other' }));
+});
+await check('an admin still cannot change who created a venue', () => no(updateDoc(doc(as('admin1'), 'courses/royaldurban'), { createdBy: 'admin1' })));
+
+/* ----------------------------------------------------------------- tees */
+await reset();
+await check('a venue, its tee set and a community rating can be created in one batch', async () => {
+  const db = as('u1');
+  const b = writeBatch(db);
+  b.set(doc(db, 'courses/royaldurban'), venue('u1'));
+  b.set(doc(db, 'courses/royaldurban/tees/white'), tee('u1', 'community', { men: block('u1') }));
+  await ok(b.commit());
+});
+await reset();
+await check('a community user cannot forge an official rating on a new tee', async () => {
+  await seed((db) => setDoc(doc(db, 'courses/royaldurban'), { name: 'Royal Durban', nameLower: 'r d', nameTokens: [], source: 'community', createdBy: 'u1', createdAt: Timestamp.now() }));
+  await no(setDoc(doc(as('u1'), 'courses/royaldurban/tees/white'), tee('u1', 'community', { men: block('u1', 'official') })));
+  await no(setDoc(doc(as('u1'), 'courses/royaldurban/tees/white'), tee('u1', 'official')));
+});
+await check('a rating must be stamped with the person writing it', () => no(setDoc(doc(as('u1'), 'courses/royaldurban/tees/white'), tee('u1', 'community', { men: block('someone-else') }))));
+await check('a rating outside the valid range is rejected', async () => {
+  await no(setDoc(doc(as('u1'), 'courses/royaldurban/tees/white'), tee('u1', 'community', { men: block('u1', 'community', { rating: 99 }) })));
+  await no(setDoc(doc(as('u1'), 'courses/royaldurban/tees/white'), tee('u1', 'community', { men: block('u1', 'community', { slope: 200 }) })));
+});
+await check('a tee set cannot be added to a venue that does not exist', () => no(setDoc(doc(as('u1'), 'courses/nowhere/tees/white'), tee('u1'))));
+
+await seedVenue(false);
+await check('anyone can fill an empty rating slot', () => ok(updateDoc(doc(as('u2'), 'courses/royaldurban/tees/white'), { women: block('u2') })));
+await seedVenue(true);
+await check('a community user cannot replace an existing rating', async () => {
+  await no(updateDoc(doc(as('u2'), 'courses/royaldurban/tees/white'), { men: block('u2', 'community', { rating: 70 }) }));
+  await no(updateDoc(doc(as('u1'), 'courses/royaldurban/tees/white'), { men: block('u1', 'community', { rating: 70 }) })); // not even the person who added it
+});
+await check('a community user cannot dress a replacement up as official', () => no(updateDoc(doc(as('u2'), 'courses/royaldurban/tees/white'), { men: block('u2', 'official', { rating: 70 }) })));
+await check('a community user cannot delete or blank an existing rating', async () => {
+  await no(updateDoc(doc(as('u2'), 'courses/royaldurban/tees/white'), { men: null }));
+});
+await check('a community user cannot rename a tee set or change its tag', async () => {
+  await no(updateDoc(doc(as('u2'), 'courses/royaldurban/tees/white'), { name: 'Black' }));
+  await no(updateDoc(doc(as('u2'), 'courses/royaldurban/tees/white'), { source: 'official' }));
+});
+await check('an adder can replace a rating with an official one', () => ok(updateDoc(doc(as('adder1'), 'courses/royaldurban/tees/white'), { men: block('adder1', 'official', { rating: 70.4 }) })));
+await seedVenue(true);
+await check('an adder cannot replace a rating with a community one', () => no(updateDoc(doc(as('adder1'), 'courses/royaldurban/tees/white'), { men: block('adder1', 'community', { rating: 70.4 }) })));
+await check('an adder cannot attribute a rating to someone else', () => no(updateDoc(doc(as('adder1'), 'courses/royaldurban/tees/white'), { men: block('u1', 'official', { rating: 70.4 }) })));
+await check('an admin can rename a tee set but an adder cannot', async () => {
+  await ok(updateDoc(doc(as('admin1'), 'courses/royaldurban/tees/white'), { name: 'White (men)' }));
+  await no(updateDoc(doc(as('adder1'), 'courses/royaldurban/tees/white'), { name: 'Hijack' }));
+});
+await check('an admin can copy a rating across keeping its original author (used by merge)', async () => {
+  await seedVenue(false);
+  await ok(updateDoc(doc(as('admin1'), 'courses/royaldurban/tees/white'), { men: block('u1', 'community', { addedAt: Timestamp.fromMillis(5000) }) }));
+});
+
+await check('an admin can copy a whole tee set across keeping its original author and date, but nobody else can', async () => {
+  await seed((db) => setDoc(doc(db, 'courses/target'), { name: 'Target', nameLower: 'target', nameTokens: [], source: 'official', createdBy: 'admin1', createdAt: Timestamp.now() }));
+  const old = Timestamp.fromMillis(5000);
+  const copy = { name: 'Green', holes: 18, source: 'community', createdBy: 'u1', createdAt: old, men: block('u1', 'community', { addedAt: old }) };
+  await no(setDoc(doc(as('u2'), 'courses/target/tees/green'), copy));
+  await no(setDoc(doc(as('adder1'), 'courses/target/tees/green'), copy));
+  await ok(setDoc(doc(as('admin1'), 'courses/target/tees/green'), copy));
+});
+
+/* -------------------------------------------------------------- history */
+await seedVenue();
+const history = (uid, extra = {}) => ({ set: 'men', par: 72, rating: 71.2, slope: 128, source: 'community', addedBy: 'u1', addedByName: 'U1', replacedBy: uid, replacedByName: 'Adder', replacedAt: serverTimestamp(), ...extra });
+await check('an official user can record what a rating used to be', () => ok(setDoc(doc(as('adder1'), 'courses/royaldurban/tees/white/history/h1'), history('adder1'))));
+await check('a community user cannot write history', () => no(setDoc(doc(as('u2'), 'courses/royaldurban/tees/white/history/h2'), history('u2'))));
+await check('history must name the person who replaced the value', () => no(setDoc(doc(as('adder1'), 'courses/royaldurban/tees/white/history/h3'), history('someone-else'))));
+await check('anyone signed in can read history', () => ok(getDocs(collection(as('u2'), 'courses/royaldurban/tees/white/history'))));
+await check('an official replacement and its history can be one batch', async () => {
+  const db = as('adder1');
+  const b = writeBatch(db);
+  b.update(doc(db, 'courses/royaldurban/tees/white'), { men: block('adder1', 'official', { rating: 70.1 }) });
+  b.set(doc(collection(db, 'courses/royaldurban/tees/white/history')), history('adder1'));
+  await ok(b.commit());
+});
+
+/* --------------------------------------------------------------- checks */
+await seedVenue();
+const checkDoc = (uid, extra = {}) => ({ venueId: 'royaldurban', teeId: 'white', set: 'men', uid, kind: 'confirm', rating: 71.2, slope: 128, at: serverTimestamp(), ...extra });
+await check('a player can confirm a rating with the right document id', () => ok(setDoc(doc(as('u2'), 'courseChecks/royaldurban__white__men__u2'), checkDoc('u2'))));
+await check('a check with the wrong id is rejected', () => no(setDoc(doc(as('u2'), 'courseChecks/whatever'), checkDoc('u2'))));
+await check('a check cannot be filed as someone else', () => no(setDoc(doc(as('u2'), 'courseChecks/royaldurban__white__men__u3'), checkDoc('u3'))));
+await check('a check on a tee set that does not exist is rejected', () => no(setDoc(doc(as('u2'), 'courseChecks/royaldurban__black__men__u2'), checkDoc('u2', { teeId: 'black' }))));
+await check('a flag can carry a short note, but not an essay', async () => {
+  await ok(setDoc(doc(as('u2'), 'courseChecks/royaldurban__white__men__u2'), checkDoc('u2', { kind: 'flag', note: 'Looks high' })));
+  await no(setDoc(doc(as('u2'), 'courseChecks/royaldurban__white__men__u2'), checkDoc('u2', { kind: 'flag', note: 'x'.repeat(201) })));
+});
+await check('everyone can read checks; only the owner or an admin can delete one', async () => {
+  await ok(getDocs(query(collection(as('u9'), 'courseChecks'), where('kind', '==', 'flag'))));
+  await no(deleteDoc(doc(as('u9'), 'courseChecks/royaldurban__white__men__u2')));
+  await ok(deleteDoc(doc(as('admin1'), 'courseChecks/royaldurban__white__men__u2')));
+  await ok(setDoc(doc(as('u2'), 'courseChecks/royaldurban__white__men__u2'), checkDoc('u2')));
+  await ok(deleteDoc(doc(as('u2'), 'courseChecks/royaldurban__white__men__u2')));
+});
+
+/* --------------------------------------------------------------- rounds */
+await reset();
+await check('a round in the new shape can be saved', () => ok(setDoc(doc(as('u1'), 'users/u1/rounds/r1'), round())));
+await check('a round without a rating can be saved', () => ok(setDoc(doc(as('u1'), 'users/u1/rounds/r2'), (({ rating, slope, ratingSource, ...rest }) => rest)(round()))));
+await check('the old round shape is no longer accepted', () => no(setDoc(doc(as('u1'), 'users/u1/rounds/r3'), { date: '2026-12-01', courseId: 'royaldurban', score: 90, par: 72, qualifying: true, notes: '' })));
+await check('holes must be 9 or 18', () => no(setDoc(doc(as('u1'), 'users/u1/rounds/r4'), round({ holes: 12 }))));
+await check('the rating set must be men or women', () => no(setDoc(doc(as('u1'), 'users/u1/rounds/r5'), round({ ratingSet: 'other' }))));
+await check('a rating needs its source, and a bad source is rejected', async () => {
+  await no(setDoc(doc(as('u1'), 'users/u1/rounds/r6'), (({ ratingSource, ...rest }) => rest)(round())));
+  await no(setDoc(doc(as('u1'), 'users/u1/rounds/r7'), round({ ratingSource: 'wizard' })));
+});
+await check('a rating outside the valid range is rejected on a round', () => no(setDoc(doc(as('u1'), 'users/u1/rounds/r8'), round({ rating: 120 }))));
+await check('nobody can write or read someone else\'s rounds', async () => {
+  await no(setDoc(doc(as('u2'), 'users/u1/rounds/r9'), round()));
+  await no(getDoc(doc(as('u2'), 'users/u1/rounds/r1')));
+});
+
+/* ----------------------------------------------- settings, own ratings */
+await check('settings accept a rating set, and still accept the old shape', async () => {
+  const base = { useCourseRatings: true, useCustomSelection: false, customBestCount: 8, customWindowCount: 20 };
+  await ok(setDoc(doc(as('u1'), 'users/u1'), { ...base, ratingSet: 'women' }));
+  await ok(setDoc(doc(as('u1'), 'users/u1'), base));
+  await no(setDoc(doc(as('u1'), 'users/u1'), { ...base, ratingSet: 'other' }));
+});
+await check('personal ratings are private and validated', async () => {
+  await ok(setDoc(doc(as('u1'), 'users/u1/myRatings/royaldurban__white__men'), { rating: 70.1, slope: 125 }));
+  await no(setDoc(doc(as('u1'), 'users/u1/myRatings/x'), { rating: 70.1, slope: 125, extra: 1 }));
+  await no(setDoc(doc(as('u1'), 'users/u1/myRatings/y'), { rating: 20, slope: 125 }));
+  await no(getDoc(doc(as('u2'), 'users/u1/myRatings/royaldurban__white__men')));
+});
+await check('a star is a boolean flag, and the old list entries are still readable', async () => {
+  await ok(setDoc(doc(as('u1'), 'users/u1/myCourses/royaldurban'), { starred: true }));
+  await no(setDoc(doc(as('u1'), 'users/u1/myCourses/royaldurban'), { starred: 'yes' }));
+  await ok(setDoc(doc(as('u1'), 'users/u1/myCourses/maccauvlei'), {}));
+});
+
+await env.cleanup();
+console.log(`\n${passed} rules checks passed, ${failures.length} failed.`);
+if (failures.length) {
+  console.log('\nFailures:\n  - ' + failures.join('\n  - '));
+  process.exit(1);
+}

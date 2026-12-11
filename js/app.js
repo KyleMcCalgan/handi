@@ -1,32 +1,52 @@
-import * as fb from './firebase.js?v=20261114-3';
-import { showPlay, hidePlay, resetPlay } from './play.js?v=20261114-3';
-import { initAuth, showAuth, showApp } from './auth-ui.js?v=20261114-3';
-import { startSocial, stopSocial, subscribeFriends, updateRounds, pausePublishing, resumePublishing } from './social.js?v=20261114-3';
-import { initFriends, setFriends, showFriends, resetFriends, showFriendProfile } from './friends.js?v=20261114-3';
-import { initSettings, renderSettings, resetSettings } from './settings.js?v=20261114-3';
+import * as fb from './firebase.js?v=20261211-1';
+import * as cd from './course-data.js?v=20261211-1';
+import {
+  differential,
+  teeKey,
+  myRatingKey,
+  effectiveRating,
+  blockFor,
+  validProfile,
+  validPar,
+  cleanName as cleanCourseName,
+  docId as courseDocId,
+} from './courses.js?v=20261211-1';
+import { createRoundSheet } from './round-sheet.js?v=20261211-1';
+import { createLibrary } from './course-library.js?v=20261211-1';
+import { createAdmin } from './admin.js?v=20261211-1';
+import { showPlay, hidePlay, resetPlay } from './play.js?v=20261211-1';
+import { initAuth, showAuth, showApp } from './auth-ui.js?v=20261211-1';
+import { startSocial, stopSocial, subscribeFriends, updateRounds, pausePublishing, resumePublishing, getProfile, getBackend } from './social.js?v=20261211-1';
+import { initFriends, setFriends, showFriends, resetFriends, showFriendProfile } from './friends.js?v=20261211-1';
+import { initSettings, renderSettings, resetSettings } from './settings.js?v=20261211-1';
 import { renderExtraStats, initInsights } from './insights.js';
 
 let lastInfoTrigger = null;
-let rounds = []; // derived: this user's rounds, with the course name filled in
-let courseRatings = {}; // derived: courseKey(name) -> { rating, slope } (personal values win over shared)
+let rounds = []; // derived: this user's rounds
 let settings = {
   useCourseRatings: false,
   useCustomSelection: false,
   customBestCount: 8,
   customWindowCount: 20,
+  ratingSet: null, // 'men' | 'women': which published rating table scores this player
 };
 let currentView = 'dashboard';
 let toastTimeout;
 let modeUiInitialized = null; // the mode the estimator inputs were last set up for
 
-// Live Firestore data (the data model is described in firebase.js)
+// Live Firestore data (the data model is described in firebase.js and js/course-data.js)
 let session = null; // { uid, email, user, stop }
 let stopFriendsWatch = null;
 let sessionReady = false;
-let catalogue = new Map(); // courseId -> { id, name, rating?, slope? }  shared by every user
-let myCourses = new Map(); // courseId -> { rating?, slope? }  this user's list + personal values
+let role = 'none'; // 'admin' | 'adder' | 'none'
+let myCourses = new Map(); // venueId -> { starred? }: venues this user has starred
+let myRatings = new Map(); // venue__tee__set -> { rating, slope }: this user's own values
 let rawRounds = []; // this user's round documents
 let loaded = {};
+let libraryKey = ''; // which venues have been preloaded
+let sheet = null; // the Add Round sheet
+let library = null; // the Courses page
+let admin = null; // the Admin page
 const $ = (id) => document.getElementById(id);
 const escapeHTML = (s) =>
   String(s ?? '').replace(
@@ -42,23 +62,9 @@ const fmt = (n) => (Number.isFinite(n) ? n.toFixed(1) : '—');
 const over = (r) => Number(r.score) - Number(r.par);
 const signed = (n) => (n > 0 ? '+' + n : String(n));
 const avg = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
-const courseKey = (name) =>
-  String(name || '')
-    .trim()
-    .replace(/\s+/g, ' ')
-    .toLocaleLowerCase();
-const courseProfile = (name) => courseRatings[courseKey(name)] || null;
 function courseDifferential(r) {
-  let profile = courseProfile(r.course);
-  if (
-    !profile ||
-    !Number.isFinite(Number(profile.rating)) ||
-    !Number.isFinite(Number(profile.slope)) ||
-    Number(profile.slope) <= 0
-  )
-    return null;
-  let raw = ((Number(r.score) - Number(profile.rating)) * 113) / Number(profile.slope);
-  return (Math.sign(raw) * Math.round(Math.abs(raw) * 10 + 1e-9)) / 10;
+  if (r.holes === 9) return null; // 9-hole rounds are recorded but not scored yet
+  return differential(r.score, r.rating, r.slope);
 }
 const handicapValue = (r) => (settings.useCourseRatings ? courseDifferential(r) : over(r));
 const handicapValueLabel = () => (settings.useCourseRatings ? 'Differential' : 'Over par');
@@ -70,111 +76,86 @@ function compareHandicap(a, b, descending = false) {
   return Number.isFinite(av) ? -1 : 1;
 }
 // ---- Courses ---------------------------------------------------------------
-// A course lives once in the shared catalogue. Its id is the name with everything
-// except letters and digits removed, so "St. Andrew's" and "St Andrews" collide.
-const STOP_WORDS = new Set([
-  'golf',
-  'club',
-  'course',
-  'country',
-  'park',
-  'estate',
-  'resort',
-  'links',
-  'the',
-  'and',
-]);
-const PROFILE_ERROR = 'Enter a Course Rating from 50 to 90 and a Slope Rating from 55 to 155.';
-const courseDocId = (name) =>
-  String(name || '')
-    .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, '');
-const cleanCourseName = (name) =>
-  String(name || '')
-    .trim()
-    .replace(/\s+/g, ' ');
-const finite = (v) => v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v));
-const validProfile = (rating, slope) =>
-  finite(rating) &&
-  finite(slope) &&
-  Number(rating) >= 50 &&
-  Number(rating) <= 90 &&
-  Number(slope) >= 55 &&
-  Number(slope) <= 155;
-const hasValues = (course) => validProfile(course?.rating, course?.slope);
+// A round points at a venue and a tee set in the shared library (js/course-data.js) and carries a snapshot of
+// their names and of the rating it was scored with, so rounds never depend on the library being loaded.
 const byName = (a, b) => a.name.localeCompare(b.name);
-const findCourse = (name) => catalogue.get(courseDocId(name)) || null;
-// The values a round at this course is scored with: your own if you set them, otherwise the shared ones.
-function effectiveProfile(id) {
-  const mine = myCourses.get(id);
-  const shared = catalogue.get(id);
-  const source = hasValues(mine) ? mine : hasValues(shared) ? shared : null;
-  return source
-    ? { rating: Number(source.rating), slope: Number(source.slope), custom: source === mine }
-    : null;
+// Tee sets the player has played, with the rating that applies to them now (for the "what if" pickers).
+function teeProfiles() {
+  const set = settings.ratingSet;
+  const out = new Map();
+  [...rounds]
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .forEach((r) => {
+      if (r.holes === 9 || !r.courseId || !r.teeId) return;
+      const key = teeKey(r.courseId, r.teeId);
+      if (out.has(key)) return;
+      const tee = cd.getTee(r.courseId, r.teeId);
+      const venueId = cd.getVenue(r.courseId)?.id || r.courseId;
+      let eff = set && tee ? effectiveRating(tee, set, myRatings.get(myRatingKey(venueId, r.teeId, set))) : null;
+      if (!eff && r.ratingSet === set && Number.isFinite(r.rating)) eff = { rating: r.rating, slope: r.slope, par: r.par };
+      if (eff) out.set(key, { key, name: r.course + ' · ' + r.tee, rating: eff.rating, slope: eff.slope, par: eff.par || r.par });
+    });
+  return [...out.values()].sort(byName);
 }
-// Courses on your list, plus any course one of your rounds points at.
-function knownCourses() {
-  const counts = new Map();
-  rounds.forEach((r) => {
-    if (r.courseId) counts.set(r.courseId, (counts.get(r.courseId) || 0) + 1);
-  });
-  return [...new Set([...myCourses.keys(), ...counts.keys()])]
-    .map((id) =>
-      catalogue.has(id)
-        ? {
-            id,
-            key: courseKey(catalogue.get(id).name),
-            name: catalogue.get(id).name,
-            count: counts.get(id) || 0,
-          }
-        : null,
-    )
-    .filter(Boolean)
-    .sort(byName);
-}
-function ratedCourses() {
-  return knownCourses().filter((c) => courseProfile(c.name));
-}
+const SET_NAMES = { men: "Men's", women: "Women's" };
 const uniqId = () => 'r-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
 // ---- Live data ---------------------------------------------------------------
 // Turns Firestore documents into the shapes the rest of the app already works with.
 function rebuild() {
-  courseRatings = {};
-  catalogue.forEach((course, id) => {
-    const profile = effectiveProfile(id);
-    if (profile) courseRatings[courseKey(course.name)] = { rating: profile.rating, slope: profile.slope };
-  });
   rounds = rawRounds.map((r) => ({
     id: r.id,
     date: r.date,
-    course: catalogue.get(r.courseId)?.name || '',
-    courseId: r.courseId,
+    course: String(r.courseName || ''),
+    courseId: r.courseId || '',
+    tee: String(r.teeName || ''),
+    teeId: r.teeId || '',
+    holes: r.holes === 9 ? 9 : 18,
+    ratingSet: r.ratingSet === 'women' ? 'women' : r.ratingSet === 'men' ? 'men' : '',
+    rating: Number.isFinite(r.rating) ? r.rating : null,
+    slope: Number.isFinite(r.slope) ? r.slope : null,
+    ratingSource: r.ratingSource || '',
     score: Number(r.score),
     par: Number(r.par),
     qualifying: r.qualifying === true,
     notes: String(r.notes || ''),
   }));
 }
-// Renders once all four listeners have delivered their first snapshot, then on every change.
+// Renders once every listener has delivered its first snapshot, then on every change.
 function onDataChange() {
-  if (!session || !loaded.settings || !loaded.rounds || !loaded.mine || !loaded.courses) return;
+  if (!session || !loaded.settings || !loaded.rounds || !loaded.mine || !loaded.ratings || !loaded.role) return;
   rebuild();
+  preloadLibrary();
   publishToFriends();
   if (!sessionReady) {
     sessionReady = true;
     switchView('dashboard');
     showApp();
   }
+  $('adminNavGroup').hidden = role !== 'admin';
   renderAll();
+}
+// The library is read on demand, so load the venues and tee sets this player uses (it is small).
+function preloadLibrary() {
+  const ids = [...new Set([...rawRounds.map((r) => r.courseId), ...myCourses.keys()])].filter(Boolean).sort();
+  const key = ids.join('|');
+  if (key === libraryKey) return;
+  libraryKey = key;
+  cd.loadVenues(ids)
+    .then(() => Promise.all(ids.map((id) => cd.loadTees(id).catch((e) => console.warn('could not load tee sets', id, e)))))
+    .catch((e) => console.warn('could not load your courses', e));
+}
+let courseRefresh = 0;
+function onCoursesChanged() {
+  clearTimeout(courseRefresh);
+  courseRefresh = setTimeout(() => {
+    if (sessionReady) renderAll();
+  }, 120);
 }
 // What friends can see is built from these rounds and your handicap (js/social.js and js/profile.js).
 function publishToFriends() {
   if (!session) return;
   updateRounds({
-    rounds,
+    rounds: rounds.filter((r) => r.holes !== 9),
     handicap: calc(eligible()).handicap,
     mode: settings.useCourseRatings ? 'differential' : 'overPar',
   });
@@ -194,7 +175,14 @@ function startSession(user) {
     setFriends(list);
     updateFriendsBadge(list);
   });
-  session.stop = fb.watchUserData(user.uid, {
+  const uid = user.uid;
+  cd.loadMyRole(uid).then((r) => {
+    if (session?.uid !== uid) return;
+    role = r;
+    loaded.role = true;
+    onDataChange();
+  });
+  session.stop = fb.watchUserData(uid, {
     settings: (data) => {
       settings = normalizeSettings(data);
       loaded.settings = true;
@@ -206,13 +194,14 @@ function startSession(user) {
       onDataChange();
     },
     myCourses: (map) => {
-      myCourses = map;
+      // Only documents marked starred count; older "my list" entries (empty or rating-only) do not.
+      myCourses = new Map([...map].filter(([, v]) => v && v.starred === true));
       loaded.mine = true;
       onDataChange();
     },
-    courses: (map) => {
-      catalogue = map;
-      loaded.courses = true;
+    myRatings: (map) => {
+      myRatings = map;
+      loaded.ratings = true;
       onDataChange();
     },
     error: (error) => {
@@ -236,9 +225,14 @@ function stopSession() {
   loaded = {};
   rawRounds = [];
   rounds = [];
-  catalogue = new Map();
+  role = 'none';
   myCourses = new Map();
-  courseRatings = {};
+  myRatings = new Map();
+  libraryKey = '';
+  cd.resetCourseCache();
+  sheet?.reset();
+  library?.reset();
+  admin?.reset();
   settings = normalizeSettings();
   modeUiInitialized = null;
 }
@@ -258,38 +252,31 @@ function saveSettings() {
   if (session) fire(fb.saveSettings(session.uid, normalizeSettings(settings)), 'save your settings');
 }
 function currentBackup() {
-  const ratings = {};
-  knownCourses().forEach((c) => {
-    const profile = effectiveProfile(c.id);
-    if (profile) ratings[courseKey(c.name)] = { rating: profile.rating, slope: profile.slope };
-  });
+  const own = {};
+  myRatings.forEach((v, k) => (own[k] = { rating: v.rating, slope: v.slope }));
   return {
     format: 'handi-backup',
-    version: 2,
-    rounds: rounds.map(({ id, date, course, score, par, qualifying, notes }) => ({
-      id,
-      date,
-      course,
-      score,
-      par,
-      qualifying,
-      notes,
+    version: 3,
+    rounds: rounds.map(({ id, date, course, courseId, tee, teeId, holes, ratingSet, score, par, qualifying, notes, rating, slope, ratingSource }) => ({
+      id, date, course, courseId, tee, teeId, holes, ratingSet, score, par, qualifying, notes, rating, slope, ratingSource,
     })),
-    courseRatings: ratings,
+    myRatings: own,
     settings,
   };
 }
-// Works out what a backup file adds to the catalogue, to your course list and to your rounds.
-function buildImportPlan(backup) {
+const legacyKey = (name) => String(name || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase();
+// Works out what a backup file adds to the library, to your own ratings and to your rounds, without changing anything.
+// Older backups (version 2) have no tee information: those rounds are filed under "White" tees, with the
+// rating from the backup. Ratings go into the shared library only where it has none yet, tagged Community.
+async function buildImportPlan(backup) {
+  const fallbackSet = settings.ratingSet || 'men';
   const plan = {
-    newCourses: [],
-    fillShared: [],
-    myCourses: [],
-    rounds: [],
-    settings: backup.settings,
+    groups: [],
+    settings: { ...backup.settings, ratingSet: backup.settings.ratingSet || settings.ratingSet },
     skipped: 0,
+    rounds: 0,
   };
-  const names = new Map();
+  const byVenue = new Map();
   for (const r of backup.rounds) {
     const name = cleanCourseName(r.course).slice(0, 80);
     const id = courseDocId(name);
@@ -297,40 +284,55 @@ function buildImportPlan(backup) {
       plan.skipped++;
       continue;
     }
-    if (!names.has(id)) names.set(id, name);
-    plan.rounds.push({
-      id: String(r.id).replace(/\//g, '_').slice(0, 100),
-      date: r.date,
-      courseId: id,
-      score: r.score,
-      par: r.par,
-      qualifying: r.qualifying,
-      notes: r.notes.slice(0, 500),
-    });
+    if (!byVenue.has(id)) byVenue.set(id, { id, name, rounds: [] });
+    byVenue.get(id).rounds.push(r);
   }
-  for (const [id, name] of names) {
-    const profile = backup.courseRatings[courseKey(name)];
-    const existing = catalogue.get(id);
-    const entry = { id };
-    if (!existing) {
-      plan.newCourses.push(
-        profile ? { id, name, rating: profile.rating, slope: profile.slope } : { id, name },
-      );
-    } else if (profile && !hasValues(existing)) {
-      plan.fillShared.push({ id, rating: profile.rating, slope: profile.slope });
-    } else if (
-      profile &&
-      (profile.rating !== Number(existing.rating) || profile.slope !== Number(existing.slope))
-    ) {
-      entry.rating = profile.rating; // differs from the shared values, so keep it as your own
-      entry.slope = profile.slope;
+  for (const g of byVenue.values()) {
+    const existing = await cd.loadVenue(g.id);
+    const venueId = existing ? existing.id : g.id;
+    const tees = existing ? await cd.loadTees(venueId) : [];
+    const group = { venueId, name: existing ? existing.name : g.name, newVenue: !existing, newTees: new Map(), fills: new Map(), myRatings: new Map(), rounds: [] };
+    for (const r of g.rounds) {
+      const teeName = cleanCourseName(r.tee).slice(0, 30) || 'White';
+      const teeId = courseDocId(teeName) || 'white';
+      const set = r.ratingSet || fallbackSet;
+      let rating = r.rating;
+      let slope = r.slope;
+      const legacy = backup.courseRatings[legacyKey(r.course)];
+      if (!Number.isFinite(rating) && legacy && !r.ratingSet) ({ rating, slope } = legacy);
+      const usable = r.holes !== 9 && validProfile(rating, slope);
+      let tee = tees.find((t) => t.id === teeId);
+      if (!tee && !group.newTees.has(teeId)) group.newTees.set(teeId, { id: teeId, name: teeName, holes: r.holes, blocks: {} });
+      const planned = group.newTees.get(teeId);
+      const shared = tee ? blockFor(tee, set) : planned && planned.blocks[set] ? { ...planned.blocks[set], source: 'community' } : null;
+      let source = '';
+      if (usable) {
+        if (!shared && validPar(r.par)) {
+          const values = { par: r.par, rating, slope };
+          if (planned) planned.blocks[set] = values;
+          else group.fills.set(teeId + '|' + set, { teeId, set, values });
+          source = 'community';
+        } else if (shared && shared.rating === rating && shared.slope === slope) source = shared.source;
+        else {
+          group.myRatings.set(myRatingKey(venueId, teeId, set), { rating, slope });
+          source = 'mine';
+        }
+      }
+      const round = {
+        id: r.id, date: r.date, courseId: venueId, teeId, courseName: group.name, teeName: tee ? tee.name : teeName,
+        holes: r.holes, ratingSet: set, score: r.score, par: r.par, qualifying: r.holes === 9 ? false : r.qualifying, notes: r.notes.slice(0, 500),
+      };
+      if (usable && source) Object.assign(round, { rating, slope, ratingSource: source });
+      group.rounds.push(round);
+      plan.rounds++;
     }
-    plan.myCourses.push(entry);
+    plan.groups.push(group);
   }
   return plan;
 }
 function validate(data) {
   if (!Array.isArray(data) || data.length > 50000) throw Error('Invalid round list');
+  const num = (v) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
   return data.map((r, i) => {
     if (
       !r ||
@@ -342,9 +344,14 @@ function validate(data) {
     )
       throw Error('Invalid round at ' + (i + 1));
     return {
-      id: String(r.id || uniqId()),
+      id: String(r.id || uniqId()).replace(/\//g, '_').slice(0, 100),
       date: r.date,
       course: String(r.course || ''),
+      tee: String(r.tee || ''),
+      holes: Number(r.holes) === 9 ? 9 : 18,
+      ratingSet: r.ratingSet === 'women' ? 'women' : r.ratingSet === 'men' ? 'men' : '',
+      rating: num(r.rating),
+      slope: num(r.slope),
       score: Number(r.score),
       par: Number(r.par),
       qualifying: r.qualifying === true,
@@ -356,19 +363,8 @@ function validateCourseRatings(data) {
   if (!data || typeof data !== 'object' || Array.isArray(data)) throw Error('Invalid course ratings');
   let out = {};
   for (let [key, p] of Object.entries(data)) {
-    let rating = Number(p?.rating),
-      slope = Number(p?.slope);
-    if (
-      !key ||
-      !Number.isFinite(rating) ||
-      rating < 50 ||
-      rating > 90 ||
-      !Number.isFinite(slope) ||
-      slope < 55 ||
-      slope > 155
-    )
-      throw Error('Invalid rating or slope for ' + key);
-    out[courseKey(key)] = { rating, slope };
+    if (!key || !validProfile(p?.rating, p?.slope)) throw Error('Invalid rating or slope for ' + key);
+    out[legacyKey(key)] = { rating: Number(p.rating), slope: Number(p.slope) };
   }
   return out;
 }
@@ -383,15 +379,16 @@ function normalizeSettings(raw = {}) {
     useCustomSelection: raw?.useCustomSelection === true,
     customBestCount: bestCount,
     customWindowCount: windowCount,
+    ratingSet: raw?.ratingSet === 'men' || raw?.ratingSet === 'women' ? raw.ratingSet : null,
   };
 }
 function validateBackup(data) {
   if (Array.isArray(data))
     return { rounds: validate(data), courseRatings: {}, settings: normalizeSettings() };
-  if (!data || data.version !== 2 || !Array.isArray(data.rounds)) throw Error('Unsupported backup format');
+  if (!data || (data.version !== 2 && data.version !== 3) || !Array.isArray(data.rounds)) throw Error('Unsupported backup format');
   return {
     rounds: validate(data.rounds),
-    courseRatings: validateCourseRatings(data.courseRatings || {}),
+    courseRatings: data.version === 2 ? validateCourseRatings(data.courseRatings || {}) : {},
     settings: normalizeSettings(data.settings || {}),
   };
 }
@@ -399,7 +396,7 @@ function ordered() {
   return [...rounds].sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
 }
 function eligible() {
-  return ordered().filter((r) => r.qualifying);
+  return ordered().filter((r) => r.qualifying && r.holes !== 9);
 }
 // WHS uses a score-count table until 20 differentials are available.
 function selectionWindowSize() {
@@ -509,16 +506,20 @@ function positionInfo(arr) {
     inBest: c.best.some((b) => b.id === r.id),
   }));
 }
-function simulate(n, courseName = '') {
+function simulate(n, teeKeyValue = '') {
   let a = eligible(),
     before = calc(a),
+    profile = settings.useCourseRatings ? teeProfiles().find((p) => p.key === teeKeyValue) || null : null,
     synthetic = settings.useCourseRatings
       ? {
           id: 'simulation',
           date: '9999-12-31',
-          course: courseName,
+          course: profile ? profile.name : '',
+          holes: 18,
           score: Number(n),
-          par: 72,
+          par: profile ? profile.par : 72,
+          rating: profile ? profile.rating : null,
+          slope: profile ? profile.slope : null,
           qualifying: true,
           notes: '',
         }
@@ -526,6 +527,7 @@ function simulate(n, courseName = '') {
           id: 'simulation',
           date: '9999-12-31',
           course: 'Simulated round',
+          holes: 18,
           score: 72 + Number(n),
           par: 72,
           qualifying: true,
@@ -857,95 +859,18 @@ function modeNoticeHTML() {
     missingCourses = [...new Set(c.missing.map((r) => r.course.trim() || 'Course not specified'))];
   return `<strong>Course Rating and Slope mode is on.</strong> ${c.missing.length ? `${c.missing.length} qualifying round${c.missing.length === 1 ? ' is' : 's are'} in the current score window missing a saved course profile and are omitted from the differential estimate (${missingCourses.map(escapeHTML).join(', ')}). Add ratings on the Courses page.` : 'All qualifying rounds in the current window have course profiles.'} Estimates use gross score only; hole-by-hole adjustments and daily playing conditions are not included.`;
 }
-function renderCourseRatings() {
-  const el = $('courseRatingTable');
-  // A refresh from the database must not wipe a rating that is half-typed.
-  if (el.contains(document.activeElement) && document.activeElement.matches('input')) return;
-  const list = knownCourses();
-  if (!list.length) {
-    el.innerHTML =
-      '<div class="empty">No courses yet. Use “Add course” to pick one that is already in the catalogue, or create a new one.</div>';
-    return;
-  }
-  const rows = list
-    .map((c) => {
-      const profile = effectiveProfile(c.id);
-      const shared = catalogue.get(c.id);
-      const [label, cls] = !profile
-        ? ['Needs values', 'warn']
-        : profile.custom
-          ? ['Custom', 'custom']
-          : ['Ready', ''];
-      const sharedNote = profile?.custom
-        ? ` · Shared: ${hasValues(shared) ? `${shared.rating} / ${shared.slope}` : 'none yet'}`
-        : '';
-      const reset = profile?.custom
-        ? `<button class="btn small" type="button" data-reset-course="${escapeHTML(c.id)}">Use shared</button>`
-        : '';
-      const remove =
-        c.count === 0
-          ? `<button class="btn small danger" type="button" data-remove-course="${escapeHTML(c.id)}">Remove</button>`
-          : '';
-      return `<tr><td><div class="course">${escapeHTML(c.name)}</div><div class="hint">${c.count} recorded round${c.count === 1 ? '' : 's'}${sharedNote}</div></td><td><input class="field" type="number" min="50" max="90" step="0.1" value="${profile ? profile.rating : ''}" data-profile-rating aria-label="Course Rating for ${escapeHTML(c.name)}"></td><td><input class="field" type="number" min="55" max="155" step="1" value="${profile ? profile.slope : ''}" data-profile-slope aria-label="Slope Rating for ${escapeHTML(c.name)}"></td><td><span class="pill profile-state ${cls}">${label}</span></td><td><div class="row-actions">${reset}${remove}<button class="btn small" type="button" data-save-course="${escapeHTML(c.id)}">Save</button></div></td></tr>`;
-    })
-    .join('');
-  el.innerHTML = `<table class="table course-rating-table"><thead><tr><th>Course</th><th>Course Rating</th><th>Slope Rating</th><th>Status</th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
-  el.querySelectorAll('[data-save-course]').forEach(
-    (button) =>
-      (button.onclick = () => {
-        const row = button.closest('tr');
-        const id = button.dataset.saveCourse;
-        const course = catalogue.get(id);
-        const rating = Number(row.querySelector('[data-profile-rating]').value);
-        const slope = Number(row.querySelector('[data-profile-slope]').value);
-        if (!validProfile(rating, slope)) {
-          alert(PROFILE_ERROR);
-          return;
-        }
-        const sharedMissing = !hasValues(course);
-        fire(
-          fb.saveCourseValues(session.uid, id, { rating, slope, shared: course }),
-          'save the course values',
-        );
-        showToast(
-          `${course?.name || 'Course'} values saved${sharedMissing ? ' and shared with everyone' : ' for you'}`,
-        );
-      }),
-  );
-  el.querySelectorAll('[data-reset-course]').forEach(
-    (button) =>
-      (button.onclick = () => {
-        fire(fb.clearCourseValues(session.uid, button.dataset.resetCourse), 'reset the course values');
-        showToast('Using the shared values again');
-      }),
-  );
-  el.querySelectorAll('[data-remove-course]').forEach(
-    (button) =>
-      (button.onclick = () => {
-        const course = catalogue.get(button.dataset.removeCourse);
-        if (
-          !confirm(
-            `Remove ${course?.name || 'this course'} from your courses? It stays in the shared catalogue.`,
-          )
-        )
-          return;
-        fire(fb.removeFromMyCourses(session.uid, button.dataset.removeCourse), 'remove the course');
-        showToast('Course removed from your list');
-      }),
-  );
-}
 function updateCoursePickers() {
-  let names = ratedCourses(),
-    latestRated = [...eligible()].reverse().find((r) => courseProfile(r.course))?.course || '',
-    fallback = latestRated || names[0]?.name || '';
+  let list = teeProfiles(),
+    latest = [...eligible()].reverse().find((r) => list.some((p) => p.key === teeKey(r.courseId, r.teeId))),
+    fallback = latest ? teeKey(latest.courseId, latest.teeId) : list[0]?.key || '';
   ['quickCourse', 'scenarioCourse', 'estimateCourse'].forEach((id) => {
     let el = $(id);
     if (!el) return;
     let previous = el.value;
-    el.innerHTML = names.length
-      ? `<option value="">Choose a rated course</option>${names.map((c) => `<option value="${escapeHTML(c.name)}">${escapeHTML(c.name)}</option>`).join('')}`
+    el.innerHTML = list.length
+      ? `<option value="">Choose a rated course</option>${list.map((p) => `<option value="${escapeHTML(p.key)}">${escapeHTML(p.name)}</option>`).join('')}`
       : '<option value="">No rated courses yet</option>';
-    el.value = names.some((c) => c.name === previous) ? previous : fallback;
+    el.value = list.some((p) => p.key === previous) ? previous : fallback;
   });
 }
 function syncModeUI() {
@@ -1104,7 +1029,7 @@ function renderHistory() {
   let data = ordered().filter(
     (r) =>
       (f === 'all' || r.qualifying === (f === 'yes')) &&
-      [r.course, r.date, dateShort(r.date), r.notes].join(' ').toLowerCase().includes(q),
+      [r.course, r.tee, r.date, dateShort(r.date), r.notes].join(' ').toLowerCase().includes(q),
   );
   data.sort((a, b) =>
     sort === 'date-asc'
@@ -1119,8 +1044,17 @@ function renderHistory() {
   );
   $('roundsCount').textContent = `${data.length} rounds`;
   $('historyTable').innerHTML =
-    `<table class="table"><thead><tr><th>Date</th><th>Course</th><th>Gross</th><th>Par</th><th>${handicapValueLabel()}</th><th>Type</th><th>Notes</th><th>Action</th></tr></thead><tbody>${data.map((r) => `<tr><td>${dateShort(r.date)}</td><td><div class="course">${escapeHTML(r.course || 'Unknown course')}${courseProfile(r.course) && settings.useCourseRatings ? ' <span class="pill" title="Course rating saved">Rated</span>' : ''}</div></td><td class="num">${r.score}</td><td>${r.par}</td><td class="num ${Number.isFinite(handicapValue(r)) ? 'good' : ''}">${Number.isFinite(handicapValue(r)) ? signed(handicapValue(r)) : 'Needs rating'}</td><td><span class="pill ${r.qualifying ? '' : 'no'}">${r.qualifying ? 'Qualifying' : 'Non-qualifying'}</span></td><td class="muted" title="${escapeHTML(r.notes)}">${escapeHTML(r.notes || '-')}</td><td><button class="btn small" data-edit="${escapeHTML(r.id)}">Edit</button></td></tr>`).join('')}</tbody></table>${data.length ? '' : '<div class="empty">No matching rounds</div>'}`;
+    `<table class="table"><thead><tr><th>Date</th><th>Course</th><th>Gross</th><th>Par</th><th>${handicapValueLabel()}</th><th>Type</th><th>Notes</th><th>Action</th></tr></thead><tbody>${data.map((r) => `<tr><td>${dateShort(r.date)}</td><td><div class="course">${escapeHTML(r.course || 'Unknown course')}</div><div class="hint">${escapeHTML(r.tee)}${r.holes === 9 ? ' · 9 holes' : ''}${settings.useCourseRatings && Number.isFinite(r.rating) ? ' · ' + escapeHTML(SET_NAMES[r.ratingSet] || '') + ' ' + r.rating + ' / ' + r.slope : ''}</div></td><td class="num">${r.score}</td><td>${r.par}</td><td class="num ${Number.isFinite(handicapValue(r)) ? 'good' : ''}">${Number.isFinite(handicapValue(r)) ? signed(handicapValue(r)) : r.holes === 9 ? '9 holes' : `<button class="btn small" data-rate="${escapeHTML(r.id)}">Rate this tee</button>`}</td><td><span class="pill ${r.qualifying ? '' : 'no'}">${r.holes === 9 ? 'Not counted (9 holes)' : r.qualifying ? 'Qualifying' : 'Non-qualifying'}</span></td><td class="muted" title="${escapeHTML(r.notes)}">${escapeHTML(r.notes || '-')}</td><td><button class="btn small" data-edit="${escapeHTML(r.id)}">Edit</button></td></tr>`).join('')}</tbody></table>${data.length ? '' : '<div class="empty">No matching rounds</div>'}`;
   document.querySelectorAll('[data-edit]').forEach((b) => (b.onclick = () => openRound(b.dataset.edit)));
+  document.querySelectorAll('[data-rate]').forEach(
+    (b) =>
+      (b.onclick = () => {
+        const r = rounds.find((x) => x.id === b.dataset.rate);
+        if (!r) return;
+        switchView('courses');
+        library.focusTee(r.courseId, r.teeId);
+      }),
+  );
 }
 function renderForecast() {
   let e = eligible(),
@@ -1154,8 +1088,9 @@ function renderForecast() {
     `<table class="table"><thead><tr><th>Rank outside current count</th><th>Course / date</th><th>${handicapValueLabel()}</th></tr></thead><tbody>${c.other.map((r, i) => `<tr><td>${i + 1}</td><td><div class="course">${escapeHTML(r.course || 'Unknown course')}</div><span class="hint">${dateShort(r.date)}</span></td><td class="num">${signed(handicapValue(r))}</td></tr>`).join('')}</tbody></table>`;
   renderScenario();
 }
-function scenarioHTML(n, courseName = '') {
-  let s = simulate(n, courseName);
+function scenarioHTML(n, teeKeyValue = '') {
+  let s = simulate(n, teeKeyValue),
+    courseName = teeProfiles().find((p) => p.key === teeKeyValue)?.name || '';
   if (s.invalid) return '<div class="note">Choose a course with saved Course Rating and Slope Rating.</div>';
   let delta = s.delta,
     deltaLabel =
@@ -1346,18 +1281,15 @@ function renderInsights() {
 }
 function renderAll() {
   syncModeUI();
-  renderCourseRatings();
+  syncRatingSetUI();
   renderDashboard();
   renderHistory();
   renderForecast();
   renderInsights();
-  $('courseSuggestions').innerHTML = [...catalogue.values()]
-    .sort(byName)
-    .map((c) => `<option value="${escapeHTML(c.name)}"></option>`)
-    .join('');
-  if ($('courseOverlay').classList.contains('show')) renderCourseMatches();
+  if (currentView === 'courses') library?.refresh();
 }
 function switchView(v) {
+  if (v === 'admin' && role !== 'admin') v = 'dashboard';
   setMobileMenu(false);
   currentView = v;
   document.querySelectorAll('.view').forEach((x) => x.classList.toggle('active', x.id === v));
@@ -1367,9 +1299,10 @@ function switchView(v) {
     rounds: ['Your round history', 'Search, filter, edit, and add scores.'],
     forecast: ['The handicap forecast', 'Know what drops off and what comes next.'],
     courses: [
-      'Courses',
-      'Find or add the courses you play and set the rating and slope used for your handicap.',
+      'Course library',
+      'The courses you play, and a shared library of tee sets with men\'s and women\'s ratings.',
     ],
+    admin: ['Course admin', 'Course adders, duplicates, flagged ratings and imports.'],
     insights: ['Golf by the numbers', 'Patterns and performance trends.'],
     play: ['Handi Golf', 'A quick minigame: Endless practice, or the Daily round with your friends.'],
     friends: ['Friends', 'Add friends, accept requests and see how everyone is playing.'],
@@ -1385,11 +1318,14 @@ function switchView(v) {
   else hidePlay();
   if (v === 'friends' && session) showFriends();
   if (v === 'settings') renderSettings();
+  if (v === 'courses') library?.refresh();
+  if (v === 'admin') admin?.show();
   $('pageTitle').textContent = titles[v][0];
   $('pageSubtitle').textContent = titles[v][1];
   window.scrollTo({ top: 0, behavior: 'instant' });
 }
 function close(id) {
+  if (id === 'roundOverlay') sheet?.reset();
   $(id).classList.remove('show');
   document.body.style.overflow = '';
   if (id === 'infoOverlay' && lastInfoTrigger?.isConnected) lastInfoTrigger.focus();
@@ -1398,79 +1334,64 @@ function open(id) {
   $(id).classList.add('show');
   document.body.style.overflow = 'hidden';
 }
-function openRound(id = null) {
+function openRound(id = null, preset = null) {
   let r = id ? rounds.find((x) => x.id === id) : null;
-  $('roundTitle').textContent = r ? 'Edit round' : 'Add a round';
-  $('editId').value = r?.id || '';
-  $('date').value = r?.date || new Date().toLocaleDateString('en-CA');
-  $('course').value = r?.course || '';
-  $('score').value = r?.score || '';
-  $('par').value = r?.par || 72;
-  $('qualifying').checked = r ? r.qualifying : true;
-  $('notes').value = r?.notes || '';
-  $('deleteRound').style.display = r ? '' : 'none';
-  updateOver();
+  sheet.open({ round: r, ...(preset || {}) });
   open('roundOverlay');
 }
-function updateOver() {
-  let s = Number($('score').value),
-    p = Number($('par').value),
-    course = $('course').value;
-  if (!$('score').value || !$('par').value) {
-    $('overPreview').textContent = 'Enter a gross score and par.';
-    return;
-  }
-  if (settings.useCourseRatings) {
-    let d = courseDifferential({ score: s, par: p, course });
-    $('overPreview').textContent =
-      `Over par: ${signed(s - p)} | ${d === null ? 'Save this course rating and slope to calculate a differential.' : 'Course differential: ' + signed(d)}`;
-    return;
-  }
-  $('overPreview').textContent = `Over par: ${signed(s - p)} | Counts toward the current estimate`;
-}
-$('roundForm').addEventListener('submit', (evt) => {
-  evt.preventDefault();
-  const id = $('editId').value;
-  const name = cleanCourseName($('course').value);
-  const course = findCourse(name);
-  const r = {
-    id: id || uniqId(),
-    date: $('date').value,
-    courseId: course?.id || '',
-    score: Number($('score').value),
-    par: Number($('par').value),
-    qualifying: $('qualifying').checked,
-    notes: $('notes').value.trim().slice(0, 500),
-  };
-  if (
-    !r.date ||
-    !name ||
-    r.score <= 0 ||
-    r.par <= 0 ||
-    !Number.isFinite(r.score) ||
-    !Number.isFinite(r.par)
-  ) {
-    alert('Please enter a valid date, course, score and par.');
-    return;
-  }
-  if (!course) {
-    // Not in the catalogue yet: offer to find it or add it before saving the round.
-    openCourseModal({ name, fromRound: true });
-    return;
-  }
-  fire(fb.saveRound(session.uid, r, !myCourses.has(course.id)), 'save the round');
-  close('roundOverlay');
-  showToast(id ? 'Round updated' : 'Round added');
-});
-$('deleteRound').onclick = () => {
-  const id = $('editId').value;
+function deleteRoundById(id) {
   const r = rounds.find((x) => x.id === id);
   if (!r || !confirm(`Permanently delete ${dateShort(r.date)} at ${r.course || 'unknown course'}?`)) return;
   fire(fb.deleteRound(session.uid, id), 'delete the round');
   close('roundOverlay');
   showToast('Round deleted');
-};
-['score', 'par', 'qualifying', 'course'].forEach((x) => $(x).addEventListener('input', updateOver));
+}
+// What the course modules need from the app (null when nobody is signed in).
+function courseContext() {
+  if (!session) return null;
+  return {
+    uid: session.uid,
+    who: getProfile()?.name || 'Golfer',
+    role,
+    ratingSet: settings.ratingSet || '',
+    ratingMode: settings.useCourseRatings,
+    rounds,
+    myCourses,
+    myRatings,
+  };
+}
+function setRatingSet(set) {
+  if (set !== 'men' && set !== 'women') return;
+  settings.ratingSet = set;
+  saveSettings();
+  renderAll();
+}
+function syncRatingSetUI() {
+  document.querySelectorAll('input[name="ratingSet"]').forEach((input) => (input.checked = input.value === settings.ratingSet));
+  $('ratingSetHint').textContent = settings.ratingSet
+    ? `New rounds are scored with ${SET_NAMES[settings.ratingSet]} ratings. Earlier rounds keep the table they were saved with.`
+    : 'Not chosen yet. You will be asked the first time you add a round.';
+}
+// Switching tables only affects new rounds; the player can choose to re-score earlier ones where a rating exists.
+function chooseRatingSet(set) {
+  const changed = settings.ratingSet && settings.ratingSet !== set;
+  setRatingSet(set);
+  showToast(`Using ${SET_NAMES[set]} ratings`);
+  if (!changed) return;
+  const updates = [];
+  for (const r of rounds) {
+    if (r.holes === 9 || r.ratingSet === set) continue;
+    const tee = cd.getTee(r.courseId, r.teeId);
+    if (!tee) continue;
+    const vid = cd.getVenue(r.courseId)?.id || r.courseId;
+    const eff = effectiveRating(tee, set, myRatings.get(myRatingKey(vid, r.teeId, set)));
+    if (eff) updates.push({ id: r.id, ratingSet: set, rating: eff.rating, slope: eff.slope, ratingSource: eff.source });
+  }
+  if (!updates.length) return;
+  if (confirm(`Re-score your ${updates.length} earlier ${updates.length === 1 ? 'round' : 'rounds'} with ${SET_NAMES[set]} ratings where the course has them?\n\nOK re-scores them. Cancel leaves them as they were.`))
+    fire(cd.updateRoundSnapshots(session.uid, updates), 're-score your rounds');
+}
+document.querySelectorAll('input[name="ratingSet"]').forEach((input) => input.addEventListener('change', () => chooseRatingSet(input.value)));
 function estimateModal() {
   open('estimateOverlay');
   $('estimateOver').value = $('quickScore').value || '18';
@@ -1557,123 +1478,6 @@ function exportJSON() {
   setTimeout(() => URL.revokeObjectURL(url), 3000);
   showToast('Backup downloaded');
 }
-// ---- Find or add a course ------------------------------------------------------
-let courseModalFromRound = false;
-function openCourseModal({ name = '', fromRound = false } = {}) {
-  courseModalFromRound = fromRound;
-  $('courseName').value = name;
-  $('courseRating').value = '';
-  $('courseSlope').value = '';
-  renderCourseMatches();
-  open('courseOverlay');
-  $('courseName').focus();
-}
-function describeShared(course) {
-  return hasValues(course)
-    ? `Rating ${course.rating} · Slope ${course.slope}`
-    : 'No rating or slope saved yet';
-}
-// Catalogue courses whose name resembles what was typed, so duplicates are caught before they are created.
-function similarCourses(name) {
-  const id = courseDocId(name);
-  if (id.length < 3) return [];
-  const words = cleanCourseName(name)
-    .toLowerCase()
-    .split(' ')
-    .filter((w) => w.length >= 3 && !STOP_WORDS.has(w));
-  return [...catalogue.values()]
-    .filter((c) => courseDocId(c.name) !== id)
-    .map((c) => {
-      const key = courseDocId(c.name);
-      const lower = c.name.toLowerCase();
-      const score =
-        (key.includes(id) || id.includes(key) ? 10 : 0) + words.filter((w) => lower.includes(w)).length;
-      return { course: c, score };
-    })
-    .filter((x) => x.score > 0)
-    .sort((a, b) => b.score - a.score || byName(a.course, b.course))
-    .slice(0, 6)
-    .map((x) => x.course);
-}
-function renderCourseMatches() {
-  const name = cleanCourseName($('courseName').value);
-  const id = courseDocId(name);
-  const exact = id ? catalogue.get(id) : null;
-  const box = $('courseMatches');
-  const submit = $('courseSubmit');
-  $('courseValues').hidden = Boolean(exact);
-  if (exact) {
-    const listed = myCourses.has(id);
-    box.innerHTML = `<div class="match-item match-exact"><div><div class="name">${escapeHTML(exact.name)}</div><div class="hint">Already in the shared catalogue · ${escapeHTML(describeShared(exact))}</div></div></div><div class="hint">No need to add it again. If the values look wrong for you, set your own on the Courses page.</div>`;
-    submit.textContent = courseModalFromRound
-      ? 'Use this course'
-      : listed
-        ? 'Already in your courses'
-        : 'Add to my courses';
-    submit.disabled = !courseModalFromRound && listed;
-    return;
-  }
-  const similar = similarCourses(name);
-  box.innerHTML = similar.length
-    ? `<div class="section-label" style="margin:0">Similar courses already added</div><div class="match-list">${similar
-        .map(
-          (c) =>
-            `<div class="match-item"><div><div class="name">${escapeHTML(c.name)}</div><div class="hint">${escapeHTML(describeShared(c))}</div></div><button class="btn small" type="button" data-use-course="${escapeHTML(c.id)}">Use this</button></div>`,
-        )
-        .join('')}</div>`
-    : '';
-  submit.textContent = 'Create course';
-  submit.disabled = !id || name.length < 2;
-}
-function finishCourseModal(name, message) {
-  if (courseModalFromRound) {
-    $('course').value = name;
-    updateOver();
-  }
-  close('courseOverlay');
-  showToast(message);
-}
-function useExistingCourse(id) {
-  const course = catalogue.get(id);
-  if (!course) return;
-  if (!myCourses.has(id)) fire(fb.addToMyCourses(session.uid, id), 'add the course');
-  finishCourseModal(course.name, `${course.name} added to your courses`);
-}
-$('courseName').addEventListener('input', renderCourseMatches);
-$('courseMatches').addEventListener('click', (evt) => {
-  const button = evt.target.closest('[data-use-course]');
-  if (button) useExistingCourse(button.dataset.useCourse);
-});
-$('courseForm').addEventListener('submit', (evt) => {
-  evt.preventDefault();
-  const name = cleanCourseName($('courseName').value);
-  const id = courseDocId(name);
-  if (!id || name.length < 2) {
-    alert('Enter the course name.');
-    return;
-  }
-  if (catalogue.has(id)) {
-    useExistingCourse(id);
-    return;
-  }
-  const rawRating = $('courseRating').value.trim();
-  const rawSlope = $('courseSlope').value.trim();
-  const rating = Number(rawRating);
-  const slope = Number(rawSlope);
-  const withValues = Boolean(rawRating || rawSlope);
-  if (withValues && !validProfile(rating, slope)) {
-    alert(PROFILE_ERROR);
-    return;
-  }
-  fire(
-    fb.createCourse(session.uid, withValues ? { id, name, rating, slope } : { id, name }),
-    'add the course',
-  );
-  finishCourseModal(name, `${name} added`);
-});
-$('addCourseBtn').onclick = () => openCourseModal();
-$('newCourseBtn').onclick = () => openCourseModal({ name: $('course').value, fromRound: true });
-
 $('signOutNav').onclick = () => {
   setMobileMenu(false);
   fb.logOut();
@@ -1683,26 +1487,61 @@ $('signOutNav').onclick = () => {
 // Reads a backup file and works out what importing it would do, without changing anything.
 // `commit()` then performs the import.
 async function prepareImport(file) {
-  const plan = buildImportPlan(validateBackup(JSON.parse(await file.text())));
-  if (!plan.rounds.length) throw Error('No rounds with a course name were found in that file.');
+  const plan = await buildImportPlan(validateBackup(JSON.parse(await file.text())));
+  if (!plan.rounds) throw Error('No rounds with a course name were found in that file.');
   const have = new Set(rawRounds.map((r) => r.id));
-  const overwritten = plan.rounds.filter((r) => have.has(r.id)).length;
+  const all = plan.groups.flatMap((g) => g.rounds);
+  const overwritten = all.filter((r) => have.has(r.id)).length;
   return {
     file: file.name,
     summary: {
-      rounds: plan.rounds.length,
-      newRounds: plan.rounds.length - overwritten,
+      rounds: plan.rounds,
+      newRounds: plan.rounds - overwritten,
       overwritten,
-      courses: plan.myCourses.length,
-      newCourses: plan.newCourses.length,
+      courses: plan.groups.length,
+      newCourses: plan.groups.filter((g) => g.newVenue).length,
       skipped: plan.skipped,
     },
-    commit: () => fb.importPlan(session.uid, plan),
+    commit: async () => {
+      await cd.writeImport(session.uid, getProfile()?.name || 'Golfer', plan);
+      await fb.saveSettings(session.uid, plan.settings);
+    },
   };
 }
 
 // ---- Start ---------------------------------------------------------------------------
 function boot() {
+  sheet = createRoundSheet({
+    context: courseContext,
+    setRatingSet,
+    fire,
+    toast: showToast,
+    close: () => close('roundOverlay'),
+    deleteRound: deleteRoundById,
+  });
+  sheet.init();
+  library = createLibrary($('courseLibrary'), {
+    context: courseContext,
+    addRound: (preset) => openRound(null, preset),
+    goSettings: () => switchView('settings'),
+    fire,
+    toast: showToast,
+  });
+  admin = createAdmin($('adminPanel'), {
+    context: courseContext,
+    toast: showToast,
+    fire,
+    searchPlayers: (term) => {
+      const backend = getBackend();
+      if (!backend) throw new Error('Still loading your account. Try again in a moment.');
+      return backend.searchPlayers(term);
+    },
+    openTee: (venueId, teeId) => {
+      switchView('courses');
+      library.focusTee(venueId, teeId);
+    },
+  });
+  cd.onCoursesChange(onCoursesChanged);
   setupPanelInfo();
   initInsights();
   initAuth();

@@ -1,0 +1,247 @@
+import { register } from 'node:module';
+register('./loader.mjs', import.meta.url);
+import { readFileSync } from 'node:fs';
+import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
+import { doc, getDoc, setDoc, getDocs, collection, Timestamp } from 'firebase/firestore';
+import assert from 'node:assert/strict';
+
+const [host, port] = (process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8080').split(':');
+const env = await initializeTestEnvironment({
+  projectId: 'demo-handi',
+  firestore: { rules: readFileSync(new URL('../../firestore.rules', import.meta.url), 'utf8'), host, port: Number(port) },
+});
+const as = (uid) => {
+  globalThis.__db = env.authenticatedContext(uid).firestore();
+  return globalThis.__db;
+};
+const seed = (fn) => env.withSecurityRulesDisabled((c) => fn(c.firestore()));
+
+const cd = await import(new URL('../../js/course-data.js', import.meta.url).href);
+const { planLibraryImport, runLibraryImport } = cd;
+
+let passed = 0;
+const failures = [];
+async function t(name, fn) {
+  try {
+    await fn();
+    passed++;
+  } catch (e) {
+    failures.push(`${name}\n      ${String(e.stack || e).split('\n').slice(0, 6).join('\n      ')}`);
+  }
+}
+const rejects = async (p, msg) => {
+  let threw = false;
+  try {
+    await p;
+  } catch {
+    threw = true;
+  }
+  assert.ok(threw, msg || 'expected the write to be rejected');
+};
+
+await env.clearFirestore();
+await seed(async (db) => {
+  await setDoc(doc(db, 'roles/admin1'), { role: 'admin' });
+  await setDoc(doc(db, 'roles/adder1'), { role: 'adder', name: 'Adder', grantedBy: 'admin1', grantedAt: Timestamp.now() });
+});
+
+await t('saveRoundBundle writes a venue, tee set, shared rating and round in one batch (community user)', async () => {
+  const db = as('u1');
+  await cd.saveRoundBundle('u1', 'Una', {
+    newVenue: { id: 'royaldurbangolfclub', name: 'Royal Durban Golf Club', town: 'Durban', country: '', source: 'community' },
+    newTee: { venueId: 'royaldurbangolfclub', id: 'white', name: 'White', holes: 18, source: 'community', blocks: { men: { par: 72, rating: 71.2, slope: 128 } } },
+    round: { id: 'r1', date: '2026-12-01', courseId: 'royaldurbangolfclub', teeId: 'white', courseName: 'Royal Durban Golf Club', teeName: 'White', holes: 18, ratingSet: 'men', score: 90, par: 72, qualifying: true, notes: '', rating: 71.2, slope: 128, ratingSource: 'community' },
+  });
+  const v = (await getDoc(doc(db, 'courses/royaldurbangolfclub'))).data();
+  assert.equal(v.source, 'community');
+  assert.equal(v.createdBy, 'u1');
+  assert.ok(v.nameTokens.includes('durban'));
+  const tee = (await getDoc(doc(db, 'courses/royaldurbangolfclub/tees/white'))).data();
+  assert.equal(tee.men.rating, 71.2);
+  assert.equal(tee.men.addedByName, 'Una');
+  assert.equal(tee.men.source, 'community');
+  const round = (await getDoc(doc(db, 'users/u1/rounds/r1'))).data();
+  assert.deepEqual([round.courseName, round.teeName, round.ratingSource, round.holes], ['Royal Durban Golf Club', 'White', 'community', 18]);
+});
+
+await t('a failing bundle writes nothing (no half-created course)', async () => {
+  const db = as('u1');
+  await rejects(
+    cd.saveRoundBundle('u1', 'Una', {
+      newVenue: { id: 'ghostclub', name: 'Ghost Club', source: 'official' }, // a community user cannot do this
+      round: { id: 'r2', date: '2026-12-02', courseId: 'ghostclub', teeId: 'white', courseName: 'Ghost Club', teeName: 'White', holes: 18, ratingSet: 'men', score: 90, par: 72, qualifying: true, notes: '' },
+    }),
+  );
+  assert.equal((await getDoc(doc(db, 'courses/ghostclub'))).exists(), false);
+  assert.equal((await getDoc(doc(db, 'users/u1/rounds/r2'))).exists(), false);
+});
+
+await t('searchVenues finds a venue by a partial word, and loadTees reads its tee sets', async () => {
+  as('u2');
+  const found = await cd.searchVenues('royal durb');
+  assert.deepEqual(found.map((v) => v.id), ['royaldurbangolfclub']);
+  assert.equal((await cd.searchVenues('zzzzzz')).length, 0);
+  const tees = await cd.loadTees('royaldurbangolfclub');
+  assert.equal(tees.length, 1);
+  assert.equal(tees[0].men.par, 72);
+  assert.equal(cd.getTee('royaldurbangolfclub', 'white').name, 'White');
+});
+
+await t('a bundle can fill an empty rating for an existing tee set, and keep a personal value', async () => {
+  const db = as('u2');
+  await cd.saveRoundBundle('u2', 'Una Two', {
+    share: { venueId: 'royaldurbangolfclub', teeId: 'white', set: 'women', values: { par: 72, rating: 73.1, slope: 130 }, source: 'community' },
+    mine: { venueId: 'royaldurbangolfclub', teeId: 'white', set: 'women', rating: 72.9, slope: 129 },
+    round: { id: 'rw', date: '2026-12-03', courseId: 'royaldurbangolfclub', teeId: 'white', courseName: 'Royal Durban Golf Club', teeName: 'White', holes: 18, ratingSet: 'women', score: 95, par: 72, qualifying: true, notes: '', rating: 72.9, slope: 129, ratingSource: 'mine' },
+  });
+  const tee = (await getDoc(doc(db, 'courses/royaldurbangolfclub/tees/white'))).data();
+  assert.equal(tee.women.rating, 73.1);
+  assert.equal(tee.women.addedBy, 'u2');
+  assert.equal((await getDoc(doc(db, 'users/u2/myRatings/royaldurbangolfclub__white__women'))).data().rating, 72.9);
+});
+
+await t('a community user cannot replace a shared rating, but an adder can, and the old value goes to history', async () => {
+  as('u2');
+  await cd.loadTees('royaldurbangolfclub', { force: true });
+  const tee = cd.getTee('royaldurbangolfclub', 'white');
+  await rejects(cd.setSharedRating('u2', 'Una Two', { venueId: 'royaldurbangolfclub', teeId: 'white', set: 'men', values: { par: 72, rating: 70.0, slope: 120 }, source: 'community', previous: tee.men }));
+  const db = as('adder1');
+  await cd.loadTees('royaldurbangolfclub', { force: true });
+  const t2 = cd.getTee('royaldurbangolfclub', 'white');
+  await cd.setSharedRating('adder1', 'Adder', { venueId: 'royaldurbangolfclub', teeId: 'white', set: 'men', values: { par: 72, rating: 71.6, slope: 129 }, source: 'official', previous: t2.men });
+  const now = (await getDoc(doc(db, 'courses/royaldurbangolfclub/tees/white'))).data();
+  assert.equal(now.men.rating, 71.6);
+  assert.equal(now.men.source, 'official');
+  assert.equal(now.men.addedByName, 'Adder');
+  const hist = await cd.loadHistory('royaldurbangolfclub', 'white');
+  assert.equal(hist.length, 1);
+  assert.deepEqual([hist[0].set, hist[0].rating, hist[0].slope, hist[0].source, hist[0].addedByName, hist[0].replacedByName], ['men', 71.2, 128, 'community', 'Una', 'Adder']);
+  assert.ok(hist[0].addedAt, 'the original date is kept in history');
+});
+
+await t('confirming and flagging are counted per person and cleared with the value', async () => {
+  as('u3');
+  await cd.submitCheck('u3', { venueId: 'royaldurbangolfclub', teeId: 'white', set: 'men', kind: 'confirm', rating: 71.6, slope: 129 });
+  as('u4');
+  await cd.submitCheck('u4', { venueId: 'royaldurbangolfclub', teeId: 'white', set: 'men', kind: 'flag', rating: 71.6, slope: 129, note: 'seems high' });
+  const checks = await cd.loadChecks('royaldurbangolfclub', 'white');
+  assert.equal(checks.length, 2);
+  as('admin1');
+  const flags = await cd.listFlags();
+  assert.equal(flags.length, 1);
+  assert.equal(flags[0].note, 'seems high');
+  await cd.dismissCheck(flags[0].id);
+  assert.equal((await cd.listFlags()).length, 0);
+  as('u3');
+  await cd.removeCheck('u3', 'royaldurbangolfclub', 'white', 'men');
+  assert.equal((await cd.loadChecks('royaldurbangolfclub', 'white')).length, 0, 'the flag was dismissed and the confirmation withdrawn');
+});
+
+await t('only an admin can grant and revoke the adder role', async () => {
+  as('u3');
+  await rejects(cd.grantAdder('u3', { uid: 'u3', name: 'Me' }));
+  as('admin1');
+  await cd.grantAdder('admin1', { uid: 'u5', name: 'Five' });
+  assert.deepEqual((await cd.listAdders()).map((a) => a.uid).sort(), ['adder1', 'u5']);
+  assert.equal(await cd.loadMyRole('admin1'), 'admin');
+  assert.equal(await cd.loadMyRole('u5'), 'adder');
+  assert.equal(await cd.loadMyRole('nobody'), 'none');
+  await cd.revokeAdder('u5');
+  assert.equal(await cd.loadMyRole('u5'), 'none');
+});
+
+await t('an adder can add an official tee set to an existing venue', async () => {
+  const db = as('adder1');
+  await cd.addTee('adder1', 'Adder', 'royaldurbangolfclub', { id: 'blue', name: 'Blue', holes: 18, source: 'official', blocks: { men: { par: 72, rating: 73.4, slope: 135 }, women: { par: 74, rating: 76.0, slope: 139 } } });
+  const tee = (await getDoc(doc(db, 'courses/royaldurbangolfclub/tees/blue'))).data();
+  assert.equal(tee.source, 'official');
+  assert.equal(tee.women.par, 74);
+});
+
+await t('createVenue adds a venue with its first tee set', async () => {
+  const db = as('u1');
+  await cd.createVenue('u1', 'Una', { venue: { id: 'maccauvlei', name: 'Maccauvlei', town: 'Vereeniging', country: '', source: 'community' }, tee: { id: 'white', name: 'White', holes: 18, source: 'community', blocks: {} } });
+  assert.equal((await getDoc(doc(db, 'courses/maccauvlei'))).data().town, 'Vereeniging');
+  assert.equal((await getDoc(doc(db, 'courses/maccauvlei/tees/white'))).exists(), true);
+});
+
+await t('an admin can rename, retag and merge a duplicate; its ratings are copied with their original author', async () => {
+  as('u1');
+  await cd.createVenue('u1', 'Una', { venue: { id: 'royaldurbangc', name: 'Royal Durban GC', source: 'community' }, tee: { id: 'white', name: 'White', holes: 18, source: 'community', blocks: { women: { par: 72, rating: 72.5, slope: 127 } } } });
+  as('u1');
+  await cd.addTee('u1', 'Una', 'royaldurbangc', { id: 'green', name: 'Green', holes: 18, source: 'community', blocks: { men: { par: 70, rating: 66.0, slope: 112 } } });
+  const db = as('admin1');
+  await cd.renameVenue('maccauvlei', 'Maccauvlei Country Club');
+  assert.equal((await getDoc(doc(db, 'courses/maccauvlei'))).data().name, 'Maccauvlei Country Club');
+  await cd.setVenueSource('maccauvlei', 'official');
+  assert.equal((await getDoc(doc(db, 'courses/maccauvlei'))).data().source, 'official');
+  await cd.mergeVenue('royaldurbangc', 'royaldurbangolfclub');
+  const dup = (await getDoc(doc(db, 'courses/royaldurbangc'))).data();
+  assert.equal(dup.mergedInto, 'royaldurbangolfclub');
+  const green = (await getDoc(doc(db, 'courses/royaldurbangolfclub/tees/green'))).data();
+  assert.equal(green.men.rating, 66);
+  assert.equal(green.men.addedBy, 'u1');
+  assert.equal(green.men.addedByName, 'Una');
+  const white = (await getDoc(doc(db, 'courses/royaldurbangolfclub/tees/white'))).data();
+  assert.equal(white.men.rating, 71.6, 'the surviving venue keeps its own values');
+  assert.equal(white.women.rating, 73.1, 'and its own women\'s value wins over the duplicate');
+  cd.resetCourseCache();
+  assert.equal((await cd.loadVenue('royaldurbangc')).id, 'royaldurbangolfclub', 'the merged id resolves to the survivor');
+  assert.ok((await cd.loadTees('royaldurbangc')).some((x) => x.id === 'green'));
+  await rejects((as('u1'), cd.mergeVenue('maccauvlei', 'royaldurbangolfclub')), 'a plain user cannot merge');
+});
+
+await t('an admin import creates official courses in small batches and skips what already exists', async () => {
+  as('admin1');
+  cd.resetCourseCache();
+  const rows = [];
+  for (let i = 0; i < 20; i++) {
+    rows.push({ name: `Test Club ${String.fromCharCode(65 + i)}`, town: 'Durban', country: '', tees: [{ name: 'White', holes: 18, men: { par: 72, rating: 70 + (i % 5) / 10, slope: 120 + i, sourceUrl: 'https://example.com/c' + i }, women: { par: 73, rating: 75, slope: 130 } }, { name: 'Blue', holes: 18, men: { par: 72, rating: 72.2, slope: 132 } }] });
+  }
+  rows.push({ name: 'Royal Durban Golf Club', tees: [{ name: 'White', men: { par: 72, rating: 60, slope: 100 } }, { name: 'Gold', men: { par: 72, rating: 74, slope: 138 } }] });
+  const plan = await planLibraryImport(rows);
+  assert.equal(plan.newVenues, 20);
+  assert.equal(plan.newTees, 41, '40 new tees plus the new Gold tee at an existing venue');
+  assert.equal(plan.skippedRatings, 1, 'the existing White men\'s rating is left untouched');
+  await runLibraryImport('admin1', 'Kyle', plan);
+  const db = as('admin1');
+  const a = (await getDoc(doc(db, 'courses/testcluba'))).data();
+  assert.equal(a.source, 'official');
+  const wa = (await getDoc(doc(db, 'courses/testcluba/tees/white'))).data();
+  assert.equal(wa.men.source, 'official');
+  assert.equal(wa.men.sourceUrl, 'https://example.com/c0');
+  assert.equal(wa.women.par, 73);
+  assert.equal((await getDoc(doc(db, 'courses/royaldurbangolfclub/tees/gold'))).data().men.rating, 74);
+  assert.equal((await getDoc(doc(db, 'courses/royaldurbangolfclub/tees/white'))).data().men.rating, 71.6);
+  assert.equal((await planLibraryImport(rows)).venues.length, 0, 'running it again adds nothing');
+});
+
+await t('a backup import writes venues, tees, community ratings, own ratings and rounds', async () => {
+  const db = as('u6');
+  const plan = {
+    groups: [
+      { venueId: 'newclub', name: 'New Club', newVenue: true, newTees: new Map([['white', { id: 'white', name: 'White', holes: 18, blocks: { men: { par: 72, rating: 70.5, slope: 123 } } }]]), fills: new Map(), myRatings: new Map(), rounds: [{ id: 'i1', date: '2026-01-01', courseId: 'newclub', teeId: 'white', courseName: 'New Club', teeName: 'White', holes: 18, ratingSet: 'men', score: 88, par: 72, qualifying: true, notes: '', rating: 70.5, slope: 123, ratingSource: 'community' }] },
+      { venueId: 'royaldurbangolfclub', name: 'Royal Durban Golf Club', newVenue: false, newTees: new Map(), fills: new Map(), myRatings: new Map([['royaldurbangolfclub__white__men', { rating: 70, slope: 120 }]]), rounds: [{ id: 'i2', date: '2026-01-02', courseId: 'royaldurbangolfclub', teeId: 'white', courseName: 'Royal Durban Golf Club', teeName: 'White', holes: 18, ratingSet: 'men', score: 91, par: 72, qualifying: true, notes: '', rating: 70, slope: 120, ratingSource: 'mine' }] },
+    ],
+  };
+  await cd.writeImport('u6', 'Six', plan);
+  assert.equal((await getDoc(doc(db, 'courses/newclub'))).data().source, 'community');
+  assert.equal((await getDoc(doc(db, 'courses/newclub/tees/white'))).data().men.addedBy, 'u6');
+  assert.equal((await getDocs(collection(db, 'users/u6/rounds'))).size, 2);
+  assert.equal((await getDoc(doc(db, 'users/u6/myRatings/royaldurbangolfclub__white__men'))).data().slope, 120);
+});
+
+await t('updateRoundSnapshots can change the rating and the rating set of a round', async () => {
+  const db = as('u1');
+  await cd.updateRoundSnapshots('u1', [{ id: 'r1', rating: 72, slope: 130, ratingSource: 'official', ratingSet: 'women' }]);
+  const r = (await getDoc(doc(db, 'users/u1/rounds/r1'))).data();
+  assert.deepEqual([r.rating, r.slope, r.ratingSource, r.ratingSet], [72, 130, 'official', 'women']);
+});
+
+await env.cleanup();
+console.log(`\n${passed} data-layer checks passed, ${failures.length} failed.`);
+if (failures.length) {
+  console.log('\nFailures:\n  - ' + failures.join('\n  - '));
+  process.exit(1);
+}
+process.exit(0);

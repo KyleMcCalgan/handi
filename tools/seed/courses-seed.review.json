@@ -1,0 +1,51 @@
+{
+  "_readme": "REVIEW FILE: not verified. Importable data is only the venue names and the tee sets that third-party sites list. Every rating I found is in 'candidates' (ignored by the importer) with its source and any disagreement. To use a rating: check it against the club's own scorecard or the SAGA/GolfRSA record, then copy it into the tee's 'men' or 'women' block as { par, rating, slope, sourceUrl } and import. Values below come from search-result summaries of aggregator sites; I did not open or confirm them against an official record.",
+  "venues": [
+    {
+      "name": "Royal Durban Golf Club",
+      "town": "Durban",
+      "country": "South Africa",
+      "tees": [{ "name": "White", "holes": 18 }, { "name": "Yellow", "holes": 18 }, { "name": "Blue", "holes": 18 }],
+      "candidates": [
+        { "tee": "White", "set": "men", "par": 73, "rating": 71.6, "slope": 128, "status": "CONFLICT", "sources": ["https://www.golfpass.com/courses/17934-royal-durban-golf-club/scorecard-and-layout", "https://www.golfadvisor.com/courses/17934-royal-durban-golf-club"], "note": "Hole19 lists the same 71.6 rating but slope 119 (par 72): https://hole19golf.com/courses/royal-durban-golf-club. Your app already holds a White men's value for this course from your own rounds; that is more reliable than any of these." },
+        { "tee": "Yellow", "set": "men", "par": 73, "rating": 72.5, "slope": 131, "status": "CONFLICT", "sources": ["https://www.golfpass.com/courses/17934-royal-durban-golf-club/scorecard-and-layout"], "note": "Hole19 lists 72.7 / 124." },
+        { "tee": "Blue", "set": "unknown", "par": null, "rating": 68.9, "slope": 121, "status": "SINGLE SOURCE", "sources": ["https://www.golfpass.com/courses/17934-royal-durban-golf-club/scorecard-and-layout"], "note": "Probably a shorter or women's set; the gender is not stated." }
+      ]
+    },
+    {
+      "name": "Durban Golf Club",
+      "town": "Durban",
+      "country": "South Africa",
+      "tees": [],
+      "candidates": [
+        { "tee": "Championship", "set": "men", "par": null, "rating": 71.2, "slope": 128, "status": "SINGLE SOURCE", "sources": ["https://www.golfpass.com/travel-advisor/courses/17944-durban-golf-club/scorecard-and-layout"], "note": "Listed on that site as 'Papwa Sewgolum'." }
+      ]
+    },
+    {
+      "name": "Durban Country Club",
+      "town": "Durban",
+      "country": "South Africa",
+      "tees": [],
+      "candidates": [{ "status": "NO RATING FOUND", "sources": ["https://www.golfpass.com/courses/17913-durban-country-club-the-course-country-club/scorecard-and-layout"], "note": "Aggregators show rating and slope as N/A, for both the main course and Beachwood." }]
+    },
+    {
+      "name": "Pretoria Country Club",
+      "town": "Pretoria",
+      "country": "South Africa",
+      "tees": [],
+      "candidates": [
+        { "tee": "White", "set": "men", "par": 72, "rating": 73.8, "slope": 136, "status": "CONFLICT", "sources": ["https://www.golfify.io/courses/pretoria-country-club"], "note": "The slope 136 is on the source above; the 73.8 rating came from a second site I could not open. Some sources give par 71. Club site is ptacc.co.za." }
+      ]
+    },
+    { "name": "Pretoria Golf Club", "town": "Pretoria", "country": "South Africa", "tees": [] },
+    { "name": "Mount Edgecombe Country Club", "town": "Mount Edgecombe", "country": "South Africa", "tees": [] },
+    { "name": "Zimbali Country Club", "town": "Ballito", "country": "South Africa", "tees": [] },
+    { "name": "Prince's Grant Golf Estate", "town": "Dolphin Coast", "country": "South Africa", "tees": [] },
+    { "name": "Westville Country Club", "town": "Westville", "country": "South Africa", "tees": [] },
+    { "name": "Umhlali Country Club", "town": "Umhlali", "country": "South Africa", "tees": [] },
+    { "name": "Zwartkop Country Club", "town": "Centurion", "country": "South Africa", "tees": [] },
+    { "name": "Centurion Country Club", "town": "Centurion", "country": "South Africa", "tees": [] },
+    { "name": "Irene Country Club", "town": "Irene", "country": "South Africa", "tees": [] },
+    { "name": "Silver Lakes Golf Estate", "town": "Pretoria", "country": "South Africa", "tees": [] }
+  ]
+}

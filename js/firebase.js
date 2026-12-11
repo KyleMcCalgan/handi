@@ -1,18 +1,15 @@
 /**
- * Firebase data layer: authentication plus every Firestore read and write.
- * Nothing else in the app talks to Firebase directly.
+ * Firebase data layer: authentication plus the Firestore reads and writes for a player's own data.
+ * The shared course library has its own adapter (js/course-data.js); the game and friends have theirs
+ * (js/game-firebase.js). Both reach Firestore through getDb() below.
  *
  * Data model
- *   courses/{courseId}                 shared catalogue, readable by every signed-in user
- *                                      name, createdBy, createdAt, rating?, slope?
- *   users/{uid}                        one user's settings
- *   users/{uid}/rounds/{roundId}       one user's rounds (courseId points into courses/)
- *   users/{uid}/myCourses/{courseId}   courses on the user's list, with optional
- *                                      personal rating/slope that override the shared ones
- *
- * courseId is the course name lower-cased with everything except letters and digits
- * removed ("Royal Durban Golf Club" -> "royaldurbangolfclub"), so a course can only
- * ever exist once in the catalogue.
+ *   users/{uid}                        one user's settings (including their rating set, men's or women's)
+ *   users/{uid}/rounds/{roundId}       one user's rounds: a venue and tee set, plus a snapshot of the
+ *                                      rating the round was scored with
+ *   users/{uid}/myCourses/{venueId}    venues the user has starred
+ *   users/{uid}/myRatings/{id}         the user's own rating/slope for a tee set, overriding the shared one
+ *   courses/...  roles/...             the shared library and roles: see js/course-data.js and js/courses.js
  */
 import { firebaseConfig } from './firebase-config.js';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
@@ -45,8 +42,6 @@ import {
   onSnapshot,
   writeBatch,
   deleteDoc,
-  serverTimestamp,
-  deleteField,
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
 /* ---------------------------------------------------------------- setup */
@@ -135,7 +130,7 @@ async function deleteAll(refs) {
  * Deletes everything the signed-in user owns, then the account itself. Call reauthenticate()
  * first so a "needs recent sign-in" failure happens before any data is touched.
  *
- * Left behind on purpose: courses this user added (other people's rounds point at them), and
+ * Left behind on purpose: courses and ratings this user added (other people's rounds point at them), and
  * Daily results, which are create-only. Once the friendships are gone nobody can read those results.
  */
 export async function deleteAccount() {
@@ -152,10 +147,12 @@ export async function deleteAccount() {
   const code = profile.exists() ? profile.data().code || null : null;
 
   const refs = [];
-  for (const name of ['rounds', 'myCourses', 'game']) {
+  for (const name of ['rounds', 'myCourses', 'myRatings', 'game']) {
     const snap = await getDocs(collection(db, 'users', uid, name));
     snap.docs.forEach((d) => refs.push(d.ref));
   }
+  const checks = await getDocs(query(collection(db, 'courseChecks'), where('uid', '==', uid)));
+  checks.docs.forEach((d) => refs.push(d.ref));
   const friendships = await getDocs(query(collection(db, 'friendships'), where('users', 'array-contains', uid)));
   friendships.docs.forEach((d) => refs.push(d.ref));
   // Remove this player's round data before their invitation, which grants
@@ -168,7 +165,7 @@ export async function deleteAccount() {
   }
   roundInvites.docs.forEach((d) => refs.push(d.ref));
   if (code) refs.push(doc(db, 'friendCodes', code));
-  refs.push(doc(db, 'playerDirectory', uid), doc(db, 'sharedStats', uid), doc(db, 'users', uid));
+  refs.push(doc(db, 'playerDirectory', uid), doc(db, 'sharedStats', uid), doc(db, 'roles', uid), doc(db, 'users', uid));
 
   await deleteAll(refs);
   await deleteUser(user);
@@ -203,49 +200,29 @@ export const describeError = (error) =>
 
 /* ------------------------------------------------------------ documents */
 
-const isNumber = (value) => typeof value === 'number' && Number.isFinite(value);
-const withValues = (target, { rating, slope }) => {
-  if (isNumber(rating) && isNumber(slope)) Object.assign(target, { rating, slope });
-  return target;
-};
-
-const courseRef = (id) => doc(db, 'courses', id);
-const myCourseRef = (uid, id) => doc(db, 'users', uid, 'myCourses', id);
 const roundRef = (uid, id) => doc(db, 'users', uid, 'rounds', id);
 const settingsRef = (uid) => doc(db, 'users', uid);
 
-const newCourseDoc = (uid, course) =>
-  withValues({ name: course.name, createdBy: uid, createdAt: serverTimestamp() }, course);
-
-const roundDoc = (round) => ({
-  date: round.date,
-  courseId: round.courseId,
-  score: round.score,
-  par: round.par,
-  qualifying: round.qualifying,
-  notes: round.notes,
-});
-
-const settingsDoc = (settings) => ({
-  useCourseRatings: settings.useCourseRatings,
-  useCustomSelection: settings.useCustomSelection,
-  customBestCount: settings.customBestCount,
-  customWindowCount: settings.customWindowCount,
-});
-
-/** Clears a personal override so the shared values apply again. */
-const CLEAR_VALUES = { rating: deleteField(), slope: deleteField() };
+const settingsDoc = (settings) => {
+  const d = {
+    useCourseRatings: settings.useCourseRatings,
+    useCustomSelection: settings.useCustomSelection,
+    customBestCount: settings.customBestCount,
+    customWindowCount: settings.customWindowCount,
+  };
+  if (settings.ratingSet === 'men' || settings.ratingSet === 'women') d.ratingSet = settings.ratingSet;
+  return d;
+};
 
 /* ---------------------------------------------------------------- reads */
 
 /**
- * Subscribes to everything the app needs. Each handler is called with fresh data
- * immediately (from the local cache) and again whenever anything changes.
- * Returns a function that stops all four listeners.
+ * Subscribes to a player's own data. Each handler is called with fresh data immediately (from the local
+ * cache) and again whenever anything changes. Returns a function that stops all the listeners.
+ * (The shared course library is not subscribed to as a whole: it is read on demand, see js/course-data.js.)
  */
-export function watchUserData(uid, { settings, rounds, myCourses, courses, error }) {
-  const idMap = (snapshot, extra) =>
-    new Map(snapshot.docs.map((d) => [d.id, { ...(extra ? { id: d.id } : {}), ...d.data() }]));
+export function watchUserData(uid, { settings, rounds, myCourses, myRatings, error }) {
+  const idMap = (snapshot) => new Map(snapshot.docs.map((d) => [d.id, d.data()]));
   const stops = [
     onSnapshot(settingsRef(uid), (s) => settings(s.exists() ? s.data() : {}), error),
     onSnapshot(
@@ -254,7 +231,7 @@ export function watchUserData(uid, { settings, rounds, myCourses, courses, error
       error,
     ),
     onSnapshot(collection(db, 'users', uid, 'myCourses'), (s) => myCourses(idMap(s)), error),
-    onSnapshot(collection(db, 'courses'), (s) => courses(idMap(s, true)), error),
+    onSnapshot(collection(db, 'users', uid, 'myRatings'), (s) => myRatings(idMap(s)), error),
   ];
   return () => stops.forEach((stop) => stop());
 }
@@ -271,78 +248,4 @@ export function saveSettings(uid, settings) {
   return batch.commit();
 }
 
-/** Saves a round and makes sure its course is on the user's list. */
-export function saveRound(uid, round, addCourseToList) {
-  const batch = writeBatch(db);
-  batch.set(roundRef(uid, round.id), roundDoc(round));
-  if (addCourseToList) batch.set(myCourseRef(uid, round.courseId), {}, { merge: true });
-  return batch.commit();
-}
-
 export const deleteRound = (uid, id) => deleteDoc(roundRef(uid, id));
-
-/** Adds a brand-new course to the shared catalogue and to the user's list. */
-export function createCourse(uid, course) {
-  const batch = writeBatch(db);
-  batch.set(courseRef(course.id), newCourseDoc(uid, course));
-  batch.set(myCourseRef(uid, course.id), {}, { merge: true });
-  return batch.commit();
-}
-
-/** Puts an existing catalogue course on the user's list. */
-export const addToMyCourses = (uid, id) => setMerge(myCourseRef(uid, id), {});
-
-export const removeFromMyCourses = (uid, id) => deleteDoc(myCourseRef(uid, id));
-
-export const clearCourseValues = (uid, id) => setMerge(myCourseRef(uid, id), CLEAR_VALUES);
-
-/**
- * Saves rating/slope the user typed for a course.
- *  - If the shared course has no values yet, they become the shared values.
- *  - If they match the shared values, any personal override is cleared.
- *  - Otherwise they are stored as this user's personal override.
- */
-export function saveCourseValues(uid, id, { rating, slope, shared }) {
-  const batch = writeBatch(db);
-  const sharedKnown = isNumber(shared?.rating) && isNumber(shared?.slope);
-  if (!sharedKnown) {
-    batch.update(courseRef(id), { rating, slope });
-    batch.set(myCourseRef(uid, id), CLEAR_VALUES, { merge: true });
-  } else if (shared.rating === rating && shared.slope === slope) {
-    batch.set(myCourseRef(uid, id), CLEAR_VALUES, { merge: true });
-  } else {
-    batch.set(myCourseRef(uid, id), { rating, slope }, { merge: true });
-  }
-  return batch.commit();
-}
-
-/**
- * Writes an imported backup in one go (in chunks, because a Firestore batch is
- * limited to 500 operations). The plan is prepared by the app:
- *   { newCourses, fillShared, myCourses, rounds, settings }
- */
-export async function importPlan(uid, plan) {
-  const operations = [
-    ...plan.newCourses.map((c) => (batch) => batch.set(courseRef(c.id), newCourseDoc(uid, c))),
-    ...plan.fillShared.map(
-      (c) => (batch) => batch.update(courseRef(c.id), { rating: c.rating, slope: c.slope }),
-    ),
-    ...plan.myCourses.map(
-      (c) => (batch) => batch.set(myCourseRef(uid, c.id), withValues({}, c), { merge: true }),
-    ),
-    ...plan.rounds.map((r) => (batch) => batch.set(roundRef(uid, r.id), roundDoc(r))),
-    (batch) => batch.set(settingsRef(uid), settingsDoc(plan.settings)),
-  ];
-  const CHUNK = 400;
-  for (let i = 0; i < operations.length; i += CHUNK) {
-    const batch = writeBatch(db);
-    operations.slice(i, i + CHUNK).forEach((apply) => apply(batch));
-    await batch.commit();
-  }
-}
-
-function setMerge(ref, data) {
-  const batch = writeBatch(db);
-  batch.set(ref, data, { merge: true });
-  return batch.commit();
-}

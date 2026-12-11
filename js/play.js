@@ -3,9 +3,9 @@
 // data layer and docs/game.md for the game. Friends are managed on the Friends
 // page (js/friends.js); this view only shows a button that opens it.
 
-import { mount } from './game/index.js?v=20261114-3';
-import * as social from './social.js?v=20261114-3';
-import { createRoundsBackend } from './rounds-firebase.js?v=20261114-3';
+import { mount } from './game/index.js?v=20261211-1';
+import * as social from './social.js?v=20261211-1';
+import { createRoundsBackend } from './rounds-firebase.js?v=20261211-1';
 
 const $ = (id) => document.getElementById(id);
 

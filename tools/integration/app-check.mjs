@@ -1,0 +1,494 @@
+import { register } from 'node:module';
+register('./loader.mjs', import.meta.url);
+import { readFileSync } from 'node:fs';
+import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
+import { doc, getDoc, setDoc, getDocs, collection, Timestamp } from 'firebase/firestore';
+import assert from 'node:assert/strict';
+import { installDom, until, sleep, type, click, choose, select } from './dom.mjs';
+
+const [host, port] = (process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8080').split(':');
+const env = await initializeTestEnvironment({
+  projectId: 'demo-handi',
+  firestore: { rules: readFileSync(new URL('../../firestore.rules', import.meta.url), 'utf8'), host, port: Number(port) },
+});
+const as = (uid) => (globalThis.__db = env.authenticatedContext(uid).firestore());
+const seed = (fn) => env.withSecurityRulesDisabled((c) => fn(c.firestore()));
+const ts = Timestamp.now();
+
+import { writeFileSync, mkdirSync } from 'node:fs';
+// SNAP_DIR=folder saves the page's HTML at key moments, so the screens can be looked at in a real browser.
+function snap(name) {
+  if (!process.env.SNAP_DIR) return;
+  mkdirSync(process.env.SNAP_DIR, { recursive: true });
+  const root = document.documentElement.cloneNode(true);
+  root.querySelectorAll('script').forEach((n) => n.remove());
+  root.querySelector('.shell')?.removeAttribute('hidden');
+  root.querySelector('#authScreen')?.setAttribute('hidden', '');
+  const base = new URL('../../', import.meta.url).href;
+  writeFileSync(process.env.SNAP_DIR + '/' + name + '.html', '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="' + base + '"><link rel="stylesheet" href="css/styles.css"></head>' + root.querySelector('body').outerHTML.replace('<body', '<body') + '</html>');
+}
+
+let passed = 0;
+const failures = [];
+async function t(name, fn) {
+  try {
+    await fn();
+    passed++;
+  } catch (e) {
+    failures.push(`${name}\n      ${String(e.stack || e).split('\n').slice(0, 5).join('\n      ')}`);
+  }
+}
+
+/* ------------------------------------------------------------------ data */
+await env.clearFirestore();
+const block = (rating, slope, par, source = 'official', by = 'admin1', name = 'Kyle') => ({ par, rating, slope, source, addedBy: by, addedByName: name, addedAt: ts });
+const base = { useCourseRatings: true, useCustomSelection: false, customBestCount: 8, customWindowCount: 20 };
+await seed(async (db) => {
+  await setDoc(doc(db, 'roles/admin1'), { role: 'admin' });
+  await setDoc(doc(db, 'roles/adder1'), { role: 'adder', name: 'Adder', grantedBy: 'admin1', grantedAt: ts });
+  const venue = (name, source, by) => ({ name, nameLower: name.toLowerCase(), nameTokens: [], source, createdBy: by, createdAt: ts });
+  await setDoc(doc(db, 'courses/royaldurbangolfclub'), { ...venue('Royal Durban Golf Club', 'official', 'admin1'), town: 'Durban', nameTokens: ['roy', 'roya', 'royal', 'dur', 'durb', 'durba', 'durban'] });
+  await setDoc(doc(db, 'courses/royaldurbangolfclub/tees/white'), { name: 'White', holes: 18, source: 'official', createdBy: 'admin1', createdAt: ts, men: block(71.2, 128, 72), women: block(73.1, 130, 72) });
+  await setDoc(doc(db, 'courses/royaldurbangolfclub/tees/blue'), { name: 'Blue', holes: 18, source: 'official', createdBy: 'admin1', createdAt: ts, men: block(73.4, 135, 72) });
+  await setDoc(doc(db, 'courses/maccauvlei'), { ...venue('Maccauvlei', 'community', 'u9'), nameTokens: ['mac', 'macc', 'macca'] });
+  await setDoc(doc(db, 'courses/maccauvlei/tees/white'), { name: 'White', holes: 18, source: 'community', createdBy: 'u9', createdAt: ts });
+  await setDoc(doc(db, 'users/u1'), { ...base, ratingSet: 'men' });
+  const r = (id, date, course, courseId, tee, teeId, score, par, extra = {}) => ({ date, courseId, teeId, courseName: course, teeName: tee, holes: 18, ratingSet: 'men', score, par, qualifying: true, notes: '', ...extra });
+  const rd = { rating: 71.2, slope: 128, ratingSource: 'official' };
+  await setDoc(doc(db, 'users/u1/rounds/a1'), r('a1', '2026-10-01', 'Royal Durban Golf Club', 'royaldurbangolfclub', 'White', 'white', 92, 72, rd));
+  await setDoc(doc(db, 'users/u1/rounds/a2'), r('a2', '2026-10-08', 'Royal Durban Golf Club', 'royaldurbangolfclub', 'White', 'white', 90, 72, rd));
+  await setDoc(doc(db, 'users/u1/rounds/a3'), r('a3', '2026-10-15', 'Royal Durban Golf Club', 'royaldurbangolfclub', 'White', 'white', 88, 72, rd));
+  await setDoc(doc(db, 'users/u1/rounds/a4'), r('a4', '2026-10-22', 'Maccauvlei', 'maccauvlei', 'White', 'white', 95, 72)); // no rating yet
+  await setDoc(doc(db, 'users/u1/rounds/a5'), r('a5', '2026-10-29', 'Royal Durban Golf Club', 'royaldurbangolfclub', 'White', 'white', 45, 36, { holes: 9, ...rd }));
+  await setDoc(doc(db, 'users/u7'), base); // no rating set chosen yet
+  await setDoc(doc(db, 'users/admin1'), { ...base, ratingSet: 'men' });
+});
+
+/* ----------------------------------------------------------- start the app */
+const dom = installDom();
+as('u1');
+globalThis.__uid = 'u1';
+globalThis.__name = 'Una';
+await import(new URL('../../js/app.js', import.meta.url).href);
+await until(() => globalThis.__fireUser, 'the app to register for sign-in');
+const $ = (id) => document.getElementById(id);
+const q = (sel, root = document) => root.querySelector(sel);
+const qa = (sel, root = document) => [...root.querySelectorAll(sel)];
+const text = (el) => (el ? el.textContent.replace(/\s+/g, ' ').trim() : '');
+async function signIn(uid, name) {
+  as(uid);
+  globalThis.__uid = uid;
+  globalThis.__name = name;
+  globalThis.__appShown = false;
+  globalThis.__fireUser({ uid, email: uid + '@example.com' });
+  await until(() => globalThis.__appShown, 'the app to show');
+  await sleep(300);
+}
+await signIn('u1', 'Una');
+
+await t('the overview loads the player\'s rounds, with courses, tees and a handicap', async () => {
+  const history = text($('historyTable'));
+  assert.match(history, /Royal Durban Golf Club/);
+  assert.match(history, /White/);
+  assert.match(history, /Men's 71\.2 \/ 128/);
+  assert.ok($('adminNavGroup').hidden, 'the admin menu is hidden for a normal user');
+  assert.match(text($('kpis')), /Estimated handicap/);
+});
+
+await t('a round with no rating offers "Rate this tee", and a 9-hole round is recorded but not counted', async () => {
+  const rows = qa('#historyTable tbody tr');
+  const mac = rows.find((r) => /Maccauvlei/.test(r.textContent));
+  assert.ok(q('[data-rate]', mac), 'Rate this tee button');
+  const nine = rows.find((r) => /9 holes/.test(r.textContent));
+  assert.ok(nine, 'the 9-hole round is listed');
+  assert.match(nine.textContent, /Not counted/);
+  const card = qa('#kpis .card').find((c) => /Qualifying rounds/.test(c.textContent));
+  assert.equal(text(q('.v', card)), '4', 'the 9-hole round is not counted, the four 18-hole rounds are: ' + text($('kpis')));
+});
+
+await t('the what-if pickers list the tee sets the player has rated', async () => {
+  const opts = qa('#quickCourse option').map((o) => o.textContent);
+  assert.ok(opts.includes('Royal Durban Golf Club · White'), opts.join('|'));
+  assert.ok(!opts.some((o) => /Maccauvlei/.test(o)), 'unrated tees are not offered');
+});
+
+await t('what friends are sent leaves out 9-hole rounds', async () => {
+  await until(() => globalThis.__published, 'a publish');
+  assert.ok(globalThis.__published.rounds.every((r) => r.holes !== 9));
+  assert.equal(globalThis.__published.rounds.length, 4);
+});
+
+/* ---------------------------------------------------------- add a round */
+const openSheet = async () => {
+  click($('addTop'));
+  await until(() => $('roundOverlay').classList.contains('show') && q('#roundSheetBody *'), 'the sheet');
+};
+const saved = async (id) => (await getDoc(doc(globalThis.__db, 'users/u1/rounds/' + id))).data();
+const latestRound = async (exceptIds) => {
+  const snap = await getDocs(collection(globalThis.__db, 'users/u1/rounds'));
+  return snap.docs.find((d) => !exceptIds.includes(d.id));
+};
+const known = ['a1', 'a2', 'a3', 'a4', 'a5'];
+
+await t('add a round at one of my courses: pick the tee, par and rating fill in, one Save', async () => {
+  await openSheet();
+  assert.ok(q('#rsQuery'), 'the search box is first');
+  snap('sheet-1-search');
+  const rows = qa('[data-pick-mine]');
+  assert.ok(rows.length >= 1, 'my courses are listed first');
+  assert.match(text(rows[0]), /Royal Durban Golf Club|Maccauvlei/);
+  assert.match(text(rows.find((r) => /Royal Durban/.test(r.textContent))), /par 72 · 71\.2 \/ 128/, 'a 9-hole round does not set the par shown for the tee');
+  click(rows.find((r) => /Royal Durban/.test(r.textContent)));
+  await until(() => q('#rsScore'), 'the details');
+  assert.equal($('rsPar').value, '72');
+  assert.ok($('rsPar').readOnly, 'par comes from the tee');
+  type($('rsScore'), '85');
+  await until(() => /Differential/.test(text($('rsPreview'))), 'the preview');
+  snap('sheet-2-details');
+  assert.match(text($('rsPreview')), /Differential \+?-?\d/);
+  assert.match(text($('rsPreview')), /Men's 71\.2 \/ 128 \(Handi official\)/);
+  click($('roundSave'));
+  const doc1 = await until(async () => latestRound(known), 'the round to be saved');
+  const r = doc1.data();
+  known.push(doc1.id);
+  assert.deepEqual([r.courseId, r.teeId, r.teeName, r.score, r.par, r.holes, r.ratingSet, r.rating, r.slope, r.ratingSource], ['royaldurbangolfclub', 'white', 'White', 85, 72, 18, 'men', 71.2, 128, 'official']);
+  assert.ok(!$('roundOverlay').classList.contains('show'), 'the sheet closes');
+});
+
+await t('search the shared library, choose another tee set, and the rating shown is for the player\'s table', async () => {
+  await openSheet();
+  type($('rsQuery'), 'durban');
+  const row = await until(() => q('[data-pick-venue]') || qa('[data-pick-mine]')[0], 'a result');
+  // my courses already shows Royal Durban, so search a course I have not played
+  type($('rsQuery'), 'mac');
+  await sleep(50);
+  assert.ok(qa('[data-pick-mine]').some((r) => /Maccauvlei/.test(r.textContent)));
+  type($('rsQuery'), 'royal durb');
+  await sleep(500);
+  click($('roundOverlay').querySelector('[data-pick-mine]'));
+  await until(() => qa('input[name=rsTee]').length >= 2, 'the tee list');
+  const labels = qa('.rs-tee').map(text);
+  assert.ok(labels.some((l) => /Blue/.test(l) && /73\.4 \/ 135/.test(l)), labels.join('|'));
+  assert.ok(labels.some((l) => /White/.test(l) && /71\.2 \/ 128/.test(l)));
+  choose(q('input[name=rsTee][value=blue]'));
+  snap('sheet-3-tees');
+  await until(() => $('rsPar') && $('rsPar').value === '72', 'par');
+  type($('rsScore'), '88');
+  await until(() => /73\.4 \/ 135/.test(text($('rsPreview'))), 'preview for the Blue tees');
+  click(q('[data-change-course]'));
+  await until(() => q('#rsQuery'), 'back to search');
+  click(q('#roundOverlay .btn[data-close]') || q('[data-close=roundOverlay]'));
+});
+
+await t('cancelling the sheet writes nothing, even after starting a new course', async () => {
+  await openSheet();
+  type($('rsQuery'), 'Zululand Golf Estate');
+  await sleep(500);
+  click(q('[data-new-venue]'));
+  await until(() => $('rsVenueName'), 'the new course form');
+  assert.equal($('rsVenueName').value, 'Zululand Golf Estate');
+  type($('rsScore'), '99');
+  click(q('#roundOverlay [data-close=roundOverlay]'));
+  await sleep(300);
+  assert.ok(!$('roundOverlay').classList.contains('show'));
+  assert.equal((await getDoc(doc(globalThis.__db, 'courses/zululandgolfestate'))).exists(), false, 'no course was created');
+  assert.equal((await getDocs(collection(globalThis.__db, 'users/u1/rounds'))).size, known.length, 'no round either');
+});
+
+await t('add a round at a brand-new course with its own tee set and rating: all of it saved in one go', async () => {
+  await openSheet();
+  type($('rsQuery'), 'Zululand Golf Estate');
+  await sleep(500);
+  click(q('[data-new-venue]'));
+  await until(() => $('rsVenueName'), 'the new course form');
+  type($('rsVenueTown'), 'Eshowe');
+  select($('rsTeeName'), 'Yellow');
+  await until(() => $('rsScore'), 'details');
+  type($('rsPar'), '71');
+  type($('rsScore'), '84');
+  type($('rsRating'), '70.4');
+  type($('rsSlope'), '126');
+  await until(() => /Differential/.test(text($('rsPreview'))), 'preview');
+  snap('sheet-4-new-course');
+  assert.match(text($('rsPreview')), /70\.4 \/ 126 \(Community\)/);
+  click($('roundSave'));
+  await until(async () => (await getDoc(doc(globalThis.__db, 'courses/zululandgolfestate/tees/yellow'))).exists(), 'the new tee');
+  const db = globalThis.__db;
+  const v = (await getDoc(doc(db, 'courses/zululandgolfestate'))).data();
+  assert.deepEqual([v.name, v.town, v.source, v.createdBy], ['Zululand Golf Estate', 'Eshowe', 'community', 'u1']);
+  const tee = (await getDoc(doc(db, 'courses/zululandgolfestate/tees/yellow'))).data();
+  assert.deepEqual([tee.men.par, tee.men.rating, tee.men.slope, tee.men.source, tee.men.addedByName], [71, 70.4, 126, 'community', 'Una']);
+  const r = await until(async () => latestRound(known), 'the round');
+  known.push(r.id);
+  assert.deepEqual([r.data().courseName, r.data().teeName, r.data().rating, r.data().ratingSource], ['Zululand Golf Estate', 'Yellow', 70.4, 'community']);
+});
+
+await t('keeping a rating for myself saves a personal value, not a shared one', async () => {
+  await openSheet();
+  qa('[data-pick-mine]').find((r) => /Maccauvlei/.test(r.textContent)) ? click(qa('[data-pick-mine]').find((r) => /Maccauvlei/.test(r.textContent))) : assert.fail('Maccauvlei should be in my courses');
+  await until(() => $('rsRating'), 'the rating box for an unrated tee');
+  assert.match(text(q('#rsRating').closest('.rs-box')), /No Men's rating for these tees yet/);
+  type($('rsScore'), '93');
+  type($('rsRating'), '69.9');
+  type($('rsSlope'), '121');
+  choose(q('input[name=rsShare][value=mine]'));
+  await sleep(50);
+  click($('roundSave'));
+  const r = await until(async () => latestRound(known), 'the round');
+  known.push(r.id);
+  assert.equal(r.data().ratingSource, 'mine');
+  const mine = (await getDoc(doc(globalThis.__db, 'users/u1/myRatings/maccauvlei__white__men'))).data();
+  assert.deepEqual([mine.rating, mine.slope], [69.9, 121]);
+  const shared = (await getDoc(doc(globalThis.__db, 'courses/maccauvlei/tees/white'))).data();
+  assert.equal(shared.men, undefined, 'nothing was shared');
+});
+
+await t('a 9-hole round is saved without a rating and is not qualifying', async () => {
+  await openSheet();
+  click(qa('[data-pick-mine]').find((r) => /Royal Durban/.test(r.textContent)));
+  await until(() => $('rsScore'), 'details');
+  click(q('[data-holes="9"]'));
+  await until(() => $('rsPar').value === '36', 'par for nine holes');
+  assert.ok($('rsQualifying').disabled);
+  type($('rsScore'), '44');
+  assert.match(text($('rsPreview')), /9-hole rounds do not produce a differential/);
+  click($('roundSave'));
+  const r = await until(async () => latestRound(known), 'the round');
+  known.push(r.id);
+  const d = r.data();
+  assert.deepEqual([d.holes, d.qualifying, d.rating], [9, false, undefined]);
+});
+
+await t('edit a round: everything is filled in, and the saved rating is kept', async () => {
+  click(q('[data-edit="a1"]'));
+  await until(() => $('rsScore') && $('rsScore').value === '92', 'the edit sheet');
+  assert.equal($('roundTitle').textContent, 'Edit round');
+  assert.match(text($('roundSheetBody')), /Royal Durban Golf Club/);
+  assert.match(text($('rsPreview')), /as saved/);
+  type($('rsScore'), '91');
+  click($('roundSave'));
+  await until(async () => (await saved('a1')).score === 91, 'the edit');
+  const r = await saved('a1');
+  assert.deepEqual([r.rating, r.slope, r.ratingSource], [71.2, 128, 'official']);
+});
+
+await t('delete a round from the edit sheet', async () => {
+  const id = known[known.length - 1];
+  click(q(`[data-edit="${id}"]`));
+  await until(() => $('deleteRound').style.display !== 'none', 'the delete button');
+  click($('deleteRound'));
+  await until(async () => !(await getDoc(doc(globalThis.__db, 'users/u1/rounds/' + id))).exists(), 'the delete');
+});
+
+/* ----------------------------------------------------------- course library */
+await t('the Courses page lists my courses with tee sets, ratings and source tags', async () => {
+  click(q('[data-view=courses]'));
+  await until(() => qa('.venue').length >= 2, 'venues');
+  await until(() => q('.tee'), 'tee rows');
+  const page = text($('courseLibrary'));
+  assert.match(page, /Royal Durban Golf Club/);
+  assert.match(page, /Handi official/);
+  assert.match(page, /Community/);
+  assert.match(page, /71\.2 \/ 128/);
+  assert.match(page, /Showing Men's ratings/);
+  snap('library-1-mine');
+});
+
+await t('save my own values for a tee, and offer to apply them to earlier rounds', async () => {
+  let asked = 0;
+  globalThis.confirm = () => (asked++, true);
+  const row = qa('.tee').find((r) => /Royal Durban/.test(r.closest('.venue').textContent) && /White/.test(r.textContent));
+  click(q('[data-edit]', row));
+  await until(() => q('.tee-edit'), 'the editor');
+  type($('edRating'), '70.5');
+  type($('edSlope'), '125');
+  click(q('[data-save-mine]'));
+  await until(async () => (await getDoc(doc(globalThis.__db, 'users/u1/myRatings/royaldurbangolfclub__white__men'))).exists(), 'the personal rating');
+  assert.ok(asked >= 1, 'asked whether to apply to earlier rounds');
+  await until(async () => (await saved('a2')).ratingSource === 'mine', 'earlier rounds updated');
+  assert.equal((await saved('a2')).rating, 70.5);
+  globalThis.confirm = () => true;
+});
+
+await t('as a plain user I can confirm a shared value and see who added it', async () => {
+  const row = qa('.tee').find((r) => /Royal Durban/.test(r.closest('.venue').textContent) && /Blue/.test(r.textContent));
+  click(q('[data-details]', row));
+  await until(() => q('.tee-details [data-confirm]'), 'the details');
+  assert.match(text(q('.tee-details')), /Handi official · added by Kyle/);
+  snap('library-3-details');
+  click(q('.tee-details [data-confirm="men"]'));
+  await until(async () => (await getDoc(doc(globalThis.__db, 'courseChecks/royaldurbangolfclub__blue__men__u1'))).exists(), 'the confirmation');
+  await until(() => /Confirmed by 1 golfer/.test(text($('courseLibrary'))), 'the count');
+});
+
+await t('I cannot replace an official value, only keep my own', async () => {
+  const row = qa('.tee').find((r) => /Royal Durban/.test(r.closest('.venue').textContent) && /Blue/.test(r.textContent));
+  click(q('[data-edit]', row));
+  await until(() => q('.tee-edit'), 'the editor');
+  assert.ok(!q('[data-save-shared]'), 'no replace button for a community user');
+  assert.match(text(q('.tee-edit')), /A shared value already exists/);
+  snap('library-2-editor');
+  click(q('[data-edit]', row));
+});
+
+await t('add a tee set to a course from the library', async () => {
+  const card = qa('.venue').find((v) => /Maccauvlei/.test(v.textContent));
+  click(q('[data-add-tee]', card));
+  await until(() => q('[data-tee-form]'), 'the tee form');
+  select($('ntName'), 'Red');
+  type($('ntPar'), '72');
+  type($('ntRating'), '68.9');
+  type($('ntSlope'), '119');
+  q('[data-tee-form]').dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+  await until(async () => (await getDoc(doc(globalThis.__db, 'courses/maccauvlei/tees/red'))).exists(), 'the tee set');
+  assert.equal((await getDoc(doc(globalThis.__db, 'courses/maccauvlei/tees/red'))).data().men.rating, 68.9);
+});
+
+await t('"Rate this tee" from the round history opens the editor on that tee', async () => {
+  click(q('[data-view=rounds]'));
+  await sleep(100);
+  const btn = q('[data-rate]');
+  if (!btn) return; // the unrated round was scored above
+  click(btn);
+  await until(() => q('.tee-edit'), 'the editor');
+});
+
+/* -------------------------------------------------------------- settings */
+await t('changing the rating table re-scores earlier rounds where the course has that table', async () => {
+  globalThis.confirm = () => true;
+  choose(q('input[name=ratingSet][value=women]'));
+  await until(async () => (await getDoc(doc(globalThis.__db, 'users/u1'))).data().ratingSet === 'women', 'the setting');
+  await until(async () => (await saved('a3')).ratingSet === 'women', 're-scored round');
+  const r = await saved('a3');
+  assert.deepEqual([r.rating, r.slope, r.ratingSource], [73.1, 130, 'official']);
+  choose(q('input[name=ratingSet][value=men]'));
+  await until(async () => (await getDoc(doc(globalThis.__db, 'users/u1'))).data().ratingSet === 'men', 'back to men');
+});
+
+/* ------------------------------------------------------------ first run */
+await t('a player with no rating table is asked once, in the Add Round sheet', async () => {
+  await signIn('u7', 'Seven');
+  assert.ok(!$('adminNavGroup') || $('adminNavGroup').hidden);
+  click($('addTop'));
+  await until(() => q('input[name=rsSet]'), 'the rating table prompt');
+  choose(q('input[name=rsSet][value=women]'));
+  await until(async () => (await getDoc(doc(globalThis.__db, 'users/u7'))).data().ratingSet === 'women', 'the setting');
+  await until(() => !q('input[name=rsSet]'), 'the prompt to go away');
+  click(q('#roundOverlay [data-close=roundOverlay]'));
+});
+
+await t('a new player can add their first round from the shared library', async () => {
+  click($('addTop'));
+  await until(() => $('rsQuery'), 'search');
+  type($('rsQuery'), 'durban');
+  const row = await until(() => q('[data-pick-venue]'), 'a library result');
+  assert.match(text(row), /Royal Durban Golf Club/);
+  assert.match(text(row), /Handi official/);
+  click(row);
+  await until(() => qa('input[name=rsTee]').length === 2, 'tees');
+  assert.match(qa('.rs-tee').map(text).join('|'), /73\.1 \/ 130/, "women's rating shown for a women's table");
+  assert.match(qa('.rs-tee').map(text).join('|'), /Blue.*no Women's rating yet/);
+  choose(q('input[name=rsTee][value=white]'));
+  await until(() => $('rsScore'), 'details');
+  type($('rsScore'), '97');
+  click($('roundSave'));
+  const snap = await until(async () => (await getDocs(collection(globalThis.__db, 'users/u7/rounds'))).docs[0], 'the round');
+  const d = snap.data();
+  assert.deepEqual([d.ratingSet, d.rating, d.slope, d.ratingSource, d.teeName], ['women', 73.1, 130, 'official', 'White']);
+});
+
+/* ----------------------------------------------------------------- admin */
+await t('an admin sees the admin page; a plain user is sent back to the overview', async () => {
+  click(q('[data-view=admin]'));
+  assert.equal(q('.view.active').id, 'dashboard', 'a plain user cannot open the admin page');
+  await signIn('admin1', 'Kyle');
+  assert.ok(!$('adminNavGroup').hidden, 'the admin menu shows for an admin');
+  click(q('[data-view=admin]'));
+  await until(() => q('#adminPanel .panel'), 'the admin panel');
+  assert.match(text($('adminPanel')), /Course adders/);
+  await until(() => /Adder/.test(text($('adminPanel'))) && !/Loading/.test(text($('adminPanel'))), 'the adders to load');
+  assert.match(text($('adminPanel')), /Nothing has been flagged/);
+  snap('admin');
+});
+
+await t('the admin can find a player and make them a course adder, then revoke', async () => {
+  globalThis.__players = [{ uid: 'u3', name: 'Thandi' }, { uid: 'u4', name: 'Thabo' }];
+  type($('adPeople'), 'tha');
+  q('[data-people-form]').dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+  const grant = await until(() => q('[data-grant="u3"]'), 'search results');
+  click(grant);
+  await until(async () => (await getDoc(doc(globalThis.__db, 'roles/u3'))).exists(), 'the role');
+  assert.equal((await getDoc(doc(globalThis.__db, 'roles/u3'))).data().role, 'adder');
+  click(q('[data-revoke="u3"]'));
+  await until(async () => !(await getDoc(doc(globalThis.__db, 'roles/u3'))).exists(), 'the revoke');
+});
+
+await t('as an admin, the add-round sheet offers to tag new data official, and the library can replace a rating', async () => {
+  click($('addTop'));
+  await until(() => $('rsQuery'), 'search');
+  type($('rsQuery'), 'Hluhluwe Park Lodge');
+  await sleep(500);
+  click(q('[data-new-venue]'));
+  await until(() => $('rsSource'), 'the source selector');
+  assert.equal($('rsSource').value, 'official', 'admins default to official');
+  click(q('#roundOverlay [data-close=roundOverlay]'));
+  click(q('[data-view=courses]'));
+  await until(() => q('[data-tab=find]'), 'the library');
+  click(q('[data-tab=find]'));
+  type($('libQuery'), 'royal durban');
+  const card = await until(() => q('.venue[data-venue=royaldurbangolfclub]'), 'search result');
+  click(q('[data-expand]', card));
+  const row = await until(() => qa('.tee').find((r) => /Blue/.test(r.textContent)), 'the tees');
+  click(q('[data-edit]', row));
+  await until(() => q('[data-save-shared]'), 'the replace button for an official user');
+  assert.match(text(q('[data-save-shared]')), /Replace shared value/);
+  snap('library-4-find-official');
+  type($('edRating'), '73.9');
+  type($('edSlope'), '136');
+  click(q('[data-save-shared]'));
+  await until(async () => (await getDoc(doc(globalThis.__db, 'courses/royaldurbangolfclub/tees/blue'))).data().men.rating === 73.9, 'the replacement');
+  const hist = await getDocs(collection(globalThis.__db, 'courses/royaldurbangolfclub/tees/blue/history'));
+  assert.equal(hist.size, 1);
+  assert.equal(hist.docs[0].data().rating, 73.4);
+});
+
+/* ------------------------------------------------------------- backups */
+await t('importing an older backup files the rounds under White tees and shares ratings only where none exist', async () => {
+  await signIn('u1', 'Una');
+  const backup = {
+    format: 'handi-backup',
+    version: 2,
+    rounds: [
+      { id: 'old1', date: '2025-01-01', course: 'Zululand Golf Estate', score: 85, par: 71, qualifying: true, notes: '' },
+      { id: 'old2', date: '2025-02-01', course: 'Brand New Club', score: 90, par: 72, qualifying: true, notes: 'x' },
+      { id: 'old3', date: '2025-03-01', course: 'Royal Durban Golf Club', score: 88, par: 72, qualifying: true, notes: '' },
+    ],
+    courseRatings: { 'brand new club': { rating: 70.2, slope: 124 }, 'royal durban golf club': { rating: 70, slope: 120 }, 'zululand golf estate': { rating: 69, slope: 118 } },
+    settings: base,
+  };
+  const prepared = await globalThis.__settingsHost.prepareImport({ name: 'old.json', text: async () => JSON.stringify(backup) });
+  assert.deepEqual([prepared.summary.rounds, prepared.summary.courses, prepared.summary.newCourses], [3, 3, 1]);
+  await prepared.commit();
+  const db = globalThis.__db;
+  const nc = (await getDoc(doc(db, 'courses/brandnewclub'))).data();
+  assert.equal(nc.source, 'community');
+  const white = (await getDoc(doc(db, 'courses/brandnewclub/tees/white'))).data();
+  assert.deepEqual([white.name, white.men.rating, white.men.par, white.men.source], ['White', 70.2, 72, 'community']);
+  const o2 = await saved('old2');
+  assert.deepEqual([o2.teeName, o2.ratingSet, o2.rating, o2.ratingSource, o2.holes], ['White', 'men', 70.2, 'community', 18]);
+  const o3 = await saved('old3');
+  assert.deepEqual([o3.ratingSource, o3.rating], ['mine', 70], 'differs from the official value, so it stays personal');
+  assert.equal((await getDoc(doc(db, 'users/u1/myRatings/royaldurbangolfclub__white__men'))).data().rating, 70);
+  const zulu = (await getDoc(doc(db, 'courses/zululandgolfestate/tees/yellow'))).exists();
+  assert.ok(zulu, 'existing courses are untouched');
+  assert.equal((await getDoc(doc(db, 'courses/zululandgolfestate/tees/white'))).exists(), true, 'a White tee set is added alongside');
+  assert.equal((await getDoc(doc(db, 'users/u1'))).data().ratingSet, 'men', 'the account keeps its rating table');
+});
+
+await env.cleanup();
+console.log(`\n${passed} app checks passed, ${failures.length} failed.`);
+if (failures.length) {
+  console.log('\nFailures:\n  - ' + failures.join('\n  - '));
+  process.exit(1);
+}
+process.exit(0);

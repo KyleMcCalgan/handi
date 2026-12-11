@@ -1,0 +1,40 @@
+// Stand-in for js/firebase.js: no real sign-in, and Firestore is whatever the test puts in globalThis.__db
+// (an emulator connection authenticated as one test user).
+import { doc, collection, onSnapshot, writeBatch, deleteDoc } from 'firebase/firestore';
+
+export const configured = true;
+export const getDb = () => globalThis.__db;
+let userCallback = null;
+export const onUser = (cb) => {
+  userCallback = cb;
+  globalThis.__fireUser = (u) => userCallback(u);
+  return () => {};
+};
+export const logOut = async () => globalThis.__fireUser(null);
+export const describeError = (e) => (e && e.message) || 'error';
+export const accountInfo = () => ({ uid: globalThis.__uid, email: 'x@example.com', hasPassword: true, hasGoogle: false });
+
+const settingsRef = (uid) => doc(getDb(), 'users', uid);
+const settingsDoc = (s) => {
+  const d = { useCourseRatings: s.useCourseRatings, useCustomSelection: s.useCustomSelection, customBestCount: s.customBestCount, customWindowCount: s.customWindowCount };
+  if (s.ratingSet === 'men' || s.ratingSet === 'women') d.ratingSet = s.ratingSet;
+  return d;
+};
+
+export function watchUserData(uid, { settings, rounds, myCourses, myRatings, error }) {
+  const db = getDb();
+  const idMap = (snap) => new Map(snap.docs.map((d) => [d.id, d.data()]));
+  const stops = [
+    onSnapshot(settingsRef(uid), (s) => settings(s.exists() ? s.data() : {}), error),
+    onSnapshot(collection(db, 'users', uid, 'rounds'), (s) => rounds(s.docs.map((d) => ({ id: d.id, ...d.data() }))), error),
+    onSnapshot(collection(db, 'users', uid, 'myCourses'), (s) => myCourses(idMap(s)), error),
+    onSnapshot(collection(db, 'users', uid, 'myRatings'), (s) => myRatings(idMap(s)), error),
+  ];
+  return () => stops.forEach((stop) => stop());
+}
+export function saveSettings(uid, settings) {
+  const batch = writeBatch(getDb());
+  batch.set(settingsRef(uid), settingsDoc(settings));
+  return batch.commit();
+}
+export const deleteRound = (uid, id) => deleteDoc(doc(getDb(), 'users', uid, 'rounds', id));
