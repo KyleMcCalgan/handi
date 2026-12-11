@@ -429,6 +429,40 @@ export async function mergeVenue(fromId, intoId) {
   notify();
 }
 
+/** Venues carrying a source tag (for example 'ai', the AI-found ones waiting for review), by name. */
+export async function listVenuesBySource(source, max = 60) {
+  const snap = await getDocs(query(collection(db(), 'courses'), where('source', '==', source), limit(max)));
+  const found = snap.docs.map(withId).filter((v) => !v.mergedInto).sort(byName);
+  found.forEach((v) => venues.set(v.id, v));
+  return found;
+}
+
+/**
+ * Approves every AI-found rating on a course as official: each value is rewritten (same numbers) with the
+ * 'official' tag and the approver's name, and the AI-found version is kept in the history. An admin also
+ * retags the course itself. Returns how many ratings were approved.
+ */
+export async function approveVenue(uid, who, venueId, { retagVenue = false } = {}) {
+  const tees = await loadTees(venueId, { force: true });
+  const v = await loadVenue(venueId);
+  const batch = writeBatch(db());
+  let approved = 0;
+  for (const tee of tees) {
+    for (const set of RATING_SETS) {
+      const b = tee[set];
+      if (!b || b.source !== 'ai') continue;
+      batch.update(teeRef(v.id, tee.id), { [set]: blockData(b, { source: 'official', uid, name: who, sourceUrl: b.sourceUrl }) });
+      batch.set(doc(collection(teeRef(v.id, tee.id), 'history')), historyData(set, b, uid, who));
+      approved++;
+    }
+  }
+  if (retagVenue && v.source === 'ai') batch.update(venueRef(v.id), { source: 'official' });
+  if (approved || (retagVenue && v.source === 'ai')) await batch.commit();
+  await loadTees(venueId, { force: true });
+  if (retagVenue && v.source === 'ai') cacheVenue({ ...v, source: 'official' });
+  return approved;
+}
+
 export async function listFlags() {
   const snap = await getDocs(query(collection(db(), 'courseChecks'), where('kind', '==', 'flag'), limit(50)));
   return snap.docs.map(withId);
@@ -442,10 +476,10 @@ export const dismissCheck = (id) => deleteDoc(doc(db(), 'courseChecks', id));
  * by looking at what already exists, so the preview can say what will and will not be written.
  * Existing venues, tee sets and ratings are never overwritten; the import only adds what is missing.
  */
-export async function planLibraryImport(rows) {
-  const plan = { venues: [], newVenues: 0, newTees: 0, newRatings: 0, skippedRatings: 0 };
+export async function planLibraryImport(rows, source = 'official') {
+  const plan = { source, venues: [], newVenues: 0, newTees: 0, newRatings: 0, skippedRatings: 0 };
   for (const row of rows) {
-    const id = docId(row.name);
+    const id = row.id || docId(row.name);
     const existing = await loadVenue(id);
     const teesHave = existing ? new Map((await loadTees(existing.id, { force: true })).map((t) => [t.id, t])) : new Map();
     const entry = { id: existing ? existing.id : id, row, venueExists: Boolean(existing), tees: [] };
@@ -477,16 +511,16 @@ export async function runLibraryImport(uid, who, plan) {
     const batch = writeBatch(db());
     for (const entry of plan.venues.slice(i, i + GROUP)) {
       if (!entry.venueExists) {
-        batch.set(venueRef(entry.id), venueData({ name: entry.row.name, town: entry.row.town, country: entry.row.country, source: 'official' }, uid));
+        batch.set(venueRef(entry.id), venueData({ name: entry.row.name, town: entry.row.town, country: entry.row.country, source: plan.source }, uid));
       }
       for (const item of entry.tees) {
         if (!item.teeExists) {
           const blocks = {};
           for (const set of item.sets) blocks[set] = item.tee[set];
-          batch.set(teeRef(entry.id, item.id), teeData({ name: item.tee.name, holes: item.tee.holes || 18, source: 'official', blocks }, uid, who));
+          batch.set(teeRef(entry.id, item.id), teeData({ name: item.tee.name, holes: item.tee.holes || 18, source: plan.source, blocks }, uid, who));
         } else {
           const fill = {};
-          for (const set of item.sets) fill[set] = blockData(item.tee[set], { source: 'official', uid, name: who, sourceUrl: item.tee[set].sourceUrl });
+          for (const set of item.sets) fill[set] = blockData(item.tee[set], { source: plan.source, uid, name: who, sourceUrl: item.tee[set].sourceUrl });
           batch.update(teeRef(entry.id, item.id), fill);
         }
       }

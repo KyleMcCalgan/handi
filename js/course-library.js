@@ -28,6 +28,7 @@ import {
   describeBlock,
   tallyChecks,
   sourceLabel,
+  sourceClass,
   allowedSources,
   isOfficialRole,
   teeKey,
@@ -36,7 +37,7 @@ import {
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const tag = (source) => `<span class="tag ${source === 'official' ? 'official' : 'community'}">${esc(sourceLabel(source))}</span>`;
+const tag = (source) => `<span class="tag ${sourceClass(source)}">${esc(sourceLabel(source))}</span>`;
 
 export function createLibrary(root, host) {
   const ui = {
@@ -48,6 +49,7 @@ export function createLibrary(root, host) {
     searchError: '',
     open: new Set(), // venues expanded on the Find tab
     editing: null, // { venueId, teeId, set }
+    aiList: [], // AI-found courses, listed when that filter is chosen with no search
     adding: null, // venue id, or '__new'
     details: new Map(), // teeKey -> { loading, checks, history }
     flash: '',
@@ -136,17 +138,21 @@ export function createLibrary(root, host) {
   function renderFind() {
     const c = ctx();
     const mine = new Set(myVenueIds());
-    let list = rankVenues(ui.results, ui.query, { mine, uid: c.uid });
+    const browsing = ui.filter === 'ai' && cleanName(ui.query).length < 3;
+    let list = browsing ? ui.aiList : rankVenues(ui.results, ui.query, { mine, uid: c.uid });
     if (ui.filter === 'official') list = list.filter((v) => v.source === 'official');
-    else if (ui.filter === 'community') list = list.filter((v) => v.source !== 'official');
+    else if (ui.filter === 'community') list = list.filter((v) => v.source === 'community' || !v.source);
+    else if (ui.filter === 'ai') list = list.filter((v) => v.source === 'ai');
     else if (ui.filter === 'me') list = list.filter((v) => v.createdBy === c.uid);
     let html = `<div class="lib-search"><input id="libQuery" class="field search" type="search" autocomplete="off" placeholder="Search the shared library…" value="${esc(ui.query)}">
       <select id="libFilter" class="field" aria-label="Filter by source">
         <option value="all"${ui.filter === 'all' ? ' selected' : ''}>All sources</option>
         <option value="official"${ui.filter === 'official' ? ' selected' : ''}>Handi official</option>
         <option value="community"${ui.filter === 'community' ? ' selected' : ''}>Community</option>
+        <option value="ai"${ui.filter === 'ai' ? ' selected' : ''}>AI found (needs review)</option>
         <option value="me"${ui.filter === 'me' ? ' selected' : ''}>Added by me</option></select></div>`;
-    if (cleanName(ui.query).length < 3) html += '<div class="empty">Type at least 3 letters to search the library.</div>';
+    if (browsing) html += list.length ? `<div class="hint" style="margin-bottom:10px">Courses found by an AI and not reviewed yet (${list.length} shown). Open one, check the values, then approve them.</div>${list.map((v) => venueCard(v, { open: ui.open.has(v.id) })).join('')}` : '<div class="empty">Nothing waiting for review.</div>';
+    else if (cleanName(ui.query).length < 3) html += '<div class="empty">Type at least 3 letters to search the library.</div>';
     else if (ui.searching) html += '<div class="empty">Searching…</div>';
     else if (ui.searchError) html += `<div class="empty">${esc(ui.searchError)}</div>`;
     else if (!list.length) html += '<div class="empty">No matching course yet.</div>';
@@ -173,9 +179,15 @@ export function createLibrary(root, host) {
         <div class="hint">${esc([meta, by].filter(Boolean).join(' · '))}</div></div>
         <div class="row-actions">
           <button type="button" class="btn small" data-star="${esc(v.id)}" aria-pressed="${starred}">${starred ? '★ Starred' : '☆ Star'}</button>
+          ${canApprove(v, tees) ? `<button type="button" class="btn small" data-approve-venue="${esc(v.id)}">Approve all as official</button>` : ''}
           <button type="button" class="btn small primary" data-add-round="${esc(v.id)}">Add round</button>
           ${open && ui.tab === 'find' ? '' : ui.tab === 'find' ? `<button type="button" class="btn small" data-expand="${esc(v.id)}">Show tees</button>` : ''}
         </div></header>${body ? `<div class="venue-body">${body}</div>` : ''}</article>`;
+  }
+
+  const hasAi = (tees) => tees.some((t) => RATING_SETS.some((s) => t[s] && t[s].source === 'ai'));
+  function canApprove(v, tees) {
+    return isOfficialRole(ctx().role) && (hasAi(tees) || (v.source === 'ai' && ctx().role === 'admin'));
   }
 
   function setLine(v, t, set) {
@@ -218,6 +230,7 @@ export function createLibrary(root, host) {
     const eff = effectiveRating(t, set, own);
     const official = isOfficialRole(c.role);
     const canShare = !block || official;
+    const aiNote = block && block.source === 'ai' ? ' This value was found by an AI and has not been reviewed; check it, then approve it or correct it.' : '';
     const replaceNote = block && official ? `This replaces ${esc(describeBlock(block, c.uid))}. The old value is kept in history.` : '';
     return `<form class="tee-edit" data-edit-form data-venue="${esc(v.id)}" data-tee="${esc(t.id)}" novalidate>
       <div class="rs-choices inline">${RATING_SETS.map((s) => `<label class="rs-choice"><input type="radio" name="edSet" value="${s}"${s === set ? ' checked' : ''}> ${esc(SET_LABEL[s])}</label>`).join('')}</div>
@@ -230,9 +243,10 @@ export function createLibrary(root, host) {
       <div class="row-actions left">
         <button type="button" class="btn small" data-save-mine>Save for me only</button>
         ${canShare ? `<button type="button" class="btn small primary" data-save-shared>${block ? 'Replace shared value' : 'Share with everyone'}</button>` : ''}
+        ${block && block.source === 'ai' && official ? '<button type="button" class="btn small" data-approve-block>Approve as official</button>' : ''}
         ${own ? '<button type="button" class="btn small" data-use-shared>Use shared value</button>' : ''}
       </div>
-      <div class="hint">${block && !canShare ? `A shared value already exists (${esc(describeBlock(block, c.uid))}). Your values apply only to you; confirm or flag the shared one under Details.` : block ? esc(replaceNote) : 'No shared value yet. If you share one, it is tagged ' + esc(sourceLabel(official ? 'official' : 'community')) + ' and added by you; an official course adder can replace it later.'}</div>
+      <div class="hint">${block && !canShare ? `A shared value already exists (${esc(describeBlock(block, c.uid))}). Your values apply only to you; confirm or flag the shared one under Details.` : block ? esc(replaceNote + aiNote) : 'No shared value yet. If you share one, it is tagged ' + esc(sourceLabel(official ? 'official' : 'community')) + ' and added by you; an official course adder can replace it later.'}</div>
       <div class="set-msg error" data-edit-error role="alert"></div></form>`;
   }
 
@@ -304,6 +318,18 @@ export function createLibrary(root, host) {
         .join('')}</div>`;
     }
     return html + '</div>';
+  }
+
+  async function loadAiList() {
+    try {
+      ui.aiList = await cd.listVenuesBySource('ai');
+      await Promise.all(ui.aiList.slice(0, 12).map((v) => cd.loadTees(v.id).catch(() => [])));
+      ui.aiList.slice(0, 12).forEach((v) => ui.open.add(v.id));
+    } catch (e) {
+      console.warn('could not list AI-found courses', e);
+      ui.aiList = [];
+    }
+    render({ force: true });
   }
 
   /* -------------------------------------------------------------- search */
@@ -404,6 +430,36 @@ export function createLibrary(root, host) {
     ui.details.delete(teeKey(venue, tee));
     offerApply(venue, tee, set, r.values, source);
     ui.editing = null;
+    render({ force: true });
+  }
+
+  function approveBlock(form) {
+    const c = ctx();
+    const { venue, tee } = form.dataset;
+    const set = ui.editing.set;
+    const t = cd.getTee(venue, tee);
+    const block = blockFor(t, set);
+    if (!block || block.source !== 'ai') return;
+    host.fire(cd.setSharedRating(c.uid, c.who, { venueId: venue, teeId: tee, set, values: { par: block.par || t[set].par, rating: block.rating, slope: block.slope }, source: 'official', previous: t[set], sourceUrl: block.sourceUrl }), 'approve the rating');
+    cd.cacheBlock(venue, tee, set, { par: block.par, rating: block.rating, slope: block.slope, source: 'official', addedBy: c.uid, addedByName: c.who, sourceUrl: block.sourceUrl });
+    ui.details.delete(teeKey(venue, tee));
+    host.toast('Approved as official');
+    ui.editing = null;
+    render({ force: true });
+  }
+
+  async function approveAll(venueId) {
+    const c = ctx();
+    const v = cd.getVenue(venueId);
+    if (!confirm(`Approve every AI-found rating for ${v ? v.name : 'this course'} as Handi official?\n\nThe AI-found values stay in the history.`)) return;
+    try {
+      const n = await cd.approveVenue(c.uid, c.who, venueId, { retagVenue: c.role === 'admin' });
+      ui.aiList = ui.aiList.filter((x) => x.id !== venueId);
+      host.toast(n ? `${n} ${n === 1 ? 'rating' : 'ratings'} approved` : 'Nothing to approve');
+    } catch (e) {
+      console.error(e);
+      host.toast('Could not approve those ratings.');
+    }
     render({ force: true });
   }
 
@@ -553,6 +609,8 @@ export function createLibrary(root, host) {
     } else if ((el = t.closest('[data-details]'))) openDetails(el.dataset.details);
     else if (t.closest('[data-save-mine]')) saveMine(t.closest('form'));
     else if (t.closest('[data-save-shared]')) saveShared(t.closest('form'));
+    else if (t.closest('[data-approve-block]')) approveBlock(t.closest('form'));
+    else if ((el = t.closest('[data-approve-venue]'))) approveAll(el.dataset.approveVenue);
     else if (t.closest('[data-use-shared]')) {
       const f = t.closest('form');
       host.fire(cd.clearMyRating(ctx().uid, f.dataset.venue, f.dataset.tee, ui.editing.set), 'reset your values');
@@ -583,7 +641,13 @@ export function createLibrary(root, host) {
     } else if (t.id === 'ntName') root.querySelector('#ntCustomWrap').hidden = t.value !== '__other';
     else if (t.id === 'libFilter') {
       ui.filter = t.value;
+      if (ui.filter === 'ai') {
+        // "AI found" lists everything waiting for review, so it starts from an empty search
+        ui.query = '';
+        ui.results = [];
+      }
       render({ force: true });
+      if (ui.filter === 'ai') loadAiList();
     }
   }
 

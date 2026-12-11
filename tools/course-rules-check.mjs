@@ -163,6 +163,29 @@ await check('an admin can copy a whole tee set across keeping its original autho
   await ok(setDoc(doc(as('admin1'), 'courses/target/tees/green'), copy));
 });
 
+/* ------------------------------------------------------------ AI found */
+await reset();
+await check('only an admin can create a venue or tee set tagged AI found', async () => {
+  await no(setDoc(doc(as('u1'), 'courses/aiclub'), venue('u1', 'ai')));
+  await no(setDoc(doc(as('adder1'), 'courses/aiclub'), venue('adder1', 'ai')));
+  await ok(setDoc(doc(as('admin1'), 'courses/aiclub'), venue('admin1', 'ai')));
+  await no(setDoc(doc(as('adder1'), 'courses/aiclub/tees/white'), tee('adder1', 'ai')));
+  await ok(setDoc(doc(as('admin1'), 'courses/aiclub/tees/white'), tee('admin1', 'ai', { men: block('admin1', 'ai') })));
+});
+await check('an AI found rating can be filled in by the admin only, and approved by any official user', async () => {
+  await no(updateDoc(doc(as('adder1'), 'courses/aiclub/tees/white'), { women: block('adder1', 'ai') }));
+  await ok(updateDoc(doc(as('admin1'), 'courses/aiclub/tees/white'), { women: block('admin1', 'ai') }));
+  await no(updateDoc(doc(as('u1'), 'courses/aiclub/tees/white'), { men: block('u1', 'official') }));
+  await no(updateDoc(doc(as('u1'), 'courses/aiclub/tees/white'), { men: block('u1', 'community', { rating: 70 }) }));
+  await ok(updateDoc(doc(as('adder1'), 'courses/aiclub/tees/white'), { men: block('adder1', 'official') }));
+});
+await check('an admin can retag a venue to or from AI found, and a plain user cannot', async () => {
+  await ok(updateDoc(doc(as('admin1'), 'courses/aiclub'), { source: 'official' }));
+  await ok(updateDoc(doc(as('admin1'), 'courses/aiclub'), { source: 'ai' }));
+  await no(updateDoc(doc(as('u1'), 'courses/aiclub'), { source: 'community' }));
+});
+await check('a round can record that it was scored with an AI found rating', () => ok(setDoc(doc(as('u1'), 'users/u1/rounds/rai'), round({ ratingSource: 'ai' }))));
+
 /* -------------------------------------------------------------- history */
 await seedVenue();
 const history = (uid, extra = {}) => ({ set: 'men', par: 72, rating: 71.2, slope: 128, source: 'community', addedBy: 'u1', addedByName: 'U1', replacedBy: uid, replacedByName: 'Adder', replacedAt: serverTimestamp(), ...extra });

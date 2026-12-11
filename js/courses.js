@@ -7,7 +7,8 @@
 //                                          (men / women) one shared value { par, rating, slope, source, ... }
 //   users/{uid}/myRatings/{venue__tee__set}  a player's own override of a shared value
 //
-// Source tags: 'official' (an admin, or a user an admin made a course adder) and 'community'.
+// Source tags: 'official' (an admin, or a user an admin made a course adder), 'community', and 'ai' (found by an AI
+// and not yet reviewed; only an admin can import these, and an official user can approve them).
 
 export const RATING_SETS = ['men', 'women'];
 export const SET_LABEL = { men: "Men's", women: "Women's" };
@@ -134,8 +135,10 @@ export const checkId = (venueId, teeId, set, uid) => `${venueId}__${teeId}__${se
 
 /* ---------------------------------------------------------------- sources */
 
-export const SOURCE_LABEL = { official: 'Handi official', community: 'Community' };
+export const SOURCE_LABEL = { official: 'Handi official', community: 'Community', ai: 'AI found' };
 export const sourceLabel = (source) => SOURCE_LABEL[source] || SOURCE_LABEL.community;
+/** The CSS class and normal form of a source tag (anything unknown counts as community). */
+export const sourceClass = (source) => (source === 'official' || source === 'ai' ? source : 'community');
 export const isOfficialRole = (role) => role === 'admin' || role === 'adder';
 
 /** Which source tags a signed-in user may attach to what they add. */
@@ -161,7 +164,7 @@ export function blockFor(tee, set) {
     rating: Number(b.rating),
     slope: Number(b.slope),
     par: validPar(b.par) ? Number(b.par) : null,
-    source: b.source === 'official' ? 'official' : 'community',
+    source: sourceClass(b.source),
     addedBy: b.addedBy || '',
     addedByName: b.addedByName || '',
     addedAtMs: millis(b.addedAt),
@@ -208,13 +211,14 @@ export function tallyChecks(checks, set, block) {
 /* ------------------------------------------------------------ import file */
 
 /**
- * Checks rows for the admin import: [{ name, town?, country?, tees: [{ name, holes?, men?, women? }] }]
+ * Checks rows for the admin import: { source?: 'official' | 'ai', venues: [{ id?, name, town?, country?, tees: [{ name, holes?, men?, women? }] }] }
  * where each rating block is { par, rating, slope, sourceUrl? }. Returns the rows that are usable and a list
  * of plain-language problems for the ones (or parts) that are not.
  */
 export function validateLibraryRows(data) {
+  const source = data && !Array.isArray(data) && data.source === 'ai' ? 'ai' : 'official';
   const list = Array.isArray(data) ? data : data && Array.isArray(data.venues) ? data.venues : null;
-  if (!list) return { rows: [], problems: ['The file must be a list of courses, or an object with a "venues" list.'] };
+  if (!list) return { rows: [], problems: ['The file must be a list of courses, or an object with a "venues" list.'], source };
   const rows = [];
   const problems = [];
   list.forEach((v, i) => {
@@ -241,7 +245,9 @@ export function validateLibraryRows(data) {
       }
       tees.push(tee);
     }
-    rows.push({ name, town: cleanName(v.town).slice(0, 60), country: cleanName(v.country).slice(0, 40), tees });
+    // An optional id points the row at an existing course whose id does not match its name.
+    const id = typeof v.id === 'string' && /^[a-z0-9]{2,200}$/.test(v.id) ? v.id : docId(name);
+    rows.push({ id, name, town: cleanName(v.town).slice(0, 60), country: cleanName(v.country).slice(0, 40), tees });
   });
-  return { rows, problems };
+  return { rows, problems, source };
 }

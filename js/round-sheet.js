@@ -27,6 +27,7 @@ import {
   effectiveRating,
   blockFor,
   sourceLabel,
+  sourceClass,
   allowedSources,
   isOfficialRole,
   teeKey,
@@ -36,7 +37,7 @@ import {
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const signed = (n) => (n > 0 ? '+' + n : String(n));
-const tag = (source) => `<span class="tag ${source === 'official' ? 'official' : 'community'}">${esc(sourceLabel(source))}</span>`;
+const tag = (source) => `<span class="tag ${sourceClass(source)}">${esc(sourceLabel(source))}</span>`;
 
 export function createRoundSheet(host) {
   const $ = (id) => document.getElementById(id);

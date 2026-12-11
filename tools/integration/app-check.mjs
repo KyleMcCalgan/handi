@@ -52,6 +52,8 @@ await seed(async (db) => {
   await setDoc(doc(db, 'courses/royaldurbangolfclub/tees/blue'), { name: 'Blue', holes: 18, source: 'official', createdBy: 'admin1', createdAt: ts, men: block(73.4, 135, 72) });
   await setDoc(doc(db, 'courses/maccauvlei'), { ...venue('Maccauvlei', 'community', 'u9'), nameTokens: ['mac', 'macc', 'macca'] });
   await setDoc(doc(db, 'courses/maccauvlei/tees/white'), { name: 'White', holes: 18, source: 'community', createdBy: 'u9', createdAt: ts });
+  await setDoc(doc(db, 'courses/aifoundclub'), { ...venue('AI Found Club', 'ai', 'admin1'), town: 'Pretoria', nameTokens: ['ai', 'fou', 'foun', 'found', 'clu'] });
+  await setDoc(doc(db, 'courses/aifoundclub/tees/white'), { name: 'White', holes: 18, source: 'ai', createdBy: 'admin1', createdAt: ts, men: block(70.3, 126, 72, 'ai', 'admin1', 'Kyle') });
   await setDoc(doc(db, 'users/u1'), { ...base, ratingSet: 'men' });
   const r = (id, date, course, courseId, tee, teeId, score, par, extra = {}) => ({ date, courseId, teeId, courseName: course, teeName: tee, holes: 18, ratingSet: 'men', score, par, qualifying: true, notes: '', ...extra });
   const rd = { rating: 71.2, slope: 128, ratingSource: 'official' };
@@ -353,6 +355,37 @@ await t('"Rate this tee" from the round history opens the editor on that tee', a
   await until(() => q('.tee-edit'), 'the editor');
 });
 
+await t('AI found courses are tagged, can be listed for review, and a plain user cannot approve them', async () => {
+  click(q('[data-view=courses]'));
+  await until(() => q('[data-tab=find]'), 'the library');
+  click(q('[data-tab=find]'));
+  select($('libFilter'), 'ai');
+  const card = await until(() => q('.venue[data-venue=aifoundclub]'), 'the AI found course');
+  assert.match(text(card), /AI found/);
+  await until(() => q('.tee', card), 'its tee sets');
+  assert.match(text(card), /70\.3 \/ 126/);
+  assert.ok(!q('[data-approve-venue]', card), 'no approve button for a plain user');
+  snap('library-5-ai-found');
+});
+
+await t('a round can be scored with an AI found rating, and says so', async () => {
+  click($('addTop'));
+  await until(() => $('rsQuery'), 'search');
+  type($('rsQuery'), 'ai found');
+  const row = await until(() => q('[data-pick-venue]'), 'a library result');
+  assert.match(text(row), /AI found/);
+  click(row);
+  await until(() => q('input[name=rsTee]'), 'tees');
+  choose(q('input[name=rsTee][value=white]'));
+  await until(() => $('rsScore'), 'details');
+  type($('rsScore'), '88');
+  await until(() => /AI found/.test(text($('rsPreview'))), 'the preview naming the source');
+  click($('roundSave'));
+  const r = await until(async () => latestRound(known), 'the round');
+  known.push(r.id);
+  assert.equal(r.data().ratingSource, 'ai');
+});
+
 /* -------------------------------------------------------------- settings */
 await t('changing the rating table re-scores earlier rounds where the course has that table', async () => {
   globalThis.confirm = () => true;
@@ -435,6 +468,7 @@ await t('as an admin, the add-round sheet offers to tag new data official, and t
   click(q('[data-view=courses]'));
   await until(() => q('[data-tab=find]'), 'the library');
   click(q('[data-tab=find]'));
+  select($('libFilter'), 'all');
   type($('libQuery'), 'royal durban');
   const card = await until(() => q('.venue[data-venue=royaldurbangolfclub]'), 'search result');
   click(q('[data-expand]', card));
@@ -450,6 +484,29 @@ await t('as an admin, the add-round sheet offers to tag new data official, and t
   const hist = await getDocs(collection(globalThis.__db, 'courses/royaldurbangolfclub/tees/blue/history'));
   assert.equal(hist.size, 1);
   assert.equal(hist.docs[0].data().rating, 73.4);
+});
+
+await t('an admin reviews AI found data: approve one rating, or the whole course', async () => {
+  click(q('[data-view=courses]'));
+  await until(() => q('[data-tab=find]'), 'the library');
+  click(q('[data-tab=find]'));
+  select($('libFilter'), 'ai');
+  const card = () => q('.venue[data-venue=aifoundclub]');
+  await until(() => card() && q('.tee', card()), 'the AI found course and its tee sets');
+  assert.ok(q('[data-approve-venue]', card()), 'the admin sees an approve button');
+  click(q('[data-edit]', card()));
+  await until(() => q('[data-approve-block]'), 'approve as official on the editor');
+  assert.match(text(q('.tee-edit')), /found by an AI and has not been reviewed/);
+  click(q('[data-approve-block]'));
+  await until(async () => (await getDoc(doc(globalThis.__db, 'courses/aifoundclub/tees/white'))).data().men.source === 'official', 'approval');
+  assert.equal((await getDocs(collection(globalThis.__db, 'courses/aifoundclub/tees/white/history'))).size, 1);
+  // a second AI rating arrives (a later import), then "Approve all" handles it and retags the course
+  await setDoc(doc(globalThis.__db, 'courses/aifoundclub/tees/white'), { women: block(76, 134, 72, 'ai', 'admin1', 'Kyle') }, { merge: true });
+  click(q('.venue[data-venue=aifoundclub] [data-approve-venue]'));
+  await until(async () => (await getDoc(doc(globalThis.__db, 'courses/aifoundclub'))).data().source === 'official', 'the course to be retagged');
+  const tee = (await getDoc(doc(globalThis.__db, 'courses/aifoundclub/tees/white'))).data();
+  assert.deepEqual([tee.men.source, tee.women.source, tee.women.addedByName], ['official', 'official', 'Kyle']);
+  assert.equal((await getDocs(collection(globalThis.__db, 'courses/aifoundclub/tees/white/history'))).size, 2, 'both AI found values are in the history');
 });
 
 /* ------------------------------------------------------------- backups */

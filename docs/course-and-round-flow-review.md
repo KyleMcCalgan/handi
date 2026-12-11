@@ -15,7 +15,7 @@ Sections 4 to 9 are the design as proposed. It was then built with these decisio
 - **9-hole rounds** are recorded with a Holes control but excluded from differentials and from the handicap estimate for now.
 - **Confirm / flag** shared ratings is in; flagged ratings appear in Course admin.
 - **Not built:** friends-view consistency (section 6.5) and the Play → Rounds fixes (section 10), which were left out of this change.
-- **Seed data:** `tools/seed/courses-seed.review.json` is a review file with venue names only. Third-party sites disagree on ratings, so no unverified rating is importable as official.
+- **Seed data:** replaced by `tools/seed/courses-seed.json`, built from the official GolfRSA rating lists for greater Durban and Pretoria. Because an AI read it and nobody has reviewed it, it carries a third tag, **AI found**: only an admin can import it, any official user can approve it, and an approval keeps the AI found value in the history.
 
 How it was checked: unit tests (`npm test`) and emulator checks of the security rules, the data layer and the app's main flows (`tools/integration/README.md`).
 

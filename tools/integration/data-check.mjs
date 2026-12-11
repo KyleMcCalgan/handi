@@ -231,6 +231,43 @@ await t('a backup import writes venues, tees, community ratings, own ratings and
   assert.equal((await getDoc(doc(db, 'users/u6/myRatings/royaldurbangolfclub__white__men'))).data().slope, 120);
 });
 
+await t('an AI found import is tagged AI, listed for review, and approved as official (rating by rating history kept)', async () => {
+  as('admin1');
+  cd.resetCourseCache();
+  const rows = [
+    { id: 'aiclub', name: 'AI Club', town: 'Durban', country: 'South Africa', tees: [{ name: 'White', holes: 18, men: { par: 72, rating: 70.1, slope: 125, sourceUrl: 'https://example.com/a' }, women: { par: 72, rating: 76.2, slope: 135 } }, { name: 'Red', holes: 18, women: { par: 72, rating: 72, slope: 128 } }] },
+  ];
+  const plan = await planLibraryImport(rows, 'ai');
+  assert.equal(plan.source, 'ai');
+  await runLibraryImport('admin1', 'Kyle', plan);
+  const db = as('admin1');
+  assert.equal((await getDoc(doc(db, 'courses/aiclub'))).data().source, 'ai');
+  const w = (await getDoc(doc(db, 'courses/aiclub/tees/white'))).data();
+  assert.deepEqual([w.men.source, w.women.source, w.men.sourceUrl], ['ai', 'ai', 'https://example.com/a']);
+  const listed = await cd.listVenuesBySource('ai');
+  assert.ok(listed.some((v) => v.id === 'aiclub'));
+  // a plain user cannot approve
+  as('u2');
+  await rejects(cd.approveVenue('u2', 'Una Two', 'aiclub'));
+  // an adder approves the ratings (the venue tag is the admin's to change)
+  as('adder1');
+  const approved = await cd.approveVenue('adder1', 'Adder', 'aiclub');
+  await rejects(cd.approveVenue('adder1', 'Adder', 'aiclub', { retagVenue: true }), 'an adder cannot retag the venue');
+  assert.equal(approved, 3);
+  const after = (await getDoc(doc(db, 'courses/aiclub/tees/white'))).data();
+  assert.deepEqual([after.men.source, after.men.rating, after.men.addedByName, after.men.sourceUrl], ['official', 70.1, 'Adder', 'https://example.com/a']);
+  assert.equal((await cd.loadHistory('aiclub', 'white')).length, 2, 'the AI found values are kept in history');
+  assert.equal((await getDoc(doc(db, 'courses/aiclub'))).data().source, 'ai', 'the venue tag is the admin\'s to change');
+});
+
+await t('an admin approving also retags the venue', async () => {
+  as('admin1');
+  cd.resetCourseCache();
+  await cd.approveVenue('admin1', 'Kyle', 'aiclub', { retagVenue: true });
+  assert.equal((await getDoc(doc(globalThis.__db, 'courses/aiclub'))).data().source, 'official');
+  assert.deepEqual((await cd.listVenuesBySource('ai')).map((v) => v.id), []);
+});
+
 await t('updateRoundSnapshots can change the rating and the rating set of a round', async () => {
   const db = as('u1');
   await cd.updateRoundSnapshots('u1', [{ id: 'r1', rating: 72, slope: 130, ratingSource: 'official', ratingSet: 'women' }]);

@@ -9,7 +9,7 @@
 // searchPlayers(term), openTee(venueId, teeId).
 
 import * as cd from './course-data.js?v=20261211-1';
-import { SET_LABEL, cleanName, docId, rankVenues, sourceLabel, validateLibraryRows } from './courses.js?v=20261211-1';
+import { SET_LABEL, cleanName, docId, rankVenues, sourceLabel, sourceClass, validateLibraryRows } from './courses.js?v=20261211-1';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -66,7 +66,7 @@ export function createAdmin(root, host) {
         ${adders()}</div>
       <div class="panel"><div class="panel-head"><div><h2>Courses</h2><p>Rename a course, change its tag, or merge a duplicate into the one that should stay. Nothing is deleted; rounds keep working.</p></div></div>${courses()}</div>
       <div class="panel"><div class="panel-head"><div><h2>Flagged ratings</h2><p>Ratings players have said look wrong.</p></div><button type="button" class="btn small" data-reload-flags>Refresh</button></div>${flags()}</div>
-      <div class="panel"><div class="panel-head"><div><h2>Import courses</h2><p>Adds official courses, tee sets and ratings from a JSON file. Anything already in the library is left untouched.</p></div></div>${importer()}</div>`;
+      <div class="panel"><div class="panel-head"><div><h2>Import courses</h2><p>Adds courses, tee sets and ratings from a JSON file, tagged Handi official or AI found as the file says. Anything already in the library is left untouched.</p></div></div>${importer()}</div>`;
   }
 
   /* ------------------------------------------------------- course adders */
@@ -111,11 +111,11 @@ export function createAdmin(root, host) {
     }
     if (st.venue) {
       const v = st.venue;
-      html += `<div class="venue" style="margin-top:12px"><header class="venue-head"><div><strong>${esc(v.name)}</strong> <span class="tag ${v.source === 'official' ? 'official' : 'community'}">${esc(sourceLabel(v.source))}</span><div class="hint">id: ${esc(v.id)}${v.mergedInto ? ' · merged into ' + esc(v.mergedInto) : ''}</div></div>
+      html += `<div class="venue" style="margin-top:12px"><header class="venue-head"><div><strong>${esc(v.name)}</strong> <span class="tag ${sourceClass(v.source)}">${esc(sourceLabel(v.source))}</span><div class="hint">id: ${esc(v.id)}${v.mergedInto ? ' · merged into ' + esc(v.mergedInto) : ''}</div></div>
         <button type="button" class="btn small" data-close-venue>Close</button></header>
         <div class="venue-body">
           <form class="set-inline" data-rename><input id="adRename" class="field" maxlength="80" value="${esc(v.name)}" aria-label="Course name"><button type="submit" class="btn">Rename</button></form>
-          <div class="row-actions left"><button type="button" class="btn small" data-retag="${v.source === 'official' ? 'community' : 'official'}">Mark as ${v.source === 'official' ? 'Community' : 'Handi official'}</button></div>
+          <div class="row-actions left">${['official', 'community', 'ai'].filter((x) => x !== v.source).map((x) => `<button type="button" class="btn small" data-retag="${x}">Mark as ${esc(sourceLabel(x))}</button>`).join('')}</div>
           <div class="hint" style="margin-top:12px"><strong>Merge this course into another</strong>: its tee sets and ratings are copied to the one you choose (anything that one already has wins), and this one then points at it.</div>
           <form class="set-inline" data-merge-search><input id="adMerge" type="search" class="field" placeholder="Search for the course that should stay…" autocomplete="off"><button type="submit" class="btn">Search</button></form>
           ${st.mergeResults.length ? `<div class="match-list">${st.mergeResults.filter((m) => m.id !== v.id && !m.mergedInto).slice(0, 10).map((m) => `<div class="match-item"><div class="name">${esc(m.name)}</div><button type="button" class="btn small danger" data-merge="${esc(m.id)}">Merge into this</button></div>`).join('')}</div>` : ''}
@@ -165,7 +165,7 @@ export function createAdmin(root, host) {
       html += `<div class="import-preview" style="margin-top:10px"><div class="import-title">Ready to import</div><ul>
         <li>${p.newVenues} new ${p.newVenues === 1 ? 'course' : 'courses'}</li>
         <li>${p.newTees} new tee ${p.newTees === 1 ? 'set' : 'sets'}</li>
-        <li>${p.newRatings} new ${p.newRatings === 1 ? 'rating' : 'ratings'}, tagged Handi official</li>
+        <li>${p.newRatings} new ${p.newRatings === 1 ? 'rating' : 'ratings'}, tagged ${esc(sourceLabel(p.source))}</li>
         ${p.skippedRatings ? `<li>${p.skippedRatings} ${p.skippedRatings === 1 ? 'rating' : 'ratings'} already in the library, left untouched</li>` : ''}</ul>
         <div class="set-actions"><button type="button" class="btn primary" data-run-import${st.busy ? ' disabled' : ''}>${st.busy ? 'Importing…' : 'Import'}</button><button type="button" class="btn" data-cancel-import>Cancel</button></div></div>`;
     }
@@ -178,9 +178,9 @@ export function createAdmin(root, host) {
     st.importProblems = [];
     render({ force: true });
     try {
-      const { rows, problems } = validateLibraryRows(JSON.parse(await file.text()));
+      const { rows, problems, source } = validateLibraryRows(JSON.parse(await file.text()));
       st.importProblems = problems;
-      const plan = await cd.planLibraryImport(rows);
+      const plan = await cd.planLibraryImport(rows, source);
       st.importPlan = plan.venues.length ? plan : null;
       st.importMsg = plan.venues.length ? '' : 'Nothing new to import: everything in that file is already in the library.';
     } catch (e) {

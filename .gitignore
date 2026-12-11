@@ -8,3 +8,6 @@ backup/
 .DS_Store
 Thumbs.db
 node_modules/
+
+# Firebase emulator logs
+*-debug.log

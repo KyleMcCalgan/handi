@@ -2,7 +2,7 @@
 
 A personal handicap tracker that runs entirely in the browser. It is a static site (no build step) hosted on GitHub Pages, with Firebase providing sign-in and storage, so your rounds and courses are there whenever you log in, on any device.
 
-**Live site:** https://kylemccalgan.github.io/fairway-tracker/
+**Live site:** https://kylemccalgan.github.io/handi/
 
 ## Features
 
@@ -13,7 +13,7 @@ A personal handicap tracker that runs entirely in the browser. It is a static si
 - WHS score-count schedule, or a custom "best X of latest Y" window.
 - Forecast of which scores drop out of the window, and a "what if I shoot…" simulator.
 - Statistics: trends, score distribution, per-course breakdown.
-- Shared course library: courses have tee sets, and each tee set has its own Course Rating, Slope Rating and par for men and for women. Search for a course when adding a round, or add it yourself. Every course and rating is tagged **Handi official** or **Community** and shows who added it. Anyone can fill a missing rating and confirm or flag one; only official users can replace one (the old value is kept in history). If a value is wrong for you, save your own: it applies only to your account.
+- Shared course library: courses have tee sets, and each tee set has its own Course Rating, Slope Rating and par for men and for women. Search for a course when adding a round, or add it yourself. Every course and rating is tagged **Handi official**, **Community** or **AI found** (read by an AI from the official GolfRSA lists, waiting for an admin to review) and shows who added it. Anyone can fill a missing rating and confirm or flag one; only official users can replace one (the old value is kept in history). If a value is wrong for you, save your own: it applies only to your account.
 - Rating table: choose men's or women's ratings in Settings; it decides which published rating scores your rounds.
 - Course admin (admins only): make other players course adders, rename, retag or merge duplicate courses, review flagged ratings, import official courses from a file.
 - JSON backup export and import.
@@ -58,9 +58,11 @@ A course (or tee set) id is the name lower-cased with everything except letters 
 
 | Who | Can add as | Shared ratings |
 | --- | --- | --- |
-| Admin (you) | Handi official, or community | Can replace any value; renames, retags and merges courses; grants the course-adder role |
-| Course adder | Handi official, or community | Can replace any value (the old one goes to history) |
+| Admin (you) | Handi official, community, or AI found (imports only) | Can replace any value; renames, retags and merges courses; grants the course-adder role; approves AI found data |
+| Course adder | Handi official, or community | Can replace any value, and approve AI found values (the old one goes to history) |
 | Everyone else | Community | Can fill an empty rating, never replace one |
+
+`tools/seed/` holds the Durban and Pretoria seed (tagged AI found) and how to rebuild, load and review it.
 
 The first admin is set by hand: in the Firebase console open **Firestore Database**, create the document `roles/YOUR_UID` with a field `role` = `admin` (your UID is under **Authentication → Users**). After that, use **Course admin** in the app to make others course adders.
 

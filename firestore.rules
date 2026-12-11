@@ -80,9 +80,12 @@ service cloud.firestore {
       return userRole() in ['admin', 'adder'];
     }
 
-    // The tag a writer is allowed to attach: anyone may say 'community'; only official users 'official'.
+    // The tag a writer is allowed to attach: anyone may say 'community'; only official users 'official'; and only
+    // an admin may say 'ai' (data an AI found, for the admin to review, see tools/seed).
     function sourceAllowed(source) {
-      return source == 'community' || (source == 'official' && isOfficial());
+      return source == 'community'
+        || (source == 'official' && isOfficial())
+        || (source == 'ai' && isAdmin());
     }
 
     function validName2(name, min, max) {
@@ -97,7 +100,7 @@ service cloud.firestore {
         && b.par is int && b.par >= 27 && b.par <= 80
         && validRating(b.rating)
         && validSlope(b.slope)
-        && b.source in ['official', 'community']
+        && b.source in ['official', 'community', 'ai']
         && b.addedBy is string
         && validName2(b.addedByName, 0, 40)
         && (!('sourceUrl' in b) || validName2(b.sourceUrl, 0, 300));
@@ -134,7 +137,7 @@ service cloud.firestore {
         && (('rating' in data) == ('slope' in data))
         && (('rating' in data) == ('ratingSource' in data))
         && (!('rating' in data) || (validRating(data.rating) && validSlope(data.slope)
-                                    && data.ratingSource in ['official', 'community', 'mine']))
+                                    && data.ratingSource in ['official', 'community', 'ai', 'mine']))
         && data.date is string
         && data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
         && data.courseId is string
@@ -358,7 +361,7 @@ service cloud.firestore {
         && validName2(request.resource.data.nameLower, 2, 80)
         && request.resource.data.nameTokens is list
         && request.resource.data.nameTokens.size() <= 70
-        && request.resource.data.source in ['official', 'community']
+        && request.resource.data.source in ['official', 'community', 'ai']
         && (!('mergedInto' in request.resource.data) || validName2(request.resource.data.mergedInto, 1, 200));
 
       match /tees/{teeId} {
@@ -386,7 +389,7 @@ service cloud.firestore {
               || (isAdmin()
                   && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'source'])
                   && validName2(request.resource.data.name, 1, 30)
-                  && request.resource.data.source in ['official', 'community']));
+                  && request.resource.data.source in ['official', 'community', 'ai']));
 
         match /history/{historyId} {
           allow read: if signedIn();
