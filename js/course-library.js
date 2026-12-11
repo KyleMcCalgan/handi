@@ -1,9 +1,15 @@
 // The Courses page: "My courses" and "Find courses" over the shared course library.
 //
-// Every course shows its tee sets; every tee set shows its men's and women's rating with a source tag
-// (Handi official or Community, and who added it). A player can keep their own values for themselves,
-// share a value when none exists, confirm or flag a shared value, and see what a value used to be.
-// Official users (admins and course adders) can also replace a shared value; the old one is kept in history.
+// Every course is one card. The header holds the actions for the whole course (star, add a round, edit values,
+// details); the body lists its tee sets with the men's and women's rating of each, tagged with where the value came
+// from (Handi official, Community or AI found). Edit values and Details open one panel per course, with chips to switch
+// between its tee sets, so nothing is repeated on every tee row. Cards collapse.
+//
+// A player can keep their own values for themselves, share a value when none exists, confirm or flag a shared
+// value, and see what a value used to be. Official users (admins and course adders) can also replace a shared value
+// and approve AI found ones; the old value is kept in history.
+//
+// "Find courses" browses the whole library A-Z, a page at a time, and can be narrowed or searched.
 //
 // The app (js/app.js) passes in what it owns through `host`:
 //   context()          { uid, who, role, ratingSet, rounds, myCourses, myRatings }
@@ -18,7 +24,6 @@ import {
   TEE_NAMES,
   cleanName,
   docId,
-  matchesQuery,
   rankVenues,
   validProfile,
   validPar,
@@ -31,35 +36,55 @@ import {
   sourceClass,
   allowedSources,
   isOfficialRole,
-  teeKey,
   myRatingKey,
 } from './courses.js?v=20261211-1';
+
+const PAGE_SIZE = 20;
+const COLLAPSED_KEY = 'handi.library.collapsed';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const tag = (source) => `<span class="tag ${sourceClass(source)}">${esc(sourceLabel(source))}</span>`;
+
+// Which of "my courses" are collapsed is remembered on this device. Storage can be blocked, so it is never relied on.
+function loadCollapsed() {
+  try {
+    return new Set(JSON.parse(localStorage.getItem(COLLAPSED_KEY) || '[]'));
+  } catch {
+    return new Set();
+  }
+}
+function saveCollapsed(set) {
+  try {
+    localStorage.setItem(COLLAPSED_KEY, JSON.stringify([...set]));
+  } catch {
+    /* not saved: the page still works */
+  }
+}
 
 export function createLibrary(root, host) {
   const ui = {
     tab: 'mine',
     query: '',
     filter: 'all',
-    results: [],
+    results: [], // search results
     searching: false,
     searchError: '',
-    open: new Set(), // venues expanded on the Find tab
-    editing: null, // { venueId, teeId, set }
-    aiList: [], // AI-found courses, listed when that filter is chosen with no search
+    collapsed: loadCollapsed(), // "my courses" cards the player has collapsed
+    open: new Set(), // "find courses" cards that are expanded
+    panels: new Map(), // venueId -> { mode: 'edit' | 'details', teeId, set }
+    details: new Map(), // "venue__tee" -> { loading, checks, history }
     adding: null, // venue id, or '__new'
-    details: new Map(), // teeKey -> { loading, checks, history }
     flash: '',
   };
+  const browse = { items: [], page: 0, cursors: [null], hasNext: false, loading: false, error: '', loadedFor: '' };
   let searchTimer = 0;
   let searchSeq = 0;
   let loadedFor = '';
 
   const ctx = () => host.context();
   const mySet = () => ctx().ratingSet || 'men';
+  const keyOf = (venueId, teeId) => `${venueId}__${teeId}`;
 
   /* ---------------------------------------------------------- my courses */
 
@@ -102,6 +127,46 @@ export function createLibrary(root, host) {
     return out;
   }
 
+  /** The tee set a panel opens on: the one the player last played at this course, else the first. */
+  function defaultTeeId(v, tees) {
+    const last = [...ctx().rounds]
+      .filter((r) => r.courseId === v.id && tees.some((t) => t.id === r.teeId))
+      .sort((a, b) => b.date.localeCompare(a.date))[0];
+    return last ? last.teeId : tees[0]?.id || '';
+  }
+
+  /* ------------------------------------------------------------ browsing */
+
+  /** Loads one page of the whole library (or starts over at page one). */
+  async function loadBrowse(page = 0, { reset = false } = {}) {
+    if (reset) {
+      browse.cursors = [null];
+      page = 0;
+    }
+    const c = ctx();
+    if (!c) return;
+    browse.loading = true;
+    browse.error = '';
+    const token = `${ui.filter}|${page}|${Date.now()}`;
+    browse.loadedFor = token;
+    render({ force: true });
+    try {
+      const res = await cd.browseVenues({ filter: ui.filter, uid: c.uid, after: browse.cursors[page] || null, size: PAGE_SIZE });
+      if (browse.loadedFor !== token) return;
+      browse.items = res.items;
+      browse.page = page;
+      browse.hasNext = res.hasNext;
+      if (res.hasNext) browse.cursors[page + 1] = res.last;
+    } catch (e) {
+      console.warn('could not browse the library', e);
+      if (browse.loadedFor !== token) return;
+      browse.items = [];
+      browse.error = 'Could not load the courses. Check your connection and try again.';
+    }
+    browse.loading = false;
+    render({ force: true });
+  }
+
   /* -------------------------------------------------------------- render */
 
   function typing() {
@@ -130,64 +195,90 @@ export function createLibrary(root, host) {
   function renderMine() {
     const venues = myVenues();
     if (!venues.length) {
-      return `<div class="empty">No courses yet. Add a round and pick a course, or use <strong>Find courses</strong> to search the shared library.</div>`;
+      return `<div class="empty">No courses yet. Add a round and pick a course, or use <strong>Find courses</strong> to browse the shared library.</div>`;
     }
-    return venues.map((v) => venueCard(v, { open: true })).join('');
+    const allCollapsed = venues.every((v) => ui.collapsed.has(v.id));
+    return `<div class="lib-tools"><span class="hint">${venues.length} ${venues.length === 1 ? 'course' : 'courses'}</span>
+        <button type="button" class="btn small" data-collapse-all="${allCollapsed ? 'expand' : 'collapse'}">${allCollapsed ? 'Expand all' : 'Collapse all'}</button></div>
+      ${venues.map((v) => venueCard(v, { open: !ui.collapsed.has(v.id) })).join('')}`;
   }
 
   function renderFind() {
     const c = ctx();
-    const mine = new Set(myVenueIds());
-    const browsing = ui.filter === 'ai' && cleanName(ui.query).length < 3;
-    let list = browsing ? ui.aiList : rankVenues(ui.results, ui.query, { mine, uid: c.uid });
-    if (ui.filter === 'official') list = list.filter((v) => v.source === 'official');
-    else if (ui.filter === 'community') list = list.filter((v) => v.source === 'community' || !v.source);
-    else if (ui.filter === 'ai') list = list.filter((v) => v.source === 'ai');
-    else if (ui.filter === 'me') list = list.filter((v) => v.createdBy === c.uid);
-    let html = `<div class="lib-search"><input id="libQuery" class="field search" type="search" autocomplete="off" placeholder="Search the shared library…" value="${esc(ui.query)}">
-      <select id="libFilter" class="field" aria-label="Filter by source">
-        <option value="all"${ui.filter === 'all' ? ' selected' : ''}>All sources</option>
+    const searching = cleanName(ui.query).length >= 3;
+    let html = `<div class="lib-search"><input id="libQuery" class="field search" type="search" autocomplete="off" placeholder="Search by name, or browse everything below…" value="${esc(ui.query)}">
+      <select id="libFilter" class="field" aria-label="Filter courses">
+        <option value="all"${ui.filter === 'all' ? ' selected' : ''}>All courses</option>
         <option value="official"${ui.filter === 'official' ? ' selected' : ''}>Handi official</option>
         <option value="community"${ui.filter === 'community' ? ' selected' : ''}>Community</option>
         <option value="ai"${ui.filter === 'ai' ? ' selected' : ''}>AI found (needs review)</option>
         <option value="me"${ui.filter === 'me' ? ' selected' : ''}>Added by me</option></select></div>`;
-    if (browsing) html += list.length ? `<div class="hint" style="margin-bottom:10px">Courses found by an AI and not reviewed yet (${list.length} shown). Open one, check the values, then approve them.</div>${list.map((v) => venueCard(v, { open: ui.open.has(v.id) })).join('')}` : '<div class="empty">Nothing waiting for review.</div>';
-    else if (cleanName(ui.query).length < 3) html += '<div class="empty">Type at least 3 letters to search the library.</div>';
-    else if (ui.searching) html += '<div class="empty">Searching…</div>';
-    else if (ui.searchError) html += `<div class="empty">${esc(ui.searchError)}</div>`;
-    else if (!list.length) html += '<div class="empty">No matching course yet.</div>';
-    else html += list.map((v) => venueCard(v, { open: ui.open.has(v.id) })).join('');
+    if (searching) {
+      let list = rankVenues(ui.results, ui.query, { mine: new Set(myVenueIds()), uid: c.uid });
+      if (ui.filter === 'official') list = list.filter((v) => v.source === 'official');
+      else if (ui.filter === 'community') list = list.filter((v) => v.source === 'community' || !v.source);
+      else if (ui.filter === 'ai') list = list.filter((v) => v.source === 'ai');
+      else if (ui.filter === 'me') list = list.filter((v) => v.createdBy === c.uid);
+      if (ui.searching) html += '<div class="empty">Searching…</div>';
+      else if (ui.searchError) html += `<div class="empty">${esc(ui.searchError)}</div>`;
+      else if (!list.length) html += '<div class="empty">No matching course. Clear the search to browse everything.</div>';
+      else html += list.map((v) => venueCard(v, { open: ui.open.has(v.id) })).join('');
+    } else {
+      html += renderBrowse();
+    }
     html += ui.adding === '__new' ? newVenueForm() : `<div class="lib-add"><button type="button" class="btn" data-new-venue>＋ Add a course that is not in the library</button></div>`;
     return html;
+  }
+
+  function renderBrowse() {
+    if (browse.loading && !browse.items.length) return '<div class="empty">Loading courses…</div>';
+    if (browse.error) return `<div class="empty">${esc(browse.error)} <button type="button" class="link-btn" data-browse-retry>Try again</button></div>`;
+    if (!browse.items.length) {
+      const what = { ai: 'Nothing is waiting for review.', me: 'You have not added any courses yet.', official: 'No Handi official courses yet.', community: 'No community courses yet.' }[ui.filter];
+      return `<div class="empty">${esc(what || 'The library is empty.')}</div>`;
+    }
+    const first = browse.page * PAGE_SIZE + 1;
+    const last = first + browse.items.length - 1;
+    const pager = `<nav class="lib-pager" aria-label="Pages">
+        <button type="button" class="btn small" data-page="prev"${browse.page === 0 || browse.loading ? ' disabled' : ''}>‹ Previous</button>
+        <span class="hint">Showing ${first}–${last}${browse.hasNext ? '' : ' (end of the list)'}</span>
+        <button type="button" class="btn small" data-page="next"${!browse.hasNext || browse.loading ? ' disabled' : ''}>Next ›</button></nav>`;
+    return `${pager}<div class="${browse.loading ? 'lib-loading' : ''}">${browse.items.map((v) => venueCard(v, { open: ui.open.has(v.id) })).join('')}</div>${pager}`;
+  }
+
+  /* ----------------------------------------------------------- course card */
+
+  const hasAi = (tees) => tees.some((t) => RATING_SETS.some((s) => t[s] && t[s].source === 'ai'));
+  function canApprove(v, tees) {
+    return isOfficialRole(ctx().role) && (hasAi(tees) || (v.source === 'ai' && ctx().role === 'admin'));
   }
 
   function venueCard(v, { open }) {
     const c = ctx();
     const starred = c.myCourses.has(v.id);
     const tees = cd.getTees(v.id);
+    const panel = ui.panels.get(v.id);
     const meta = [v.town, v.country].filter(Boolean).join(', ');
     const by = v.createdBy && v.createdBy === c.uid ? 'Added by you' : '';
+    const summary = !open && tees.length ? `${tees.length} tee ${tees.length === 1 ? 'set' : 'sets'}: ${tees.map((t) => t.name).join(', ')}` : '';
     let body = '';
     if (open) {
-      body = tees.length
-        ? tees.map((t) => teeRow(v, t)).join('')
-        : '<div class="hint lib-empty">No tee sets added yet.</div>';
+      body = tees.length ? tees.map((t) => teeRow(v, t, panel && panel.teeId === t.id)).join('') : '<div class="hint lib-empty">No tee sets added yet.</div>';
+      if (panel) body += renderPanel(v, tees, panel);
       body += ui.adding === v.id ? teeForm(v) : `<button type="button" class="link-btn" data-add-tee="${esc(v.id)}">＋ Add a tee set</button>`;
     }
-    return `<article class="venue" data-venue="${esc(v.id)}">
-      <header class="venue-head"><div><strong>${esc(v.name)}</strong> ${tag(v.source)}
-        <div class="hint">${esc([meta, by].filter(Boolean).join(' · '))}</div></div>
+    const modeBtn = (mode, label) => `<button type="button" class="btn small${panel && panel.mode === mode ? ' on' : ''}" data-panel-open="${mode}" data-venue="${esc(v.id)}" aria-pressed="${Boolean(panel && panel.mode === mode)}">${label}</button>`;
+    return `<article class="venue${open ? '' : ' collapsed'}" data-venue="${esc(v.id)}">
+      <header class="venue-head">
+        <button type="button" class="chev" data-toggle="${esc(v.id)}" aria-expanded="${open}" aria-label="${open ? 'Collapse' : 'Expand'} ${esc(v.name)}"><span aria-hidden="true">${open ? '▾' : '▸'}</span></button>
+        <div class="venue-title"><strong>${esc(v.name)}</strong> ${tag(v.source)}
+          <div class="hint">${esc([meta, by, summary].filter(Boolean).join(' · '))}</div></div>
         <div class="row-actions">
           <button type="button" class="btn small" data-star="${esc(v.id)}" aria-pressed="${starred}">${starred ? '★ Starred' : '☆ Star'}</button>
+          ${modeBtn('edit', 'Edit values')}${modeBtn('details', 'Details')}
           ${canApprove(v, tees) ? `<button type="button" class="btn small" data-approve-venue="${esc(v.id)}">Approve all as official</button>` : ''}
           <button type="button" class="btn small primary" data-add-round="${esc(v.id)}">Add round</button>
-          ${open && ui.tab === 'find' ? '' : ui.tab === 'find' ? `<button type="button" class="btn small" data-expand="${esc(v.id)}">Show tees</button>` : ''}
         </div></header>${body ? `<div class="venue-body">${body}</div>` : ''}</article>`;
-  }
-
-  const hasAi = (tees) => tees.some((t) => RATING_SETS.some((s) => t[s] && t[s].source === 'ai'));
-  function canApprove(v, tees) {
-    return isOfficialRole(ctx().role) && (hasAi(tees) || (v.source === 'ai' && ctx().role === 'admin'));
   }
 
   function setLine(v, t, set) {
@@ -204,27 +295,35 @@ export function createLibrary(root, host) {
     return `<div class="tee-set${lead}"><span class="set-name">${label}</span><span><strong>${eff.rating} / ${eff.slope}</strong>${par}</span>${chip}${shared}</div>`;
   }
 
-  function teeRow(v, t) {
-    const key = teeKey(v.id, t.id);
+  /** A tee set: read-only. While a panel is open, clicking a row switches the panel to it. */
+  function teeRow(v, t, selected) {
     const sets = [mySet(), ...RATING_SETS.filter((s) => s !== mySet())];
-    const editing = ui.editing && ui.editing.venueId === v.id && ui.editing.teeId === t.id;
-    const open = ui.details.has(key);
-    return `<div class="tee" data-tee-row="${esc(key)}"><div class="tee-main">
+    const clickable = ui.panels.has(v.id);
+    return `<div class="tee${selected ? ' selected' : ''}${clickable ? ' pickable' : ''}" data-tee-row="${esc(keyOf(v.id, t.id))}"${clickable ? ` data-pick-tee="${esc(t.id)}" data-venue="${esc(v.id)}"` : ''}>
+      <div class="tee-main">
         <div class="tee-name"><strong>${esc(t.name)}</strong> <span class="hint">${t.holes} holes</span></div>
-        <div class="tee-sets">${sets.map((s) => setLine(v, t, s)).join('')}</div>
-        <div class="row-actions">
-          <button type="button" class="btn small" data-edit="${esc(key)}">${editing ? 'Close' : 'Edit values'}</button>
-          <button type="button" class="btn small" data-details="${esc(key)}">${open ? 'Hide details' : 'Details'}</button>
-          <button type="button" class="btn small primary" data-add-round="${esc(v.id)}" data-tee="${esc(t.id)}">Add round</button>
-        </div></div>
-      ${editing ? editor(v, t) : ''}${open ? detailsPanel(v, t) : ''}</div>`;
+        <div class="tee-sets">${sets.map((s) => setLine(v, t, s)).join('')}</div></div></div>`;
   }
 
-  /* ------------------------------------------------------------- editors */
+  /* --------------------------------------------------------------- panel */
 
-  function editor(v, t) {
+  function renderPanel(v, tees, panel) {
+    if (!tees.length) return '<div class="venue-panel hint">Add a tee set first.</div>';
+    const t = tees.find((x) => x.id === panel.teeId) || tees[0];
+    const chips = tees.map((x) => `<button type="button" class="chip${x.id === t.id ? ' on' : ''}" data-pick-tee="${esc(x.id)}" data-venue="${esc(v.id)}" aria-pressed="${x.id === t.id}">${esc(x.name)}</button>`).join('');
+    return `<section class="venue-panel" data-panel data-venue="${esc(v.id)}" data-tee="${esc(t.id)}">
+      <div class="panel-bar">
+        <div class="lib-tabs small" role="tablist">
+          <button type="button" role="tab" class="${panel.mode === 'edit' ? 'on' : ''}" data-panel-open="edit" data-venue="${esc(v.id)}">Edit values</button>
+          <button type="button" role="tab" class="${panel.mode === 'details' ? 'on' : ''}" data-panel-open="details" data-venue="${esc(v.id)}">Details</button></div>
+        <div class="chips" role="group" aria-label="Tee set"><span class="hint">Tee set</span>${chips}</div>
+        <button type="button" class="iconbtn" data-panel-close="${esc(v.id)}" aria-label="Close panel">×</button></div>
+      ${panel.mode === 'edit' ? editor(v, t, panel) : detailsPanel(v, t)}</section>`;
+  }
+
+  function editor(v, t, panel) {
     const c = ctx();
-    const set = ui.editing.set;
+    const set = panel.set;
     const block = blockFor(t, set);
     const own = c.myRatings.get(myRatingKey(v.id, t.id, set)) || null;
     const eff = effectiveRating(t, set, own);
@@ -250,9 +349,75 @@ export function createLibrary(root, host) {
       <div class="set-msg error" data-edit-error role="alert"></div></form>`;
   }
 
-  function teeForm(v) {
+  function detailsPanel(v, t) {
     const c = ctx();
-    const official = isOfficialRole(c.role);
+    const d = ui.details.get(keyOf(v.id, t.id));
+    if (!d || d.loading) return '<div class="tee-details hint">Loading…</div>';
+    let html = `<div class="tee-details" data-venue="${esc(v.id)}" data-tee="${esc(t.id)}">`;
+    for (const set of RATING_SETS) {
+      const block = blockFor(t, set);
+      html += `<div class="det-set"><strong>${esc(SET_LABEL[set])}</strong> `;
+      if (!block) {
+        html += '<span class="hint">No shared rating.</span></div>';
+        continue;
+      }
+      const { confirms, flags } = tallyChecks(d.checks, set, block);
+      const mine = d.checks.find((x) => x.uid === c.uid && x.set === set && Number(x.rating) === block.rating && Number(x.slope) === block.slope);
+      html += `${block.rating} / ${block.slope}${block.par ? ' · par ' + block.par : ''}<div class="hint">${esc(describeBlock(block, c.uid))}${block.sourceUrl ? ` · <a href="${esc(block.sourceUrl)}" target="_blank" rel="noopener noreferrer">source</a>` : ''}</div>
+        <div class="hint">Confirmed by ${confirms} ${confirms === 1 ? 'golfer' : 'golfers'}${flags ? ` · flagged by ${flags}` : ''}</div>
+        <div class="row-actions left">${
+          mine
+            ? `<button type="button" class="btn small" data-withdraw="${set}">Withdraw my ${mine.kind === 'flag' ? 'flag' : 'confirmation'}</button>`
+            : `<button type="button" class="btn small" data-confirm="${set}">This is right</button><button type="button" class="btn small" data-flag="${set}">This looks wrong</button>`
+        }</div></div>`;
+    }
+    if (d.history.length) {
+      html += `<div class="det-set"><strong>History</strong>${d.history
+        .map((h) => {
+          const when = h.replacedAt?.toMillis ? new Date(h.replacedAt.toMillis()).toISOString().slice(0, 10) : '';
+          return `<div class="hint">${esc(SET_LABEL[h.set] || h.set)} was ${h.rating} / ${h.slope} (${esc(sourceLabel(h.source))}${h.addedByName ? ', added by ' + esc(h.addedByName) : ''}), replaced by ${esc(h.replacedByName || 'an official user')} ${esc(when)}</div>`;
+        })
+        .join('')}</div>`;
+    }
+    return html + '</div>';
+  }
+
+  /** Opens (or switches, or closes) a course's panel. Makes sure the card is expanded and the tee sets are loaded. */
+  async function openPanel(venueId, mode, teeId = '') {
+    const existing = ui.panels.get(venueId);
+    if (existing && existing.mode === mode && !teeId) {
+      ui.panels.delete(venueId);
+      return render({ force: true });
+    }
+    ui.collapsed.delete(venueId);
+    saveCollapsed(ui.collapsed);
+    ui.open.add(venueId);
+    const tees = await cd.loadTees(venueId).catch(() => cd.getTees(venueId));
+    const v = cd.getVenue(venueId);
+    const tee = teeId && tees.some((t) => t.id === teeId) ? teeId : existing?.teeId || defaultTeeId(v, tees);
+    ui.panels.set(venueId, { mode, teeId: tee, set: existing?.set || mySet() });
+    if (mode === 'details' && tee) await ensureDetails(venueId, tee);
+    render({ force: true });
+  }
+
+  async function ensureDetails(venueId, teeId) {
+    const key = keyOf(venueId, teeId);
+    if (ui.details.has(key) && !ui.details.get(key).loading) return;
+    ui.details.set(key, { loading: true, checks: [], history: [] });
+    render({ force: true });
+    try {
+      const [checks, history] = await Promise.all([cd.loadChecks(venueId, teeId), cd.loadHistory(venueId, teeId).catch(() => [])]);
+      ui.details.set(key, { loading: false, checks, history });
+    } catch (error) {
+      console.warn('could not load details', error);
+      ui.details.set(key, { loading: false, checks: [], history: [] });
+    }
+  }
+
+  /* ------------------------------------------------------------- forms */
+
+  function teeForm(v) {
+    const official = isOfficialRole(ctx().role);
     return `<form class="tee-edit" data-tee-form data-venue="${esc(v.id)}" novalidate>${teeFields(official)}
       <div class="row-actions left"><button type="submit" class="btn small primary">Add tee set</button><button type="button" class="btn small" data-cancel-add>Cancel</button></div>
       <div class="set-msg error" data-edit-error role="alert"></div></form>`;
@@ -276,7 +441,7 @@ export function createLibrary(root, host) {
   function newVenueForm() {
     const official = isOfficialRole(ctx().role);
     return `<form class="venue new-venue" data-venue-form novalidate><strong>Add a new course</strong>
-      <div class="hint">Search first: it may already be in the library. Everyone will be able to find this course.</div>
+      <div class="hint">Browse or search first: it may already be in the library. Everyone will be able to find this course.</div>
       <div class="rs-grid">
         <div class="formfield"><label for="nvName">Course name</label><input id="nvName" maxlength="80" autocomplete="off" value="${esc(cleanName(ui.query))}"></div>
         <div class="formfield"><label for="nvTown">Town (optional)</label><input id="nvTown" maxlength="60" autocomplete="off"></div>
@@ -286,52 +451,6 @@ export function createLibrary(root, host) {
       <div class="set-msg error" data-edit-error role="alert"></div></form>`;
   }
 
-  function detailsPanel(v, t) {
-    const c = ctx();
-    const d = ui.details.get(teeKey(v.id, t.id));
-    if (!d || d.loading) return '<div class="tee-details hint">Loading…</div>';
-    let html = '<div class="tee-details">';
-    for (const set of RATING_SETS) {
-      const block = blockFor(t, set);
-      html += `<div class="det-set"><strong>${esc(SET_LABEL[set])}</strong> `;
-      if (!block) {
-        html += '<span class="hint">No shared rating.</span></div>';
-        continue;
-      }
-      const { confirms, flags } = tallyChecks(d.checks, set, block);
-      const mine = d.checks.find((x) => x.uid === c.uid && x.set === set && Number(x.rating) === block.rating && Number(x.slope) === block.slope);
-      html += `${block.rating} / ${block.slope}${block.par ? ' · par ' + block.par : ''}<div class="hint">${esc(describeBlock(block, c.uid))}${block.sourceUrl ? ` · <a href="${esc(block.sourceUrl)}" target="_blank" rel="noopener noreferrer">source</a>` : ''}</div>
-        <div class="hint">Confirmed by ${confirms} ${confirms === 1 ? 'golfer' : 'golfers'}${flags ? ` · flagged by ${flags}` : ''}</div>
-        <div class="row-actions left">${
-          mine
-            ? `<button type="button" class="btn small" data-withdraw="${set}">Withdraw my ${mine.kind === 'flag' ? 'flag' : 'confirmation'}</button>`
-            : `<button type="button" class="btn small" data-confirm="${set}">This is right</button><button type="button" class="btn small" data-flag="${set}">This looks wrong</button>`
-        }</div></div>`;
-    }
-    const hist = d.history;
-    if (hist.length) {
-      html += `<div class="det-set"><strong>History</strong>${hist
-        .map((h) => {
-          const when = h.replacedAt?.toMillis ? new Date(h.replacedAt.toMillis()).toISOString().slice(0, 10) : '';
-          return `<div class="hint">${esc(SET_LABEL[h.set] || h.set)} was ${h.rating} / ${h.slope} (${esc(sourceLabel(h.source))}${h.addedByName ? ', added by ' + esc(h.addedByName) : ''}), replaced by ${esc(h.replacedByName || 'an official user')} ${esc(when)}</div>`;
-        })
-        .join('')}</div>`;
-    }
-    return html + '</div>';
-  }
-
-  async function loadAiList() {
-    try {
-      ui.aiList = await cd.listVenuesBySource('ai');
-      await Promise.all(ui.aiList.slice(0, 12).map((v) => cd.loadTees(v.id).catch(() => [])));
-      ui.aiList.slice(0, 12).forEach((v) => ui.open.add(v.id));
-    } catch (e) {
-      console.warn('could not list AI-found courses', e);
-      ui.aiList = [];
-    }
-    render({ force: true });
-  }
-
   /* -------------------------------------------------------------- search */
 
   function scheduleSearch() {
@@ -339,13 +458,25 @@ export function createLibrary(root, host) {
     searchTimer = setTimeout(runSearch, 250);
   }
 
+  /** Redraws after a search change, putting the cursor back in the search box (a redraw replaces it). */
+  function renderKeepingSearchFocus() {
+    render({ force: true });
+    const input = root.querySelector('#libQuery');
+    if (input) {
+      input.focus();
+      input.setSelectionRange(input.value.length, input.value.length);
+    }
+  }
+
   async function runSearch() {
     const q = ui.query;
     const seq = ++searchSeq;
     if (cleanName(q).length < 3) {
+      // too short to search: go back to browsing the whole library
       ui.results = [];
       ui.searching = false;
-      return render({ force: !typing() });
+      if (!browse.items.length && !browse.loading) loadBrowse(0, { reset: true });
+      return renderKeepingSearchFocus();
     }
     ui.searching = true;
     try {
@@ -358,12 +489,7 @@ export function createLibrary(root, host) {
     }
     if (seq !== searchSeq) return;
     ui.searching = false;
-    render({ force: true });
-    const input = root.querySelector('#libQuery');
-    if (input) {
-      input.focus();
-      input.setSelectionRange(input.value.length, input.value.length);
-    }
+    renderKeepingSearchFocus();
   }
 
   /* ------------------------------------------------------------- actions */
@@ -393,14 +519,15 @@ export function createLibrary(root, host) {
     return { values: { par, rating, slope } };
   }
 
+  const closePanel = (venueId) => ui.panels.delete(venueId);
+
   function saveMine(form) {
     const c = ctx();
     const { venue, tee } = form.dataset;
-    const set = ui.editing.set;
+    const set = ui.panels.get(venue).set;
     const r = readValues(form, { needPar: false });
     if (r.error) return msg(form, r.error);
-    const t = cd.getTee(venue, tee);
-    const block = blockFor(t, set);
+    const block = blockFor(cd.getTee(venue, tee), set);
     if (block && block.rating === r.values.rating && block.slope === r.values.slope) {
       host.fire(cd.clearMyRating(c.uid, venue, tee, set), 'save your values');
       host.toast('Those match the shared values, so you are using the shared ones');
@@ -410,14 +537,14 @@ export function createLibrary(root, host) {
       host.toast('Saved for you only');
       offerApply(venue, tee, set, r.values, 'mine');
     }
-    ui.editing = null;
+    closePanel(venue);
     render({ force: true });
   }
 
   function saveShared(form) {
     const c = ctx();
     const { venue, tee } = form.dataset;
-    const set = ui.editing.set;
+    const set = ui.panels.get(venue).set;
     const r = readValues(form, { needPar: true });
     if (r.error) return msg(form, r.error);
     const t = cd.getTee(venue, tee);
@@ -427,24 +554,24 @@ export function createLibrary(root, host) {
     host.fire(cd.setSharedRating(c.uid, c.who, { venueId: venue, teeId: tee, set, values: r.values, source, previous }), 'share the rating');
     cd.cacheBlock(venue, tee, set, { ...r.values, source, addedBy: c.uid, addedByName: c.who });
     host.toast(previous ? 'Shared value replaced' : 'Shared with everyone');
-    ui.details.delete(teeKey(venue, tee));
+    ui.details.delete(keyOf(venue, tee));
     offerApply(venue, tee, set, r.values, source);
-    ui.editing = null;
+    closePanel(venue);
     render({ force: true });
   }
 
   function approveBlock(form) {
     const c = ctx();
     const { venue, tee } = form.dataset;
-    const set = ui.editing.set;
+    const set = ui.panels.get(venue).set;
     const t = cd.getTee(venue, tee);
     const block = blockFor(t, set);
     if (!block || block.source !== 'ai') return;
     host.fire(cd.setSharedRating(c.uid, c.who, { venueId: venue, teeId: tee, set, values: { par: block.par || t[set].par, rating: block.rating, slope: block.slope }, source: 'official', previous: t[set], sourceUrl: block.sourceUrl }), 'approve the rating');
     cd.cacheBlock(venue, tee, set, { par: block.par, rating: block.rating, slope: block.slope, source: 'official', addedBy: c.uid, addedByName: c.who, sourceUrl: block.sourceUrl });
-    ui.details.delete(teeKey(venue, tee));
+    ui.details.delete(keyOf(venue, tee));
     host.toast('Approved as official');
-    ui.editing = null;
+    closePanel(venue);
     render({ force: true });
   }
 
@@ -454,8 +581,12 @@ export function createLibrary(root, host) {
     if (!confirm(`Approve every AI-found rating for ${v ? v.name : 'this course'} as Handi official?\n\nThe AI-found values stay in the history.`)) return;
     try {
       const n = await cd.approveVenue(c.uid, c.who, venueId, { retagVenue: c.role === 'admin' });
-      ui.aiList = ui.aiList.filter((x) => x.id !== venueId);
+      ui.details.forEach((_, k) => k.startsWith(venueId + '__') && ui.details.delete(k));
       host.toast(n ? `${n} ${n === 1 ? 'rating' : 'ratings'} approved` : 'Nothing to approve');
+      if (ui.tab === 'find' && ui.filter === 'ai') {
+        // an approved course leaves the review list
+        browse.items = browse.items.filter((x) => x.id !== venueId);
+      }
     } catch (e) {
       console.error(e);
       host.toast('Could not approve those ratings.');
@@ -463,27 +594,8 @@ export function createLibrary(root, host) {
     render({ force: true });
   }
 
-  async function openDetails(key) {
-    if (ui.details.has(key)) {
-      ui.details.delete(key);
-      return render({ force: true });
-    }
-    const [venueId, teeId] = key.split('__');
-    ui.details.set(key, { loading: true, checks: [], history: [] });
-    render({ force: true });
-    try {
-      const [checks, history] = await Promise.all([cd.loadChecks(venueId, teeId), cd.loadHistory(venueId, teeId).catch(() => [])]);
-      ui.details.set(key, { loading: false, checks, history });
-    } catch (error) {
-      console.warn('could not load details', error);
-      ui.details.set(key, { loading: false, checks: [], history: [] });
-    }
-    render({ force: true });
-  }
-
-  function check(key, set, kind) {
+  function check(venueId, teeId, set, kind) {
     const c = ctx();
-    const [venueId, teeId] = key.split('__');
     const block = blockFor(cd.getTee(venueId, teeId), set);
     if (!block) return;
     let note = '';
@@ -492,17 +604,16 @@ export function createLibrary(root, host) {
       if (note === null) return;
     }
     host.fire(cd.submitCheck(c.uid, { venueId, teeId, set, kind, rating: block.rating, slope: block.slope, note }), kind === 'flag' ? 'flag the rating' : 'confirm the rating');
-    const d = ui.details.get(key);
+    const d = ui.details.get(keyOf(venueId, teeId));
     if (d) d.checks = [...d.checks.filter((x) => !(x.uid === c.uid && x.set === set)), { uid: c.uid, set, kind, rating: block.rating, slope: block.slope }];
     host.toast(kind === 'flag' ? 'Thanks, an admin can review it' : 'Thanks for confirming');
     render({ force: true });
   }
 
-  function withdraw(key, set) {
+  function withdraw(venueId, teeId, set) {
     const c = ctx();
-    const [venueId, teeId] = key.split('__');
     host.fire(cd.removeCheck(c.uid, venueId, teeId, set), 'withdraw your response');
-    const d = ui.details.get(key);
+    const d = ui.details.get(keyOf(venueId, teeId));
     if (d) d.checks = d.checks.filter((x) => !(x.uid === c.uid && x.set === set));
     render({ force: true });
   }
@@ -577,16 +688,28 @@ export function createLibrary(root, host) {
 
   /* -------------------------------------------------------------- events */
 
+  function toggleCard(venueId) {
+    if (ui.tab === 'mine') {
+      if (ui.collapsed.has(venueId)) ui.collapsed.delete(venueId);
+      else ui.collapsed.add(venueId);
+      saveCollapsed(ui.collapsed);
+    } else if (ui.open.has(venueId)) ui.open.delete(venueId);
+    else {
+      ui.open.add(venueId);
+      cd.loadTees(venueId).then(() => render({ force: true }));
+    }
+    render({ force: true });
+  }
+
   function onClick(evt) {
     const t = evt.target;
     let el;
     if ((el = t.closest('[data-tab]'))) {
       ui.tab = el.dataset.tab;
-      ui.editing = null;
       ui.adding = null;
       ui.flash = '';
       render({ force: true });
-      if (ui.tab === 'find') root.querySelector('#libQuery')?.focus();
+      if (ui.tab === 'find' && !browse.items.length && !browse.loading) loadBrowse(0, { reset: true });
     } else if (t.closest('[data-go-settings]')) host.goSettings();
     else if (t.closest('[data-apply-fills]')) {
       const list = fills();
@@ -595,32 +718,52 @@ export function createLibrary(root, host) {
     } else if ((el = t.closest('[data-star]'))) {
       const id = el.dataset.star;
       host.fire(cd.setStar(ctx().uid, id, !ctx().myCourses.has(id)), 'update your courses');
-    } else if ((el = t.closest('[data-add-round]'))) host.addRound({ venueId: el.dataset.addRound, teeId: el.dataset.tee || '' });
-    else if ((el = t.closest('[data-expand]'))) {
-      const id = el.dataset.expand;
-      ui.open.add(id);
+    } else if ((el = t.closest('[data-add-round]'))) host.addRound({ venueId: el.dataset.addRound, teeId: '' });
+    else if ((el = t.closest('[data-toggle]'))) toggleCard(el.dataset.toggle);
+    else if ((el = t.closest('[data-collapse-all]'))) {
+      const collapse = el.dataset.collapseAll === 'collapse';
+      myVenues().forEach((v) => (collapse ? ui.collapsed.add(v.id) : ui.collapsed.delete(v.id)));
+      saveCollapsed(ui.collapsed);
       render({ force: true });
-      cd.loadTees(id).then(() => render({ force: true }));
-    } else if ((el = t.closest('[data-edit]'))) {
-      const [venueId, teeId] = el.dataset.edit.split('__');
-      const same = ui.editing && ui.editing.venueId === venueId && ui.editing.teeId === teeId;
-      ui.editing = same ? null : { venueId, teeId, set: mySet() };
+    } else if ((el = t.closest('[data-panel-open]'))) {
+      const venueId = el.dataset.venue;
+      const mode = el.dataset.panelOpen;
+      const existing = ui.panels.get(venueId);
+      // the tabs inside an open panel switch its mode; the header buttons toggle the panel
+      if (existing && el.closest('.panel-bar') && existing.mode !== mode) {
+        existing.mode = mode;
+        if (mode === 'details') ensureDetails(venueId, existing.teeId).then(() => render({ force: true }));
+        render({ force: true });
+      } else openPanel(venueId, mode);
+    } else if ((el = t.closest('[data-panel-close]'))) {
+      closePanel(el.dataset.panelClose);
       render({ force: true });
-    } else if ((el = t.closest('[data-details]'))) openDetails(el.dataset.details);
-    else if (t.closest('[data-save-mine]')) saveMine(t.closest('form'));
+    } else if ((el = t.closest('[data-pick-tee]'))) {
+      const p = ui.panels.get(el.dataset.venue);
+      if (!p) return;
+      p.teeId = el.dataset.pickTee;
+      if (p.mode === 'details') ensureDetails(el.dataset.venue, p.teeId).then(() => render({ force: true }));
+      render({ force: true });
+    } else if (t.closest('[data-save-mine]')) saveMine(t.closest('form'));
     else if (t.closest('[data-save-shared]')) saveShared(t.closest('form'));
     else if (t.closest('[data-approve-block]')) approveBlock(t.closest('form'));
     else if ((el = t.closest('[data-approve-venue]'))) approveAll(el.dataset.approveVenue);
     else if (t.closest('[data-use-shared]')) {
       const f = t.closest('form');
-      host.fire(cd.clearMyRating(ctx().uid, f.dataset.venue, f.dataset.tee, ui.editing.set), 'reset your values');
+      host.fire(cd.clearMyRating(ctx().uid, f.dataset.venue, f.dataset.tee, ui.panels.get(f.dataset.venue).set), 'reset your values');
       host.toast('Using the shared values again');
-      ui.editing = null;
+      closePanel(f.dataset.venue);
       render({ force: true });
-    } else if ((el = t.closest('[data-confirm]'))) check(t.closest('[data-tee-row]').dataset.teeRow, el.dataset.confirm, 'confirm');
-    else if ((el = t.closest('[data-flag]'))) check(t.closest('[data-tee-row]').dataset.teeRow, el.dataset.flag, 'flag');
-    else if ((el = t.closest('[data-withdraw]'))) withdraw(t.closest('[data-tee-row]').dataset.teeRow, el.dataset.withdraw);
-    else if ((el = t.closest('[data-add-tee]'))) {
+    } else if ((el = t.closest('[data-confirm]'))) {
+      const d = t.closest('[data-tee]');
+      check(d.dataset.venue, d.dataset.tee, el.dataset.confirm, 'confirm');
+    } else if ((el = t.closest('[data-flag]'))) {
+      const d = t.closest('[data-tee]');
+      check(d.dataset.venue, d.dataset.tee, el.dataset.flag, 'flag');
+    } else if ((el = t.closest('[data-withdraw]'))) {
+      const d = t.closest('[data-tee]');
+      withdraw(d.dataset.venue, d.dataset.tee, el.dataset.withdraw);
+    } else if ((el = t.closest('[data-add-tee]'))) {
       ui.adding = el.dataset.addTee;
       render({ force: true });
     } else if (t.closest('[data-new-venue]')) {
@@ -630,24 +773,26 @@ export function createLibrary(root, host) {
     } else if (t.closest('[data-cancel-add]')) {
       ui.adding = null;
       render({ force: true });
-    }
+    } else if ((el = t.closest('[data-page]'))) {
+      loadBrowse(browse.page + (el.dataset.page === 'next' ? 1 : -1));
+      root.scrollIntoView?.({ block: 'start' });
+    } else if (t.closest('[data-browse-retry]')) loadBrowse(browse.page);
   }
 
   function onChange(evt) {
     const t = evt.target;
-    if (t.name === 'edSet' && ui.editing) {
-      ui.editing.set = t.value;
-      render({ force: true });
+    if (t.name === 'edSet') {
+      const form = t.closest('form');
+      const p = form && ui.panels.get(form.dataset.venue);
+      if (p) {
+        p.set = t.value;
+        render({ force: true });
+      }
     } else if (t.id === 'ntName') root.querySelector('#ntCustomWrap').hidden = t.value !== '__other';
     else if (t.id === 'libFilter') {
       ui.filter = t.value;
-      if (ui.filter === 'ai') {
-        // "AI found" lists everything waiting for review, so it starts from an empty search
-        ui.query = '';
-        ui.results = [];
-      }
       render({ force: true });
-      if (ui.filter === 'ai') loadAiList();
+      loadBrowse(0, { reset: true });
     }
   }
 
@@ -682,18 +827,23 @@ export function createLibrary(root, host) {
       ui.tab = 'mine';
       await cd.loadVenue(venueId);
       await cd.loadTees(venueId);
-      ui.editing = { venueId: cd.getVenue(venueId)?.id || venueId, teeId, set: mySet() };
+      const v = cd.getVenue(venueId);
+      ui.panels.set(v ? v.id : venueId, { mode: 'edit', teeId, set: mySet() });
+      ui.collapsed.delete(v ? v.id : venueId);
+      saveCollapsed(ui.collapsed);
       render({ force: true });
-      root.querySelector('.tee-edit')?.scrollIntoView({ block: 'center' });
+      root.querySelector('.venue-panel')?.scrollIntoView({ block: 'center' });
     },
     reset() {
       loadedFor = '';
       ui.results = [];
       ui.query = '';
-      ui.editing = null;
+      ui.filter = 'all';
+      ui.panels.clear();
       ui.adding = null;
       ui.details.clear();
       ui.open.clear();
+      Object.assign(browse, { items: [], page: 0, cursors: [null], hasNext: false, loading: false, error: '', loadedFor: '' });
       root.innerHTML = '';
     },
   };

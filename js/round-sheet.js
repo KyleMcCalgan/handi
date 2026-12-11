@@ -83,7 +83,12 @@ export function createRoundSheet(host) {
     $('roundTitle').textContent = round ? 'Edit round' : 'Add a round';
     $('deleteRound').style.display = round ? '' : 'none';
     const startVenue = round ? round.courseId : venueId;
-    const startTee = round ? round.teeId : teeId;
+    let startTee = round ? round.teeId : teeId;
+    if (!round && startVenue && !startTee) {
+      // "Add round" on a course: start on the tees the player last used there; the other tee sets stay one tap away
+      const last = [...c.rounds].filter((r) => r.courseId === startVenue).sort((a, b) => b.date.localeCompare(a.date))[0];
+      startTee = last ? last.teeId : '';
+    }
     if (startVenue) {
       s.venue = cd.getVenue(startVenue) || { id: startVenue, name: round ? round.course : '' };
       s.teeId = startTee || '';

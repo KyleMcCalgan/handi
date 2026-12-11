@@ -17,12 +17,12 @@ You need Java (for the emulator). From the repository root:
 
 ```sh
 npm install --no-save firebase@10.14.1 @firebase/rules-unit-testing@3 firebase-tools jsdom
-printf '{ "firestore": { "rules": "firestore.rules" }, "emulators": { "firestore": { "port": 8080 }, "ui": { "enabled": false } } }' > firebase.json
+printf '{ "firestore": { "rules": "firestore.rules" }, "emulators": { "firestore": { "port": 8080 }, "ui": { "enabled": false } } }' > firebase.emulator.json
 
-npx firebase emulators:exec --only firestore --project demo-handi "node tools/course-rules-check.mjs"
-npx firebase emulators:exec --only firestore --project demo-handi "node tools/integration/data-check.mjs"
-npx firebase emulators:exec --only firestore --project demo-handi "node tools/integration/app-check.mjs"
+npx firebase emulators:exec --config firebase.emulator.json --only firestore --project demo-handi "node tools/course-rules-check.mjs"
+npx firebase emulators:exec --config firebase.emulator.json --only firestore --project demo-handi "node tools/integration/data-check.mjs"
+npx firebase emulators:exec --config firebase.emulator.json --only firestore --project demo-handi "node tools/integration/app-check.mjs"
 ```
 
-Each prints `N checks passed, M failed` and exits non-zero on a failure. `firebase.json` is only for the emulator
-and can be deleted afterwards (`--no-save` keeps `package.json` clean; `node_modules/` is ignored by git).
+Each prints `N checks passed, M failed` and exits non-zero on a failure. `firebase.emulator.json` is only for the emulator
+(the repository's own `firebase.json` is for deploying rules and indexes) and can be deleted afterwards (`--no-save` keeps `package.json` clean; `node_modules/` is ignored by git).

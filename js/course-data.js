@@ -24,6 +24,8 @@ import {
   query,
   where,
   limit,
+  orderBy,
+  startAfter,
   writeBatch,
   serverTimestamp,
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
@@ -429,12 +431,24 @@ export async function mergeVenue(fromId, intoId) {
   notify();
 }
 
-/** Venues carrying a source tag (for example 'ai', the AI-found ones waiting for review), by name. */
-export async function listVenuesBySource(source, max = 60) {
-  const snap = await getDocs(query(collection(db(), 'courses'), where('source', '==', source), limit(max)));
-  const found = snap.docs.map(withId).filter((v) => !v.mergedInto).sort(byName);
-  found.forEach((v) => venues.set(v.id, v));
-  return found;
+/**
+ * One page of the whole library in A-Z order, optionally narrowed by source ('official' | 'community' | 'ai') or to
+ * the player's own additions ('me'). Pass the `last` of the previous page as `after` to get the next one.
+ * (The narrowed lists need the indexes in firestore.indexes.json.)
+ * Returns { items, hasNext, last }.
+ */
+export async function browseVenues({ filter = 'all', uid = '', after = null, size = 20 } = {}) {
+  const parts = [];
+  if (filter === 'official' || filter === 'community' || filter === 'ai') parts.push(where('source', '==', filter));
+  else if (filter === 'me') parts.push(where('createdBy', '==', uid));
+  parts.push(orderBy('nameLower'));
+  if (after) parts.push(startAfter(after));
+  parts.push(limit(size + 1));
+  const snap = await getDocs(query(collection(db(), 'courses'), ...parts));
+  const shown = snap.docs.slice(0, size);
+  const items = shown.map(withId);
+  items.forEach((v) => venues.set(v.id, v));
+  return { items: items.filter((v) => !v.mergedInto), hasNext: snap.docs.length > size, last: shown[shown.length - 1] || null };
 }
 
 /**

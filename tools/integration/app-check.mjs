@@ -54,6 +54,10 @@ await seed(async (db) => {
   await setDoc(doc(db, 'courses/maccauvlei/tees/white'), { name: 'White', holes: 18, source: 'community', createdBy: 'u9', createdAt: ts });
   await setDoc(doc(db, 'courses/aifoundclub'), { ...venue('AI Found Club', 'ai', 'admin1'), town: 'Pretoria', nameTokens: ['ai', 'fou', 'foun', 'found', 'clu'] });
   await setDoc(doc(db, 'courses/aifoundclub/tees/white'), { name: 'White', holes: 18, source: 'ai', createdBy: 'admin1', createdAt: ts, men: block(70.3, 126, 72, 'ai', 'admin1', 'Kyle') });
+  for (let i = 1; i <= 24; i++) {
+    const n = 'Zeta Browse ' + String(i).padStart(2, '0');
+    await setDoc(doc(db, 'courses/' + n.toLowerCase().replace(/[^a-z0-9]/g, '')), { ...venue(n, 'community', 'u9'), nameTokens: ['zet', 'zeta', 'bro', 'brow', 'brows', 'browse'] });
+  }
   await setDoc(doc(db, 'users/u1'), { ...base, ratingSet: 'men' });
   const r = (id, date, course, courseId, tee, teeId, score, par, extra = {}) => ({ date, courseId, teeId, courseName: course, teeName: tee, holes: 18, ratingSet: 'men', score, par, qualifying: true, notes: '', ...extra });
   const rd = { rating: 71.2, slope: 128, ratingSource: 'official' };
@@ -296,12 +300,55 @@ await t('the Courses page lists my courses with tee sets, ratings and source tag
   snap('library-1-mine');
 });
 
+const cardOf = (id) => q('.venue[data-venue=' + id + ']');
+
+await t('each course has one Add round, and the edit/details actions live in its header, not on every tee row', async () => {
+  const card = cardOf('royaldurbangolfclub');
+  assert.equal(qa('[data-add-round]', card).length, 1, 'one Add round per course');
+  assert.equal(qa('[data-panel-open=edit]', card).length, 1);
+  assert.equal(qa('[data-panel-open=details]', card).length, 1);
+  assert.equal(qa('.tee button', card).length, 0, 'tee rows carry no buttons');
+  assert.equal(qa('.tee', card).length, 2);
+});
+
+await t('courses collapse and expand, one at a time or all at once, and the choice is remembered', async () => {
+  click(q('[data-toggle=royaldurbangolfclub]'));
+  await until(() => cardOf('royaldurbangolfclub').classList.contains('collapsed'), 'the card to collapse');
+  assert.equal(qa('.tee', cardOf('royaldurbangolfclub')).length, 0, 'the tee sets are hidden');
+  assert.match(text(cardOf('royaldurbangolfclub')), /2 tee sets: Blue, White/);
+  assert.equal(q('[data-toggle=royaldurbangolfclub]').getAttribute('aria-expanded'), 'false');
+  assert.ok(qa('.tee', cardOf('maccauvlei')).length > 0, 'other courses stay open');
+  assert.match(localStorage.getItem('handi.library.collapsed') || '', /royaldurbangolfclub/);
+  snap('library-6-collapsed');
+  click(q('[data-collapse-all=collapse]'));
+  await until(() => qa('.venue').every((v) => v.classList.contains('collapsed')), 'every card to collapse');
+  assert.equal(qa('.tee').length, 0);
+  click(q('[data-collapse-all=expand]'));
+  await until(() => qa('.venue').every((v) => !v.classList.contains('collapsed')), 'every card to expand');
+  assert.ok(qa('.tee').length >= 4);
+  assert.equal(localStorage.getItem('handi.library.collapsed'), '[]');
+});
+
+await t('Add round on a course opens the sheet on that course, on the tees last used, with the others one tap away', async () => {
+  click(q('[data-add-round=royaldurbangolfclub]', cardOf('royaldurbangolfclub')));
+  await until(() => $('roundOverlay').classList.contains('show') && q('input[name=rsTee]'), 'the sheet on its tee sets');
+  assert.match(text(q('.rs-card')), /Royal Durban Golf Club/);
+  assert.equal(q('input[name=rsTee]:checked').value, 'white', 'the tees last played are selected');
+  assert.equal(qa('input[name=rsTee]').length, 2, 'the other tee sets are listed too');
+  await until(() => $('rsPar') && $('rsPar').value === '72', 'par from the tee');
+  choose(q('input[name=rsTee][value=blue]'));
+  await until(() => /73\.4 \/ 135/.test(text($('rsPreview')) + text(q('.rs-tees'))), 'the Blue tees');
+  click(q('#roundOverlay [data-close=roundOverlay]'));
+  await sleep(150);
+});
+
 await t('save my own values for a tee, and offer to apply them to earlier rounds', async () => {
   let asked = 0;
   globalThis.confirm = () => (asked++, true);
-  const row = qa('.tee').find((r) => /Royal Durban/.test(r.closest('.venue').textContent) && /White/.test(r.textContent));
-  click(q('[data-edit]', row));
-  await until(() => q('.tee-edit'), 'the editor');
+  const card = cardOf('royaldurbangolfclub');
+  click(q('[data-panel-open=edit]', card));
+  await until(() => q('.venue-panel .tee-edit'), 'the editor');
+  assert.equal(text(q('.chip.on')), 'White', 'the panel opens on the tee last played');
   type($('edRating'), '70.5');
   type($('edSlope'), '125');
   click(q('[data-save-mine]'));
@@ -310,12 +357,15 @@ await t('save my own values for a tee, and offer to apply them to earlier rounds
   await until(async () => (await saved('a2')).ratingSource === 'mine', 'earlier rounds updated');
   assert.equal((await saved('a2')).rating, 70.5);
   globalThis.confirm = () => true;
+  assert.ok(!q('.venue-panel'), 'the panel closes after saving');
 });
 
-await t('as a plain user I can confirm a shared value and see who added it', async () => {
-  const row = qa('.tee').find((r) => /Royal Durban/.test(r.closest('.venue').textContent) && /Blue/.test(r.textContent));
-  click(q('[data-details]', row));
-  await until(() => q('.tee-details [data-confirm]'), 'the details');
+await t('as a plain user I can confirm a shared value, switching tee sets with the chips, and see who added it', async () => {
+  const card = cardOf('royaldurbangolfclub');
+  click(q('[data-panel-open=details]', card));
+  await until(() => q('.venue-panel .tee-details'), 'the details');
+  click(q('.chip[data-pick-tee=blue]'));
+  await until(() => q('.tee-details [data-confirm]') && /Blue/.test(text(q('.chip.on'))), 'the details of the Blue tees');
   assert.match(text(q('.tee-details')), /Handi official · added by Kyle/);
   snap('library-3-details');
   click(q('.tee-details [data-confirm="men"]'));
@@ -323,14 +373,16 @@ await t('as a plain user I can confirm a shared value and see who added it', asy
   await until(() => /Confirmed by 1 golfer/.test(text($('courseLibrary'))), 'the count');
 });
 
-await t('I cannot replace an official value, only keep my own', async () => {
-  const row = qa('.tee').find((r) => /Royal Durban/.test(r.closest('.venue').textContent) && /Blue/.test(r.textContent));
-  click(q('[data-edit]', row));
-  await until(() => q('.tee-edit'), 'the editor');
+await t('I cannot replace an official value, only keep my own (and the same panel switches to Edit on the same tee)', async () => {
+  const card = cardOf('royaldurbangolfclub');
+  click(q('[data-panel-open=edit]', card));
+  await until(() => q('.venue-panel .tee-edit'), 'the editor');
+  assert.match(text(q('.chip.on')), /Blue/, 'it stays on the tee set that was open');
   assert.ok(!q('[data-save-shared]'), 'no replace button for a community user');
   assert.match(text(q('.tee-edit')), /A shared value already exists/);
   snap('library-2-editor');
-  click(q('[data-edit]', row));
+  click(q('[data-panel-close]'));
+  assert.ok(!q('.venue-panel'));
 });
 
 await t('add a tee set to a course from the library', async () => {
@@ -355,17 +407,48 @@ await t('"Rate this tee" from the round history opens the editor on that tee', a
   await until(() => q('.tee-edit'), 'the editor');
 });
 
-await t('AI found courses are tagged, can be listed for review, and a plain user cannot approve them', async () => {
+await t('AI found courses are tagged, can be filtered for review, and a plain user cannot approve them', async () => {
   click(q('[data-view=courses]'));
   await until(() => q('[data-tab=find]'), 'the library');
   click(q('[data-tab=find]'));
   select($('libFilter'), 'ai');
-  const card = await until(() => q('.venue[data-venue=aifoundclub]'), 'the AI found course');
-  assert.match(text(card), /AI found/);
-  await until(() => q('.tee', card), 'its tee sets');
-  assert.match(text(card), /70\.3 \/ 126/);
-  assert.ok(!q('[data-approve-venue]', card), 'no approve button for a plain user');
+  await until(() => cardOf('aifoundclub'), 'the AI found course in the list');
+  assert.equal(qa('.venue').length, 1, 'only AI found courses are listed');
+  assert.match(text(cardOf('aifoundclub')), /AI found/);
+  assert.equal(qa('.tee', cardOf('aifoundclub')).length, 0, 'cards in the list start collapsed');
+  click(q('[data-toggle=aifoundclub]'));
+  await until(() => q('.tee', cardOf('aifoundclub')), 'its tee sets');
+  assert.match(text(cardOf('aifoundclub')), /70\.3 \/ 126/);
+  assert.ok(!q('[data-approve-venue]', cardOf('aifoundclub')), 'no approve button for a plain user');
   snap('library-5-ai-found');
+});
+
+await t('Find courses browses everything A-Z a page at a time, without typing, and can be narrowed', async () => {
+  select($('libFilter'), 'all');
+  await until(() => qa('.venue').length === 20 && /Showing 1–20/.test(text($('courseLibrary'))), 'the first page');
+  const names = qa('.venue .venue-title strong').map(text);
+  assert.deepEqual(names, [...names].sort((x, y) => x.toLowerCase().localeCompare(y.toLowerCase())), 'alphabetical');
+  assert.equal(q('[data-page=prev]').disabled, true);
+  assert.equal(q('[data-page=next]').disabled, false);
+  snap('library-7-browse');
+  click(q('[data-page=next]'));
+  await until(() => /Showing 21–/.test(text($('courseLibrary'))), 'the second page');
+  assert.ok(qa('.venue').length >= 1 && qa('.venue').length <= 20);
+  assert.equal(q('[data-page=prev]').disabled, false);
+  const second = qa('.venue .venue-title strong').map(text);
+  assert.ok(!second.some((n) => names.includes(n)), 'the pages do not overlap');
+  click(q('[data-page=prev]'));
+  await until(() => /Showing 1–20/.test(text($('courseLibrary'))), 'back to the first page');
+  select($('libFilter'), 'official');
+  await until(() => qa('.venue').length === 1 && /end of the list/.test(text($('courseLibrary'))), 'only official courses');
+  assert.match(text(q('.venue')), /Royal Durban Golf Club/);
+  select($('libFilter'), 'me');
+  await until(() => qa('.venue').length >= 1 && qa('.venue').every((v) => /Added by you/.test(v.textContent)), 'only my own additions');
+  select($('libFilter'), 'all');
+  type($('libQuery'), 'zeta browse 05');
+  await until(() => qa('.venue').length === 1 && /Zeta Browse 05/.test(text(q('.venue'))), 'a search narrows the list');
+  type($('libQuery'), '');
+  await until(() => qa('.venue').length === 20, 'clearing the search returns to browsing');
 });
 
 await t('a round can be scored with an AI found rating, and says so', async () => {
@@ -470,11 +553,13 @@ await t('as an admin, the add-round sheet offers to tag new data official, and t
   click(q('[data-tab=find]'));
   select($('libFilter'), 'all');
   type($('libQuery'), 'royal durban');
-  const card = await until(() => q('.venue[data-venue=royaldurbangolfclub]'), 'search result');
-  click(q('[data-expand]', card));
-  const row = await until(() => qa('.tee').find((r) => /Blue/.test(r.textContent)), 'the tees');
-  click(q('[data-edit]', row));
-  await until(() => q('[data-save-shared]'), 'the replace button for an official user');
+  await until(() => cardOf('royaldurbangolfclub'), 'search result');
+  click(q('[data-toggle=royaldurbangolfclub]'));
+  await until(() => q('.tee', cardOf('royaldurbangolfclub')), 'the tees');
+  click(q('[data-panel-open=edit]', cardOf('royaldurbangolfclub')));
+  await until(() => q('.venue-panel .tee-edit'), 'the editor');
+  click(q('.chip[data-pick-tee=blue]'));
+  await until(() => /Blue/.test(text(q('.chip.on'))) && q('[data-save-shared]'), 'the replace button for an official user on the Blue tees');
   assert.match(text(q('[data-save-shared]')), /Replace shared value/);
   snap('library-4-find-official');
   type($('edRating'), '73.9');
@@ -490,11 +575,11 @@ await t('an admin reviews AI found data: approve one rating, or the whole course
   click(q('[data-view=courses]'));
   await until(() => q('[data-tab=find]'), 'the library');
   click(q('[data-tab=find]'));
+  type($('libQuery'), '');
   select($('libFilter'), 'ai');
-  const card = () => q('.venue[data-venue=aifoundclub]');
-  await until(() => card() && q('.tee', card()), 'the AI found course and its tee sets');
-  assert.ok(q('[data-approve-venue]', card()), 'the admin sees an approve button');
-  click(q('[data-edit]', card()));
+  await until(() => cardOf('aifoundclub'), 'the AI found course');
+  assert.ok(q('[data-approve-venue]', cardOf('aifoundclub')), 'the admin sees an approve button');
+  click(q('[data-panel-open=edit]', cardOf('aifoundclub')));
   await until(() => q('[data-approve-block]'), 'approve as official on the editor');
   assert.match(text(q('.tee-edit')), /found by an AI and has not been reviewed/);
   click(q('[data-approve-block]'));
@@ -507,6 +592,7 @@ await t('an admin reviews AI found data: approve one rating, or the whole course
   const tee = (await getDoc(doc(globalThis.__db, 'courses/aifoundclub/tees/white'))).data();
   assert.deepEqual([tee.men.source, tee.women.source, tee.women.addedByName], ['official', 'official', 'Kyle']);
   assert.equal((await getDocs(collection(globalThis.__db, 'courses/aifoundclub/tees/white/history'))).size, 2, 'both AI found values are in the history');
+  await until(() => !cardOf('aifoundclub'), 'the approved course to leave the review list');
 });
 
 /* ------------------------------------------------------------- backups */

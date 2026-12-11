@@ -2803,3 +2803,151 @@ label.rs-label {
     flex-direction: column;
   }
 }
+
+/* ---- Sidebar: scroll inside the menu when it is taller than the window -------- */
+/* Without this, the extra menu items overflow the sidebar box, make the whole page scroll, and the green panel
+   scrolls away leaving "Sign out" hanging on the light background. Phones use their own dropdown (above). */
+@media (min-width: 701px) {
+  .sidebar {
+    height: 100vh;
+    height: 100dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: #2f6a50 transparent;
+  }
+  .sidebar > * {
+    flex-shrink: 0;
+  }
+}
+
+/* ---- Course library: collapsible cards, one panel per course, pagination ------ */
+.venue-head {
+  align-items: center;
+}
+.venue-title {
+  flex: 1;
+  min-width: 0;
+}
+.chev {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--green);
+  font-size: 15px;
+  line-height: 1;
+}
+.chev:hover {
+  background: var(--mint);
+}
+.venue.collapsed .venue-head {
+  background: #fff;
+}
+.venue-head .row-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.btn.small.on {
+  background: var(--mint);
+  border-color: #b9d2be;
+  color: var(--green);
+}
+.lib-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 0 10px;
+}
+.tee-main {
+  grid-template-columns: minmax(90px, 0.7fr) 2.3fr;
+}
+.tee.pickable {
+  cursor: pointer;
+}
+.tee.pickable:hover {
+  background: #f8faf8;
+}
+.tee.selected {
+  background: var(--mint);
+  border-radius: 8px;
+  padding-left: 8px;
+  padding-right: 8px;
+  margin: 0 -8px;
+}
+.venue-panel {
+  margin: 8px 0 4px;
+  padding: 12px;
+  border: 1px solid #b9d2be;
+  border-radius: 12px;
+  background: #fff;
+}
+.panel-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  margin-bottom: 12px;
+}
+.panel-bar .iconbtn {
+  margin-left: auto;
+}
+.lib-tabs.small button {
+  padding: 6px 14px;
+  font-size: 13px;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.chip {
+  padding: 5px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.chip.on {
+  background: var(--green);
+  border-color: var(--green);
+  color: #fff;
+}
+.venue-panel .tee-edit,
+.venue-panel .tee-details {
+  margin-top: 0;
+  background: #f8faf8;
+}
+.lib-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 4px 0 12px;
+}
+.lib-loading {
+  opacity: 0.55;
+  pointer-events: none;
+}
+@media (max-width: 700px) {
+  .tee-main {
+    grid-template-columns: 1fr;
+  }
+  .venue-head {
+    flex-wrap: wrap;
+  }
+  .venue-head .row-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+  .panel-bar .iconbtn {
+    margin-left: 0;
+  }
+}

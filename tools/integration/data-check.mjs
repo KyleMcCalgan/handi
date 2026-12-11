@@ -244,8 +244,8 @@ await t('an AI found import is tagged AI, listed for review, and approved as off
   assert.equal((await getDoc(doc(db, 'courses/aiclub'))).data().source, 'ai');
   const w = (await getDoc(doc(db, 'courses/aiclub/tees/white'))).data();
   assert.deepEqual([w.men.source, w.women.source, w.men.sourceUrl], ['ai', 'ai', 'https://example.com/a']);
-  const listed = await cd.listVenuesBySource('ai');
-  assert.ok(listed.some((v) => v.id === 'aiclub'));
+  const listed = await cd.browseVenues({ filter: 'ai' });
+  assert.ok(listed.items.some((v) => v.id === 'aiclub'));
   // a plain user cannot approve
   as('u2');
   await rejects(cd.approveVenue('u2', 'Una Two', 'aiclub'));
@@ -265,7 +265,29 @@ await t('an admin approving also retags the venue', async () => {
   cd.resetCourseCache();
   await cd.approveVenue('admin1', 'Kyle', 'aiclub', { retagVenue: true });
   assert.equal((await getDoc(doc(globalThis.__db, 'courses/aiclub'))).data().source, 'official');
-  assert.deepEqual((await cd.listVenuesBySource('ai')).map((v) => v.id), []);
+  assert.deepEqual((await cd.browseVenues({ filter: 'ai' })).items.map((v) => v.id), []);
+});
+
+await t('browseVenues pages through the library A-Z, narrows by source, and follows its cursor without overlap', async () => {
+  as('u2');
+  const all = [];
+  let after = null;
+  let pages = 0;
+  for (;;) {
+    const page = await cd.browseVenues({ size: 4, after });
+    pages++;
+    all.push(...page.items.map((v) => v.name));
+    if (!page.hasNext) break;
+    after = page.last;
+  }
+  assert.ok(pages > 3, 'several pages');
+  assert.equal(new Set(all).size, all.length, 'no course on two pages');
+  assert.deepEqual(all, [...all].sort((x, y) => x.toLowerCase().localeCompare(y.toLowerCase())), 'in A-Z order');
+  const official = await cd.browseVenues({ filter: 'official', size: 50 });
+  assert.ok(official.items.length >= 1 && official.items.every((v) => v.source === 'official') && !official.hasNext);
+  as('u1');
+  const mine = await cd.browseVenues({ filter: 'me', uid: 'u1', size: 50 });
+  assert.ok(mine.items.length >= 1 && mine.items.every((v) => v.createdBy === 'u1'));
 });
 
 await t('updateRoundSnapshots can change the rating and the rating set of a round', async () => {
