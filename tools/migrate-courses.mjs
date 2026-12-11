@@ -1,11 +1,15 @@
 // One-off migration of the existing data to the venue / tee set / rating set model.
 // See tools/migration-plan.mjs for exactly what changes. It is safe to run more than once.
 //
-//   1. In the Firebase console: Project settings -> Service accounts -> Generate new private key.
-//      Save the file OUTSIDE this repository (it grants full access to your project). Delete it afterwards.
+//   1. Credentials, either:
+//        a) a service-account key: Firebase console -> Project settings -> Service accounts -> Generate new
+//           private key. Save it OUTSIDE this repository (it grants full access) and delete it afterwards. Use --key.
+//        b) Application Default Credentials: set GOOGLE_APPLICATION_CREDENTIALS to a credentials file for an account
+//           that can edit the project, and pass --project <projectId> instead of --key.
 //   2. npm install --no-save firebase-admin
 //   3. Dry run (changes nothing, prints what it would do):
 //        node tools/migrate-courses.mjs --key C:\path\to\key.json --admin-uid YOUR_UID --admin-name "Your name"
+//        (or, with default credentials: --project YOUR_PROJECT_ID instead of --key)
 //   4. Apply:           add --apply
 //   5. After publishing the new firestore.rules and deploying the site, tidy up the old fields:
 //        node tools/migrate-courses.mjs --key ... --admin-uid ... --apply --cleanup
@@ -22,10 +26,11 @@ const flag = (name) => args.includes(name);
 const value = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
 
 const keyPath = value('--key');
+const projectId = value('--project');
 const adminUid = value('--admin-uid');
 const adminName = value('--admin-name') || 'Admin';
-if (!keyPath || !adminUid) {
-  console.error('Usage: node tools/migrate-courses.mjs --key <service-account.json> --admin-uid <uid> [--admin-name <name>] [--apply] [--cleanup]');
+if ((!keyPath && !projectId) || !adminUid) {
+  console.error('Usage: node tools/migrate-courses.mjs (--key <service-account.json> | --project <projectId>) --admin-uid <uid> [--admin-name <name>] [--apply] [--cleanup]');
   process.exit(1);
 }
 
@@ -36,7 +41,11 @@ try {
   console.error('firebase-admin is not installed. Run: npm install --no-save firebase-admin');
   process.exit(1);
 }
-admin.initializeApp({ credential: admin.credential.cert(JSON.parse(readFileSync(keyPath, 'utf8'))) });
+admin.initializeApp(
+  keyPath
+    ? { credential: admin.credential.cert(JSON.parse(readFileSync(keyPath, 'utf8'))) }
+    : { credential: admin.credential.applicationDefault(), projectId },
+);
 const db = admin.firestore();
 const { FieldValue } = admin.firestore;
 
