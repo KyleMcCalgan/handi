@@ -1,5 +1,5 @@
-import * as fb from './firebase.js?v=20261211-1';
-import * as cd from './course-data.js?v=20261211-1';
+import * as fb from './firebase.js?v=20261211-2';
+import * as cd from './course-data.js?v=20261211-2';
 import {
   differential,
   teeKey,
@@ -10,15 +10,15 @@ import {
   validPar,
   cleanName as cleanCourseName,
   docId as courseDocId,
-} from './courses.js?v=20261211-1';
-import { createRoundSheet } from './round-sheet.js?v=20261211-1';
-import { createLibrary } from './course-library.js?v=20261211-1';
-import { createAdmin } from './admin.js?v=20261211-1';
-import { showPlay, hidePlay, resetPlay } from './play.js?v=20261211-1';
-import { initAuth, showAuth, showApp } from './auth-ui.js?v=20261211-1';
-import { startSocial, stopSocial, subscribeFriends, updateRounds, pausePublishing, resumePublishing, getProfile, getBackend } from './social.js?v=20261211-1';
-import { initFriends, setFriends, showFriends, resetFriends, showFriendProfile } from './friends.js?v=20261211-1';
-import { initSettings, renderSettings, resetSettings } from './settings.js?v=20261211-1';
+} from './courses.js?v=20261211-2';
+import { createRoundSheet } from './round-sheet.js?v=20261211-2';
+import { createLibrary } from './course-library.js?v=20261211-2';
+import { createAdmin } from './admin.js?v=20261211-2';
+import { showPlay, hidePlay, resetPlay } from './play.js?v=20261211-2';
+import { initAuth, showAuth, showApp } from './auth-ui.js?v=20261211-2';
+import { startSocial, stopSocial, subscribeFriends, updateRounds, pausePublishing, resumePublishing, getProfile, getBackend } from './social.js?v=20261211-2';
+import { initFriends, setFriends, showFriends, resetFriends, showFriendProfile } from './friends.js?v=20261211-2';
+import { initSettings, renderSettings, resetSettings } from './settings.js?v=20261211-2';
 import { renderExtraStats, initInsights } from './insights.js';
 
 let lastInfoTrigger = null;
