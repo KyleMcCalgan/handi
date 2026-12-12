@@ -292,10 +292,12 @@ Doing steps 3, 4 and 5 in this order means each screen is redesigned once, not t
 
 **Next, in this order:**
 
-1. Course passport, milestones, shareable round cards (chosen with the phone extras).
-2. Ideas raised afterwards: target score ("what do I need to shoot to reach 14.0?"), goal tracker, records board,
-   year in review, calendar view.
-3. The rest of section 6: automated checks on push, friends consistency (needs a rules change), Play round status,
+1. Small changes to the new screens:
+   - Target score on the estimator: "what do I need to shoot to reach 14.0?"
+   - Round lines show a label only when a round does **not** count, instead of "Qualifying" on nearly every one.
+2. Course passport, milestones, shareable round cards (chosen with the phone extras).
+3. The other ideas raised afterwards: goal tracker, records board, year in review, calendar view.
+4. The rest of section 6: automated checks on push, friends consistency (needs a rules change), Play round status,
    library filters, admin review queue, in-app dialogs, saving/offline indicator, 9-hole scoring, importing from
    other apps (needs a sample export), accessibility pass, splitting up `app.js` further, library backup.
 
