@@ -182,3 +182,56 @@ export function qualifyingSplit(rounds) {
   const side = (list) => ({ n: list.length, avgOver: mean(list.map((r) => r.over).filter(isNum)) });
   return { q: side(rounds.filter((r) => r.qualifying)), nq: side(rounds.filter((r) => !r.qualifying)) };
 }
+
+// Evenly spaced, round-numbered axis ticks covering min..max, so no two labels read the same.
+export function niceTicks(min, max, count = 4) {
+  if (!(max > min)) {
+    min -= 1;
+    max += 1;
+  }
+  const raw = (max - min) / count;
+  const mag = 10 ** Math.floor(Math.log10(raw));
+  const unit = [1, 2, 2.5, 5, 10].find((m) => m * mag >= raw - 1e-9);
+  const step = unit * mag;
+  const lo = Math.floor(min / step + 1e-9) * step;
+  const hi = Math.ceil(max / step - 1e-9) * step;
+  const decimals = Math.max(0, -Math.floor(Math.log10(mag)) + (unit === 2.5 ? 1 : 0));
+  const ticks = [];
+  for (let i = 0; lo + i * step <= hi + step / 2; i++) ticks.push(Number((lo + i * step).toFixed(decimals)));
+  return { lo, hi, ticks, decimals };
+}
+
+// Results by course, and by tee set within each course, so different tees are never averaged together.
+// rounds: [{ courseId, course, teeId, tee, holes, date, qualifying }]; valueOf(round) -> number | null.
+// 9-hole rounds are counted but left out of the averages, which compare full rounds.
+export function groupByCourse(rounds, valueOf) {
+  const summary = (list) => {
+    const values = list.filter((r) => r.holes !== 9).map(valueOf).filter(isNum);
+    return {
+      n: list.length,
+      qualifying: list.filter((r) => r.qualifying).length,
+      excluded: list.filter((r) => !r.qualifying).length,
+      avg: mean(values),
+      best: values.length ? Math.min(...values) : null,
+      last: list.reduce((d, r) => (r.date > d ? r.date : d), ''),
+    };
+  };
+  const bucket = (list, keyOf) => {
+    const map = new Map();
+    for (const r of list) {
+      const key = keyOf(r);
+      if (!map.has(key)) map.set(key, []);
+      map.get(key).push(r);
+    }
+    return map;
+  };
+  return [...bucket(rounds, (r) => r.courseId || r.course || 'unknown')].map(([key, list]) => ({
+    key,
+    courseId: list[0].courseId || '',
+    name: list[list.length - 1].course || 'Unknown course',
+    ...summary(list),
+    tees: [...bucket(list, (r) => r.teeId || r.tee || '')]
+      .map(([teeId, tl]) => ({ teeId, name: tl[tl.length - 1].tee || 'Tees not recorded', ...summary(tl) }))
+      .sort((a, b) => b.n - a.n || a.name.localeCompare(b.name)),
+  }));
+}

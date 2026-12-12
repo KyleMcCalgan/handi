@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "test": "node --test",
+    "bump": "node tools/bump-version.mjs",
     "balance": "node tools/balance.mjs"
   }
 }

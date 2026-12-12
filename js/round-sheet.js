@@ -12,7 +12,7 @@
 //   setRatingSet(set)  saves the account's rating set
 //   fire(promise, what), toast(text), close(), deleteRound(id)
 
-import * as cd from './course-data.js?v=20261211-2';
+import * as cd from './course-data.js?v=20261212-1';
 import {
   SET_LABEL,
   TEE_NAMES,
@@ -32,7 +32,7 @@ import {
   isOfficialRole,
   teeKey,
   myRatingKey,
-} from './courses.js?v=20261211-2';
+} from './courses.js?v=20261212-1';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);

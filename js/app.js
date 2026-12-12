@@ -1,7 +1,6 @@
-import * as fb from './firebase.js?v=20261211-2';
-import * as cd from './course-data.js?v=20261211-2';
+import * as fb from './firebase.js?v=20261212-1';
+import * as cd from './course-data.js?v=20261212-1';
 import {
-  differential,
   teeKey,
   myRatingKey,
   effectiveRating,
@@ -10,18 +9,22 @@ import {
   validPar,
   cleanName as cleanCourseName,
   docId as courseDocId,
-} from './courses.js?v=20261211-2';
-import { createRoundSheet } from './round-sheet.js?v=20261211-2';
-import { createLibrary } from './course-library.js?v=20261211-2';
-import { createAdmin } from './admin.js?v=20261211-2';
-import { showPlay, hidePlay, resetPlay } from './play.js?v=20261211-2';
-import { initAuth, showAuth, showApp } from './auth-ui.js?v=20261211-2';
-import { startSocial, stopSocial, subscribeFriends, updateRounds, pausePublishing, resumePublishing, getProfile, getBackend } from './social.js?v=20261211-2';
-import { initFriends, setFriends, showFriends, resetFriends, showFriendProfile } from './friends.js?v=20261211-2';
-import { initSettings, renderSettings, resetSettings } from './settings.js?v=20261211-2';
-import { renderExtraStats, initInsights } from './insights.js';
+} from './courses.js?v=20261212-1';
+import { createRoundSheet } from './round-sheet.js?v=20261212-1';
+import { createLibrary } from './course-library.js?v=20261212-1';
+import { createAdmin } from './admin.js?v=20261212-1';
+import { showPlay, hidePlay, resetPlay } from './play.js?v=20261212-1';
+import { initAuth, showAuth, showApp } from './auth-ui.js?v=20261212-1';
+import { startSocial, stopSocial, subscribeFriends, updateRounds, pausePublishing, resumePublishing, getProfile, getBackend } from './social.js?v=20261212-1';
+import { initFriends, setFriends, showFriends, resetFriends, showFriendProfile } from './friends.js?v=20261212-1';
+import { initSettings, renderSettings, resetSettings } from './settings.js?v=20261212-1';
+import { renderExtraStats, initInsights } from './insights.js?v=20261212-1';
+import * as hc from './handicap.js?v=20261212-1';
+import { lineChart, barChart } from './charts.js?v=20261212-1';
+import { groupByCourse } from './stats.js?v=20261212-1';
+import { initPopover } from './popover.js?v=20261212-1';
+import { helpFor } from './help.js?v=20261212-1';
 
-let lastInfoTrigger = null;
 let rounds = []; // derived: this user's rounds
 let settings = {
   useCourseRatings: false,
@@ -59,14 +62,11 @@ const dateShort = (d) => {
   return `${day}/${m}/${y}`;
 };
 const fmt = (n) => (Number.isFinite(n) ? n.toFixed(1) : '—');
-const over = (r) => Number(r.score) - Number(r.par);
+const over = hc.overPar;
 const signed = (n) => (n > 0 ? '+' + n : String(n));
 const avg = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
-function courseDifferential(r) {
-  if (r.holes === 9) return null; // 9-hole rounds are recorded but not scored yet
-  return differential(r.score, r.rating, r.slope);
-}
-const handicapValue = (r) => (settings.useCourseRatings ? courseDifferential(r) : over(r));
+const courseDifferential = hc.roundDifferential;
+const handicapValue = (r) => hc.valueOf(r, settings);
 const handicapValueLabel = () => (settings.useCourseRatings ? 'Differential' : 'Over par');
 function compareHandicap(a, b, descending = false) {
   let av = handicapValue(a),
@@ -398,24 +398,6 @@ function ordered() {
 function eligible() {
   return ordered().filter((r) => r.qualifying && r.holes !== 9);
 }
-// WHS uses a score-count table until 20 differentials are available.
-function selectionWindowSize() {
-  return settings.useCustomSelection ? settings.customWindowCount : 20;
-}
-function officialCountRule(n) {
-  if (n < 3) return { count: 0, adjustment: 0 };
-  if (n === 3) return { count: 1, adjustment: -2 };
-  if (n === 4) return { count: 1, adjustment: -1 };
-  if (n === 5) return { count: 1, adjustment: 0 };
-  if (n === 6) return { count: 2, adjustment: -1 };
-  if (n <= 8) return { count: 2, adjustment: 0 };
-  if (n <= 11) return { count: 3, adjustment: 0 };
-  if (n <= 14) return { count: 4, adjustment: 0 };
-  if (n <= 16) return { count: 5, adjustment: 0 };
-  if (n <= 18) return { count: 6, adjustment: 0 };
-  if (n === 19) return { count: 7, adjustment: 0 };
-  return { count: 8, adjustment: 0 };
-}
 function selectionMethodText() {
   if (settings.useCustomSelection)
     return (
@@ -433,9 +415,6 @@ function syncSelectionUI() {
   $('customSelectionFields').hidden = !enabled;
   $('customBestCount').value = settings.customBestCount;
   $('customWindowCount').value = settings.customWindowCount;
-  $('selectionBadge').textContent = enabled
-    ? 'Best ' + settings.customBestCount + ' of ' + settings.customWindowCount
-    : 'WHS schedule';
   $('selectionSummary').textContent =
     selectionMethodText() +
     (settings.useCourseRatings
@@ -466,46 +445,8 @@ function saveCustomSelection() {
   renderAll();
   showToast('Custom score window saved');
 }
-function calc(arr) {
-  let windowSize = selectionWindowSize(),
-    latest = arr.slice(-windowSize),
-    sorted = latest
-      .filter((r) => Number.isFinite(handicapValue(r)))
-      .sort(
-        (a, b) =>
-          handicapValue(a) - handicapValue(b) || a.date.localeCompare(b.date) || a.id.localeCompare(b.id),
-      ),
-    rule = settings.useCustomSelection
-      ? { count: settings.customBestCount, adjustment: 0 }
-      : officialCountRule(sorted.length),
-    best = sorted.slice(0, Math.min(rule.count, sorted.length)),
-    base = avg(best.map(handicapValue)),
-    adjustment = settings.useCustomSelection || !settings.useCourseRatings ? 0 : rule.adjustment,
-    handicap = base === null ? null : base + adjustment;
-  if (!settings.useCustomSelection && sorted.length < 3) handicap = null;
-  return {
-    latest,
-    best,
-    other: sorted.slice(best.length),
-    missing: latest.filter((r) => !Number.isFinite(handicapValue(r))),
-    handicap,
-    count: rule.count,
-    recordCount: sorted.length,
-    window: windowSize,
-    adjustment,
-  };
-}
-function positionInfo(arr) {
-  let c = calc(arr),
-    windowSize = c.window;
-  return c.latest.map((r, i) => ({
-    ...r,
-    pos: i + 1,
-    left: windowSize - c.latest.length + i + 1,
-    window: windowSize,
-    inBest: c.best.some((b) => b.id === r.id),
-  }));
-}
+const calc = (arr) => hc.calculate(arr, settings);
+const positionInfo = (arr) => hc.windowPositions(arr, settings);
 function simulate(n, teeKeyValue = '') {
   let a = eligible(),
     before = calc(a),
@@ -544,7 +485,7 @@ function simulate(n, teeKeyValue = '') {
       newBest: [],
       invalid: true,
     };
-  let windowSize = selectionWindowSize(),
+  let windowSize = hc.windowSize(settings),
     outgoing = a.length >= windowSize ? a[a.length - windowSize] : null,
     after = calc([...a, synthetic]),
     delta = before.handicap === null || after.handicap === null ? null : after.handicap - before.handicap;
@@ -559,134 +500,10 @@ function simulate(n, teeKeyValue = '') {
     invalid: false,
   };
 }
-function infoButtonMarkup(title, text, kind = '') {
-  return `<button class="info-trigger" type="button" data-info="true" data-info-title="${escapeHTML(title)}" data-info-text="${escapeHTML(text)}" ${kind ? `data-info-kind="${escapeHTML(kind)}"` : ''} aria-label="More information about ${escapeHTML(title)}" title="More information">i</button>`;
-}
-function metric(k, v, foot, featured = false) {
-  return `<div class="card ${featured ? 'highlight' : ''}"><div class="card-head"><div class="k">${escapeHTML(k)}</div>${infoButtonMarkup(k, foot)}</div><div class="v">${v}</div></div>`;
-}
-function setupPanelInfo() {
-  document.querySelectorAll('.panel').forEach((panel) => {
-    // Settings keeps its descriptions on the page: they explain what is shared and what is deleted.
-    if (panel.closest('#settings')) return;
-    let head = panel.querySelector(':scope > .panel-head');
-    if (!head || head.querySelector('[data-info]')) return;
-    let title = head.querySelector('h2')?.textContent.trim() || 'More information',
-      parts = [],
-      sourceId = '',
-      kind = panel.classList.contains('mode-panel')
-        ? 'handicapMode'
-        : panel.classList.contains('selection-panel')
-          ? 'scoreSelection'
-          : panel.classList.contains('scenario-panel')
-            ? 'scenario'
-            : '';
-    head.querySelectorAll('p').forEach((p) => {
-      let text = p.textContent.replace(/\s+/g, ' ').trim();
-      if (text) parts.push(text);
-      if (p.id) {
-        p.hidden = true;
-        sourceId = p.id;
-      } else p.remove();
-    });
-    for (let el of [...panel.children])
-      if (
-        el !== head &&
-        el.matches('p,.hint,.note,.legend') &&
-        !['selectionSummary', 'quickPrompt', 'quickResult'].includes(el.id)
-      ) {
-        let text = el.textContent.replace(/\s+/g, ' ').trim();
-        if (text && !kind) parts.push(text);
-        el.remove();
-      }
-    if (kind) {
-      panel.querySelectorAll('.hint').forEach((el) => {
-        if (el.id === 'selectionSummary') {
-          el.hidden = true;
-          return;
-        }
-        let text = el.textContent.replace(/\s+/g, ' ').trim();
-        if (text && !kind) parts.push(text);
-        el.remove();
-      });
-    }
-    let details = panel.querySelector('#scorePointDetails .hint,#distributionDetail > .hint');
-    if (details) {
-      let text = details.textContent.replace(/\s+/g, ' ').trim();
-      if (text) parts.push(text);
-      let box = details.parentElement;
-      details.remove();
-      box.hidden = true;
-    }
-    let legend = panel.querySelector(':scope > .legend');
-    if (legend) {
-      let text = legend.textContent.replace(/\s+/g, ' ').trim();
-      if (text) parts.push(text);
-      legend.remove();
-    }
-    let note = panel.querySelector(':scope > .note');
-    if (note) {
-      let text = note.textContent.replace(/\s+/g, ' ').trim();
-      if (text) parts.push(text);
-      note.remove();
-    }
-    if (!kind && !parts.length && !sourceId) return;
-    let button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'info-trigger';
-    button.dataset.info = 'true';
-    button.dataset.infoTitle = title;
-    button.dataset.infoText = parts.join('\n\n');
-    button.setAttribute('aria-label', 'More information about ' + title);
-    button.title = 'More information';
-    button.textContent = 'i';
-    if (kind) button.dataset.infoKind = kind;
-    if (sourceId) button.dataset.infoSource = sourceId;
-    head.appendChild(button);
-  });
-  let quickPrompt = $('quickPrompt');
-  if (quickPrompt) {
-    let title = quickPrompt.previousElementSibling,
-      button = document.createElement('button');
-    quickPrompt.hidden = true;
-    button.type = 'button';
-    button.className = 'info-trigger';
-    button.dataset.info = 'true';
-    button.dataset.infoTitle = 'What if I shoot?';
-    button.dataset.infoSource = 'quickPrompt';
-    button.dataset.infoText = 'The estimate is a preview only and is not saved until you add a round.';
-    button.setAttribute('aria-label', 'More information about the next-round estimate');
-    button.title = 'More information';
-    button.textContent = 'i';
-    title?.appendChild(button);
-  }
-  let banner = document.querySelector('#forecast .banner');
-  if (banner) banner.remove();
-}
-function infoMessage(button) {
-  let parts = [button.dataset.infoText || ''];
-  if (button.dataset.infoSource) {
-    let source = $(button.dataset.infoSource);
-    if (source?.textContent.trim()) parts.push(source.textContent.trim());
-  }
-  if (button.dataset.infoKind === 'handicapMode')
-    parts.push(
-      settings.useCourseRatings
-        ? 'Course Rating and Slope mode compares gross scores using a course differential. Saved course values apply to every round at that course.'
-        : 'Over Par mode compares gross score with the round par.',
-      'In Course Rating and Slope mode the differential is (gross score − Course Rating) × 113 ÷ Slope Rating. It omits hole-by-hole net double bogey adjustments and the daily Playing Conditions Calculation.',
-    );
-  if (button.dataset.infoKind === 'scenario')
-    parts.push(
-      'The scenario is a preview only and is not saved as a round. It assumes the next qualifying round is added after all recorded rounds.',
-    );
-  if (button.dataset.infoKind === 'scoreSelection')
-    parts.push(
-      selectionMethodText(),
-      'Each new qualifying round moves the oldest qualifying round out once the selected window is full. Non-qualifying rounds do not move the window.',
-      'Custom selection does not apply the official early-record offsets. Over Par mode is an approximation; the official differential calculation requires Course Rating and Slope Rating.',
-    );
-  return parts.filter(Boolean).join('\n\n');
+const helpButton = (key, label) =>
+  `<button class="info-trigger" type="button" data-help="${key}" aria-expanded="false" aria-label="About ${escapeHTML(label)}">i</button>`;
+function metric(k, v, foot, { featured = false, help = '' } = {}) {
+  return `<div class="card ${featured ? 'highlight' : ''}"><div class="card-head"><div class="k">${escapeHTML(k)}</div>${help ? helpButton(help, k) : ''}</div><div class="v">${v}</div>${foot ? `<div class="foot">${escapeHTML(foot)}</div>` : ''}</div>`;
 }
 function setMobileMenu(open) {
   let sidebar = $('sidebar'),
@@ -709,149 +526,6 @@ function showToast(s) {
   t.classList.add('show');
   clearTimeout(toastTimeout);
   toastTimeout = setTimeout(() => t.classList.remove('show'), 2600);
-}
-function lineChart(el, entries, { values, label, color = '#2f8056', minZero = false, onPoint = null } = {}) {
-  let e = $(el);
-  if (!entries.length) {
-    e.innerHTML = '<div class="empty">Not enough data yet</div>';
-    return;
-  }
-  let interactive = typeof onPoint === 'function',
-    w = 650,
-    h = 235,
-    p = { l: 39, r: 15, t: 17, b: 35 },
-    data = entries.map(values),
-    lo = Math.min(...data),
-    hi = Math.max(...data);
-  if (minZero) lo = Math.min(0, lo);
-  let pad = Math.max((hi - lo) * 0.18, 1);
-  lo -= pad;
-  hi += pad;
-  let x = (i) => p.l + (entries.length === 1 ? 0.5 : i / (entries.length - 1)) * (w - p.l - p.r),
-    y = (v) => p.t + ((hi - v) / (hi - lo)) * (h - p.t - p.b),
-    coords = data.map((v, i) => [x(i), y(v)]);
-  let path = coords.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join(' '),
-    area = path + ` L${x(entries.length - 1)} ${h - p.b} L${x(0)} ${h - p.b} Z`;
-  let grid = Array.from({ length: 5 }, (_, i) => {
-    let v = lo + ((hi - lo) * i) / 4;
-    return `<line class="gridline" x1="${p.l}" x2="${w - p.r}" y1="${y(v)}" y2="${y(v)}"/><text x="${p.l - 8}" y="${y(v) + 4}" text-anchor="end">${v.toFixed(0)}</text>`;
-  }).join('');
-  let labels = [0, Math.floor((entries.length - 1) / 2), entries.length - 1]
-    .filter((v, i, a) => a.indexOf(v) === i)
-    .map(
-      (i) =>
-        `<text x="${x(i)}" y="${h - 8}" text-anchor="middle">${dateShort(entries[i].date).slice(0, 5)}</text>`,
-    )
-    .join('');
-  let dots = coords
-    .map(([cx, cy], i) => {
-      let r = entries[i],
-        pointMetric = settings.useCourseRatings
-          ? `${Number.isFinite(handicapValue(r)) ? signed(handicapValue(r)) + ' differential' : 'Course rating missing'}`
-          : `${signed(over(r))} over par`,
-        pointLabel = interactive
-          ? `${dateShort(r.date)} | ${r.course || 'Unknown course'} | ${r.score}/${r.par} | ${pointMetric}`
-          : label(r, data[i]),
-        attrs = interactive
-          ? `data-point-index="${i}" data-round-id="${escapeHTML(r.id)}" tabindex="0" role="button" aria-pressed="false" aria-label="${escapeHTML(pointLabel)}"`
-          : '';
-      return `<circle class="dot" cx="${cx}" cy="${cy}" r="${interactive ? 5.2 : entries.length < 17 ? 4.2 : 2.8}" ${attrs}><title>${escapeHTML(pointLabel)}</title></circle>`;
-    })
-    .join('');
-  e.innerHTML = `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="${interactive ? 'group' : 'img'}" aria-label="${escapeHTML(el)} graph">${grid}<path class="area" d="${area}"/><path class="line" d="${path}" style="stroke:${color}"/>${dots}${labels}</svg>`;
-  if (interactive) {
-    let tip = document.createElement('div');
-    tip.className = 'chart-tooltip';
-    tip.setAttribute('role', 'status');
-    tip.hidden = true;
-    e.appendChild(tip);
-    let points = [...e.querySelectorAll('.dot[data-point-index]')],
-      hide = () => {
-        tip.classList.remove('visible');
-        tip.hidden = true;
-      },
-      show = (i) => {
-        let r = entries[i],
-          px = (coords[i][0] / w) * e.clientWidth,
-          py = (coords[i][1] / h) * e.clientHeight;
-        let metricText = settings.useCourseRatings
-          ? Number.isFinite(handicapValue(r))
-            ? `${signed(handicapValue(r))} differential`
-            : 'Course rating missing'
-          : `${signed(over(r))} over par`;
-        tip.textContent = `${dateShort(r.date)} | ${r.course || 'Unknown course'} | ${r.score}/${r.par} | ${metricText}`;
-        tip.style.left = `${Math.max(100, Math.min(e.clientWidth - 100, px))}px`;
-        tip.style.top = `${Math.max(38, py)}px`;
-        tip.hidden = false;
-        tip.classList.add('visible');
-      },
-      select = (point) => {
-        points.forEach((p) => {
-          let active = p === point;
-          p.classList.toggle('selected', active);
-          p.setAttribute('aria-pressed', String(active));
-        });
-        onPoint(entries[Number(point.dataset.pointIndex)]);
-      };
-    points.forEach((point, i) => {
-      point.addEventListener('pointerenter', () => show(i));
-      point.addEventListener('pointerleave', hide);
-      point.addEventListener('focus', () => show(i));
-      point.addEventListener('blur', hide);
-      point.addEventListener('click', () => select(point));
-      point.addEventListener('keydown', (evt) => {
-        if (evt.key === 'Enter' || evt.key === ' ') {
-          evt.preventDefault();
-          point.click();
-        }
-      });
-    });
-  }
-}
-function barChart(id, labels, vals, { onSelect = null, ariaLabel = 'Score distribution', unit = 'rounds' } = {}) {
-  let el = $(id);
-  if (!vals.length) {
-    el.innerHTML = '<div class="empty">No data yet</div>';
-    return;
-  }
-  let interactive = typeof onSelect === 'function',
-    w = 600,
-    h = 238,
-    p = { l: 35, r: 15, t: 15, b: 35 },
-    max = Math.max(...vals, 1),
-    bw = (w - p.l - p.r) / vals.length,
-    bottom = h - p.b,
-    plotHeight = h - p.t - p.b;
-  let bars = vals
-    .map((v, i) => {
-      let barHeight = Math.max((v / max) * plotHeight, 3),
-        barY = bottom - barHeight;
-      return `<rect class="${interactive ? 'dist-bar' : ''}" x="${p.l + i * bw + bw * 0.15}" y="${barY}" width="${bw * 0.7}" height="${barHeight}" rx="4" fill="#428761" ${interactive ? `data-bar-index="${i}" tabindex="0" role="button" aria-pressed="false" aria-label="${escapeHTML(labels[i])}: ${v} ${unit}. Click to inspect."` : ''}><title>${escapeHTML(labels[i])}: ${v} ${unit}</title></rect><text class="dist-axis" x="${p.l + (i + 0.5) * bw}" y="${h - 9}" text-anchor="middle">${escapeHTML(labels[i])}</text><text class="dist-axis" x="${p.l + (i + 0.5) * bw}" y="${barY - 5}" text-anchor="middle">${v || ''}</text>`;
-    })
-    .join('');
-  el.innerHTML = `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="${interactive ? 'group' : 'img'}" aria-label="${escapeHTML(ariaLabel)}">${bars}</svg>`;
-  if (interactive) {
-    let bars = [...el.querySelectorAll('.dist-bar')],
-      select = (bar) => {
-        let was = bar.classList.contains('selected'),
-          index = Number(bar.dataset.barIndex);
-        bars.forEach((b) => {
-          let active = !was && b === bar;
-          b.classList.toggle('selected', active);
-          b.setAttribute('aria-pressed', String(active));
-        });
-        onSelect(was ? null : index);
-      };
-    bars.forEach((bar) => {
-      bar.addEventListener('click', () => select(bar));
-      bar.addEventListener('keydown', (evt) => {
-        if (evt.key === 'Enter' || evt.key === ' ') {
-          evt.preventDefault();
-          bar.click();
-        }
-      });
-    });
-  }
 }
 function modeNoticeHTML() {
   if (!settings.useCourseRatings) return '';
@@ -889,7 +563,6 @@ function syncModeUI() {
     let el = $(id);
     if (el) el.checked = enabled;
   });
-  if ($('modeBadge')) $('modeBadge').textContent = enabled ? 'Rating + slope' : 'Over par';
   [
     ['quickCourse', enabled],
     ['scenarioCourse', enabled],
@@ -953,14 +626,24 @@ function renderDashboard() {
       e
         .filter((r) => Number.isFinite(handicapValue(r)))
         .sort((a, b) => handicapValue(a) - handicapValue(b))[0] || null;
+  const scored = e.filter((r) => Number.isFinite(handicapValue(r))).length;
+  const others = rounds.length - e.length;
   $('kpis').innerHTML =
     metric(
       'Estimated handicap',
       fmt(c.handicap),
-      `${c.best.length} best of ${c.latest.length} qualifying rounds`,
-      true,
+      c.handicap === null
+        ? `${c.recordCount} of the 3 scores needed`
+        : `Best ${c.best.length} of ${c.recordCount}` +
+          (c.adjustment ? `, includes a −${Math.abs(c.adjustment).toFixed(1)} early-record adjustment` : ''),
+      { featured: true, help: 'handicap' },
     ) +
-    metric('Qualifying rounds', e.length, `${rounds.length - e.length} non-qualifying recorded`) +
+    metric(
+      'Qualifying rounds',
+      e.length,
+      (scored < e.length ? `${scored} scored` : 'All scored') + (others ? ` · ${others} not qualifying` : ''),
+      { help: 'qualifying' },
+    ) +
     metric(
       settings.useCourseRatings ? 'Lowest differential' : 'Best qualifying round',
       best ? signed(handicapValue(best)) : '-',
@@ -969,17 +652,22 @@ function renderDashboard() {
     metric(
       'Average over par',
       mean === null ? '-' : signed(Number(mean.toFixed(1))),
-      prev === null ? 'All qualifying scores' : `Previous estimated handicap: ${fmt(prev)}`,
+      prev === null ? 'All qualifying rounds' : `Handicap before your last round: ${fmt(prev)}`,
     );
   $('dashboardModeNotice').innerHTML = modeNoticeHTML();
   $('dashboardModeNotice').hidden = !settings.useCourseRatings;
   let trend = e
     .map((r, i) => ({ date: r.date, val: calc(e.slice(0, i + 1)).handicap }))
     .filter((x) => Number.isFinite(x.val));
-  lineChart('handicapChart', trend, { values: (r) => r.val, label: (_, v) => 'Handicap ' + fmt(v) });
-  lineChart('scoresChart', e.slice(-12), {
+  lineChart($('handicapChart'), trend, {
+    values: (r) => r.val,
+    describe: (r, v) => `Handicap ${fmt(v)} on ${dateShort(r.date)}`,
+    ariaLabel: 'Handicap over time',
+  });
+  lineChart($('scoresChart'), e.slice(-12), {
     values: over,
-    label: (r, v) => signed(v) + ' at ' + (r.course || 'unknown course'),
+    describe: (r, v) => `${signed(v)} at ${r.course || 'unknown course'}, ${dateShort(r.date)}`,
+    ariaLabel: 'Recent scores over par',
   });
   let pos = positionInfo(e),
     row = pos.filter((r) => r.inBest).sort((a, b) => handicapValue(a) - handicapValue(b) || b.pos - a.pos);
@@ -1064,7 +752,7 @@ function renderForecast() {
   $('forecastModeNotice').innerHTML = modeNoticeHTML();
   $('forecastModeNotice').hidden = !settings.useCourseRatings;
   $('forecastKpis').innerHTML =
-    metric('Current estimate', fmt(c.handicap), selectionMethodText(), true) +
+    metric('Current estimate', fmt(c.handicap), hc.shortRule(settings), { featured: true, help: 'handicap' }) +
     metric(
       'Oldest counted score expires',
       b.length ? b[0].left + ' rounds' : '-',
@@ -1129,34 +817,35 @@ function renderScenario() {
   }
   $('scenarioOutput').innerHTML = scenarioHTML(n, course);
 }
+const openCourses = new Set(); // courses whose tee sets are showing
 function renderCourseBreakdown() {
-  let includeExcluded = $('includeExcludedRounds').checked,
-    all = ordered(),
-    visible = includeExcluded ? all : all.filter((r) => r.qualifying),
-    groups = new Map();
-  for (let r of visible) {
-    let key = r.course || 'Unknown course';
-    if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push(r);
-  }
-  let summary = [...groups]
-    .map(([course, rr]) => {
-      let courseRounds = all.filter((r) => (r.course || 'Unknown course') === course),
-        values = rr.map(handicapValue).filter(Number.isFinite);
-      return {
-        course,
-        count: rr.length,
-        qualifying: courseRounds.filter((r) => r.qualifying).length,
-        excluded: courseRounds.filter((r) => !r.qualifying).length,
-        best: values.length ? Math.min(...values) : null,
-        average: avg(values),
-        last: rr.at(-1).date,
+  const includeExcluded = $('includeExcludedRounds').checked;
+  const all = ordered();
+  const visible = includeExcluded ? all : all.filter((r) => r.qualifying);
+  const groups = groupByCourse(visible, handicapValue).sort((a, b) => b.n - a.n || (a.avg ?? Infinity) - (b.avg ?? Infinity));
+  const avgText = (v) => (v === null ? '—' : signed(Number(v.toFixed(1))));
+  const cells = (g) =>
+    `<td>${g.n}</td><td class="num">${avgText(g.avg)}</td><td class="num good">${g.best === null ? '—' : signed(g.best)}</td><td>${dateShort(g.last)}</td>`;
+  $('courseBreakdown').innerHTML = groups.length
+    ? `<table class="table"><thead><tr><th>Course</th><th>Rounds</th><th>Average</th><th>Best</th><th>Last played</th></tr></thead><tbody>${groups
+        .map((g) => {
+          const open = openCourses.has(g.key);
+          return (
+            `<tr><td class="course"><button type="button" class="tee-toggle" data-course-tees="${escapeHTML(g.key)}" aria-expanded="${open}"><span aria-hidden="true">${open ? '▾' : '▸'}</span> ${escapeHTML(g.name)}</button></td>${cells(g)}</tr>` +
+            (open ? g.tees.map((t) => `<tr class="tee-sub"><td>${escapeHTML(t.name)} tees</td>${cells(t)}</tr>`).join('') : '')
+          );
+        })
+        .join('')}</tbody></table>`
+    : `<div class="empty">${includeExcluded ? 'No rounds recorded yet.' : 'No qualifying rounds yet. Tick “Include non-qualifying rounds” to see the others.'}</div>`;
+  $('courseBreakdown')
+    .querySelectorAll('[data-course-tees]')
+    .forEach((b) => {
+      b.onclick = () => {
+        const key = b.dataset.courseTees;
+        if (!openCourses.delete(key)) openCourses.add(key);
+        renderCourseBreakdown();
       };
-    })
-    .sort((a, b) => b.count - a.count || (a.average ?? Infinity) - (b.average ?? Infinity));
-  $('courseBreakdown').innerHTML = summary.length
-    ? `<table class="table"><thead><tr><th>Course</th><th>Rounds shown</th><th>Avg. ${handicapValueLabel()}</th><th>Best ${handicapValueLabel()}</th><th>Last played</th></tr></thead><tbody>${summary.map((r) => `<tr><td class="course">${escapeHTML(r.course)}</td><td>${r.count}<div class="hint">${r.qualifying} qualifying / ${r.excluded} excluded</div></td><td class="num">${r.average === null ? 'Needs rating' : signed(Number(r.average.toFixed(1)))}</td><td class="num good">${r.best === null ? 'Needs rating' : signed(r.best)}</td><td>${dateShort(r.last)}</td></tr>`).join('')}</tbody></table>`
-    : `<div class="empty">${includeExcluded ? 'No rounds recorded yet.' : 'No qualifying rounds yet. Turn on the Include non-qualifying rounds toggle to show excluded rounds.'}</div>`;
+    });
 }
 function renderInsights() {
   let e = eligible(),
@@ -1206,21 +895,17 @@ function renderInsights() {
   $('statsScoreHeading').textContent = settings.useCourseRatings
     ? 'Score differentials across rated rounds'
     : 'Scores across all qualifying rounds';
-  let scoreInfo = $('statsScoreHeading').closest('.panel-head')?.querySelector('[data-info]');
-  if (scoreInfo) {
-    scoreInfo.dataset.infoTitle = $('statsScoreHeading').textContent;
-    scoreInfo.setAttribute('aria-label', 'More information about ' + scoreInfo.dataset.infoTitle);
-  }
-  lineChart('allScoresChart', scoreRounds, {
-    values: settings.useCourseRatings ? handicapValue : over,
-    label: (r, v) =>
-      `${signed(v)} ${settings.useCourseRatings ? 'differential' : 'over par'} | ${r.course || 'Unknown course'}`,
+  lineChart($('allScoresChart'), scoreRounds, {
+    values: handicapValue,
+    describe: (r, v) =>
+      `${dateShort(r.date)} | ${r.course || 'Unknown course'} | ${r.score}/${r.par} | ${signed(v)} ${settings.useCourseRatings ? 'differential' : 'over par'}`,
     onPoint: selectScoreRound,
+    ariaLabel: 'Scores over time',
   });
   let buckets = [-Infinity, 10, 15, 20, 25, 30, Infinity],
     names = ['≤10', '11–15', '16–20', '21–25', '26–30', '31+'];
   barChart(
-    'distChart',
+    $('distChart'),
     names,
     names.map((_, i) => eOver.filter((n) => n > buckets[i] && n <= buckets[i + 1]).length),
     {
@@ -1272,12 +957,16 @@ function renderInsights() {
     label: handicapValueLabel(),
     series: e.map((r, i) => ({ date: r.date, val: calc(e.slice(0, i + 1)).handicap })).filter((x) => Number.isFinite(x.val)),
     before: e.map((_, i) => (i < 1 ? null : calc(e.slice(0, i)).handicap)),
-    lineChart,
-    barChart,
+    lineChart: (id, entries, options) => lineChart($(id), entries, options),
+    barChart: (id, labels, values, options) => barChart($(id), labels, values, options),
     esc: escapeHTML,
     dateShort,
     today: new Date().toLocaleDateString('en-CA'),
   });
+}
+function renderCharts() {
+  renderDashboard();
+  renderInsights();
 }
 function renderAll() {
   syncModeUI();
@@ -1294,20 +983,17 @@ function switchView(v) {
   currentView = v;
   document.querySelectorAll('.view').forEach((x) => x.classList.toggle('active', x.id === v));
   document.querySelectorAll('[data-view]').forEach((b) => b.classList.toggle('active', b.dataset.view === v));
-  let titles = {
-    dashboard: ['Your performance at a glance', 'Track every round. Understand every stroke.'],
-    rounds: ['Your round history', 'Search, filter, edit, and add scores.'],
-    forecast: ['The handicap forecast', 'Know what drops off and what comes next.'],
-    courses: [
-      'Course library',
-      'The courses you play, and a shared library of tee sets with men\'s and women\'s ratings.',
-    ],
-    admin: ['Course admin', 'Course adders, duplicates, flagged ratings and imports.'],
-    insights: ['Golf by the numbers', 'Patterns and performance trends.'],
-    play: ['Handi Golf', 'A quick minigame: Endless practice, or the Daily round with your friends.'],
-    friends: ['Friends', 'Add friends, accept requests and see how everyone is playing.'],
-    settings: ['Settings', 'Your profile, what friends can see, your data and your account.'],
-    guide: ['How this app works', 'A guide to the estimate, course ratings, slope, and your score window.'],
+  const titles = {
+    dashboard: ['Home'],
+    rounds: ['Rounds'],
+    forecast: ['Forecast'],
+    courses: ['Courses'],
+    admin: ['Course admin'],
+    insights: ['Statistics'],
+    play: ['Handi Golf'],
+    friends: ['Friends'],
+    settings: ['Settings'],
+    guide: ['Help'],
   };
   document.body.classList.toggle('on-play', v === 'play');
   $('pageActions').hidden = v === 'friends';
@@ -1320,15 +1006,14 @@ function switchView(v) {
   if (v === 'settings') renderSettings();
   if (v === 'courses') library?.refresh();
   if (v === 'admin') admin?.show();
+  if (sessionReady && ['dashboard', 'insights'].includes(v)) renderCharts();
   $('pageTitle').textContent = titles[v][0];
-  $('pageSubtitle').textContent = titles[v][1];
   window.scrollTo({ top: 0, behavior: 'instant' });
 }
 function close(id) {
   if (id === 'roundOverlay') sheet?.reset();
   $(id).classList.remove('show');
   document.body.style.overflow = '';
-  if (id === 'infoOverlay' && lastInfoTrigger?.isConnected) lastInfoTrigger.focus();
 }
 function open(id) {
   $(id).classList.add('show');
@@ -1435,19 +1120,16 @@ $('addTop').onclick = () => openRound();
 $('estimateTop').onclick = estimateModal;
 $('menuToggle').onclick = () => setMobileMenu(!$('sidebar').classList.contains('menu-open'));
 $('menuBackdrop').onclick = () => setMobileMenu(false);
+let chartWidth = window.innerWidth;
+let resizeTimer = 0;
 window.addEventListener('resize', () => {
   if (window.innerWidth > 700) setMobileMenu(false);
+  if (window.innerWidth === chartWidth) return; // a phone hiding its address bar changes only the height
+  chartWidth = window.innerWidth;
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => sessionReady && renderCharts(), 200);
 });
 document.addEventListener('click', (evt) => {
-  let info = evt.target.closest('[data-info]');
-  if (info) {
-    lastInfoTrigger = info;
-    $('infoTitle').textContent = info.dataset.infoTitle || 'More information';
-    $('infoBody').textContent = infoMessage(info);
-    open('infoOverlay');
-    $('infoClose').focus({ preventScroll: true });
-    return;
-  }
   if ($('sidebar').classList.contains('menu-open') && !evt.target.closest('#sidebar')) setMobileMenu(false);
 });
 document.querySelectorAll('[data-view]').forEach((b) => (b.onclick = () => switchView(b.dataset.view)));
@@ -1542,7 +1224,7 @@ function boot() {
     },
   });
   cd.onCoursesChange(onCoursesChanged);
-  setupPanelInfo();
+  initPopover((key) => helpFor(key, { settings, method: selectionMethodText() }));
   initInsights();
   initAuth();
   initSettings({

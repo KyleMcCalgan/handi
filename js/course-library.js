@@ -17,7 +17,7 @@
 //   goSettings()       open Settings (to change the rating table)
 //   fire(promise, what), toast(text)
 
-import * as cd from './course-data.js?v=20261211-2';
+import * as cd from './course-data.js?v=20261212-1';
 import {
   RATING_SETS,
   SET_LABEL,
@@ -37,7 +37,7 @@ import {
   allowedSources,
   isOfficialRole,
   myRatingKey,
-} from './courses.js?v=20261211-2';
+} from './courses.js?v=20261212-1';
 
 const PAGE_SIZE = 20;
 const COLLAPSED_KEY = 'handi.library.collapsed';

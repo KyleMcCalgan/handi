@@ -1,0 +1,83 @@
+// What each "i" circle says. `state` is { settings, method } so the text can follow the player's choices.
+
+const value = (s) => (s.settings.useCourseRatings ? 'differential' : 'score over par');
+
+const HELP = {
+  handicap: (s) => ({
+    title: 'Estimated handicap',
+    text:
+      `The average of your best ${value(s)} values from your latest qualifying rounds.\n\n${s.method}\n\n` +
+      'It is an estimate, not an official Handicap Index: hole-by-hole limits and daily playing conditions are not included.',
+  }),
+  qualifying: () => ({
+    title: 'Qualifying rounds',
+    text: 'Rounds you have marked to count. 9-hole rounds, and in Rating + slope mode rounds with no rating, are recorded but cannot be scored.',
+  }),
+  mode: () => ({
+    title: 'Over par or Rating + slope',
+    text:
+      'Over par compares your gross score with the par of the course.\n\n' +
+      'Rating + slope adjusts for how hard the tees are: (gross score − Course Rating) × 113 ÷ Slope Rating.\n\n' +
+      'For example, a 90 on a par 72 is +18 over par. On tees rated 72.0 with a slope of 120 it is a differential of 17.0.',
+  }),
+  trend: () => ({
+    title: 'Handicap trend',
+    text: 'Your estimate as it stood after each qualifying round. Tap or click the line to read a point.',
+  }),
+  counted: () => ({
+    title: 'Scores that count',
+    text: 'The scores your estimate is built from, and how many more qualifying rounds until each one is too old to count.\n\nRounds that do not qualify never push a score out.',
+  }),
+  next: () => ({
+    title: 'Next best scores',
+    text: 'Recent scores that are not counted yet, best first. One moves up when a counted score drops out, unless a newer round is better.',
+  }),
+  estimator: () => ({
+    title: 'What if I shoot…?',
+    text: 'A preview of your estimate after one more qualifying round. Nothing is saved until you add a round.',
+  }),
+  scoreHistory: (s) => ({
+    title: 'Score history',
+    text: `Each qualifying round's ${value(s)}, oldest first. Choose 5, 10 or 20 to see a rolling average instead: a falling line means you are improving.`,
+  }),
+  summary: () => ({
+    title: 'Scoring summary',
+    text: 'Across your qualifying rounds. Consistency is the typical swing between rounds, so lower is steadier.',
+  }),
+  distribution: () => ({
+    title: 'Score distribution',
+    text: 'How often your qualifying rounds land in each range of strokes over par. Select a bar to see those rounds.',
+  }),
+  history: () => ({
+    title: 'Handicap history',
+    text: 'Your estimate now, the lowest and highest it has been, and each round that set a new personal best.',
+  }),
+  beat: () => ({
+    title: 'Against your handicap',
+    text: 'How often a round beat the estimate you held going into it, and your runs of doing so.',
+  }),
+  byCourse: (s) => ({
+    title: 'By course',
+    text: `Your average and best ${value(s)} at each course. Open a course to see each tee set on its own.\n\n9-hole rounds are counted in the number of rounds but not in the averages.`,
+  }),
+  when: (s) => ({
+    title: 'When you play',
+    text: `Average ${value(s)} by day of the week or month of the year, and how often you have played over the last twelve months.`,
+  }),
+  library: () => ({
+    title: 'Course library',
+    text:
+      'The courses you play, and a shared library of courses golfers have added. Every tee set has its own rating and slope for men and women.\n\n' +
+      'Handi official values come from the app’s admin or a trusted course adder. Community values come from other golfers. AI found values were read from published lists and are waiting to be checked.',
+  }),
+  courseHandicap: () => ({
+    title: 'Course handicap',
+    text:
+      'Roughly how many shots you get on these tees: your estimate × slope ÷ 113 + (course rating − par).\n\n' +
+      'Based on the app’s estimate, so it is a guide rather than an official course handicap.',
+  }),
+};
+
+export function helpFor(key, state) {
+  return HELP[key] ? HELP[key](state) : null;
+}

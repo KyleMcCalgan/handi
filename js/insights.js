@@ -17,7 +17,7 @@
 import {
   summarize, rolling, recentVsPrevious, handicapRange, beatRate, streaks, personalBests,
   byCategory, monthOf, weekdayOf, monthCounts, courseExtremes, activity, qualifyingSplit, MONTHS, WEEKDAYS,
-} from './stats.js';
+} from './stats.js?v=20261212-1';
 
 const $ = (id) => document.getElementById(id);
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -77,7 +77,8 @@ function renderRolling() {
   }
   ctx.lineChart('xRollChart', series, {
     values: (p) => p.val,
-    label: (p, v) => `${rollSize}-round average ${num(v)} on ${ctx.dateShort(p.date)}`,
+    describe: (p, v) => `${rollSize}-round average ${num(v)} on ${ctx.dateShort(p.date)}`,
+    ariaLabel: 'Rolling average',
   });
   const cmp = recentVsPrevious(entries.map((x) => x.value), rollSize);
   $('xRollNote').textContent = cmp
