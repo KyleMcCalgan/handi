@@ -3,7 +3,7 @@
 //
 // ctx: { ratingMode, value(round) -> number | null, signed(n), dateShort(d), esc(s) }
 
-import { MONTHS } from './stats.js?v=20261212-8';
+import { MONTHS } from './stats.js?v=20261212-13';
 
 const SET_NAMES = { men: "Men's", women: "Women's" };
 

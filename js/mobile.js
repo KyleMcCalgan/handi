@@ -27,7 +27,7 @@ function hideOnScroll() {
 // Each Analysis panel gets a fold button (shown only on phones). The first panel of each tab starts open.
 function foldable(onUnfold) {
   for (const tab of document.querySelectorAll('.atab')) {
-    tab.querySelectorAll('.panel').forEach((panel, i) => {
+    tab.querySelectorAll('.panel:not(.welcome)').forEach((panel, i) => {
       const head = panel.querySelector('.panel-head');
       const title = head.querySelector('h2');
       const button = document.createElement('button');

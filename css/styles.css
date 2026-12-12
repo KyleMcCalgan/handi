@@ -125,7 +125,7 @@ button:disabled {
   min-width: 0;
   padding: 35px clamp(20px, 3.4vw, 58px) 75px;
   max-width: 1780px;
-  margin: auto;
+  margin: 0 auto;
 }
 .top {
   display: flex;
@@ -134,13 +134,7 @@ button:disabled {
   gap: 20px;
   margin-bottom: 28px;
 }
-.eyebrow {
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 1.7px;
-  color: var(--green2);
-  font-weight: 800;
-}
+
 .top h1 {
   font-size: clamp(27px, 3vw, 38px);
   line-height: 1.2;
@@ -319,24 +313,7 @@ button:disabled {
 .mode-note[hidden] {
   display: none;
 }
-.mode-panel .toggle {
-  max-width: 620px;
-}
-.course-rating-panel {
-  margin-bottom: 18px;
-}
-.course-rating-table .field {
-  width: 120px;
-}
-.course-rating-table td {
-  vertical-align: middle;
-}
-.course-rating-table .course {
-  max-width: none;
-}
-.course-rating-table .profile-state {
-  white-space: nowrap;
-}
+
 .sr-only {
   position: absolute;
   width: 1px;
@@ -582,52 +559,7 @@ button:disabled {
   color: #19503a;
   box-shadow: 0 1px 4px #0001;
 }
-.legend {
-  display: flex;
-  gap: 16px;
-  color: #87968c;
-  font-size: 11px;
-  margin-top: 10px;
-}
-.legend span:before {
-  content: '';
-  display: inline-block;
-  height: 9px;
-  width: 9px;
-  background: var(--green2);
-  border-radius: 50%;
-  margin-right: 6px;
-}
-.legend span.alt:before {
-  background: #d7a251;
-}
-.mini {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.meter {
-  height: 7px;
-  width: 100%;
-  background: #e8eee9;
-  border-radius: 10px;
-  overflow: hidden;
-}
-.meter > i {
-  display: block;
-  height: 100%;
-  background: #42976c;
-  border-radius: 10px;
-}
-.banner {
-  background: #eaf3e8;
-  color: #355d43;
-  padding: 15px 20px;
-  border-radius: 11px;
-  font-size: 12px;
-  margin-bottom: 18px;
-  border: 1px solid #dce9d9;
-}
+
 .hint {
   font-size: 11px;
   color: #839188;
@@ -662,12 +594,7 @@ button:disabled {
 .view.active {
   display: block;
 }
-.overline {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-}
+
 .modal-backdrop {
   position: fixed;
   inset: 0;
@@ -817,14 +744,7 @@ button:disabled {
   background: #347d57;
   border-radius: 5px;
 }
-.hr {
-  border: 0;
-  border-top: 1px solid #e8eee8;
-  margin: 22px 0;
-}
-.mobilebar {
-  display: none;
-}
+
 .toast {
   position: fixed;
   bottom: 25px;
@@ -1163,17 +1083,7 @@ button:disabled {
     flex: 1 1 100%;
     min-height: 44px;
   }
-  .mini {
-    flex-wrap: wrap;
-  }
-  .mini > .field {
-    flex: 1 1 100%;
-    min-height: 44px;
-  }
-  .mini > .btn {
-    flex: 1 1 100%;
-    min-height: 44px;
-  }
+
   .formgrid {
     gap: 12px;
   }
@@ -2273,12 +2183,7 @@ body.on-play .main {
 }
 
 /* ---- Extra statistics ------------------------------------------------------ */
-.stats-heading {
-  margin: 30px 0 12px;
-  font-size: 13px;
-  letter-spacing: 0.2px;
-  color: #3f6b53;
-}
+
 .stats-auto {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
@@ -2885,21 +2790,6 @@ label.rs-label {
 }
 
 /* ---- Results by course, tee sets underneath ---------------------------------- */
-.tee-toggle {
-  padding: 4px 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font-weight: 700;
-  text-align: left;
-}
-.tee-sub td {
-  background: #f8faf8;
-  color: var(--muted);
-}
-.tee-sub td:first-child {
-  padding-left: 30px;
-}
 
 /* ---- Calculation mode switch ------------------------------------------------- */
 .seg {
@@ -3025,9 +2915,6 @@ label.rs-label {
 .chart-readout {
   min-height: 1.5em;
   margin-top: 6px;
-}
-.statbox .n.good {
-  color: #258052;
 }
 .section-label {
   margin-top: 20px;
@@ -3425,9 +3312,6 @@ label.rs-label {
   #kpis .highlight {
     grid-column: 1 / -1;
   }
-  #sinceLast .stats3 {
-    grid-template-columns: minmax(0, 1fr);
-  }
 
   /* comfortable tap targets, and inputs large enough that the phone does not zoom in on them */
   input,
@@ -3624,4 +3508,18 @@ label.rs-label {
   .rs-seg button {
     min-height: 44px;
   }
+}
+
+.set-block > label.toggle {
+  display: flex;
+  margin: 0;
+}
+.atab.empty-tab > :not(.welcome) {
+  display: none;
+}
+
+/* a class that sets `display` must not bring back something hidden */
+.btn[hidden],
+.cards[hidden] {
+  display: none;
 }

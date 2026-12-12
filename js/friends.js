@@ -9,8 +9,8 @@
 // draw through `renderFriends`. `initFriends` supplies the few things it needs
 // from the app: getMine() -> { handicap, mode } | null, and toast(text).
 
-import * as social from './social.js?v=20261212-8';
-import { avatarColors, initial, timeAgo, liveDailyStreak, signedOver, comparable } from './profile.js?v=20261212-8';
+import * as social from './social.js?v=20261212-13';
+import { avatarColors, initial, timeAgo, liveDailyStreak, signedOver, comparable } from './profile.js?v=20261212-13';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) =>
@@ -136,7 +136,7 @@ function listHTML() {
   return `
     <div class="friends-top">
       <div class="panel">
-        <div class="panel-head"><div><h2>Find a player</h2><p>Search for a player by their display name. Up to 20 matches are shown.</p></div></div>
+        <div class="panel-head"><div><h2>Find a player</h2><p>Search by display name.</p></div></div>
         <form class="set-inline" id="searchForm" novalidate>
           <input id="playerSearch" type="search" maxlength="24" autocomplete="off" placeholder="Search names" aria-label="Search player names" value="${esc(searchTerm)}" ${searching ? 'disabled' : ''} />
           <button class="btn primary" type="submit"${searching ? ' disabled' : ''}>${searching ? 'Searching…' : 'Search'}</button>
@@ -163,14 +163,14 @@ function listHTML() {
         <div class="hint friend-section">Signed-in players can find you by your display name${profile && social.getBackend() ? `, ${esc(profile.name)} #${esc(social.getBackend().uid.slice(-6))}` : ''}. Your stats stay private until you accept a request.</div>
       </div>
     </div>
-    ${incoming.length ? `<div class="panel friend-section"><div class="panel-head"><div><h2>Requests</h2><p>People who want to be your friend.</p></div></div>${incoming
+    ${incoming.length ? `<div class="panel friend-section"><div class="panel-head"><div><h2>Requests</h2></div></div>${incoming
       .map((f) => requestRow(f, `<button class="btn primary small" type="button" data-act="accept" data-id="${esc(f.id)}">Accept</button><button class="btn small" type="button" data-act="remove" data-id="${esc(f.id)}">Decline</button>`))
       .join('')}</div>` : ''}
-    ${outgoing.length ? `<div class="panel friend-section"><div class="panel-head"><div><h2>Sent</h2><p>Waiting for them to accept.</p></div></div>${outgoing
+    ${outgoing.length ? `<div class="panel friend-section"><div class="panel-head"><div><h2>Sent</h2></div></div>${outgoing
       .map((f) => requestRow(f, `<span class="hint">Waiting</span><button class="btn small" type="button" data-act="remove" data-id="${esc(f.id)}">Cancel</button>`))
       .join('')}</div>` : ''}
     <div class="panel friend-section">
-      <div class="panel-head"><div><h2>Friends${mine.length ? ' (' + mine.length + ')' : ''}</h2><p>Open a friend to see what they have shared.</p></div></div>
+      <div class="panel-head"><div><h2>Friends${mine.length ? ' (' + mine.length + ')' : ''}</h2></div></div>
       ${mine.length
         ? `<div class="friend-grid">${mine
             .map((f) => `<button class="friend-card" type="button" data-open="${esc(f.uid)}">${avatar(f.uid, displayName(f), 'lg')}<span class="friend-meta"><strong>${esc(displayName(f))}</strong><span class="hint">${esc(cardMeta(f))}</span></span><span class="chev" aria-hidden="true">›</span></button>`)
@@ -249,8 +249,8 @@ function profileHTML(f) {
 
   return `${head}
     <div class="cards cards3">${cards.join('')}</div>
-    <div class="panel friend-section"><div class="panel-head"><div><h2>Recent rounds</h2><p>Their latest five.</p></div></div>${recent}</div>
-    <div class="panel friend-section"><div class="panel-head"><div><h2>Handi Golf</h2><p>Endless practice and Daily rounds.</p></div></div>${game}</div>`;
+    <div class="panel friend-section"><div class="panel-head"><div><h2>Latest five rounds</h2></div></div>${recent}</div>
+    <div class="panel friend-section"><div class="panel-head"><div><h2>Handi Golf</h2></div></div>${game}</div>`;
 }
 
 /* ---------------------------------------------------------------- render */

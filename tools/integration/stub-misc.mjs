@@ -23,6 +23,7 @@ export const getBackend = () => ({
 export const initFriends = () => {};
 export const setFriends = () => {};
 export const showFriends = () => {};
+export const renderFriends = () => {};
 export const resetFriends = () => {};
 export const showFriendProfile = () => {};
 export const initSettings = (host) => {

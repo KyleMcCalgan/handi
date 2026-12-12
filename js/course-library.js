@@ -17,7 +17,7 @@
 //   goSettings()       open Settings (to change the rating table)
 //   fire(promise, what), toast(text)
 
-import * as cd from './course-data.js?v=20261212-8';
+import * as cd from './course-data.js?v=20261212-13';
 import {
   RATING_SETS,
   SET_LABEL,
@@ -39,7 +39,7 @@ import {
   myRatingKey,
   courseHandicap,
   shotsText,
-} from './courses.js?v=20261212-8';
+} from './courses.js?v=20261212-13';
 
 const PAGE_SIZE = 20;
 const COLLAPSED_KEY = 'handi.library.collapsed';
@@ -453,7 +453,7 @@ export function createLibrary(root, host) {
   function newVenueForm() {
     const official = isOfficialRole(ctx().role);
     return `<form class="venue new-venue" data-venue-form novalidate><strong>Add a new course</strong>
-      <div class="hint">Browse or search first: it may already be in the library. Everyone will be able to find this course.</div>
+      <div class="hint">Check Find courses first. Everyone will be able to see this course.</div>
       <div class="rs-grid">
         <div class="formfield"><label for="nvName">Course name</label><input id="nvName" maxlength="80" autocomplete="off" value="${esc(cleanName(ui.query))}"></div>
         <div class="formfield"><label for="nvTown">Town (optional)</label><input id="nvTown" maxlength="60" autocomplete="off"></div>

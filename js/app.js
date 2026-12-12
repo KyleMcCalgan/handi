@@ -1,5 +1,5 @@
-import * as fb from './firebase.js?v=20261212-8';
-import * as cd from './course-data.js?v=20261212-8';
+import * as fb from './firebase.js?v=20261212-13';
+import * as cd from './course-data.js?v=20261212-13';
 import {
   teeKey,
   myRatingKey,
@@ -9,24 +9,24 @@ import {
   validPar,
   cleanName as cleanCourseName,
   docId as courseDocId,
-} from './courses.js?v=20261212-8';
-import { createRoundSheet } from './round-sheet.js?v=20261212-8';
-import { createLibrary } from './course-library.js?v=20261212-8';
-import { createAdmin } from './admin.js?v=20261212-8';
-import { showPlay, hidePlay, resetPlay } from './play.js?v=20261212-8';
-import { initAuth, showAuth, showApp } from './auth-ui.js?v=20261212-8';
-import { startSocial, stopSocial, subscribeFriends, updateRounds, pausePublishing, resumePublishing, getProfile, getBackend, subscribeProfile } from './social.js?v=20261212-8';
-import { initFriends, setFriends, showFriends, resetFriends, showFriendProfile } from './friends.js?v=20261212-8';
-import { initSettings, renderSettings, resetSettings } from './settings.js?v=20261212-8';
-import { renderStats, initStats } from './insights.js?v=20261212-8';
-import { createEstimator } from './estimator.js?v=20261212-8';
-import { roundList } from './round-list.js?v=20261212-8';
-import * as hc from './handicap.js?v=20261212-8';
-import { lineChart } from './charts.js?v=20261212-8';
-import { initPopover } from './popover.js?v=20261212-8';
-import { helpFor } from './help.js?v=20261212-8';
-import { modeSwitch } from './mode-switch.js?v=20261212-8';
-import { initMobile, showBottomNav } from './mobile.js?v=20261212-8';
+} from './courses.js?v=20261212-13';
+import { createRoundSheet } from './round-sheet.js?v=20261212-13';
+import { createLibrary } from './course-library.js?v=20261212-13';
+import { createAdmin } from './admin.js?v=20261212-13';
+import { showPlay, hidePlay, resetPlay } from './play.js?v=20261212-13';
+import { initAuth, showAuth, showApp } from './auth-ui.js?v=20261212-13';
+import { startSocial, stopSocial, subscribeFriends, updateRounds, pausePublishing, resumePublishing, getProfile, getBackend, subscribeProfile } from './social.js?v=20261212-13';
+import { initFriends, setFriends, showFriends, resetFriends, showFriendProfile, renderFriends } from './friends.js?v=20261212-13';
+import { initSettings, renderSettings, resetSettings } from './settings.js?v=20261212-13';
+import { renderStats, initStats } from './insights.js?v=20261212-13';
+import { createEstimator } from './estimator.js?v=20261212-13';
+import { roundList } from './round-list.js?v=20261212-13';
+import * as hc from './handicap.js?v=20261212-13';
+import { lineChart } from './charts.js?v=20261212-13';
+import { initPopover } from './popover.js?v=20261212-13';
+import { helpFor } from './help.js?v=20261212-13';
+import { modeSwitch } from './mode-switch.js?v=20261212-13';
+import { initMobile, showBottomNav } from './mobile.js?v=20261212-13';
 
 let rounds = []; // derived: this user's rounds
 let settings = {
@@ -434,11 +434,9 @@ function syncSelectionUI() {
   $('customSelectionFields').hidden = !enabled;
   $('customBestCount').value = settings.customBestCount;
   $('customWindowCount').value = settings.customWindowCount;
-  $('selectionSummary').textContent =
-    selectionMethodText() +
-    (settings.useCourseRatings
-      ? ''
-      : ' Over-par mode is an approximation; the official score-differential formula needs course ratings and slope.');
+  $('selectionSummary').textContent = enabled
+    ? `Best ${settings.customBestCount} of your latest ${settings.customWindowCount} qualifying rounds.`
+    : 'WHS schedule: up to the best 8 of your latest 20 qualifying rounds.';
 }
 function saveCustomSelection() {
   let best = Number($('customBestCount').value),
@@ -605,15 +603,12 @@ function renderSinceLast(e) {
   }
   const s = hc.sinceLastRound(e, settings);
   if (!s) return (box.innerHTML = '');
-  const change =
-    s.delta === null ? '—' : Math.abs(s.delta) < 0.05 ? 'No change' : `${s.delta < 0 ? '▼' : '▲'} ${fmt(Math.abs(s.delta))}`;
   const value = s.value === null ? 'Needs a rating' : `${signed(s.value)} ${settings.useCourseRatings ? 'differential' : 'over par'}`;
-  const tile = (title, big, sub, cls = '') => `<div class="statbox"><div class="l">${title}</div><div class="n ${cls}">${big}</div><div class="l sub">${sub}</div></div>`;
+  const tile = (title, big, sub) => `<div class="statbox"><div class="l">${title}</div><div class="n">${big}</div><div class="l sub">${sub}</div></div>`;
   box.innerHTML = `<div class="panel stack">
-    <div class="panel-head"><div class="panel-title"><h2>Since your last round</h2>${s.newBest ? '<span class="pill">New personal best</span>' : ''}</div></div>
-    <div class="stats3">
-      ${tile(`${escapeHTML(s.last.course || 'Unknown course')}`, `${s.last.score}`, `${dateShort(s.last.date)} · ${value}`)}
-      ${tile('Handicap change', change, s.counted ? 'That round counts towards it' : 'That round is not one of the counted scores', s.delta !== null && s.delta < -0.04 ? 'good' : '')}
+    <div class="panel-head"><div class="panel-title"><h2>Since your last ${s.last.id === ordered().at(-1).id ? '' : 'qualifying '}round</h2>${s.newBest ? '<span class="pill">New personal best</span>' : ''}</div></div>
+    <div class="stats-auto">
+      ${tile(`${escapeHTML(s.last.course || 'Unknown course')}`, `${s.last.score}`, `${dateShort(s.last.date)} · ${value} · ${s.counted ? 'counts towards your handicap' : 'not one of the counted scores'}`)}
       ${s.nextDrop ? tile('Next counted score to drop off', `${s.nextDrop.left} ${s.nextDrop.left === 1 ? 'round' : 'rounds'}`, `${escapeHTML(s.nextDrop.round.course || 'Unknown course')}, ${dateShort(s.nextDrop.round.date)}`) : ''}
     </div></div>`;
 }
@@ -644,6 +639,7 @@ function renderDashboard() {
     ) +
     metric('Average over par', mean === null ? '—' : signed(Number(mean.toFixed(1))), 'All qualifying rounds');
   renderSinceLast(e);
+  $('kpis').hidden = !rounds.length;
   $('trendPanel').hidden = $('recentPanel').hidden = !rounds.length;
   $('handicapReadout').textContent = '';
   lineChart($('handicapChart'), hc.handicapSeries(e, settings), {
@@ -700,6 +696,8 @@ function renderForecast() {
 // ---- Analysis: Statistics ----------------------------------------------------
 function renderStatistics() {
   const e = eligible();
+  $('insights').classList.toggle('empty-tab', !rounds.length);
+  $('statsEmpty').hidden = Boolean(rounds.length);
   renderStats({
     all: ordered(),
     qualifying: e,
@@ -1044,7 +1042,11 @@ function boot() {
   initStats();
   buildEstimators();
   initMobile({ addRound: () => openRound(), onUnfold: renderCharts });
-  subscribeProfile(renderAccount);
+  // the name and friend code can arrive after a page that shows them is already open
+  subscribeProfile(() => {
+    renderAccount();
+    if (currentView === 'friends') renderFriends();
+  });
   initAuth();
   initSettings({
     exportBackup: exportJSON,

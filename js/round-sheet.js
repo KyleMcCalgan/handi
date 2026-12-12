@@ -12,7 +12,7 @@
 //   chooseRatingSet(set)  saves the account's rating set
 //   fire(promise, what), toast(text), close(), deleteRound(id)
 
-import * as cd from './course-data.js?v=20261212-8';
+import * as cd from './course-data.js?v=20261212-13';
 import {
   SET_LABEL,
   TEE_NAMES,
@@ -34,8 +34,8 @@ import {
   myRatingKey,
   courseHandicap,
   shotsText,
-} from './courses.js?v=20261212-8';
-import { modeSwitch } from './mode-switch.js?v=20261212-8';
+} from './courses.js?v=20261212-13';
+import { modeSwitch } from './mode-switch.js?v=20261212-13';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -393,7 +393,7 @@ export function createRoundSheet(host) {
         ${s.share === 'share' && !s.newTee ? renderSourcePick('This rating') : ''}</div>`;
     }
     html += `<div id="rsPreview" class="rs-preview"></div>`;
-    html += `<label class="toggle"><input id="rsQualifying" type="checkbox"${s.qualifying && !nine ? ' checked' : ''}${nine ? ' disabled' : ''}><span><strong>Include in handicap calculation</strong><div class="hint">${nine ? '9-hole rounds are recorded but do not count towards the estimate yet.' : "Turn off for scrambles, partial rounds, social formats or scores you don't want counted."}</div></span></label>`;
+    html += `<label class="toggle"><input id="rsQualifying" type="checkbox"${s.qualifying && !nine ? ' checked' : ''}${nine ? ' disabled' : ''}><span><strong>Include in handicap calculation</strong><div class="hint">${nine ? '9-hole rounds are recorded but do not count towards the estimate yet.' : 'Turn off for scrambles or part rounds.'}</div></span></label>`;
     html += `<details class="rs-more"${s.notes ? ' open' : ''}><summary>Notes</summary><textarea id="rsNotes" rows="2" maxlength="500" placeholder="e.g. Scramble, playing partner…">${esc(s.notes)}</textarea></details>`;
     html += '</section>';
     queueMicrotask(updatePreview);

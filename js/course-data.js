@@ -13,7 +13,7 @@
 // Like every Firestore write, a batch resolves only when the server confirms it, so screens should not wait
 // on it; the `cache*` helpers below put the result in the cache straight away.
 
-import { getDb } from './firebase.js?v=20261212-8';
+import { getDb } from './firebase.js?v=20261212-13';
 import {
   doc,
   collection,
@@ -29,7 +29,7 @@ import {
   writeBatch,
   serverTimestamp,
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
-import { cleanName, docId, nameTokens, searchToken, checkId, myRatingKey, RATING_SETS } from './courses.js?v=20261212-8';
+import { cleanName, docId, nameTokens, searchToken, checkId, myRatingKey, RATING_SETS } from './courses.js?v=20261212-13';
 
 const db = () => getDb();
 

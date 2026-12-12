@@ -126,8 +126,10 @@ await t('what friends are sent leaves out 9-hole rounds', async () => {
 
 /* ------------------------------------------------- navigation and pages */
 await t('Home answers what my handicap is, what changed and what is next', async () => {
-  assert.match(text($('sinceLast')), /Since your last round/);
-  assert.match(text($('sinceLast')), /Handicap change/);
+  assert.match(text($('sinceLast')), /Since your last qualifying round/, 'the newest round here does not qualify');
+  assert.match(text($('sinceLast')), /counts towards your handicap|not one of the counted scores/);
+  assert.match(text($('sinceLast')), /Next counted score to drop off/);
+  assert.match(text(q('#kpis .card')), /since your last round/);
   assert.ok(qa('#recentRounds .round-row').length >= 4, 'recent rounds are listed');
   assert.match(text(q('#kpis .card')), /includes a −2\.0 early-record adjustment/, text(q('#kpis .card')));
   assert.match(text($('kpis')), /3 scored/, 'the unrated round is counted as qualifying but not scored');
@@ -219,7 +221,8 @@ await t('the phone bar: + adds a round, More opens the menu, and a round line op
 
 await t('Analysis sections fold, with the first of each tab open', async () => {
   const panels = qa('#insights .panel');
-  assert.equal(panels.length, 7);
+  assert.equal(panels.length, 7 + 1); // the seven, and the hidden "no statistics yet"
+  panels.shift();
   assert.ok(!panels[0].classList.contains('closed'));
   assert.ok(panels.slice(1).every((p) => p.classList.contains('closed')));
 });
@@ -585,6 +588,9 @@ await t('changing the rating table re-scores earlier rounds where the course has
 await t('a player with no rating table is asked once, in the Add Round sheet', async () => {
   await signIn('u7', 'Seven');
   assert.ok(!$('adminNavGroup') || $('adminNavGroup').hidden);
+  assert.equal($('kpis').hidden, true, 'a new player is not shown empty cards');
+  assert.match(text($('sinceLast')), /Add your first round/);
+  assert.equal($('statsEmpty').hidden, false);
   click($('addTop'));
   await until(() => q('input[name=rsSet]'), 'the rating table prompt');
   choose(q('input[name=rsSet][value=women]'));

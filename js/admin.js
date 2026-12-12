@@ -8,8 +8,8 @@
 // The app passes in `host`: context() -> { uid, who }, toast(text), fire(promise, what),
 // searchPlayers(term), openTee(venueId, teeId).
 
-import * as cd from './course-data.js?v=20261212-8';
-import { SET_LABEL, cleanName, docId, rankVenues, sourceLabel, sourceClass, validateLibraryRows } from './courses.js?v=20261212-8';
+import * as cd from './course-data.js?v=20261212-13';
+import { SET_LABEL, cleanName, docId, rankVenues, sourceLabel, sourceClass, validateLibraryRows } from './courses.js?v=20261212-13';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -64,9 +64,9 @@ export function createAdmin(root, host) {
     root.innerHTML = `<div class="panel"><div class="panel-head"><div><h2>Course adders</h2>
         <p>Course adders can tag what they add as <strong>Handi official</strong> and can replace shared ratings (the old value is kept in history). Everyone else adds community data.</p></div></div>
         ${adders()}</div>
-      <div class="panel"><div class="panel-head"><div><h2>Courses</h2><p>Rename a course, change its tag, or merge a duplicate into the one that should stay. Nothing is deleted; rounds keep working.</p></div></div>${courses()}</div>
-      <div class="panel"><div class="panel-head"><div><h2>Flagged ratings</h2><p>Ratings players have said look wrong.</p></div><button type="button" class="btn small" data-reload-flags>Refresh</button></div>${flags()}</div>
-      <div class="panel"><div class="panel-head"><div><h2>Import courses</h2><p>Adds courses, tee sets and ratings from a JSON file, tagged Handi official or AI found as the file says. Anything already in the library is left untouched.</p></div></div>${importer()}</div>`;
+      <div class="panel"><div class="panel-head"><div><h2>Courses</h2><p>Rename, retag or merge duplicates. Saved rounds are not affected.</p></div></div>${courses()}</div>
+      <div class="panel"><div class="panel-head"><div><h2>Flagged ratings</h2></div><button type="button" class="btn small" data-reload-flags>Refresh</button></div>${flags()}</div>
+      <div class="panel"><div class="panel-head"><div><h2>Import courses</h2><p>From a JSON file. Anything already in the library is left as it is.</p></div></div>${importer()}</div>`;
   }
 
   /* ------------------------------------------------------- course adders */

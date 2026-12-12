@@ -11,8 +11,10 @@ A personal handicap tracker that runs entirely in the browser. It is a static si
 - Rounds: add, edit, delete; mark rounds as qualifying or not. Each round records the course, the tee set you played, 9 or 18 holes, and the rating it was scored with (9-hole rounds are recorded but not counted yet).
 - Handicap estimate in two modes: over par, or course differential `(score − Course Rating) × 113 / Slope Rating`.
 - WHS score-count schedule, or a custom "best X of latest Y" window.
-- Forecast of which scores drop out of the window, and a "what if I shoot…" simulator.
-- Statistics: trends, score distribution, per-course breakdown.
+- Home shows the handicap, what changed with the last round, the trend and recent rounds.
+- Analysis: which scores count and when they drop out, a "what if I shoot…" estimator, and statistics (history, spread, handicap records, per course and tee, when you play).
+- Course handicap (how many shots you get) on each rated tee set.
+- Phone layout with a bottom bar; each page has its own address, so Back works.
 - Shared course library: courses have tee sets, and each tee set has its own Course Rating, Slope Rating and par for men and for women. Search for a course when adding a round, or add it yourself. The Courses page has My courses (collapsible cards) and Find courses, which browses the whole library A-Z a page at a time and can be narrowed by source. Every course and rating is tagged **Handi official**, **Community** or **AI found** (read by an AI from the official GolfRSA lists, waiting for an admin to review) and shows who added it. Anyone can fill a missing rating and confirm or flag one; only official users can replace one (the old value is kept in history). If a value is wrong for you, save your own: it applies only to your account.
 - Rating table: choose men's or women's ratings in Settings; it decides which published rating scores your rounds.
 - Course admin (admins only): make other players course adders, rename, retag or merge duplicate courses, review flagged ratings, import official courses from a file.
@@ -109,7 +111,9 @@ If you used a version before tee sets existed, your courses, ratings and rounds 
 
 ## Tests
 
-`npm test` runs the unit tests and needs nothing installed. The security rules, the data layer and the app's main flows are also checked against the Firebase emulator; see [`tools/integration/README.md`](tools/integration/README.md).
+`npm test` runs the unit tests and needs nothing installed.
+
+Before pushing a change to the site, run `npm run bump`: it gives every script and stylesheet reference a new `?v=` stamp so browsers do not mix old and new files (`npm test` checks they all agree). The security rules, the data layer and the app's main flows are also checked against the Firebase emulator; see [`tools/integration/README.md`](tools/integration/README.md).
 
 ## Run locally
 
@@ -135,7 +139,10 @@ Importing adds courses to the shared catalogue when they are new, reuses ones th
 ├── css/
 │   └── styles.css        All styling
 ├── js/
-│   ├── app.js            Handicap logic, rendering and UI behaviour
+│   ├── app.js            Data, navigation, Home, Rounds and Forecast
+│   ├── handicap.js       The handicap calculation (pure, unit-tested)
+│   ├── insights.js       The Statistics tab; stats.js holds its sums
+│   ├── charts.js, round-list.js, estimator.js, mobile.js, popover.js, help.js   Shared screen parts
 │   ├── firebase.js       Sign-in and the player's own Firestore data
 │   ├── courses.js        Course library logic (ids, search, source tags, rating resolution)
 │   ├── course-data.js    Course library reads and writes

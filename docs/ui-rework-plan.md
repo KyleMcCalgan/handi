@@ -1,6 +1,7 @@
 # UI rework plan
 
-Status: **planned, nothing here is built yet.** This records the changes asked for after the course library work, what the
+Status: **steps 1 to 5 of section 7 are built (12 December 2026); the extras in step 6 are not.** What was decided and
+what is left is in [section 9](#9-what-was-built-and-what-comes-next). This records the changes asked for after the course library work, what the
 app does today (found by walking through it, with screenshots at desktop and phone width), a proposed direction for each,
 and extra items that came up along the way. Each section ends with the decisions needed before building.
 
@@ -275,3 +276,27 @@ Doing steps 3, 4 and 5 in this order means each screen is redesigned once, not t
    palette and typography?
 7. **Priority:** which of the section 6 product items (course handicap, 9-hole, importer, friends consistency) should come
    before the UI rework, if any?
+
+---
+
+## 9. What was built and what comes next
+
+**Decisions** (they override the proposals above):
+
+- Analysis merges Forecast and Statistics. Statistics went from 13 panels to 7.
+- Phones have a bottom bar (Home, Rounds, +, Courses, More) that hides on scroll. The desktop menu stays.
+- Mode names are unchanged. The mode is a two-option switch at the top of every page it affects.
+- The look is kept (green, cards, highlight card, font). Only filler was removed: captions, slogans, headings in
+  jargon, repeated pills and banners. The "i" circles stay, smaller, opening a short pop-up.
+- Course handicap was added from the extras list, and "since your last round" and scorecard-style round lines.
+
+**Next, in this order:**
+
+1. Course passport, milestones, shareable round cards (chosen with the phone extras).
+2. Ideas raised afterwards: target score ("what do I need to shoot to reach 14.0?"), goal tracker, records board,
+   year in review, calendar view.
+3. The rest of section 6: automated checks on push, friends consistency (needs a rules change), Play round status,
+   library filters, admin review queue, in-app dialogs, saving/offline indicator, 9-hole scoring, importing from
+   other apps (needs a sample export), accessibility pass, splitting up `app.js` further, library backup.
+
+**Still to check by hand:** a walkthrough on a real phone.
