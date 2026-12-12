@@ -1,5 +1,5 @@
-import * as fb from './firebase.js?v=20261212-6';
-import * as cd from './course-data.js?v=20261212-6';
+import * as fb from './firebase.js?v=20261212-8';
+import * as cd from './course-data.js?v=20261212-8';
 import {
   teeKey,
   myRatingKey,
@@ -9,23 +9,24 @@ import {
   validPar,
   cleanName as cleanCourseName,
   docId as courseDocId,
-} from './courses.js?v=20261212-6';
-import { createRoundSheet } from './round-sheet.js?v=20261212-6';
-import { createLibrary } from './course-library.js?v=20261212-6';
-import { createAdmin } from './admin.js?v=20261212-6';
-import { showPlay, hidePlay, resetPlay } from './play.js?v=20261212-6';
-import { initAuth, showAuth, showApp } from './auth-ui.js?v=20261212-6';
-import { startSocial, stopSocial, subscribeFriends, updateRounds, pausePublishing, resumePublishing, getProfile, getBackend, subscribeProfile } from './social.js?v=20261212-6';
-import { initFriends, setFriends, showFriends, resetFriends, showFriendProfile } from './friends.js?v=20261212-6';
-import { initSettings, renderSettings, resetSettings } from './settings.js?v=20261212-6';
-import { renderStats, initStats } from './insights.js?v=20261212-6';
-import { createEstimator } from './estimator.js?v=20261212-6';
-import { roundList } from './round-list.js?v=20261212-6';
-import * as hc from './handicap.js?v=20261212-6';
-import { lineChart } from './charts.js?v=20261212-6';
-import { initPopover } from './popover.js?v=20261212-6';
-import { helpFor } from './help.js?v=20261212-6';
-import { modeSwitch } from './mode-switch.js?v=20261212-6';
+} from './courses.js?v=20261212-8';
+import { createRoundSheet } from './round-sheet.js?v=20261212-8';
+import { createLibrary } from './course-library.js?v=20261212-8';
+import { createAdmin } from './admin.js?v=20261212-8';
+import { showPlay, hidePlay, resetPlay } from './play.js?v=20261212-8';
+import { initAuth, showAuth, showApp } from './auth-ui.js?v=20261212-8';
+import { startSocial, stopSocial, subscribeFriends, updateRounds, pausePublishing, resumePublishing, getProfile, getBackend, subscribeProfile } from './social.js?v=20261212-8';
+import { initFriends, setFriends, showFriends, resetFriends, showFriendProfile } from './friends.js?v=20261212-8';
+import { initSettings, renderSettings, resetSettings } from './settings.js?v=20261212-8';
+import { renderStats, initStats } from './insights.js?v=20261212-8';
+import { createEstimator } from './estimator.js?v=20261212-8';
+import { roundList } from './round-list.js?v=20261212-8';
+import * as hc from './handicap.js?v=20261212-8';
+import { lineChart } from './charts.js?v=20261212-8';
+import { initPopover } from './popover.js?v=20261212-8';
+import { helpFor } from './help.js?v=20261212-8';
+import { modeSwitch } from './mode-switch.js?v=20261212-8';
+import { initMobile, showBottomNav } from './mobile.js?v=20261212-8';
 
 let rounds = []; // derived: this user's rounds
 let settings = {
@@ -520,23 +521,19 @@ function simulate(n, teeKeyValue = '') {
 }
 const helpButton = (key, label) =>
   `<button class="info-trigger" type="button" data-help="${key}" aria-expanded="false" aria-label="About ${escapeHTML(label)}">i</button>`;
-function metric(k, v, foot, { featured = false, help = '' } = {}) {
-  return `<div class="card ${featured ? 'highlight' : ''}"><div class="card-head"><div class="k">${escapeHTML(k)}</div>${help ? helpButton(help, k) : ''}</div><div class="v">${v}</div>${foot ? `<div class="foot">${escapeHTML(foot)}</div>` : ''}</div>`;
+function metric(k, v, foot, { featured = false, help = '', note = '' } = {}) {
+  return `<div class="card ${featured ? 'highlight' : ''}"><div class="card-head"><div class="k">${escapeHTML(k)}</div>${help ? helpButton(help, k) : ''}</div><div class="v">${v}</div>${note ? `<div class="move">${escapeHTML(note)}</div>` : ''}${foot ? `<div class="foot">${escapeHTML(foot)}</div>` : ''}</div>`;
 }
+// On a phone the menu is a sheet that slides up from the bottom bar's "More".
 function setMobileMenu(open) {
-  let sidebar = $('sidebar'),
-    button = $('menuToggle'),
-    backdrop = $('menuBackdrop'),
-    wasOpen = sidebar?.classList.contains('menu-open');
-  if (!sidebar || !button || !backdrop) return;
+  const sidebar = $('sidebar');
+  const button = $('moreToggle');
+  const wasOpen = sidebar.classList.contains('menu-open');
   sidebar.classList.toggle('menu-open', open);
+  document.body.classList.toggle('menu-open', open);
   button.setAttribute('aria-expanded', String(open));
-  button.setAttribute('aria-label', open ? 'Close navigation menu' : 'Open navigation menu');
-  button.querySelector('.menu-icon').textContent = open ? '×' : '☰';
-  button.lastElementChild.textContent = open ? 'Close' : 'Menu';
-  backdrop.hidden = !open;
-  if (!open && wasOpen && window.innerWidth <= 700 && document.activeElement?.closest('#sidebarMenu'))
-    button.focus({ preventScroll: true });
+  $('menuBackdrop').hidden = !open;
+  if (!open && wasOpen && document.activeElement?.closest('#sidebarMenu')) button.focus({ preventScroll: true });
 }
 function showToast(s) {
   let t = $('toast');
@@ -623,6 +620,9 @@ function renderSinceLast(e) {
 function renderDashboard() {
   const e = eligible();
   const c = calc(e);
+  const latest = hc.sinceLastRound(e, settings);
+  const delta = latest?.delta;
+  const moved = delta === null || delta === undefined ? '' : Math.abs(delta) < 0.05 ? 'No change since your last round' : `${delta < 0 ? '▼' : '▲'} ${fmt(Math.abs(delta))} since your last round`;
   const mean = avg(e.map(over));
   const best = e.filter((r) => Number.isFinite(handicapValue(r))).sort((a, b) => handicapValue(a) - handicapValue(b))[0] || null;
   const scored = e.filter((r) => Number.isFinite(handicapValue(r))).length;
@@ -634,7 +634,7 @@ function renderDashboard() {
       c.handicap === null
         ? `${c.recordCount} of the 3 scores needed`
         : `Best ${c.best.length} of ${c.recordCount}` + (c.adjustment ? `, includes a −${Math.abs(c.adjustment).toFixed(1)} early-record adjustment` : ''),
-      { featured: true, help: 'handicap' },
+      { featured: true, help: 'handicap', note: moved },
     ) +
     metric('Qualifying rounds', e.length, (scored < e.length ? `${scored} scored` : 'All scored') + (others ? ` · ${others} not qualifying` : ''), { help: 'qualifying' }) +
     metric(
@@ -807,6 +807,8 @@ function switchView(v, { history: record = 'push' } = {}) {
     else b.removeAttribute('aria-current');
   });
   document.body.classList.toggle('on-play', v === 'play');
+  $('moreToggle').classList.toggle('active', !['dashboard', 'rounds', 'courses'].includes(v));
+  showBottomNav();
   const actions = PAGE_ACTIONS[v] || [];
   ['estimateTop', 'addTop'].forEach((id) => ($(id).hidden = !actions.includes(id)));
   $('pageActions').hidden = !actions.length;
@@ -911,7 +913,7 @@ $('estimateTop').onclick = () => {
   open('estimateOverlay');
 };
 $('accountToggle').onclick = () => setAccountMenu($('accountMenu').hidden);
-$('menuToggle').onclick = () => setMobileMenu(!$('sidebar').classList.contains('menu-open'));
+$('moreToggle').onclick = () => setMobileMenu(!$('sidebar').classList.contains('menu-open'));
 $('menuBackdrop').onclick = () => setMobileMenu(false);
 let chartWidth = window.innerWidth;
 let resizeTimer = 0;
@@ -942,7 +944,8 @@ document.addEventListener('click', (evt) => {
   else if ((el = hit('[data-view]'))) switchView(el.dataset.view);
   else if ((el = hit('[data-go]'))) switchView(el.dataset.go);
   else if (hit('[data-add-round-home]')) openRound();
-  if ($('sidebar').classList.contains('menu-open') && !hit('#sidebar')) setMobileMenu(false);
+  else if ((el = hit('.round-row')) && !hit('button')) openRound(el.dataset.round);
+  if ($('sidebar').classList.contains('menu-open') && !hit('#sidebar') && !hit('#moreToggle')) setMobileMenu(false);
   if (!$('accountMenu').hidden && !hit('.nav-bottom')) setAccountMenu(false);
 });
 document.querySelectorAll('[data-close]').forEach((b) => (b.onclick = () => close(b.dataset.close)));
@@ -1040,6 +1043,7 @@ function boot() {
   initPopover((key) => helpFor(key, { settings, method: selectionMethodText() }));
   initStats();
   buildEstimators();
+  initMobile({ addRound: () => openRound(), onUnfold: renderCharts });
   subscribeProfile(renderAccount);
   initAuth();
   initSettings({

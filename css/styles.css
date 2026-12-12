@@ -980,9 +980,6 @@ button:disabled {
   flex-direction: column;
   min-height: 0;
 }
-.menu-toggle {
-  display: none;
-}
 .menu-backdrop {
   display: none;
 }
@@ -1076,97 +1073,6 @@ button:disabled {
   display: none;
 }
 @media (max-width: 700px) {
-  .sidebar {
-    position: sticky;
-    top: 0;
-    z-index: 40;
-    height: auto;
-    width: 100%;
-    padding: 10px 14px;
-    display: block;
-  }
-  .brand-row {
-    min-height: 44px;
-  }
-  .brand {
-    padding: 0;
-    font-size: 19px;
-  }
-  .menu-toggle {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 9px;
-    min-width: 84px;
-    min-height: 44px;
-    padding: 8px 12px;
-    border: 1px solid #4b795e;
-    border-radius: 10px;
-    background: #1c5138;
-    color: white;
-    font-size: 13px;
-    font-weight: 800;
-  }
-  .menu-toggle:hover,
-  .menu-toggle:focus-visible {
-    background: #286148;
-    outline: 2px solid #a7cfaf;
-    outline-offset: 2px;
-  }
-  .menu-icon {
-    font-size: 18px;
-    line-height: 1;
-  }
-  .sidebar-menu {
-    display: none;
-    position: absolute;
-    top: 100%;
-    left: 0;
-    right: 0;
-    z-index: 41;
-    max-height: calc(100vh - 64px);
-    max-height: calc(100dvh - 64px);
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    padding: 10px 14px 16px;
-    background: #123e2d;
-    box-shadow: 0 16px 28px #09241655;
-  }
-  .sidebar.menu-open .sidebar-menu {
-    display: flex;
-  }
-  .sidebar .nav-group {
-    display: block;
-    overflow: visible;
-    margin: 0;
-  }
-  .sidebar .nav-group small,
-  .sidebar .nav-bottom {
-    display: block;
-  }
-  .sidebar .nav {
-    width: 100%;
-    flex-shrink: 1;
-    padding: 12px 14px;
-    margin: 3px 0;
-    font-size: 14px;
-  }
-  .sidebar .nav-bottom {
-    margin-top: 12px;
-    padding-top: 14px;
-  }
-  .menu-backdrop {
-    display: block;
-    position: fixed;
-    inset: 0;
-    z-index: 39;
-    border: 0;
-    background: #06180d66;
-    padding: 0;
-  }
-  .menu-backdrop[hidden] {
-    display: none;
-  }
   .main {
     padding: 18px 14px 56px;
   }
@@ -1342,7 +1248,6 @@ button:disabled {
   .sidebar-menu {
     display: flex;
   }
-  .menu-toggle,
   .menu-backdrop {
     display: none !important;
   }
@@ -2002,9 +1907,22 @@ body.on-play .main {
   max-width: none;
 }
 @media (max-width: 700px) {
+  body.on-play .sidebar:not(.menu-open) .brand-row {
+    display: none;
+  }
   .game-host {
-    height: calc(100dvh - 64px);
+    height: calc(100dvh - 62px);
     min-height: 420px;
+  }
+  /* while a hole is being played the game gets the whole screen */
+  body.on-play:has(.hg-playroot) .bottomnav {
+    display: none;
+  }
+  body.on-play:has(.hg-playroot) .game-host {
+    height: 100dvh;
+  }
+  body.on-play:has(.hg-playroot) .main {
+    padding-bottom: 0;
   }
 }
 
@@ -3310,5 +3228,400 @@ label.rs-label {
 @media (max-width: 1150px) {
   .grid.even {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---- Change since the last round, and tappable round lines -------------------- */
+.card .move {
+  margin-bottom: 3px;
+  font-size: 12px;
+  font-weight: 750;
+}
+.highlight .move {
+  color: #e3f3e8;
+}
+.round-row {
+  cursor: pointer;
+}
+
+/* ---- Bottom bar and folding sections: phones only ----------------------------- */
+.bottomnav,
+.fold-toggle {
+  display: none;
+}
+
+@media (max-width: 700px) {
+  .sidebar {
+    width: 100%;
+    height: auto;
+    display: block;
+    padding: 0;
+    position: static;
+    background: none;
+  }
+  .brand-row {
+    min-height: 52px;
+    padding: 8px 14px;
+    background: #123e2d;
+  }
+  .brand {
+    padding: 0;
+    font-size: 19px;
+  }
+  .sidebar-menu {
+    display: none;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 61;
+    max-height: 85dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 14px 14px calc(18px + env(safe-area-inset-bottom));
+    border-radius: 18px 18px 0 0;
+    background: #123e2d;
+    box-shadow: 0 -12px 30px #09241655;
+  }
+  .sidebar.menu-open .sidebar-menu {
+    display: flex;
+  }
+  .sidebar .nav {
+    min-height: 46px;
+    font-size: 15px;
+  }
+  /* Home, Rounds and Courses are already on the bar */
+  .sidebar .nav-group > [data-view='dashboard'],
+  .sidebar .nav-group > [data-view='rounds'],
+  .sidebar .nav-group > [data-view='courses'],
+  .account-toggle {
+    display: none;
+  }
+  .sidebar .account-menu[hidden] {
+    display: block;
+  }
+  .sidebar .account-menu {
+    border-bottom: 0;
+  }
+  .sidebar .nav-bottom {
+    margin-top: 8px;
+    padding-top: 8px;
+  }
+  .menu-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    border: 0;
+    padding: 0;
+    background: #06180d66;
+  }
+
+  .bottomnav {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 2px;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 45;
+    padding: 5px 6px calc(5px + env(safe-area-inset-bottom));
+    background: #123e2d;
+    transition: transform 0.2s;
+  }
+  .bottomnav.away {
+    transform: translateY(100%);
+  }
+  .bottomnav:focus-within {
+    transform: none;
+  }
+  .bottomnav button {
+    position: relative;
+    min-height: 50px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    padding: 4px 0;
+    border: 0;
+    border-radius: 10px;
+    background: none;
+    color: #b5cfbf;
+    font-size: 11px;
+    font-weight: 700;
+  }
+  .bottomnav svg {
+    width: 19px;
+    height: 19px;
+  }
+  .bottomnav button.active {
+    background: #286148;
+    color: #fff;
+  }
+  .bottomnav .bn-add span {
+    width: 44px;
+    height: 44px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: #d6edcc;
+    color: #20533c;
+    font-size: 27px;
+    font-weight: 500;
+    line-height: 1;
+  }
+  .bottomnav .friends-badge {
+    position: absolute;
+    top: 3px;
+    right: 8px;
+    margin: 0;
+  }
+  .bottomnav .friends-badge[hidden] {
+    display: none;
+  }
+
+  .main {
+    padding: 16px 14px calc(92px + env(safe-area-inset-bottom));
+  }
+  .toast {
+    left: 14px;
+    right: 14px;
+    bottom: calc(80px + env(safe-area-inset-bottom));
+    text-align: center;
+  }
+
+  /* header: title and What if? on one line; the bar has Add round */
+  .top {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+  }
+  .top .actions {
+    display: flex;
+    width: auto;
+  }
+  .top .actions .btn {
+    flex: none;
+    padding: 9px 14px;
+    font-size: 13px;
+  }
+  .top .actions #addTop {
+    display: none;
+  }
+  .calc-bar {
+    margin: 0 0 14px;
+  }
+
+  /* Home: the handicap across the width, the other three below it */
+  #kpis {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  #kpis .card {
+    min-height: 0;
+  }
+  #kpis .highlight {
+    grid-column: 1 / -1;
+  }
+  #sinceLast .stats3 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* comfortable tap targets, and inputs large enough that the phone does not zoom in on them */
+  input,
+  select,
+  textarea,
+  .field,
+  .formfield input,
+  .formfield select,
+  .formfield textarea {
+    font-size: 16px;
+  }
+  .btn,
+  .btn.small,
+  .panel-head .btn {
+    min-height: 44px;
+  }
+  .seg button,
+  .tabbar button,
+  .lib-tabs button,
+  .chip,
+  .round-chip {
+    min-height: 40px;
+  }
+  .chev,
+  .iconbtn {
+    width: 44px;
+    height: 44px;
+  }
+  .info-trigger::after {
+    inset: -13px;
+  }
+  .link-btn {
+    padding: 6px 0;
+  }
+
+  /* small print a size up */
+  .hint,
+  .card .foot,
+  .card .k,
+  .rr-note,
+  .statbox .l,
+  .statbox .l.sub {
+    font-size: 12px;
+  }
+  .chart {
+    height: 230px;
+  }
+  .chart text {
+    font-size: 11.5px;
+  }
+
+  /* rounds: date, course, then the score above what it counts as; tap the line to edit */
+  .round-row {
+    grid-template-columns: 46px minmax(0, 1fr) 62px;
+    grid-template-areas:
+      'date main score'
+      'date main value';
+    gap: 2px 8px;
+  }
+  .rr-date {
+    grid-area: date;
+    align-self: start;
+  }
+  .rr-main {
+    grid-area: main;
+    align-self: start;
+  }
+  .rr-score {
+    grid-area: score;
+  }
+  .rr-value {
+    grid-area: value;
+  }
+  .rr-course {
+    white-space: normal;
+  }
+  .rr-tags {
+    flex-wrap: wrap;
+  }
+  .rr-edit {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .rr-value .btn.small {
+    min-height: 40px;
+  }
+  .wide-only {
+    display: none;
+  }
+
+  /* Analysis: sections fold */
+  .atab .panel-head {
+    cursor: pointer;
+    align-items: center;
+  }
+  .fold-toggle {
+    display: grid;
+    place-items: center;
+    order: 3;
+    margin-left: auto;
+    width: 36px;
+    height: 36px;
+    border: 0;
+    border-radius: 8px;
+    background: #f1f5f1;
+  }
+  .fold-toggle::before {
+    content: '▾';
+    color: var(--green);
+    font-size: 16px;
+  }
+  .panel.closed .fold-toggle::before {
+    content: '▸';
+  }
+  .atab .panel-title {
+    flex: 1;
+  }
+  .atab .panel-head > select,
+  .atab .panel-head > .tabbar {
+    order: 4;
+    flex-basis: 100%;
+    width: 100%;
+  }
+  .atab .panel-head > .tabbar button {
+    flex: 1;
+    padding-left: 6px;
+    padding-right: 6px;
+  }
+  .venue-head .row-actions {
+    gap: 5px;
+    flex-wrap: nowrap;
+  }
+  .venue-head .row-actions .btn {
+    flex: 1 1 auto;
+    padding-left: 6px;
+    padding-right: 6px;
+  }
+  .panel.closed > :not(.panel-head),
+  .panel.closed .panel-head > select,
+  .panel.closed .panel-head > .tabbar {
+    display: none;
+  }
+  .panel.closed .panel-head {
+    margin-bottom: 0;
+  }
+
+  /* Add Round fills the screen and keeps Save in reach */
+  .modal-backdrop.sheet-backdrop {
+    padding: 0;
+  }
+  .modal.sheet {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    border-radius: 0;
+  }
+  .sheet .modal-header {
+    margin: 0;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .sheet form {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  #roundSheetBody {
+    flex: 1;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 14px 16px 24px;
+  }
+  .sheet .modal-footer {
+    margin: 0;
+    padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--border);
+  }
+  .rs-list {
+    max-height: none;
+  }
+  .rs-row,
+  .rs-tee {
+    min-height: 48px;
+  }
+  .rs-seg button {
+    min-height: 44px;
   }
 }

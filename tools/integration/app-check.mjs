@@ -200,6 +200,30 @@ await t('results by course open into tee sets', async () => {
   click(q('.sidebar [data-view=dashboard]'));
 });
 
+await t('the phone bar: + adds a round, More opens the menu, and a round line opens that round', async () => {
+  click($('addFab'));
+  await until(() => $('roundOverlay').classList.contains('show') && q('#rsQuery'), 'the sheet');
+  click(q('#roundOverlay [data-close=roundOverlay]'));
+  click($('moreToggle'));
+  assert.ok($('sidebar').classList.contains('menu-open'));
+  click(q('.sidebar [data-view=analysis]'));
+  assert.ok(!$('sidebar').classList.contains('menu-open'), 'choosing a page closes the menu');
+  assert.ok($('moreToggle').classList.contains('active'));
+  click(q('#bottomNav [data-view=rounds]'));
+  assert.equal(q('.view.active').id, 'rounds');
+  click(q('#historyTable .round-row[data-round=a2] .rr-main'));
+  await until(() => $('rsScore') && $('rsScore').value === '90', 'the round to edit');
+  click(q('#roundOverlay [data-close=roundOverlay]'));
+  click(q('#bottomNav [data-view=dashboard]'));
+});
+
+await t('Analysis sections fold, with the first of each tab open', async () => {
+  const panels = qa('#insights .panel');
+  assert.equal(panels.length, 7);
+  assert.ok(!panels[0].classList.contains('closed'));
+  assert.ok(panels.slice(1).every((p) => p.classList.contains('closed')));
+});
+
 /* ---------------------------------------------------------- add a round */
 const openSheet = async () => {
   click($('addTop'));

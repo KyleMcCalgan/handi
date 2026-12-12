@@ -8,8 +8,8 @@
 // The app passes in `host`: context() -> { uid, who }, toast(text), fire(promise, what),
 // searchPlayers(term), openTee(venueId, teeId).
 
-import * as cd from './course-data.js?v=20261212-6';
-import { SET_LABEL, cleanName, docId, rankVenues, sourceLabel, sourceClass, validateLibraryRows } from './courses.js?v=20261212-6';
+import * as cd from './course-data.js?v=20261212-8';
+import { SET_LABEL, cleanName, docId, rankVenues, sourceLabel, sourceClass, validateLibraryRows } from './courses.js?v=20261212-8';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);

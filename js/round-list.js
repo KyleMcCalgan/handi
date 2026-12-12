@@ -3,7 +3,7 @@
 //
 // ctx: { ratingMode, value(round) -> number | null, signed(n), dateShort(d), esc(s) }
 
-import { MONTHS } from './stats.js?v=20261212-6';
+import { MONTHS } from './stats.js?v=20261212-8';
 
 const SET_NAMES = { men: "Men's", women: "Women's" };
 
@@ -20,7 +20,7 @@ export function roundRow(r, ctx, { notes = true } = {}) {
     ? `<strong>${ctx.signed(value)}</strong><span>${ctx.ratingMode ? 'differential' : 'over par'}</span>`
     : r.holes === 9
       ? '<span>9 holes</span>'
-      : `<button type="button" class="btn small" data-rate="${e(r.id)}">Rate this tee</button>`;
+      : `<button type="button" class="btn small" data-rate="${e(r.id)}">Rate<span class="wide-only"> this tee</span></button>`;
   const pill = `<span class="pill ${r.qualifying ? '' : 'no'}">${r.holes === 9 ? 'Not counted (9 holes)' : r.qualifying ? 'Qualifying' : 'Non-qualifying'}</span>`;
   return `<article class="round-row" data-round="${e(r.id)}">
     <div class="rr-date" title="${e(ctx.dateShort(r.date))}"><strong>${Number(day)} ${MONTHS[Number(month) - 1] || ''}</strong><span>${e(year)}</span></div>
