@@ -8,11 +8,11 @@
 // shared rating, your own rating) are saved in one batch, so cancelling never leaves a course behind.
 //
 // The app (js/app.js) passes in what it owns through `host`:
-//   context()          { uid, who, role, ratingSet, ratingMode, rounds, myRatings }
-//   setRatingSet(set)  saves the account's rating set
+//   context()          { uid, who, role, ratingSet, ratingMode, handicap, rounds, myRatings }
+//   chooseRatingSet(set)  saves the account's rating set
 //   fire(promise, what), toast(text), close(), deleteRound(id)
 
-import * as cd from './course-data.js?v=20261212-1';
+import * as cd from './course-data.js?v=20261212-3';
 import {
   SET_LABEL,
   TEE_NAMES,
@@ -32,7 +32,10 @@ import {
   isOfficialRole,
   teeKey,
   myRatingKey,
-} from './courses.js?v=20261212-1';
+  courseHandicap,
+  shotsText,
+} from './courses.js?v=20261212-3';
+import { modeSwitch } from './mode-switch.js?v=20261212-3';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -79,6 +82,7 @@ export function createRoundSheet(host) {
       addSource: isOfficialRole(c.role) ? 'official' : 'community',
       error: '',
       saving: false,
+      changing: false, // the mode and rating table choices are showing
     };
     $('roundTitle').textContent = round ? 'Edit round' : 'Add a round';
     $('deleteRound').style.display = round ? '' : 'none';
@@ -245,14 +249,22 @@ export function createRoundSheet(host) {
     $('roundSave').textContent = s.saving ? 'Saving…' : 'Save round';
   }
 
+  /** Asks for the mode and rating table once; afterwards it is one quiet line with a way to change them. */
   function renderSetPrompt() {
-    if (curSet()) return '';
-    return `<div class="rs-box rs-attn"><strong>Which rating table applies to you?</strong>
-      <div class="rs-choices">
-        <label class="rs-choice"><input type="radio" name="rsSet" value="men"> Men's</label>
-        <label class="rs-choice"><input type="radio" name="rsSet" value="women"> Women's</label>
-      </div>
-      <div class="hint">Courses publish separate ratings for men and women. This decides which one scores your rounds. You can change it later in Settings.</div></div>`;
+    const c = ctx();
+    const set = curSet();
+    if (set && !s.changing) {
+      const how = c.ratingMode ? `Scoring with ${setName()} ratings` : 'Scoring over par';
+      return `<div class="rs-line"><span>${esc(how)}</span> <button type="button" class="link-btn" data-change-calc>Change</button></div>`;
+    }
+    const choice = (value, label) => `<label class="rs-choice"><input type="radio" name="rsSet" value="${value}"${set === value ? ' checked' : ''}> ${label}</label>`;
+    return `<div class="rs-box${set ? '' : ' rs-attn'}">
+      <strong>How should your handicap be worked out?</strong>
+      ${modeSwitch(c.ratingMode)}
+      <strong>Which rating table applies to you?</strong>
+      <div class="rs-choices inline">${choice('men', "Men's")}${choice('women', "Women's")}</div>
+      <div class="hint">Courses publish separate ratings for men and women. You can change both later.</div>
+      ${set ? '<button type="button" class="link-btn" data-done-calc>Done</button>' : ''}</div>`;
   }
 
   function renderCourse() {
@@ -334,8 +346,10 @@ export function createRoundSheet(host) {
             : set
               ? `no ${setName()} rating yet`
               : '';
+        const eff = set ? effectiveRating(t, set, mineV) : null;
+        const shots = eff && t.holes === 18 ? courseHandicap(ctx().handicap, eff.rating, eff.slope, eff.par) : null;
         html += `<label class="rs-tee"><input type="radio" name="rsTee" value="${esc(t.id)}"${!s.newTee && s.teeId === t.id ? ' checked' : ''}>
-          <span><strong>${esc(t.name)}</strong> <span class="hint">${t.holes} holes · ${esc(text)}</span></span>${b ? tag(b.source) : ''}</label>`;
+          <span><strong>${esc(t.name)}</strong> <span class="hint">${t.holes} holes · ${esc(text)}${shots === null ? '' : ' · ' + esc(shotsText(shots))}</span></span>${b ? tag(b.source) : ''}</label>`;
       });
       html += '</div>';
     }
@@ -486,6 +500,12 @@ export function createRoundSheet(host) {
         if (wasDefault || !s.par) s.par = holes === 9 ? '36' : '72';
         render();
       }
+    } else if (t.closest('[data-change-calc]')) {
+      s.changing = true;
+      render();
+    } else if (t.closest('[data-done-calc]')) {
+      s.changing = false;
+      render();
     } else if (t.closest('[data-use-current]')) {
       s.useKeep = false;
       render();
@@ -496,7 +516,8 @@ export function createRoundSheet(host) {
     const t = evt.target;
     if (t.name === 'rsSet') {
       s.ratingSet = t.value;
-      host.setRatingSet(t.value);
+      s.changing = false;
+      host.chooseRatingSet(t.value);
       render();
     } else if (t.name === 'rsTee') pickTee(t.value);
     else if (t.name === 'rsShare') {
@@ -683,5 +704,10 @@ export function createRoundSheet(host) {
     clearTimeout(searchTimer);
   }
 
-  return { init, open, reset };
+  /** Redraws an open sheet after the mode or rating table changes. */
+  function refresh() {
+    if (s) render();
+  }
+
+  return { init, open, reset, refresh };
 }

@@ -1,5 +1,5 @@
-import * as fb from './firebase.js?v=20261212-1';
-import * as cd from './course-data.js?v=20261212-1';
+import * as fb from './firebase.js?v=20261212-3';
+import * as cd from './course-data.js?v=20261212-3';
 import {
   teeKey,
   myRatingKey,
@@ -9,21 +9,22 @@ import {
   validPar,
   cleanName as cleanCourseName,
   docId as courseDocId,
-} from './courses.js?v=20261212-1';
-import { createRoundSheet } from './round-sheet.js?v=20261212-1';
-import { createLibrary } from './course-library.js?v=20261212-1';
-import { createAdmin } from './admin.js?v=20261212-1';
-import { showPlay, hidePlay, resetPlay } from './play.js?v=20261212-1';
-import { initAuth, showAuth, showApp } from './auth-ui.js?v=20261212-1';
-import { startSocial, stopSocial, subscribeFriends, updateRounds, pausePublishing, resumePublishing, getProfile, getBackend } from './social.js?v=20261212-1';
-import { initFriends, setFriends, showFriends, resetFriends, showFriendProfile } from './friends.js?v=20261212-1';
-import { initSettings, renderSettings, resetSettings } from './settings.js?v=20261212-1';
-import { renderExtraStats, initInsights } from './insights.js?v=20261212-1';
-import * as hc from './handicap.js?v=20261212-1';
-import { lineChart, barChart } from './charts.js?v=20261212-1';
-import { groupByCourse } from './stats.js?v=20261212-1';
-import { initPopover } from './popover.js?v=20261212-1';
-import { helpFor } from './help.js?v=20261212-1';
+} from './courses.js?v=20261212-3';
+import { createRoundSheet } from './round-sheet.js?v=20261212-3';
+import { createLibrary } from './course-library.js?v=20261212-3';
+import { createAdmin } from './admin.js?v=20261212-3';
+import { showPlay, hidePlay, resetPlay } from './play.js?v=20261212-3';
+import { initAuth, showAuth, showApp } from './auth-ui.js?v=20261212-3';
+import { startSocial, stopSocial, subscribeFriends, updateRounds, pausePublishing, resumePublishing, getProfile, getBackend } from './social.js?v=20261212-3';
+import { initFriends, setFriends, showFriends, resetFriends, showFriendProfile } from './friends.js?v=20261212-3';
+import { initSettings, renderSettings, resetSettings } from './settings.js?v=20261212-3';
+import { renderExtraStats, initInsights } from './insights.js?v=20261212-3';
+import * as hc from './handicap.js?v=20261212-3';
+import { lineChart, barChart } from './charts.js?v=20261212-3';
+import { groupByCourse } from './stats.js?v=20261212-3';
+import { initPopover } from './popover.js?v=20261212-3';
+import { helpFor } from './help.js?v=20261212-3';
+import { modeSwitch } from './mode-switch.js?v=20261212-3';
 
 let rounds = []; // derived: this user's rounds
 let settings = {
@@ -527,11 +528,32 @@ function showToast(s) {
   clearTimeout(toastTimeout);
   toastTimeout = setTimeout(() => t.classList.remove('show'), 2600);
 }
-function modeNoticeHTML() {
-  if (!settings.useCourseRatings) return '';
-  let c = calc(eligible()),
-    missingCourses = [...new Set(c.missing.map((r) => r.course.trim() || 'Course not specified'))];
-  return `<strong>Course Rating and Slope mode is on.</strong> ${c.missing.length ? `${c.missing.length} qualifying round${c.missing.length === 1 ? ' is' : 's are'} in the current score window missing a saved course profile and are omitted from the differential estimate (${missingCourses.map(escapeHTML).join(', ')}). Add ratings on the Courses page.` : 'All qualifying rounds in the current window have course profiles.'} Estimates use gross score only; hole-by-hole adjustments and daily playing conditions are not included.`;
+// Only shown when something really is left out of the estimate, with the way to fix it.
+function renderOmittedNotice() {
+  const missing = settings.useCourseRatings ? calc(eligible()).missing : [];
+  const box = $('omittedNotice');
+  box.hidden = !missing.length || !['dashboard', 'rounds', 'forecast', 'insights'].includes(currentView);
+  if (!missing.length) return (box.innerHTML = '');
+  const courses = [...new Set(missing.map((r) => r.course.trim() || 'Unknown course'))];
+  const one = missing.length === 1;
+  box.innerHTML = `${missing.length} ${one ? 'round' : 'rounds'} in your current window ${one ? 'has' : 'have'} no rating, so ${one ? 'it is' : 'they are'} left out (${courses.map(escapeHTML).join(', ')}). <button type="button" class="link-btn" data-rate="${escapeHTML(missing[0].id)}">Rate ${one ? 'this tee' : 'these tees'}</button>`;
+}
+function rateRoundTee(roundId) {
+  const r = rounds.find((x) => x.id === roundId);
+  if (!r) return;
+  switchView('courses');
+  library.focusTee(r.courseId, r.teeId);
+}
+// The mode switch and the one-line summary beside it, on every page the mode changes.
+function renderCalcBar() {
+  const show = ['dashboard', 'rounds', 'courses', 'forecast', 'insights'].includes(currentView);
+  $('calcBar').hidden = !show;
+  $('calcSwitch').innerHTML = modeSwitch(settings.useCourseRatings);
+  $('settingsSwitch').innerHTML = modeSwitch(settings.useCourseRatings);
+  const table = settings.useCourseRatings && settings.ratingSet ? `${SET_NAMES[settings.ratingSet]} ratings · ` : '';
+  $('calcSummary').textContent = table + hc.shortRule(settings);
+  $('calcSummary').setAttribute('aria-label', `Calculation settings: ${$('calcSummary').textContent}`);
+  $('ruleLine').textContent = 'Counting: ' + (settings.useCustomSelection ? `your best ${settings.customBestCount} of the latest ${settings.customWindowCount} qualifying rounds.` : 'the WHS schedule, up to the best 8 of your latest 20 qualifying rounds.');
 }
 function updateCoursePickers() {
   let list = teeProfiles(),
@@ -559,10 +581,6 @@ function syncModeUI() {
     });
     modeUiInitialized = enabled;
   }
-  ['ratingModeToggle'].forEach((id) => {
-    let el = $(id);
-    if (el) el.checked = enabled;
-  });
   [
     ['quickCourse', enabled],
     ['scenarioCourse', enabled],
@@ -598,6 +616,8 @@ function syncModeUI() {
   }
   updateCoursePickers();
   syncSelectionUI();
+  renderCalcBar();
+  renderOmittedNotice();
 }
 function setHandicapMode(enabled) {
   if (settings.useCourseRatings === enabled) return;
@@ -614,8 +634,10 @@ function setHandicapMode(enabled) {
     });
   }
   saveSettings();
+  publishToFriends();
   renderAll();
-  showToast(enabled ? 'Rating and slope mode enabled' : 'Over-par mode enabled');
+  sheet?.refresh();
+  showToast(enabled ? 'Now using Rating + slope' : 'Now using Over par');
 }
 function renderDashboard() {
   let e = eligible(),
@@ -654,8 +676,6 @@ function renderDashboard() {
       mean === null ? '-' : signed(Number(mean.toFixed(1))),
       prev === null ? 'All qualifying rounds' : `Handicap before your last round: ${fmt(prev)}`,
     );
-  $('dashboardModeNotice').innerHTML = modeNoticeHTML();
-  $('dashboardModeNotice').hidden = !settings.useCourseRatings;
   let trend = e
     .map((r, i) => ({ date: r.date, val: calc(e.slice(0, i + 1)).handicap }))
     .filter((x) => Number.isFinite(x.val));
@@ -734,23 +754,12 @@ function renderHistory() {
   $('historyTable').innerHTML =
     `<table class="table"><thead><tr><th>Date</th><th>Course</th><th>Gross</th><th>Par</th><th>${handicapValueLabel()}</th><th>Type</th><th>Notes</th><th>Action</th></tr></thead><tbody>${data.map((r) => `<tr><td>${dateShort(r.date)}</td><td><div class="course">${escapeHTML(r.course || 'Unknown course')}</div><div class="hint">${escapeHTML(r.tee)}${r.holes === 9 ? ' · 9 holes' : ''}${settings.useCourseRatings && Number.isFinite(r.rating) ? ' · ' + escapeHTML(SET_NAMES[r.ratingSet] || '') + ' ' + r.rating + ' / ' + r.slope : ''}</div></td><td class="num">${r.score}</td><td>${r.par}</td><td class="num ${Number.isFinite(handicapValue(r)) ? 'good' : ''}">${Number.isFinite(handicapValue(r)) ? signed(handicapValue(r)) : r.holes === 9 ? '9 holes' : `<button class="btn small" data-rate="${escapeHTML(r.id)}">Rate this tee</button>`}</td><td><span class="pill ${r.qualifying ? '' : 'no'}">${r.holes === 9 ? 'Not counted (9 holes)' : r.qualifying ? 'Qualifying' : 'Non-qualifying'}</span></td><td class="muted" title="${escapeHTML(r.notes)}">${escapeHTML(r.notes || '-')}</td><td><button class="btn small" data-edit="${escapeHTML(r.id)}">Edit</button></td></tr>`).join('')}</tbody></table>${data.length ? '' : '<div class="empty">No matching rounds</div>'}`;
   document.querySelectorAll('[data-edit]').forEach((b) => (b.onclick = () => openRound(b.dataset.edit)));
-  document.querySelectorAll('[data-rate]').forEach(
-    (b) =>
-      (b.onclick = () => {
-        const r = rounds.find((x) => x.id === b.dataset.rate);
-        if (!r) return;
-        switchView('courses');
-        library.focusTee(r.courseId, r.teeId);
-      }),
-  );
 }
 function renderForecast() {
   let e = eligible(),
     c = calc(e),
     pos = positionInfo(e),
     b = pos.filter((r) => r.inBest).sort((a, b) => a.left - b.left);
-  $('forecastModeNotice').innerHTML = modeNoticeHTML();
-  $('forecastModeNotice').hidden = !settings.useCourseRatings;
   $('forecastKpis').innerHTML =
     metric('Current estimate', fmt(c.handicap), hc.shortRule(settings), { featured: true, help: 'handicap' }) +
     metric(
@@ -874,8 +883,6 @@ function renderInsights() {
       new Set(l.map((r) => r.course.trim()).filter(Boolean)).size,
       'All recorded rounds',
     );
-  $('insightsModeNotice').innerHTML = modeNoticeHTML();
-  $('insightsModeNotice').hidden = !settings.useCourseRatings;
   let selectScoreRound = (r) => {
     document.querySelectorAll('#allScoresChart .dot').forEach((dot) => {
       let active = dot.dataset.roundId === r.id;
@@ -1008,6 +1015,10 @@ function switchView(v) {
   if (v === 'admin') admin?.show();
   if (sessionReady && ['dashboard', 'insights'].includes(v)) renderCharts();
   $('pageTitle').textContent = titles[v][0];
+  if (sessionReady) {
+    renderCalcBar();
+    renderOmittedNotice();
+  }
   window.scrollTo({ top: 0, behavior: 'instant' });
 }
 function close(id) {
@@ -1040,6 +1051,8 @@ function courseContext() {
     role,
     ratingSet: settings.ratingSet || '',
     ratingMode: settings.useCourseRatings,
+    // the app's estimate, for "how many shots do I get"; only a differential-based one means anything per tee
+    handicap: settings.useCourseRatings ? calc(eligible()).handicap : null,
     rounds,
     myCourses,
     myRatings,
@@ -1050,6 +1063,7 @@ function setRatingSet(set) {
   settings.ratingSet = set;
   saveSettings();
   renderAll();
+  sheet?.refresh();
 }
 function syncRatingSetUI() {
   document.querySelectorAll('input[name="ratingSet"]').forEach((input) => (input.checked = input.value === settings.ratingSet));
@@ -1107,7 +1121,7 @@ $('quickCourse').addEventListener('change', renderQuick);
 $('scenarioRun').onclick = renderScenario;
 $('scenarioOver').addEventListener('input', renderScenario);
 $('scenarioCourse').addEventListener('change', renderScenario);
-$('ratingModeToggle').addEventListener('change', (evt) => setHandicapMode(evt.target.checked));
+$('calcSummary').onclick = () => switchView('settings');
 $('customSelectionToggle').addEventListener('change', (evt) => {
   settings.useCustomSelection = evt.target.checked;
   saveSettings();
@@ -1130,6 +1144,10 @@ window.addEventListener('resize', () => {
   resizeTimer = setTimeout(() => sessionReady && renderCharts(), 200);
 });
 document.addEventListener('click', (evt) => {
+  const mode = evt.target.closest('[data-mode]');
+  if (mode) setHandicapMode(mode.dataset.mode === 'rating');
+  const rate = evt.target.closest('[data-rate]');
+  if (rate) rateRoundTee(rate.dataset.rate);
   if ($('sidebar').classList.contains('menu-open') && !evt.target.closest('#sidebar')) setMobileMenu(false);
 });
 document.querySelectorAll('[data-view]').forEach((b) => (b.onclick = () => switchView(b.dataset.view)));
@@ -1195,7 +1213,7 @@ async function prepareImport(file) {
 function boot() {
   sheet = createRoundSheet({
     context: courseContext,
-    setRatingSet,
+    chooseRatingSet,
     fire,
     toast: showToast,
     close: () => close('roundOverlay'),

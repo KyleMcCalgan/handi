@@ -9,7 +9,7 @@
 //
 // No DOM and no Firebase here, so tests/profile.test.js covers it in Node.
 
-import { dayNumber } from './stats.js?v=20261212-1';
+import { dayNumber } from './stats.js?v=20261212-3';
 
 export const PRIVACY_KEYS = ['handicap', 'rounds', 'recent', 'game'];
 export const PRIVACY_LABELS = {

@@ -17,7 +17,7 @@
 import {
   summarize, rolling, recentVsPrevious, handicapRange, beatRate, streaks, personalBests,
   byCategory, monthOf, weekdayOf, monthCounts, courseExtremes, activity, qualifyingSplit, MONTHS, WEEKDAYS,
-} from './stats.js?v=20261212-1';
+} from './stats.js?v=20261212-3';
 
 const $ = (id) => document.getElementById(id);
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);

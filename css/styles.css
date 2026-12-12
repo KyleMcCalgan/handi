@@ -2982,3 +2982,66 @@ label.rs-label {
 .tee-sub td:first-child {
   padding-left: 30px;
 }
+
+/* ---- Calculation mode switch ------------------------------------------------- */
+.seg {
+  display: inline-flex;
+  flex: none;
+  padding: 3px;
+  gap: 3px;
+  border-radius: 11px;
+  background: #e6eee8;
+}
+.seg button {
+  min-height: 32px;
+  padding: 5px 14px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #5b7063;
+  font-size: 12.5px;
+  font-weight: 750;
+}
+.seg button.on {
+  background: var(--green);
+  color: #fff;
+}
+.calc-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: -12px 0 20px;
+}
+.calc-bar[hidden] {
+  display: none;
+}
+.calc-summary {
+  align-self: center;
+}
+.rule-line {
+  margin: 0 0 4px;
+}
+.rs-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 12px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.rs-line .link-btn {
+  align-self: center;
+}
+.lib-set .info-trigger {
+  vertical-align: middle;
+  margin-left: 4px;
+}
+.rs-box .seg {
+  justify-self: start;
+}
+.shots {
+  color: var(--green2);
+  font-size: 12px;
+  font-weight: 750;
+}

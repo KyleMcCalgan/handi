@@ -11,7 +11,7 @@
  *   users/{uid}/myRatings/{id}         the user's own rating/slope for a tee set, overriding the shared one
  *   courses/...  roles/...             the shared library and roles: see js/course-data.js and js/courses.js
  */
-import { firebaseConfig } from './firebase-config.js?v=20261212-1';
+import { firebaseConfig } from './firebase-config.js?v=20261212-3';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import {
   getAuth,

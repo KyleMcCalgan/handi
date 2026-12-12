@@ -127,6 +127,18 @@ export function differential(score, rating, slope) {
   return (Math.sign(raw) * Math.round(Math.abs(raw) * 10 + 1e-9)) / 10;
 }
 
+/**
+ * Roughly the shots a player gets on a set of tees: index x slope / 113 + (course rating - par), rounded.
+ * The index is the app's estimate, so this is a guide, not an official course handicap. null when unknown.
+ */
+export function courseHandicap(index, rating, slope, par) {
+  if (![index, rating, slope, par].every((v) => typeof v === 'number' && Number.isFinite(v))) return null;
+  const shots = Math.round((index * slope) / 113 + (rating - par));
+  return shots === 0 ? 0 : shots; // never "-0"
+}
+
+export const shotsText = (shots) => (shots === null ? '' : shots < 0 ? `you give ${-shots}` : `you get ${shots} ${shots === 1 ? 'shot' : 'shots'}`);
+
 /* ------------------------------------------------------------------- keys */
 
 export const teeKey = (venueId, teeId) => `${venueId}__${teeId}`;

@@ -8,8 +8,8 @@
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%23d6edcc'/%3E%3Cg fill='none' stroke='%2320533c' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M30 82V20'/%3E%3Cpath d='M32 22h40L58 36l14 14H32'/%3E%3Cpath d='M20 82h60'/%3E%3C/g%3E%3C/svg%3E"
     />
-    <link rel="stylesheet" href="css/styles.css?v=20261212-1" />
-    <link rel="stylesheet" href="game/game.css?v=20261212-1" />
+    <link rel="stylesheet" href="css/styles.css?v=20261212-3" />
+    <link rel="stylesheet" href="game/game.css?v=20261212-3" />
   </head>
   <body>
     <div class="auth" id="authScreen">
@@ -155,25 +155,15 @@
             ><button class="btn primary" id="addTop">Add round</button>
           </div>
         </div>
+        <div class="calc-bar" id="calcBar">
+          <div id="calcSwitch"></div>
+          <button class="link-btn calc-summary" id="calcSummary" type="button"></button>
+          <button class="info-trigger" type="button" data-help="mode" aria-expanded="false" aria-label="About over par and rating plus slope">i</button>
+        </div>
+        <div id="omittedNotice" class="mode-note" role="status" hidden></div>
         <div id="dataSourceNotice" class="note" role="status" style="margin: 0 0 18px" hidden></div>
         <section id="dashboard" class="view active">
           <div id="kpis" class="cards"></div>
-          <div id="dashboardModeNotice" class="mode-note" hidden></div>
-          <div class="panel mode-panel" style="margin-bottom: 18px">
-            <div class="panel-head">
-              <div>
-                <div class="panel-title"><h2>Handicap calculation mode</h2><button class="info-trigger" type="button" data-help="mode" aria-expanded="false" aria-label="About the calculation mode">i</button></div>
-              </div>
-            </div>
-            <label class="toggle"
-              ><input id="ratingModeToggle" type="checkbox" /><span
-                ><strong>Use Course Rating and Slope Rating</strong>
-                <div class="hint">
-                  Scores each round with the rating and slope of the tees you played.
-                </div></span
-              ></label
-            >
-          </div>
           <div class="grid">
             <div class="panel">
               <div class="panel-head">
@@ -244,49 +234,7 @@
           </div>
         </section>
         <section id="forecast" class="view">
-          <div class="panel selection-panel" style="margin-bottom: 18px">
-            <div class="panel-head">
-              <div>
-                <h2>Score selection</h2>
-                <p>Which scores count towards your estimate.</p>
-              </div>
-            </div>
-            <label class="toggle"
-              ><input id="customSelectionToggle" type="checkbox" /><span
-                ><strong>Use custom best X of Y</strong>
-                <div class="hint">
-                  Set how many of your lowest values count, and how many recent qualifying rounds form the window.
-                </div></span
-              ></label
-            >
-            <div id="customSelectionFields" class="selection-controls" hidden>
-              <label
-                >Best X scores<input
-                  id="customBestCount"
-                  class="field"
-                  type="number"
-                  min="1"
-                  max="20"
-                  step="1"
-                  value="8" /></label
-              ><label
-                >Latest Y rounds<input
-                  id="customWindowCount"
-                  class="field"
-                  type="number"
-                  min="1"
-                  max="20"
-                  step="1"
-                  value="20" /></label
-              ><button class="btn primary" id="saveCustomSelection" type="button">Apply values</button>
-              <div id="selectionError" class="selection-error" role="alert" hidden></div>
-              <div class="hint">
-                X must be no greater than Y. Custom mode does not apply the official early-record offsets.
-              </div>
-            </div>
-            <div id="selectionSummary" class="hint selection-summary"></div>
-          </div>
-          <div id="forecastModeNotice" class="mode-note" hidden></div>
+          <p class="hint rule-line" id="ruleLine"></p>
           <div class="cards" id="forecastKpis"></div>
           <div class="panel" style="margin-bottom: 18px">
             <div class="panel-head">
@@ -339,7 +287,6 @@
         </section>
         <section id="insights" class="view">
           <div class="cards" id="insightKpis"></div>
-          <div id="insightsModeNotice" class="mode-note" hidden></div>
           <div class="grid">
             <div class="panel">
               <div class="panel-head">
@@ -505,18 +452,42 @@
               </div>
             </div>
 
-            <div class="panel">
+            <div class="panel" id="calcSettings">
               <div class="panel-head">
                 <div>
-                  <h2>Rating table</h2>
-                  <p>Courses publish separate ratings for men and women. This decides which one scores your rounds.</p>
+                  <h2>Handicap calculation</h2>
+                  <p>How every handicap and chart in the app is worked out.</p>
                 </div>
               </div>
-              <div class="rs-choices" id="ratingSetChoices" role="radiogroup" aria-label="Rating table">
-                <label class="rs-choice"><input type="radio" name="ratingSet" value="men" /> Men's ratings</label>
-                <label class="rs-choice"><input type="radio" name="ratingSet" value="women" /> Women's ratings</label>
+              <div class="set-block">
+                <h3 class="set-sub">Mode</h3>
+                <div id="settingsSwitch"></div>
+                <div class="hint" style="margin-top: 8px">Over par compares your score with par. Rating + slope also allows for how hard the tees are.</div>
               </div>
-              <div class="hint" id="ratingSetHint" style="margin-top: 8px"></div>
+              <div class="set-block">
+                <h3 class="set-sub">Rating table</h3>
+                <div class="rs-choices" id="ratingSetChoices" role="radiogroup" aria-label="Rating table">
+                  <label class="rs-choice"><input type="radio" name="ratingSet" value="men" /> Men's ratings</label>
+                  <label class="rs-choice"><input type="radio" name="ratingSet" value="women" /> Women's ratings</label>
+                </div>
+                <div class="hint" id="ratingSetHint" style="margin-top: 8px"></div>
+              </div>
+              <div class="set-block">
+                <h3 class="set-sub">Which scores count</h3>
+                <label class="toggle"
+                  ><input id="customSelectionToggle" type="checkbox" /><span
+                    ><strong>Use my own best X of Y</strong>
+                    <div class="hint">Instead of the WHS schedule, without its early-record adjustment.</div></span
+                  ></label
+                >
+                <div id="customSelectionFields" class="selection-controls" hidden>
+                  <label>Best X scores<input id="customBestCount" class="field" type="number" min="1" max="20" step="1" value="8" /></label
+                  ><label>Latest Y rounds<input id="customWindowCount" class="field" type="number" min="1" max="20" step="1" value="20" /></label
+                  ><button class="btn primary" id="saveCustomSelection" type="button">Apply</button>
+                  <div id="selectionError" class="selection-error" role="alert" hidden></div>
+                </div>
+                <div id="selectionSummary" class="hint selection-summary"></div>
+              </div>
             </div>
 
             <div class="panel">
@@ -815,7 +786,7 @@
               </div>
               <div class="guide-content">
                 <p>
-                  Turn on <strong>Use custom best X of Y</strong> in Handicap Forecast to choose how many of your lowest
+                  Turn on <strong>Use my own best X of Y</strong> in Settings to choose how many of your lowest
                   values count and how many recent qualifying rounds form the window. For example, best 5 of latest 12
                   uses up to five lowest available values from those 12 qualifying rounds.
                 </p>
@@ -928,6 +899,6 @@
       </div>
     </div>
     <div id="toast" class="toast" role="status"></div>
-    <script type="module" src="js/app.js?v=20261212-1"></script>
+    <script type="module" src="js/app.js?v=20261212-3"></script>
   </body>
 </html>

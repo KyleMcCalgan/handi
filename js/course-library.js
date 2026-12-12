@@ -12,12 +12,12 @@
 // "Find courses" browses the whole library A-Z, a page at a time, and can be narrowed or searched.
 //
 // The app (js/app.js) passes in what it owns through `host`:
-//   context()          { uid, who, role, ratingSet, rounds, myCourses, myRatings }
+//   context()          { uid, who, role, ratingSet, ratingMode, handicap, rounds, myCourses, myRatings }
 //   addRound({ venueId, teeId })    open the Add Round sheet for a course
 //   goSettings()       open Settings (to change the rating table)
 //   fire(promise, what), toast(text)
 
-import * as cd from './course-data.js?v=20261212-1';
+import * as cd from './course-data.js?v=20261212-3';
 import {
   RATING_SETS,
   SET_LABEL,
@@ -37,7 +37,9 @@ import {
   allowedSources,
   isOfficialRole,
   myRatingKey,
-} from './courses.js?v=20261212-1';
+  courseHandicap,
+  shotsText,
+} from './courses.js?v=20261212-3';
 
 const PAGE_SIZE = 20;
 const COLLAPSED_KEY = 'handi.library.collapsed';
@@ -183,13 +185,22 @@ export function createLibrary(root, host) {
     let html = `<div class="lib-head"><div class="lib-tabs" role="tablist">
         <button type="button" role="tab" class="${ui.tab === 'mine' ? 'on' : ''}" data-tab="mine" aria-selected="${ui.tab === 'mine'}">My courses</button>
         <button type="button" role="tab" class="${ui.tab === 'find' ? 'on' : ''}" data-tab="find" aria-selected="${ui.tab === 'find'}">Find courses</button></div>
-        <div class="hint lib-set">${noSet ? 'Choose your rating table in Settings to see ratings that apply to you.' : `Showing ${esc(SET_LABEL[mySet()])} ratings.`} <button type="button" class="link-btn" data-go-settings>${noSet ? 'Open Settings' : 'Change in Settings'}</button></div></div>`;
+        <div class="hint lib-set">${libraryNote(c, noSet)}</div></div>`;
     if (ui.flash) html += `<div class="mode-note">${esc(ui.flash)}</div>`;
     if (toFill.length) {
       html += `<div class="mode-note">${toFill.length} of your rounds ${toFill.length === 1 ? 'has' : 'have'} no differential, but ${toFill.length === 1 ? 'its tees now have' : 'their tees now have'} a rating you can use. <button type="button" class="link-btn" data-apply-fills>Apply it to ${toFill.length === 1 ? 'that round' : 'those rounds'}</button></div>`;
     }
     html += ui.tab === 'mine' ? renderMine() : renderFind();
     root.innerHTML = html;
+  }
+
+  /** What the ratings on this page mean for the player right now. */
+  function libraryNote(c, noSet) {
+    if (noSet) return 'Choose your rating table to see the ratings that apply to you. <button type="button" class="link-btn" data-go-settings>Open Settings</button>';
+    const showing = `Showing ${esc(SET_LABEL[mySet()])} ratings.`;
+    if (!c.ratingMode) return `${showing} Ratings are not used while you are in Over par mode.`;
+    if (!Number.isFinite(c.handicap)) return showing;
+    return `${showing} “You get” is your course handicap. <button class="info-trigger" type="button" data-help="courseHandicap" aria-expanded="false" aria-label="About course handicap">i</button>`;
   }
 
   function renderMine() {
@@ -292,7 +303,8 @@ export function createLibrary(root, host) {
     const par = eff.par ? ` · par ${eff.par}` : '';
     const chip = eff.custom ? '<span class="tag mine">Your values</span>' : tag(eff.source);
     const shared = eff.custom && block ? `<span class="hint">shared: ${block.rating} / ${block.slope}</span>` : eff.custom ? '<span class="hint">none shared yet</span>' : '';
-    return `<div class="tee-set${lead}"><span class="set-name">${label}</span><span><strong>${eff.rating} / ${eff.slope}</strong>${par}</span>${chip}${shared}</div>`;
+    const shots = set === mySet() && t.holes === 18 ? courseHandicap(c.handicap, eff.rating, eff.slope, eff.par) : null;
+    return `<div class="tee-set${lead}"><span class="set-name">${label}</span><span><strong>${eff.rating} / ${eff.slope}</strong>${par}</span>${chip}${shared}${shots === null ? '' : `<span class="shots">${esc(shotsText(shots))}</span>`}</div>`;
   }
 
   /** A tee set: read-only. While a panel is open, clicking a row switches the panel to it. */

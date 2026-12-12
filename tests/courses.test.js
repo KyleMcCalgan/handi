@@ -18,6 +18,8 @@ import {
   tallyChecks,
   teeKey,
   myRatingKey,
+  courseHandicap,
+  shotsText,
 } from '../js/courses.js';
 
 test('docId ignores case, punctuation and accents', () => {
@@ -169,4 +171,14 @@ test('validateLibraryRows keeps good rows and reports the bad parts in plain lan
   assert.equal(problems.length, 3);
   assert.match(problems.join(' '), /Women's/);
   assert.deepEqual(validateLibraryRows('nope').rows, []);
+});
+
+test('course handicap: index x slope / 113 + (rating - par)', () => {
+  assert.equal(courseHandicap(15.2, 71.5, 128, 72), 17);
+  assert.equal(courseHandicap(-2, 72, 113, 72), -2);
+  assert.equal(courseHandicap(null, 72, 113, 72), null);
+  assert.equal(courseHandicap(10, 72, 113, null), null);
+  assert.equal(shotsText(1), 'you get 1 shot');
+  assert.equal(shotsText(-2), 'you give 2');
+  assert.equal(shotsText(null), '');
 });
