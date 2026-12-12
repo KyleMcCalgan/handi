@@ -8,8 +8,8 @@
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%23d6edcc'/%3E%3Cg fill='none' stroke='%2320533c' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M30 82V20'/%3E%3Cpath d='M32 22h40L58 36l14 14H32'/%3E%3Cpath d='M20 82h60'/%3E%3C/g%3E%3C/svg%3E"
     />
-    <link rel="stylesheet" href="css/styles.css?v=20261212-3" />
-    <link rel="stylesheet" href="game/game.css?v=20261212-3" />
+    <link rel="stylesheet" href="css/styles.css?v=20261212-6" />
+    <link rel="stylesheet" href="game/game.css?v=20261212-6" />
   </head>
   <body>
     <div class="auth" id="authScreen">
@@ -82,77 +82,40 @@
           <div class="brand">
             <span class="brandmark"><svg viewBox="0 0 16 16" width="60%" height="60%" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14V2.5"></path><path d="M4.5 3H12L9.6 5.2 12 7.4H4.5"></path><path d="M2.5 14h11"></path></svg></span> Handi
           </div>
-          <button
-            class="menu-toggle"
-            id="menuToggle"
-            type="button"
-            aria-controls="sidebarMenu"
-            aria-expanded="false"
-            aria-label="Open navigation menu"
-          >
+          <button class="menu-toggle" id="menuToggle" type="button" aria-controls="sidebarMenu" aria-expanded="false" aria-label="Open navigation menu">
             <span class="menu-icon" aria-hidden="true">☰</span><span>Menu</span>
           </button>
         </div>
         <div class="sidebar-menu" id="sidebarMenu">
-          <div class="nav-group">
-            <button class="nav active" data-view="dashboard"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="2.5" width="4.5" height="5" rx="1"></rect><rect x="9" y="2.5" width="4.5" height="3" rx="1"></rect><rect x="9" y="7.5" width="4.5" height="6" rx="1"></rect><rect x="2.5" y="9.5" width="4.5" height="4" rx="1"></rect></svg></span>Home</button
-            ><button class="nav" data-view="rounds"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h10M3 8h10M3 12h6"></path></svg></span>Rounds</button
-            ><button class="nav" data-view="forecast"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6"></circle><path d="M8 4.5V8l2.4 1.6"></path></svg></span>Forecast</button
-            ><button class="nav" data-view="courses">
-              <span class="nav-icon" aria-hidden="true"
-                ><svg
-                  viewBox="0 0 16 16"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.6"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                >
-                  <path d="M3 14V2.5"></path>
-                  <path d="M3.5 3H12L9.5 5.1 12 7.2H3.5"></path>
-                  <path d="M2 14h12"></path></svg></span
-              >Courses</button
-            ><button class="nav" data-view="insights"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13V8.5M8 13V3.5M13 13V6.5"></path></svg></span>Statistics</button
-            ><button class="nav" data-view="play"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14V2.5"></path><path d="M4.5 3H12L9.6 5.2 12 7.4H4.5"></path><path d="M2.5 14h11"></path></svg></span>Play</button
-            ><button class="nav" data-view="friends"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.5"></circle><path d="M1.8 13c.4-2.4 2.2-3.7 4.2-3.7s3.8 1.3 4.2 3.7"></path><circle cx="11.4" cy="5.2" r="1.9"></circle><path d="M11.6 9c1.6.1 3 1.2 3.3 3.2"></path></svg></span>Friends<span class="nav-badge" id="friendsNavBadge" hidden></span></button>
-          </div>
-          <div class="nav-group" id="adminNavGroup" hidden>
-            <button class="nav" data-view="admin"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.8l5 2v3.6c0 3-2.1 5.2-5 6.8-2.9-1.6-5-3.8-5-6.8V3.8z"></path><path d="M5.8 8l1.6 1.6 3-3.2"></path></svg></span>Course admin</button
-            >
-          </div>
-          <div class="nav-group">
-            <button class="nav" data-view="guide">
-              <span class="nav-icon" aria-hidden="true"
-                ><svg
-                  viewBox="0 0 16 16"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.6"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                >
-                  <circle cx="8" cy="8" r="6"></circle>
-                  <path d="M8 7.2v4"></path>
-                  <circle cx="8" cy="4.8" r=".45" fill="currentColor" stroke="none"></circle></svg></span
-              >Help
-            </button>
-          </div>
+          <nav class="nav-group" aria-label="Main">
+            <button class="nav" type="button" data-view="dashboard"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 7.5L8 3l5.5 4.5V13H10V9.5H6V13H2.5z"></path></svg></span>Home</button>
+            <button class="nav" type="button" data-view="rounds"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h10M3 8h10M3 12h6"></path></svg></span>Rounds</button>
+            <button class="nav" type="button" data-view="courses"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 14V2.5"></path><path d="M3.5 3H12L9.5 5.1 12 7.2H3.5"></path><path d="M2 14h12"></path></svg></span>Courses</button>
+            <button class="nav" type="button" data-view="analysis"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13V8.5M8 13V3.5M13 13V6.5"></path></svg></span>Analysis</button>
+            <button class="nav" type="button" data-view="play"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6"></circle><path d="M6.5 5.5v5l4-2.5z"></path></svg></span>Play</button>
+            <button class="nav" type="button" data-view="friends"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.5"></circle><path d="M1.8 13c.4-2.4 2.2-3.7 4.2-3.7s3.8 1.3 4.2 3.7"></path><circle cx="11.4" cy="5.2" r="1.9"></circle><path d="M11.6 9c1.6.1 3 1.2 3.3 3.2"></path></svg></span>Friends<span class="nav-badge friends-badge" hidden></span></button>
+          </nav>
           <div class="nav-bottom">
-            <button class="nav" data-view="settings"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 5h6M11.5 5h2M2.5 11h2M7.5 11h6"></path><circle cx="10" cy="5" r="1.5"></circle><circle cx="6" cy="11" r="1.5"></circle></svg></span>Settings</button
-            ><button class="nav" id="signOutNav" type="button"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 3H4a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h2.5M10 5.5L12.5 8 10 10.5M12.5 8H6.5"></path></svg></span>Sign out</button>
-            <div class="save-hint" id="accountStatus" role="status" aria-live="polite"></div>
+            <div class="account-menu" id="accountMenu" hidden>
+              <div class="save-hint" id="accountStatus"></div>
+              <button class="nav" type="button" data-view="settings"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 5h6M11.5 5h2M2.5 11h2M7.5 11h6"></path><circle cx="10" cy="5" r="1.5"></circle><circle cx="6" cy="11" r="1.5"></circle></svg></span>Settings</button>
+              <div id="adminNavGroup" hidden><button class="nav" type="button" data-view="admin"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.8l5 2v3.6c0 3-2.1 5.2-5 6.8-2.9-1.6-5-3.8-5-6.8V3.8z"></path><path d="M5.8 8l1.6 1.6 3-3.2"></path></svg></span>Course admin</button></div>
+              <button class="nav" type="button" data-view="guide"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6"></circle><path d="M8 7.2v4"></path><circle cx="8" cy="4.8" r=".45" fill="currentColor" stroke="none"></circle></svg></span>Help</button>
+              <button class="nav" id="signOutNav" type="button"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 3H4a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h2.5M10 5.5L12.5 8 10 10.5M12.5 8H6.5"></path></svg></span>Sign out</button>
+            </div>
+            <button class="nav account-toggle" id="accountToggle" type="button" aria-expanded="false" aria-controls="accountMenu">
+              <span class="account-initial" id="accountInitial" aria-hidden="true"></span><span class="account-name" id="accountName">Account</span><span class="account-caret" aria-hidden="true">▴</span>
+            </button>
           </div>
         </div>
       </aside>
       <button class="menu-backdrop" id="menuBackdrop" type="button" aria-label="Close navigation menu" hidden></button>
       <main class="main">
         <div class="top">
-          <div>
-                        <h1 id="pageTitle">Home</h1>
-                      </div>
+          <h1 id="pageTitle">Home</h1>
           <div class="actions" id="pageActions">
-            <button class="btn" id="estimateTop">Score estimator</button
-            ><button class="btn primary" id="addTop">Add round</button>
+            <button class="btn" type="button" id="estimateTop">What if?</button
+            ><button class="btn primary" type="button" id="addTop">Add round</button>
           </div>
         </div>
         <div class="calc-bar" id="calcBar">
@@ -162,66 +125,31 @@
         </div>
         <div id="omittedNotice" class="mode-note" role="status" hidden></div>
         <div id="dataSourceNotice" class="note" role="status" style="margin: 0 0 18px" hidden></div>
+
         <section id="dashboard" class="view active">
           <div id="kpis" class="cards"></div>
-          <div class="grid">
-            <div class="panel">
-              <div class="panel-head">
-<div class="panel-title"><h2>Handicap trend</h2><button class="info-trigger" type="button" data-help="trend" aria-expanded="false" aria-label="About the handicap trend">i</button></div>
-</div>
-              <div class="chart" id="handicapChart"></div>
-            </div>
-            <div class="panel">
-              <div class="panel-head">
-<div class="panel-title"><h2>Recent scores</h2></div>
-</div>
-              <div class="chart" id="scoresChart"></div>
-              <div class="hint">Over par, lower is better.</div>
-            </div>
+          <div id="sinceLast"></div>
+          <div class="panel stack" id="trendPanel">
+            <div class="panel-head"><div class="panel-title"><h2>Handicap trend</h2><button class="info-trigger" type="button" data-help="trend" aria-expanded="false" aria-label="About the handicap trend">i</button></div></div>
+            <div class="chart" id="handicapChart"></div>
+            <div class="chart-readout hint" id="handicapReadout" aria-live="polite"></div>
           </div>
-          <div class="grid">
-            <div class="panel">
-              <div class="panel-head">
-<div class="panel-title"><h2>Scores that count</h2><button class="info-trigger" type="button" data-help="counted" aria-expanded="false" aria-label="About the scores that count">i</button></div><button class="btn small" data-go="forecast">Forecast →</button>
-</div>
-              <div class="tablewrap" id="selectedScoresDashboard"></div>
-            </div>
-            <div class="panel">
-              <div class="panel-head">
-<div class="panel-title"><h2>Dropping off next</h2></div>
-</div>
-              <div id="nextExpire"></div>
-              <hr class="hr" />
-              <div class="panel-title" style="margin-bottom: 8px"><h2>What if I shoot…?</h2><button class="info-trigger" type="button" data-help="estimator" aria-expanded="false" aria-label="About the estimate">i</button></div>
-              <p id="quickPrompt">Enter an over-par score for your next qualifying round.</p>
-              <div class="mini" style="margin: 15px 0">
-                <input
-                  id="quickScore"
-                  class="field"
-                  type="number"
-                  value="18"
-                  style="width: 120px"
-                  aria-label="Over-par score"
-                /><select id="quickCourse" class="field" hidden aria-label="Course for differential estimate"></select
-                ><button id="quickEstimate" class="btn primary">Estimate</button>
-              </div>
-              <div id="quickResult" class="hint"></div>
-            </div>
+          <div class="panel stack" id="recentPanel">
+            <div class="panel-head"><div class="panel-title"><h2>Recent rounds</h2></div><button type="button" class="btn small" data-go="rounds">All rounds →</button></div>
+            <div class="round-list" id="recentRounds"></div>
           </div>
         </section>
+
         <section id="rounds" class="view">
           <div class="panel">
-            <div class="panel-head">
-<div class="panel-title"><h2>Round history</h2></div><span id="roundsCount" class="pill"></span>
-</div>
             <div class="rowtop">
-              <input id="searchRounds" class="field search" placeholder="Search courses, dates, notes…" />
+              <input id="searchRounds" class="field search" placeholder="Search courses, dates, notes…" aria-label="Search rounds" />
               <div class="filters">
-                <select id="qualFilter" class="field">
+                <select id="qualFilter" class="field" aria-label="Round type">
                   <option value="all">All round types</option>
                   <option value="yes">Qualifying</option>
                   <option value="no">Non-qualifying</option></select
-                ><select id="historySort" class="field">
+                ><select id="historySort" class="field" aria-label="Sort by">
                   <option value="date-desc">Newest first</option>
                   <option value="date-asc">Oldest first</option>
                   <option value="over-asc">Best scores first</option>
@@ -230,192 +158,76 @@
                 </select>
               </div>
             </div>
-            <div class="tablewrap" id="historyTable"></div>
+            <div class="hint" id="roundsCount"></div>
+            <div class="round-list" id="historyTable"></div>
           </div>
         </section>
-        <section id="forecast" class="view">
-          <p class="hint rule-line" id="ruleLine"></p>
-          <div class="cards" id="forecastKpis"></div>
-          <div class="panel" style="margin-bottom: 18px">
-            <div class="panel-head">
-<div class="panel-title"><h2>Scores that count</h2><button class="info-trigger" type="button" data-help="counted" aria-expanded="false" aria-label="About the scores that count">i</button></div>
-</div>
-            <div class="tablewrap" id="expiryTable"></div>
-          </div>
-          <div class="grid">
-            <div class="panel">
-              <div class="panel-head">
-<div class="panel-title"><h2>When each score drops off</h2></div>
-</div>
-              <div class="tablewrap" id="upcomingTable"></div>
-            </div>
-            <div class="panel">
-              <div class="panel-head">
-<div class="panel-title"><h2>Next best scores</h2><button class="info-trigger" type="button" data-help="next" aria-expanded="false" aria-label="About the next best scores">i</button></div>
-</div>
-              <div class="tablewrap" id="replacements"></div>
-            </div>
-          </div>
-          <div class="panel scenario-panel">
-            <div class="panel-head">
-              <div>
-                <div class="panel-title"><h2>What if I shoot…?</h2><button class="info-trigger" type="button" data-help="estimator" aria-expanded="false" aria-label="About the estimate">i</button></div>
-                <p id="scenarioPrompt">Try an over-par score for your next qualifying round.</p>
-              </div>
-            </div>
-            <div class="rowtop">
-              <div class="filters">
-                <label class="sr-only" id="scenarioScoreLabel" for="scenarioOver">Score over par</label
-                ><input
-                  id="scenarioOver"
-                  type="number"
-                  value="18"
-                  class="field"
-                  style="max-width: 120px"
-                  aria-label="Scenario over par"
-                /><select
-                  id="scenarioCourse"
-                  class="field"
-                  hidden
-                  aria-label="Course for differential scenario"
-                ></select
-                ><button class="btn primary" id="scenarioRun">Calculate scenario</button>
-              </div>
-            </div>
-            <div id="scenarioOutput"></div>
-          </div>
-        </section>
-        <section id="insights" class="view">
-          <div class="cards" id="insightKpis"></div>
-          <div class="grid">
-            <div class="panel">
-              <div class="panel-head">
-<div class="panel-title"><h2 id="statsScoreHeading">Scores across all qualifying rounds</h2><button class="info-trigger" type="button" data-help="scoreHistory" aria-expanded="false" aria-label="About the score history">i</button></div>
-</div>
-              <div class="chart interactive" id="allScoresChart"></div>
-              <div id="scorePointDetails" class="chart-detail" aria-live="polite">
-                <span class="hint">Select a point to see the round.</span>
-              </div>
-            </div>
-            <div class="panel">
-              <div class="panel-head">
-<div class="panel-title"><h2>Score distribution</h2><button class="info-trigger" type="button" data-help="distribution" aria-expanded="false" aria-label="About the score distribution">i</button></div>
-</div>
-              <div class="chart interactive" id="distChart"></div>
-              <div id="distributionDetail" class="drilldown" aria-live="polite">
-                <span class="hint">Select a score range to see the rounds in it.</span>
-              </div>
-            </div>
-          </div>
-          <div class="grid">
-            <div class="panel">
-              <div class="panel-head">
-<div class="panel-title"><h2>Results by course</h2><button class="info-trigger" type="button" data-help="byCourse" aria-expanded="false" aria-label="About results by course">i</button></div>
-</div>
-              <label class="toggle breakdown-toggle"
-                ><input id="includeExcludedRounds" type="checkbox" /><span
-                  ><strong>Include non-qualifying rounds</strong>
-                  <div class="hint">They still do not affect your handicap.</div></span
-                ></label
-              >
-              <div class="tablewrap" id="courseBreakdown"></div>
-            </div>
-            <div class="panel">
-              <div class="panel-head">
-<div class="panel-title"><h2>Most played</h2></div>
-</div>
-              <div id="courseBars"></div>
-            </div>
-          </div>
-          <div class="section-label stats-heading">Form and consistency</div>
-          <div class="grid">
-            <div class="panel">
-              <div class="panel-head">
-<div class="panel-title"><h2>Scoring summary</h2><button class="info-trigger" type="button" data-help="summary" aria-expanded="false" aria-label="About the scoring summary">i</button></div>
-</div>
-              <div class="stats-auto" id="xSummary"></div>
-            </div>
-            <div class="panel">
-              <div class="panel-head">
-                <div>
-                  <h2>Recent form</h2>
-                  <p>Rolling average. Falling is better.</p>
-                </div>
-                <div class="tabbar" id="xRollTabs" role="group" aria-label="Rolling average window">
-                  <button type="button" data-roll="5" class="active" aria-pressed="true">5</button>
-                  <button type="button" data-roll="10" aria-pressed="false">10</button>
-                  <button type="button" data-roll="20" aria-pressed="false">20</button>
-                </div>
-              </div>
-              <div class="chart" id="xRollChart"></div>
-              <div class="chart-note" id="xRollNote" aria-live="polite"></div>
-            </div>
-          </div>
 
-          <div class="section-label stats-heading">Your handicap over time</div>
-          <div class="grid">
-            <div class="panel">
-              <div class="panel-head">
-<div class="panel-title"><h2>Handicap history</h2><button class="info-trigger" type="button" data-help="history" aria-expanded="false" aria-label="About the handicap history">i</button></div>
-</div>
-              <div class="stats-auto" id="xHandicap"></div>
-              <div class="section-label" style="margin-top: 22px">New personal bests</div>
-              <div id="xBests"></div>
-            </div>
-            <div class="panel">
-              <div class="panel-head">
-<div class="panel-title"><h2>Against your handicap</h2><button class="info-trigger" type="button" data-help="beat" aria-expanded="false" aria-label="About rounds against your handicap">i</button></div>
-</div>
-              <div class="stats-auto" id="xBeat"></div>
-            </div>
-          </div>
-
-          <div class="section-label stats-heading">Where and when you play best</div>
-          <div class="grid">
-            <div class="panel">
-              <div class="panel-head">
-<div class="panel-title"><h2>Best and toughest courses</h2></div>
-</div>
-              <div id="xCourses"></div>
-            </div>
-            <div class="panel">
-              <div class="panel-head">
-<div class="panel-title"><h2>By day of the week</h2><button class="info-trigger" type="button" data-help="when" aria-expanded="false" aria-label="About when you play">i</button></div>
-</div>
-              <div id="xWeekday"></div>
-            </div>
-          </div>
-          <div class="grid">
-            <div class="panel">
-              <div class="panel-head">
-<div class="panel-title"><h2>By month of the year</h2></div>
-</div>
-              <div id="xMonth"></div>
-            </div>
-            <div class="panel">
-              <div class="panel-head">
-<div class="panel-title"><h2>Rounds per month</h2></div>
-</div>
-              <div class="chart" id="xMonthly"></div>
-            </div>
-          </div>
-
-          <div class="section-label stats-heading">Activity</div>
-          <div class="panel">
-            <div class="panel-head">
-<div class="panel-title"><h2>How often you play</h2></div>
-</div>
-            <div class="stats-auto" id="xActivity"></div>
-          </div>
-        </section>
         <section id="courses" class="view">
           <div class="panel course-lib-panel">
-            <div class="panel-head">
-<div class="panel-title"><h2>Course library</h2><button class="info-trigger" type="button" data-help="library" aria-expanded="false" aria-label="About the course library">i</button></div>
-</div>
+            <div class="panel-head"><div class="panel-title"><h2>Course library</h2><button class="info-trigger" type="button" data-help="library" aria-expanded="false" aria-label="About the course library">i</button></div></div>
             <div id="courseLibrary"></div>
           </div>
         </section>
+
+        <section id="analysis" class="view">
+          <div class="tabbar analysis-tabs" role="group" aria-label="Analysis">
+            <button type="button" data-view="forecast" aria-pressed="true">Forecast</button>
+            <button type="button" data-view="insights" aria-pressed="false">Statistics</button>
+          </div>
+          <div id="forecast" class="atab">
+            <p class="hint rule-line" id="ruleLine"></p>
+            <div class="grid even">
+              <div class="panel">
+  <div class="panel-head"><div class="panel-title"><h2>Scores that count</h2><button class="info-trigger" type="button" data-help="counted" aria-expanded="false" aria-label="About the scores that count">i</button></div></div>
+  <div id="expiryTable"></div>
+</div>
+              <div class="panel">
+  <div class="panel-head"><div class="panel-title"><h2>Next best scores</h2><button class="info-trigger" type="button" data-help="next" aria-expanded="false" aria-label="About the next best scores">i</button></div></div>
+  <div id="replacements"></div>
+</div>
+            </div>
+            <div class="panel stack">
+  <div class="panel-head"><div class="panel-title"><h2>What if I shoot…?</h2><button class="info-trigger" type="button" data-help="estimator" aria-expanded="false" aria-label="About the estimate">i</button></div></div>
+  <div id="forecastEstimator"></div>
+</div>
+          </div>
+          <div id="insights" class="atab" hidden>
+            <div class="panel stack">
+  <div class="panel-head"><div class="panel-title"><h2 id="statsScoreHeading">Score history</h2><button class="info-trigger" type="button" data-help="scoreHistory" aria-expanded="false" aria-label="About the score history">i</button></div><div class="tabbar" id="xRollTabs" role="group" aria-label="Rounds averaged"><button type="button" data-roll="0" aria-pressed="false">Each round</button><button type="button" data-roll="5" aria-pressed="false">5</button><button type="button" data-roll="10" aria-pressed="false">10</button><button type="button" data-roll="20" aria-pressed="false">20</button></div></div>
+  <div class="chart interactive" id="allScoresChart"></div><div class="chart-note" id="xRollNote" aria-live="polite"></div><div id="scorePointDetails" class="chart-detail" aria-live="polite"></div>
+</div>
+            <div class="grid">
+              <div class="panel">
+  <div class="panel-head"><div class="panel-title"><h2>Scoring summary</h2><button class="info-trigger" type="button" data-help="summary" aria-expanded="false" aria-label="About the scoring summary">i</button></div></div>
+  <div class="stats-auto" id="xSummary"></div>
+</div>
+              <div class="panel">
+  <div class="panel-head"><div class="panel-title"><h2>Score distribution</h2><button class="info-trigger" type="button" data-help="distribution" aria-expanded="false" aria-label="About the score distribution">i</button></div></div>
+  <div class="chart interactive" id="distChart"></div><div id="distributionDetail" class="drilldown" aria-live="polite" hidden></div>
+</div>
+            </div>
+            <div class="grid">
+              <div class="panel">
+  <div class="panel-head"><div class="panel-title"><h2>Handicap history</h2><button class="info-trigger" type="button" data-help="history" aria-expanded="false" aria-label="About the handicap history">i</button></div></div>
+  <div class="stats-auto" id="xHandicap"></div><div class="section-label">Personal bests</div><div id="xBests"></div>
+</div>
+              <div class="panel">
+  <div class="panel-head"><div class="panel-title"><h2>Against your handicap</h2><button class="info-trigger" type="button" data-help="beat" aria-expanded="false" aria-label="About rounds against your handicap">i</button></div></div>
+  <div class="stats-auto" id="xBeat"></div>
+</div>
+            </div>
+            <div class="panel stack">
+  <div class="panel-head"><div class="panel-title"><h2>By course</h2><button class="info-trigger" type="button" data-help="byCourse" aria-expanded="false" aria-label="About results by course">i</button></div><select id="courseSort" class="field" aria-label="Sort courses"><option value="played">Most played</option><option value="average">Best average</option><option value="recent">Last played</option><option value="name">Name</option></select></div>
+  <label class="toggle breakdown-toggle"><input id="includeExcludedRounds" type="checkbox" /><span>Include non-qualifying rounds</span></label><div id="courseBreakdown"></div>
+</div>
+            <div class="panel stack">
+  <div class="panel-head"><div class="panel-title"><h2>When you play</h2><button class="info-trigger" type="button" data-help="when" aria-expanded="false" aria-label="About when you play">i</button></div><div class="tabbar" id="whenTabs" role="group" aria-label="Group by"><button type="button" data-when="weekday" aria-pressed="false">Weekday</button><button type="button" data-when="month" aria-pressed="false">Month</button><button type="button" data-when="recent" aria-pressed="false">Recent</button></div></div>
+  <div id="when-weekday"><div id="xWeekday"></div></div><div id="when-month" hidden><div id="xMonth"></div></div><div id="when-recent" hidden><div class="chart" id="xMonthly"></div><div class="stats-auto" id="xActivity"></div></div>
+</div>
+          </div>
+        </section>
+
         <section id="admin" class="view">
           <div id="adminPanel" class="admin-panel"></div>
         </section>
@@ -586,7 +398,7 @@
           </div>
         </section>
         <section id="guide" class="view">
-          <div class="guide-hero">
+          <div class="guide-hero single">
             <div class="panel guide-panel guide-intro">
 
               <h2>How the app turns rounds into an estimate</h2>
@@ -598,31 +410,6 @@
               <div class="guide-callout">
                 <strong>Estimate, not an official index.</strong> The app uses your entered gross score and does not
                 calculate every World Handicap System adjustment or safeguard.
-              </div>
-            </div>
-            <div class="panel guide-panel">
-              <div class="panel-head">
-                <div><h2>Where to find things</h2></div>
-              </div>
-              <div class="guide-content">
-                <dl class="guide-defs">
-                  <div>
-                    <dt>All rounds</dt>
-                    <dd>Search, sort, and edit your round history.</dd>
-                  </div>
-                  <div>
-                    <dt>Handicap forecast</dt>
-                    <dd>See the selected score-count rule, expiry order, and next-round scenarios.</dd>
-                  </div>
-                  <div>
-                    <dt>Statistics</dt>
-                    <dd>Explore score trends, distributions, and course comparisons.</dd>
-                  </div>
-                  <div>
-                    <dt>Courses</dt>
-                    <dd>Find or add the courses you play and set the rating and slope used for your handicap.</dd>
-                  </div>
-                </dl>
               </div>
             </div>
           </div>
@@ -806,7 +593,7 @@
                   <li>Hole-by-hole net double bogey limits used to create an adjusted gross score.</li>
                   <li>The daily Playing Conditions Calculation.</li>
                   <li>Low Handicap Index caps, exceptional-score reductions, and committee adjustments.</li>
-                  <li>Course Handicap or Playing Handicap for a specific game or format.</li>
+                  <li>Playing Handicap allowances for a particular game or format. The course handicap shown on tees is a guide based on this estimate.</li>
                 </ul>
                 <p>These details can make an official Handicap Index differ from the app's estimate.</p>
                 <a
@@ -874,31 +661,16 @@
     <div class="modal-backdrop" id="estimateOverlay">
       <div class="modal" role="dialog" aria-modal="true" aria-labelledby="estimateTitle">
         <div class="modal-header">
-          <h2 id="estimateTitle">Next-round estimator</h2>
-          <button class="iconbtn" data-close="estimateOverlay" aria-label="Close">×</button>
+          <h2 id="estimateTitle">What if I shoot…?</h2>
+          <button class="iconbtn" type="button" data-close="estimateOverlay" aria-label="Close">×</button>
         </div>
-        <div class="formgrid">
-          <div class="formfield">
-            <label id="estimateScoreLabel" for="estimateOver">Score over par</label
-            ><input id="estimateOver" type="number" value="18" />
-          </div>
-          <div class="formfield" id="estimateParWrap">
-            <label for="estimatePar">Par (optional context)</label
-            ><input id="estimatePar" type="number" min="1" value="71" />
-          </div>
-          <div class="formfield full" id="estimateCourseWrap" hidden>
-            <label for="estimateCourse">Course with saved rating and slope</label
-            ><select id="estimateCourse" class="field"></select>
-          </div>
-        </div>
-        <div id="estimateResult"></div>
+        <div id="modalEstimator"></div>
         <div class="modal-footer" style="justify-content: flex-end">
-          <button class="btn" data-close="estimateOverlay">Close</button
-          ><button class="btn primary" id="estimateCalculate">Recalculate</button>
+          <button class="btn" type="button" data-close="estimateOverlay">Close</button>
         </div>
       </div>
     </div>
     <div id="toast" class="toast" role="status"></div>
-    <script type="module" src="js/app.js?v=20261212-3"></script>
+    <script type="module" src="js/app.js?v=20261212-6"></script>
   </body>
 </html>

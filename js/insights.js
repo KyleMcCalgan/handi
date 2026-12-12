@@ -1,23 +1,21 @@
-// The extra statistics on the Statistics page, below the original charts.
+// The Statistics tab of Analysis: seven panels.
 //
-// The numbers come from js/stats.js (pure, unit-tested). This file only turns them
-// into HTML, using the same "value" the rest of the page uses: the score over par,
-// or the course differential when Rating + Slope mode is on. Only data the app
-// really has is used: nothing here needs hole-by-hole data.
+// The numbers come from js/stats.js (pure, unit-tested). This file only turns them into HTML, using the same
+// "value" as the rest of the app: the score over par, or the course differential in Rating + slope mode.
 //
-// app.js passes everything in through `renderExtraStats(ctx)`:
-//   all         every recorded round, oldest first
-//   qualifying  qualifying rounds, oldest first (these feed the handicap)
-//   valueOf     round -> number | null   (over par, or differential)
-//   label       'Over par' | 'Differential'
-//   series      [{ date, val }] estimated handicap after each qualifying round
-//   before      handicap going into each qualifying round (aligned with `qualifying`) | null
-//   lineChart, barChart, esc, dateShort, today ('YYYY-MM-DD')
+// app.js passes everything in through `renderStats(ctx)`:
+//   all          every recorded round, oldest first
+//   qualifying   qualifying 18-hole rounds, oldest first (these feed the handicap)
+//   valueOf      round -> number | null        ratingMode: which of the two that is
+//   series       [{ date, val }] the handicap after each qualifying round
+//   before       the handicap going into each qualifying round (aligned with `qualifying`) | null
+//   esc, dateShort, today ('YYYY-MM-DD'), editRound(id), openCourse(courseId, teeId)
 
 import {
-  summarize, rolling, recentVsPrevious, handicapRange, beatRate, streaks, personalBests,
-  byCategory, monthOf, weekdayOf, monthCounts, courseExtremes, activity, qualifyingSplit, MONTHS, WEEKDAYS,
-} from './stats.js?v=20261212-3';
+  summarize, rolling, recentVsPrevious, handicapRange, beatRate, streaks, personalBests, byCategory, monthOf,
+  weekdayOf, monthCounts, activity, qualifyingSplit, groupByCourse, MONTHS, WEEKDAYS,
+} from './stats.js?v=20261212-6';
+import { lineChart, barChart } from './charts.js?v=20261212-6';
 
 const $ = (id) => document.getElementById(id);
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -25,174 +23,298 @@ const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 const num = (n, digits = 1) => {
   if (!isNum(n)) return '—';
   const text = n.toFixed(digits);
-  const v = Number(text);
-  if (v === 0) return (0).toFixed(digits);
-  return (v > 0 ? '+' : '') + text;
+  if (Number(text) === 0) return (0).toFixed(digits);
+  return (Number(text) > 0 ? '+' : '') + text;
 };
 const plain = (n, digits = 1) => (isNum(n) ? n.toFixed(digits) : '—');
+const signed = (n) => (n > 0 ? '+' + n : String(n));
 const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+const over = (r) => r.score - r.par;
 
-let rollSize = 5;
-let last = null; // the most recent context, so the window tabs can redraw the chart alone
+const BUCKETS = [-Infinity, 10, 15, 20, 25, 30, Infinity];
+const BUCKET_NAMES = ['≤10', '11–15', '16–20', '21–25', '26–30', '31+'];
 
-function box(label, value, hint = '') {
-  return `<div class="statbox"><div class="n">${value}</div><div class="l">${label}</div>${hint ? `<div class="l sub">${hint}</div>` : ''}</div>`;
+let ctx = null; // the latest context, so tabs and sorting can redraw one panel
+let rollSize = 0; // 0: every round
+let when = 'weekday';
+let bucket = null;
+let selectedRound = '';
+const openCourses = new Set();
+
+const label = () => (ctx.ratingMode ? 'differential' : 'over par');
+
+function box(title, value, hint = '') {
+  return `<div class="statbox"><div class="n">${value}</div><div class="l">${title}</div>${hint ? `<div class="l sub">${hint}</div>` : ''}</div>`;
 }
-
-function empty(id, text) {
-  $(id).innerHTML = `<div class="empty">${text}</div>`;
-}
-
-/* ------------------------------------------------------------ form */
-
-function renderSummary(ctx, vals) {
-  const s = summarize(vals);
-  if (!s) return empty('xSummary', 'Add a few qualifying rounds to see this.');
-  const e = ctx.esc;
-  $('xSummary').innerHTML =
-    box('Average', num(s.mean)) +
-    box('Median', num(s.median)) +
-    box('Best', num(s.min)) +
-    box('Worst', num(s.max)) +
-    box('Consistency', s.sd === null ? '—' : '±' + plain(s.sd), 'Typical swing between rounds. Lower is steadier.') +
-    box('Rounds counted', s.n, e(ctx.label));
-}
-
-function renderRolling() {
-  const ctx = last;
-  if (!ctx) return;
-  document.querySelectorAll('#xRollTabs [data-roll]').forEach((b) => {
-    const on = Number(b.dataset.roll) === rollSize;
+const empty = (text) => `<div class="empty">${text}</div>`;
+const press = (buttons, attr, current) =>
+  buttons.forEach((b) => {
+    const on = b.dataset[attr] === String(current);
     b.classList.toggle('active', on);
     b.setAttribute('aria-pressed', String(on));
   });
-  const entries = ctx.qualifying
-    .map((r) => ({ date: r.date, value: ctx.valueOf(r) }))
-    .filter((x) => isNum(x.value));
-  const series = rolling(entries, rollSize);
-  if (series.length < 2) {
-    $('xRollChart').innerHTML = `<div class="empty">Needs at least ${rollSize + 1} rounds for a ${rollSize}-round average.</div>`;
-    $('xRollNote').textContent = '';
+
+const scored = () =>
+  ctx.qualifying.map((r) => ({ ...r, value: ctx.valueOf(r) })).filter((r) => isNum(r.value));
+
+/* --------------------------------------------------------- score history */
+
+function renderHistory() {
+  press(document.querySelectorAll('#xRollTabs [data-roll]'), 'roll', rollSize);
+  $('statsScoreHeading').textContent = ctx.ratingMode ? 'Differential history' : 'Score history';
+  const entries = scored();
+  const chart = $('allScoresChart');
+  const detail = $('scorePointDetails');
+  const note = $('xRollNote');
+  detail.hidden = rollSize !== 0 || !entries.length;
+  note.textContent = '';
+  if (rollSize === 0) {
+    lineChart(chart, entries, {
+      values: (r) => r.value,
+      describe: (r, v) => `${ctx.dateShort(r.date)} | ${r.course || 'Unknown course'} | ${r.score}/${r.par} | ${signed(v)} ${label()}`,
+      onPoint: showRound,
+      ariaLabel: 'Scores over time',
+      emptyText: 'Add a few qualifying rounds to see this.',
+    });
+    const chosen = entries.find((r) => r.id === selectedRound);
+    if (chosen) showRound(chosen);
+    else detail.innerHTML = '<span class="hint">Select a point to see the round.</span>';
     return;
   }
-  ctx.lineChart('xRollChart', series, {
+  const series = rolling(entries, rollSize);
+  if (series.length < 2) {
+    chart.innerHTML = empty(`A ${rollSize}-round average needs at least ${rollSize + 1} rounds.`);
+    return;
+  }
+  lineChart(chart, series, {
     values: (p) => p.val,
     describe: (p, v) => `${rollSize}-round average ${num(v)} on ${ctx.dateShort(p.date)}`,
     ariaLabel: 'Rolling average',
   });
   const cmp = recentVsPrevious(entries.map((x) => x.value), rollSize);
-  $('xRollNote').textContent = cmp
+  note.textContent = cmp
     ? `Last ${rollSize}: ${num(cmp.recent)} · previous ${plural(cmp.previousN, 'round', 'rounds')}: ${num(cmp.previous)} · ` +
       (cmp.delta === 0 ? 'no change' : `${Math.abs(cmp.delta).toFixed(1)} ${cmp.delta < 0 ? 'better' : 'worse'}`)
-    : `Each point is the average of the ${rollSize} rounds up to that date (${ctx.label.toLowerCase()}, lower is better).`;
+    : '';
 }
 
-/* -------------------------------------------------------- handicap */
+function showRound(r) {
+  selectedRound = r.id;
+  document.querySelectorAll('#allScoresChart .dot').forEach((dot) => {
+    const active = dot.dataset.roundId === r.id;
+    dot.classList.toggle('selected', active);
+    dot.setAttribute('aria-pressed', String(active));
+  });
+  const box = $('scorePointDetails');
+  const parts = [ctx.dateShort(r.date), `${r.score}/${r.par}`];
+  const value = ctx.valueOf(r);
+  if (ctx.ratingMode) parts.push(isNum(value) ? `${signed(value)} differential` : 'Needs course rating');
+  parts.push(`${signed(over(r))} over par`);
+  box.hidden = false;
+  box.innerHTML = `<div class="detail-copy"><strong>${ctx.esc(r.course || 'Unknown course')}</strong><span class="hint">${parts.join(' | ')}</span></div><button type="button" class="btn small" data-edit="${ctx.esc(r.id)}">Edit round</button>`;
+}
 
-function renderHandicap(ctx) {
+/* --------------------------------------------------- summary and spread */
+
+function renderSummary() {
+  const s = summarize(scored().map((r) => r.value));
+  const courses = new Set(ctx.all.map((r) => r.courseId || r.course).filter(Boolean)).size;
+  $('xSummary').innerHTML = s
+    ? box('Average', num(s.mean)) +
+      box('Median', num(s.median)) +
+      box('Best', num(s.min)) +
+      box('Worst', num(s.max)) +
+      box('Consistency', s.sd === null ? '—' : '±' + plain(s.sd), 'Lower is steadier') +
+      box('Courses played', courses) +
+      (ctx.ratingMode ? box('Average over par', num(summarize(ctx.qualifying.map(over))?.mean)) : '')
+    : empty('Add a few qualifying rounds to see this.');
+}
+
+function renderDistribution() {
+  const overs = ctx.qualifying.map(over);
+  barChart(
+    $('distChart'),
+    BUCKET_NAMES,
+    overs.length ? BUCKET_NAMES.map((_, i) => overs.filter((n) => n > BUCKETS[i] && n <= BUCKETS[i + 1]).length) : [],
+    {
+      selected: bucket,
+      ariaLabel: 'Rounds by strokes over par',
+      onSelect: (index) => {
+        bucket = index;
+        renderBucket();
+      },
+    },
+  );
+  renderBucket();
+}
+
+function renderBucket() {
+  const out = $('distributionDetail');
+  out.hidden = bucket === null;
+  if (bucket === null) return (out.innerHTML = '');
+  const matching = ctx.qualifying
+    .filter((r) => over(r) > BUCKETS[bucket] && over(r) <= BUCKETS[bucket + 1])
+    .sort((a, b) => b.date.localeCompare(a.date));
+  const shown = matching.slice(0, 6);
+  out.innerHTML =
+    `<div class="drilldown-head"><span>${BUCKET_NAMES[bucket]} over par</span><span class="muted">${plural(matching.length, 'round', 'rounds')}</span></div>` +
+    (matching.length
+      ? `<div class="drilldown-list">${shown.map((r) => `<button type="button" class="round-chip" data-edit="${ctx.esc(r.id)}">${ctx.dateShort(r.date)} | ${ctx.esc(r.course || 'Unknown course')} | ${signed(over(r))}</button>`).join('')}</div>` +
+        (matching.length > shown.length ? '<div class="hint" style="margin-top:8px">The 6 most recent are shown.</div>' : '')
+      : '<div class="hint" style="margin-top:8px">No qualifying rounds in this range.</div>');
+}
+
+/* -------------------------------------------------------------- handicap */
+
+function renderHandicap() {
   const e = ctx.esc;
   const range = handicapRange(ctx.series, ctx.today);
   if (!range) {
-    empty('xHandicap', 'Your handicap estimate appears after a few qualifying rounds.');
+    $('xHandicap').innerHTML = empty('Your handicap appears after a few qualifying rounds.');
   } else {
     const since = range.roundsSinceLow === 0
-      ? 'At your low right now'
+      ? 'You are at your low'
       : `${plural(range.roundsSinceLow, 'round', 'rounds')} · ${plural(range.daysSinceLow, 'day', 'days')}`;
     $('xHandicap').innerHTML =
       box('Current', plain(range.current)) +
-      box('Lifetime low', plain(range.low.val), e(ctx.dateShort(range.low.date))) +
+      box('Lowest', plain(range.low.val), e(ctx.dateShort(range.low.date))) +
       box('Highest', plain(range.high.val), e(ctx.dateShort(range.high.date))) +
       box('Since your low', range.roundsSinceLow === 0 ? 'Now' : String(range.roundsSinceLow), e(since));
-  }
-
-  const entries = ctx.qualifying.map((r, i) => ({ value: ctx.valueOf(r), before: ctx.before[i] }));
-  const beat = beatRate(entries);
-  if (!beat.n) {
-    empty('xBeat', 'Needs a handicap to compare against: a few more qualifying rounds.');
-  } else {
-    const flags = entries.filter((x) => isNum(x.value) && isNum(x.before)).map((x) => x.value < x.before);
-    const run = streaks(flags);
-    $('xBeat').innerHTML =
-      box('Beat your handicap', `${beat.beat} of ${beat.n}`, `${Math.round(beat.pct * 100)}% of rounds scored better than the handicap you held going in`) +
-      box('Current streak', plural(run.current, 'round', 'rounds'), 'In a row, better than your handicap') +
-      box('Best streak', plural(run.best, 'round', 'rounds'));
   }
 
   const pbs = personalBests(ctx.qualifying.map((r) => ({ date: r.date, course: r.course, value: ctx.valueOf(r) })));
   $('xBests').innerHTML = pbs.length
     ? `<div class="pb-list">${pbs.slice(-6).reverse().map((p, i) =>
         `<div class="pb-row"><span class="pb-val ${i === 0 ? 'good' : ''}">${num(p.value)}</span><span class="pb-what"><strong>${e(p.course || 'Unknown course')}</strong><span class="hint">${e(ctx.dateShort(p.date))}${i === 0 ? ' · current best' : ''}</span></span></div>`).join('')}</div>`
-    : '<div class="empty">No rounds to show yet.</div>';
-}
+    : empty('No rounds to show yet.');
 
-/* ----------------------------------------------------- where / when */
-
-function categoryRows(ctx, groups) {
-  const shown = groups.filter((g) => g.n > 0);
-  if (!shown.length) return '<div class="empty">Not enough rounds yet.</div>';
-  const withAvg = shown.filter((g) => isNum(g.avg));
-  const best = shown.length > 1 && withAvg.length ? Math.min(...withAvg.map((g) => g.avg)) : null;
-  const most = Math.max(...shown.map((g) => g.n));
-  return shown
-    .map((g) => `<div class="xrow"><span class="xlabel">${ctx.esc(g.label)}</span><span class="bar"><b style="width:${Math.max(6, (g.n / most) * 100)}%"></b></span><span class="xval ${g.avg === best ? 'good' : ''}">${num(g.avg)}<span class="hint"> · ${plural(g.n, 'round', 'rounds')}</span></span></div>`)
-    .join('');
-}
-
-function renderWhere(ctx, entries) {
-  const e = ctx.esc;
-  const ext = courseExtremes(entries.map((x) => ({ course: x.course, value: x.value })), 2);
-  $('xCourses').innerHTML = ext
-    ? `<div class="pb-list">
-        <div class="pb-row"><span class="pb-val good">${num(ext.best.avg)}</span><span class="pb-what"><strong>${e(ext.best.course)}</strong><span class="hint">Your best course on average · ${plural(ext.best.n, 'round', 'rounds')}</span></span></div>
-        <div class="pb-row"><span class="pb-val bad">${num(ext.worst.avg)}</span><span class="pb-what"><strong>${e(ext.worst.course)}</strong><span class="hint">Your toughest course on average · ${plural(ext.worst.n, 'round', 'rounds')}</span></span></div>
-      </div><div class="hint" style="margin-top:8px">Only courses with at least 2 rounds count. Average ${e(ctx.label.toLowerCase())}, lower is better.</div>`
-    : '<div class="empty">Play at least two courses twice each to compare them.</div>';
-  $('xMonth').innerHTML = categoryRows(ctx, byCategory(entries, monthOf, MONTHS));
-  $('xWeekday').innerHTML = categoryRows(ctx, byCategory(entries, weekdayOf, WEEKDAYS));
-}
-
-/* -------------------------------------------------------- activity */
-
-function renderActivity(ctx) {
-  const dates = ctx.all.map((r) => r.date);
-  const counts = monthCounts(dates, ctx.today, 12);
-  if (!dates.length) {
-    empty('xMonthly', 'No rounds recorded yet.');
-  } else {
-    ctx.barChart('xMonthly', counts.map((c) => c.label), counts.map((c) => c.n), { ariaLabel: 'Rounds per month, last 12 months', unit: 'rounds' });
+  const entries = ctx.qualifying.map((r, i) => ({ value: ctx.valueOf(r), before: ctx.before[i] }));
+  const beat = beatRate(entries);
+  if (!beat.n) {
+    $('xBeat').innerHTML = empty('A few more qualifying rounds are needed.');
+    return;
   }
+  const run = streaks(entries.filter((x) => isNum(x.value) && isNum(x.before)).map((x) => x.value < x.before));
+  $('xBeat').innerHTML =
+    box('Beat your handicap', `${beat.beat} of ${beat.n}`, `${Math.round(beat.pct * 100)}% of rounds`) +
+    box('Current streak', plural(run.current, 'round', 'rounds')) +
+    box('Best streak', plural(run.best, 'round', 'rounds'));
+}
+
+/* ------------------------------------------------------------- by course */
+
+const SORTS = {
+  played: (a, b) => b.n - a.n || (a.avg ?? Infinity) - (b.avg ?? Infinity),
+  average: (a, b) => (a.avg ?? Infinity) - (b.avg ?? Infinity) || b.n - a.n,
+  recent: (a, b) => b.last.localeCompare(a.last),
+  name: (a, b) => a.name.localeCompare(b.name),
+};
+
+function renderCourses() {
+  const include = $('includeExcludedRounds').checked;
+  const rounds = include ? ctx.all : ctx.all.filter((r) => r.qualifying);
+  const groups = groupByCourse(rounds, ctx.valueOf).sort(SORTS[$('courseSort').value] || SORTS.played);
+  // best and toughest: among courses played at least twice
+  const ranked = groups.filter((g) => g.n >= 2 && g.avg !== null).sort(SORTS.average);
+  const best = ranked.length > 1 ? ranked[0].key : '';
+  const toughest = ranked.length > 1 ? ranked[ranked.length - 1].key : '';
+  const avg = (v) => (v === null ? '—' : num(v));
+  const stats = (g) =>
+    `<span class="cr-stat"><b>${g.n}</b> ${g.n === 1 ? 'round' : 'rounds'}</span><span class="cr-stat">avg <b>${avg(g.avg)}</b></span><span class="cr-stat">best <b class="good">${g.best === null ? '—' : signed(g.best)}</b></span>`;
+  $('courseBreakdown').innerHTML = groups.length
+    ? groups
+        .map((g) => {
+          const open = openCourses.has(g.key);
+          const badge = g.key === best ? '<span class="pill">Your best</span>' : g.key === toughest ? '<span class="pill warn">Toughest</span>' : '';
+          return (
+            `<div class="course-row"><button type="button" class="cr-head" data-course-tees="${ctx.esc(g.key)}" aria-expanded="${open}">` +
+            `<span class="cr-name"><span aria-hidden="true">${open ? '▾' : '▸'}</span> ${ctx.esc(g.name)} ${badge}</span><span class="cr-stats">${stats(g)}</span></button>` +
+            (open
+              ? `<div class="cr-tees">${g.tees.map((t) => `<div class="cr-tee"><span class="cr-name">${ctx.esc(t.name)} tees <span class="hint">last ${ctx.dateShort(t.last)}</span></span><span class="cr-stats">${stats(t)}</span></div>`).join('')}` +
+                (g.courseId ? `<button type="button" class="link-btn" data-open-course="${ctx.esc(g.courseId)}" data-tee="${ctx.esc(g.tees[0].teeId)}">Open in course library</button>` : '') +
+                '</div>'
+              : '') +
+            '</div>'
+          );
+        })
+        .join('')
+    : empty(include ? 'No rounds recorded yet.' : 'No qualifying rounds yet.');
+}
+
+/* --------------------------------------------------------- when you play */
+
+function renderWhen() {
+  press(document.querySelectorAll('#whenTabs [data-when]'), 'when', when);
+  ['weekday', 'month', 'recent'].forEach((key) => ($('when-' + key).hidden = key !== when));
+  if (when === 'recent') return renderActivity();
+  const entries = scored();
+  const labels = when === 'weekday' ? WEEKDAYS : MONTHS;
+  const groups = byCategory(entries, when === 'weekday' ? weekdayOf : monthOf, labels).filter((g) => g.n > 0);
+  const withAvg = groups.filter((g) => isNum(g.avg));
+  const best = groups.length > 1 && withAvg.length ? Math.min(...withAvg.map((g) => g.avg)) : null;
+  const most = Math.max(...groups.map((g) => g.n), 1);
+  $(when === 'weekday' ? 'xWeekday' : 'xMonth').innerHTML = groups.length
+    ? groups.map((g) => `<div class="xrow"><span class="xlabel">${g.label}</span><span class="bar"><b style="width:${Math.max(6, (g.n / most) * 100)}%"></b></span><span class="xval ${g.avg === best ? 'good' : ''}">${num(g.avg)}<span class="hint"> · ${plural(g.n, 'round', 'rounds')}</span></span></div>`).join('')
+    : empty('Not enough rounds yet.');
+}
+
+function renderActivity() {
+  const dates = ctx.all.map((r) => r.date);
   const a = activity(dates, ctx.today);
-  const split = qualifyingSplit(ctx.all.map((r) => ({ qualifying: r.qualifying, over: r.score - r.par })));
-  if (!a) return empty('xActivity', 'No rounds recorded yet.');
+  if (!a) {
+    $('xMonthly').innerHTML = empty('No rounds recorded yet.');
+    $('xActivity').innerHTML = '';
+    return;
+  }
+  const counts = monthCounts(dates, ctx.today, 12);
+  barChart($('xMonthly'), counts.map((c) => c.label), counts.map((c) => c.n), { ariaLabel: 'Rounds per month, last 12 months' });
+  const full = ctx.all.filter((r) => r.holes !== 9);
+  const split = qualifyingSplit(full.map((r) => ({ qualifying: r.qualifying, over: over(r) })));
   $('xActivity').innerHTML =
-    box('Last 30 days', a.last30, plural(a.last30, 'round', 'rounds')) +
+    box('Last 30 days', a.last30) +
     box('Last 90 days', a.last90) +
     box('Last 12 months', a.last365) +
-    box('Per month', plain(a.perMonth), 'Average since your first round') +
-    box('Longest break', plural(a.longestGap, 'day', 'days'), 'Between two rounds') +
+    box('Per month', plain(a.perMonth), 'Since your first round') +
+    box('Longest break', plural(a.longestGap, 'day', 'days')) +
     box('Since last round', plural(a.daysSinceLast, 'day', 'days')) +
-    `<div class="statbox wide"><div class="l">Qualifying vs not counted</div><div class="n split"><span>${split.q.n} <small>qualifying · avg ${num(split.q.avgOver)} over par</small></span><span>${split.nq.n} <small>not counted${split.nq.n ? ' · avg ' + num(split.nq.avgOver) + ' over par' : ''}</small></span></div></div>`;
+    (split.nq.n ? box('Not qualifying', split.nq.n, `avg ${num(split.nq.avgOver)} over par, against ${num(split.q.avgOver)} when qualifying`) : '');
 }
 
-/* ----------------------------------------------------------- entry */
+/* ----------------------------------------------------------------- entry */
 
-export function renderExtraStats(ctx) {
-  last = ctx;
-  const entries = ctx.qualifying.map((r) => ({ date: r.date, course: r.course, value: ctx.valueOf(r) })).filter((x) => isNum(x.value));
-  renderSummary(ctx, entries.map((x) => x.value));
-  renderRolling();
-  renderHandicap(ctx);
-  renderWhere(ctx, entries);
-  renderActivity(ctx);
+export function renderStats(context) {
+  ctx = context;
+  renderHistory();
+  renderSummary();
+  renderDistribution();
+  renderHandicap();
+  renderCourses();
+  renderWhen();
 }
 
-export function initInsights() {
-  const tabs = $('xRollTabs');
-  if (!tabs) return;
-  tabs.addEventListener('click', (evt) => {
-    const b = evt.target.closest('[data-roll]');
+export function initStats() {
+  $('xRollTabs').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-roll]');
     if (!b) return;
     rollSize = Number(b.dataset.roll);
-    renderRolling();
+    if (ctx) renderHistory();
+  });
+  $('whenTabs').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-when]');
+    if (!b) return;
+    when = b.dataset.when;
+    if (ctx) renderWhen();
+  });
+  $('courseSort').addEventListener('change', () => ctx && renderCourses());
+  $('includeExcludedRounds').addEventListener('change', () => ctx && renderCourses());
+  $('courseBreakdown').addEventListener('click', (e) => {
+    const toggle = e.target.closest('[data-course-tees]');
+    if (toggle) {
+      const key = toggle.dataset.courseTees;
+      if (!openCourses.delete(key)) openCourses.add(key);
+      return renderCourses();
+    }
+    const open = e.target.closest('[data-open-course]');
+    if (open) ctx.openCourse(open.dataset.openCourse, open.dataset.tee);
   });
 }

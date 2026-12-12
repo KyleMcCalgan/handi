@@ -1,5 +1,5 @@
-import * as fb from './firebase.js?v=20261212-3';
-import * as cd from './course-data.js?v=20261212-3';
+import * as fb from './firebase.js?v=20261212-6';
+import * as cd from './course-data.js?v=20261212-6';
 import {
   teeKey,
   myRatingKey,
@@ -9,22 +9,23 @@ import {
   validPar,
   cleanName as cleanCourseName,
   docId as courseDocId,
-} from './courses.js?v=20261212-3';
-import { createRoundSheet } from './round-sheet.js?v=20261212-3';
-import { createLibrary } from './course-library.js?v=20261212-3';
-import { createAdmin } from './admin.js?v=20261212-3';
-import { showPlay, hidePlay, resetPlay } from './play.js?v=20261212-3';
-import { initAuth, showAuth, showApp } from './auth-ui.js?v=20261212-3';
-import { startSocial, stopSocial, subscribeFriends, updateRounds, pausePublishing, resumePublishing, getProfile, getBackend } from './social.js?v=20261212-3';
-import { initFriends, setFriends, showFriends, resetFriends, showFriendProfile } from './friends.js?v=20261212-3';
-import { initSettings, renderSettings, resetSettings } from './settings.js?v=20261212-3';
-import { renderExtraStats, initInsights } from './insights.js?v=20261212-3';
-import * as hc from './handicap.js?v=20261212-3';
-import { lineChart, barChart } from './charts.js?v=20261212-3';
-import { groupByCourse } from './stats.js?v=20261212-3';
-import { initPopover } from './popover.js?v=20261212-3';
-import { helpFor } from './help.js?v=20261212-3';
-import { modeSwitch } from './mode-switch.js?v=20261212-3';
+} from './courses.js?v=20261212-6';
+import { createRoundSheet } from './round-sheet.js?v=20261212-6';
+import { createLibrary } from './course-library.js?v=20261212-6';
+import { createAdmin } from './admin.js?v=20261212-6';
+import { showPlay, hidePlay, resetPlay } from './play.js?v=20261212-6';
+import { initAuth, showAuth, showApp } from './auth-ui.js?v=20261212-6';
+import { startSocial, stopSocial, subscribeFriends, updateRounds, pausePublishing, resumePublishing, getProfile, getBackend, subscribeProfile } from './social.js?v=20261212-6';
+import { initFriends, setFriends, showFriends, resetFriends, showFriendProfile } from './friends.js?v=20261212-6';
+import { initSettings, renderSettings, resetSettings } from './settings.js?v=20261212-6';
+import { renderStats, initStats } from './insights.js?v=20261212-6';
+import { createEstimator } from './estimator.js?v=20261212-6';
+import { roundList } from './round-list.js?v=20261212-6';
+import * as hc from './handicap.js?v=20261212-6';
+import { lineChart } from './charts.js?v=20261212-6';
+import { initPopover } from './popover.js?v=20261212-6';
+import { helpFor } from './help.js?v=20261212-6';
+import { modeSwitch } from './mode-switch.js?v=20261212-6';
 
 let rounds = []; // derived: this user's rounds
 let settings = {
@@ -35,8 +36,9 @@ let settings = {
   ratingSet: null, // 'men' | 'women': which published rating table scores this player
 };
 let currentView = 'dashboard';
+let analysisTab = 'forecast';
 let toastTimeout;
-let modeUiInitialized = null; // the mode the estimator inputs were last set up for
+let estimators = []; // the Forecast tab's and the pop-up's
 
 // Live Firestore data (the data model is described in firebase.js and js/course-data.js)
 let session = null; // { uid, email, user, stop }
@@ -66,7 +68,6 @@ const fmt = (n) => (Number.isFinite(n) ? n.toFixed(1) : '—');
 const over = hc.overPar;
 const signed = (n) => (n > 0 ? '+' + n : String(n));
 const avg = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
-const courseDifferential = hc.roundDifferential;
 const handicapValue = (r) => hc.valueOf(r, settings);
 const handicapValueLabel = () => (settings.useCourseRatings ? 'Differential' : 'Over par');
 function compareHandicap(a, b, descending = false) {
@@ -129,10 +130,11 @@ function onDataChange() {
   publishToFriends();
   if (!sessionReady) {
     sessionReady = true;
-    switchView('dashboard');
+    switchView(viewFromHash(), { history: 'replace' });
     showApp();
   }
   $('adminNavGroup').hidden = role !== 'admin';
+  renderAccount();
   renderAll();
 }
 // The library is read on demand, so load the venues and tee sets this player uses (it is small).
@@ -163,8 +165,21 @@ function publishToFriends() {
 }
 function updateFriendsBadge(list) {
   const waiting = list.filter((f) => f.status === 'incoming').length;
-  $('friendsNavBadge').hidden = waiting === 0;
-  $('friendsNavBadge').textContent = String(waiting);
+  document.querySelectorAll('.friends-badge').forEach((badge) => {
+    badge.hidden = waiting === 0;
+    badge.textContent = String(waiting);
+  });
+}
+function renderAccount() {
+  if (!session) return;
+  const name = getProfile()?.name || String(session.email).split('@')[0];
+  $('accountName').textContent = name;
+  $('accountInitial').textContent = name.trim().charAt(0).toUpperCase() || '?';
+  $('accountStatus').textContent = session.email;
+}
+function setAccountMenu(open) {
+  $('accountMenu').hidden = !open;
+  $('accountToggle').setAttribute('aria-expanded', String(open));
 }
 function startSession(user) {
   if (session?.uid === user.uid) return;
@@ -210,8 +225,7 @@ function startSession(user) {
       showAuth('error', 'We could not load your data. ' + fb.describeError(error));
     },
   });
-  $('accountStatus').textContent =
-    'Signed in as ' + session.email + '. Your rounds and courses are saved to your account.';
+  renderAccount();
 }
 function stopSession() {
   resetPlay();
@@ -235,9 +249,12 @@ function stopSession() {
   library?.reset();
   admin?.reset();
   settings = normalizeSettings();
-  modeUiInitialized = null;
+  estimators = [];
+  buildEstimators();
 }
 function endSession() {
+  // after signing out the next player starts on Home; an address opened while signed out is kept
+  if (session) window.history.replaceState(null, '', window.location.pathname + window.location.search);
   stopSession();
   showAuth('signedOut');
 }
@@ -475,7 +492,7 @@ function simulate(n, teeKeyValue = '') {
           qualifying: true,
           notes: '',
         };
-  if (settings.useCourseRatings && !Number.isFinite(courseDifferential(synthetic)))
+  if (settings.useCourseRatings && !Number.isFinite(hc.roundDifferential(synthetic)))
     return {
       before,
       after: before,
@@ -555,99 +572,59 @@ function renderCalcBar() {
   $('calcSummary').setAttribute('aria-label', `Calculation settings: ${$('calcSummary').textContent}`);
   $('ruleLine').textContent = 'Counting: ' + (settings.useCustomSelection ? `your best ${settings.customBestCount} of the latest ${settings.customWindowCount} qualifying rounds.` : 'the WHS schedule, up to the best 8 of your latest 20 qualifying rounds.');
 }
-function updateCoursePickers() {
-  let list = teeProfiles(),
-    latest = [...eligible()].reverse().find((r) => list.some((p) => p.key === teeKey(r.courseId, r.teeId))),
-    fallback = latest ? teeKey(latest.courseId, latest.teeId) : list[0]?.key || '';
-  ['quickCourse', 'scenarioCourse', 'estimateCourse'].forEach((id) => {
-    let el = $(id);
-    if (!el) return;
-    let previous = el.value;
-    el.innerHTML = list.length
-      ? `<option value="">Choose a rated course</option>${list.map((p) => `<option value="${escapeHTML(p.key)}">${escapeHTML(p.name)}</option>`).join('')}`
-      : '<option value="">No rated courses yet</option>';
-    el.value = list.some((p) => p.key === previous) ? previous : fallback;
-  });
+// ---- Estimator -------------------------------------------------------------
+function defaultProfileKey() {
+  const list = teeProfiles();
+  const latest = [...eligible()].reverse().find((r) => list.some((p) => p.key === teeKey(r.courseId, r.teeId)));
+  return latest ? teeKey(latest.courseId, latest.teeId) : list[0]?.key || '';
 }
-function syncModeUI() {
-  let enabled = settings.useCourseRatings;
-  // Whenever the mode changes (a toggle here, an import, or a change from another device), move the
-  // estimator boxes between an over-par default (18) and a gross-score default (90).
-  if (modeUiInitialized !== enabled) {
-    ['quickScore', 'scenarioOver', 'estimateOver'].forEach((id) => {
-      const input = $(id);
-      if (enabled && Number(input.value) < 50) input.value = '90';
-      if (!enabled && Number(input.value) >= 50) input.value = '18';
-    });
-    modeUiInitialized = enabled;
-  }
-  [
-    ['quickCourse', enabled],
-    ['scenarioCourse', enabled],
-    ['estimateCourseWrap', enabled],
-  ].forEach(([id, show]) => {
-    let el = $(id);
-    if (el) el.hidden = !show;
-  });
-  if ($('estimateParWrap')) $('estimateParWrap').hidden = enabled;
-  if ($('quickPrompt'))
-    $('quickPrompt').textContent = enabled
-      ? 'Enter a gross score and course for your next qualifying round.'
-      : 'Enter an over-par score for your next qualifying round.';
-  if ($('quickScore')) $('quickScore').setAttribute('aria-label', enabled ? 'Gross score' : 'Over-par score');
-  if ($('scenarioScoreLabel'))
-    $('scenarioScoreLabel').textContent = enabled ? 'Gross score' : 'Score over par';
-  if ($('scenarioOver'))
-    $('scenarioOver').setAttribute('aria-label', enabled ? 'Scenario gross score' : 'Scenario over par');
-  if ($('scenarioPrompt'))
-    $('scenarioPrompt').textContent = enabled
-      ? 'Try a gross score at a course with saved ratings.'
-      : 'Try an over-par score for your next qualifying round.';
-  if ($('estimateScoreLabel'))
-    $('estimateScoreLabel').textContent = enabled ? 'Gross score' : 'Score over par';
-  if ($('estimateOver'))
-    $('estimateOver').setAttribute('aria-label', enabled ? 'Gross score' : 'Score over par');
-  let sort = $('historySort');
-  if (sort) {
-    let low = sort.querySelector('[value="over-asc"]'),
-      high = sort.querySelector('[value="over-desc"]');
-    if (low) low.textContent = enabled ? 'Lowest differential first' : 'Best scores first';
-    if (high) high.textContent = enabled ? 'Highest differential first' : 'Highest over par';
-  }
-  updateCoursePickers();
-  syncSelectionUI();
-  renderCalcBar();
-  renderOmittedNotice();
+function buildEstimators() {
+  estimators = [$('forecastEstimator'), $('modalEstimator')].map((root) =>
+    createEstimator(root, {
+      ratingMode: () => settings.useCourseRatings,
+      profiles: teeProfiles,
+      defaultKey: defaultProfileKey,
+      result: scenarioHTML,
+    }),
+  );
 }
-function setHandicapMode(enabled) {
-  if (settings.useCourseRatings === enabled) return;
-  settings.useCourseRatings = enabled;
-  if (enabled) {
-    ['quickScore', 'scenarioOver', 'estimateOver'].forEach((id) => {
-      let input = $(id);
-      if (Number(input.value) < 50) input.value = '90';
-    });
-  } else {
-    ['quickScore', 'scenarioOver', 'estimateOver'].forEach((id) => {
-      let input = $(id);
-      if (Number(input.value) >= 50) input.value = '18';
-    });
+function scenarioHTML(n, teeKeyValue = '') {
+  const s = simulate(n, teeKeyValue);
+  if (s.invalid) return '<div class="note">Choose a course with a rating.</div>';
+  const delta = s.delta;
+  const change =
+    delta === null ? 'Add more qualifying rounds to compare' : Math.abs(delta) < 0.05 ? 'No change' : `${fmt(Math.abs(delta))} ${delta < 0 ? 'lower' : 'higher'} than ${fmt(s.before.handicap)}`;
+  const dropped = s.outgoing && Number.isFinite(handicapValue(s.outgoing)) ? ` Your ${signed(handicapValue(s.outgoing))} from ${dateShort(s.outgoing.date)} drops out of the window.` : '';
+  return `<div class="projection"><div class="projection-label">Handicap after this round</div><div class="big">${fmt(s.after.handicap)}</div><div class="callout">${change}</div>
+    <p>${s.entering ? 'This score would count.' : 'This score would not count.'}${dropped}</p></div>`;
+}
+// ---- Home ------------------------------------------------------------------
+const listContext = () => ({ ratingMode: settings.useCourseRatings, value: handicapValue, signed, dateShort, esc: escapeHTML });
+function renderSinceLast(e) {
+  const box = $('sinceLast');
+  if (!rounds.length) {
+    box.innerHTML = `<div class="panel stack welcome"><h2>Add your first round</h2><p>Your handicap appears after three qualifying rounds.</p><button type="button" class="btn primary" data-add-round-home>Add round</button></div>`;
+    return;
   }
-  saveSettings();
-  publishToFriends();
-  renderAll();
-  sheet?.refresh();
-  showToast(enabled ? 'Now using Rating + slope' : 'Now using Over par');
+  const s = hc.sinceLastRound(e, settings);
+  if (!s) return (box.innerHTML = '');
+  const change =
+    s.delta === null ? '—' : Math.abs(s.delta) < 0.05 ? 'No change' : `${s.delta < 0 ? '▼' : '▲'} ${fmt(Math.abs(s.delta))}`;
+  const value = s.value === null ? 'Needs a rating' : `${signed(s.value)} ${settings.useCourseRatings ? 'differential' : 'over par'}`;
+  const tile = (title, big, sub, cls = '') => `<div class="statbox"><div class="l">${title}</div><div class="n ${cls}">${big}</div><div class="l sub">${sub}</div></div>`;
+  box.innerHTML = `<div class="panel stack">
+    <div class="panel-head"><div class="panel-title"><h2>Since your last round</h2>${s.newBest ? '<span class="pill">New personal best</span>' : ''}</div></div>
+    <div class="stats3">
+      ${tile(`${escapeHTML(s.last.course || 'Unknown course')}`, `${s.last.score}`, `${dateShort(s.last.date)} · ${value}`)}
+      ${tile('Handicap change', change, s.counted ? 'That round counts towards it' : 'That round is not one of the counted scores', s.delta !== null && s.delta < -0.04 ? 'good' : '')}
+      ${s.nextDrop ? tile('Next counted score to drop off', `${s.nextDrop.left} ${s.nextDrop.left === 1 ? 'round' : 'rounds'}`, `${escapeHTML(s.nextDrop.round.course || 'Unknown course')}, ${dateShort(s.nextDrop.round.date)}`) : ''}
+    </div></div>`;
 }
 function renderDashboard() {
-  let e = eligible(),
-    c = calc(e),
-    prev = e.length > 1 ? calc(e.slice(0, -1)).handicap : null,
-    mean = avg(e.map(over)),
-    best =
-      e
-        .filter((r) => Number.isFinite(handicapValue(r)))
-        .sort((a, b) => handicapValue(a) - handicapValue(b))[0] || null;
+  const e = eligible();
+  const c = calc(e);
+  const mean = avg(e.map(over));
+  const best = e.filter((r) => Number.isFinite(handicapValue(r))).sort((a, b) => handicapValue(a) - handicapValue(b))[0] || null;
   const scored = e.filter((r) => Number.isFinite(handicapValue(r))).length;
   const others = rounds.length - e.length;
   $('kpis').innerHTML =
@@ -656,88 +633,38 @@ function renderDashboard() {
       fmt(c.handicap),
       c.handicap === null
         ? `${c.recordCount} of the 3 scores needed`
-        : `Best ${c.best.length} of ${c.recordCount}` +
-          (c.adjustment ? `, includes a −${Math.abs(c.adjustment).toFixed(1)} early-record adjustment` : ''),
+        : `Best ${c.best.length} of ${c.recordCount}` + (c.adjustment ? `, includes a −${Math.abs(c.adjustment).toFixed(1)} early-record adjustment` : ''),
       { featured: true, help: 'handicap' },
     ) +
-    metric(
-      'Qualifying rounds',
-      e.length,
-      (scored < e.length ? `${scored} scored` : 'All scored') + (others ? ` · ${others} not qualifying` : ''),
-      { help: 'qualifying' },
-    ) +
+    metric('Qualifying rounds', e.length, (scored < e.length ? `${scored} scored` : 'All scored') + (others ? ` · ${others} not qualifying` : ''), { help: 'qualifying' }) +
     metric(
       settings.useCourseRatings ? 'Lowest differential' : 'Best qualifying round',
-      best ? signed(handicapValue(best)) : '-',
-      best ? `${best.course || 'Course unknown'} | ${dateShort(best.date)}` : 'No rated scores',
+      best ? signed(handicapValue(best)) : '—',
+      best ? `${best.course || 'Course unknown'} · ${dateShort(best.date)}` : 'No rated scores yet',
     ) +
-    metric(
-      'Average over par',
-      mean === null ? '-' : signed(Number(mean.toFixed(1))),
-      prev === null ? 'All qualifying rounds' : `Handicap before your last round: ${fmt(prev)}`,
-    );
-  let trend = e
-    .map((r, i) => ({ date: r.date, val: calc(e.slice(0, i + 1)).handicap }))
-    .filter((x) => Number.isFinite(x.val));
-  lineChart($('handicapChart'), trend, {
+    metric('Average over par', mean === null ? '—' : signed(Number(mean.toFixed(1))), 'All qualifying rounds');
+  renderSinceLast(e);
+  $('trendPanel').hidden = $('recentPanel').hidden = !rounds.length;
+  $('handicapReadout').textContent = '';
+  lineChart($('handicapChart'), hc.handicapSeries(e, settings), {
     values: (r) => r.val,
-    describe: (r, v) => `Handicap ${fmt(v)} on ${dateShort(r.date)}`,
+    describe: (r, v) => `${dateShort(r.date)}: handicap ${fmt(v)}`,
+    onPoint: (point, v) => {
+      const r = rounds.find((x) => x.id === point.id);
+      $('handicapReadout').textContent = `${dateShort(point.date)} · handicap ${fmt(v)}` + (r ? ` · after ${r.score}/${r.par} at ${r.course || 'unknown course'}` : '');
+    },
     ariaLabel: 'Handicap over time',
+    emptyText: 'Appears after three qualifying rounds.',
   });
-  lineChart($('scoresChart'), e.slice(-12), {
-    values: over,
-    describe: (r, v) => `${signed(v)} at ${r.course || 'unknown course'}, ${dateShort(r.date)}`,
-    ariaLabel: 'Recent scores over par',
-  });
-  let pos = positionInfo(e),
-    row = pos.filter((r) => r.inBest).sort((a, b) => handicapValue(a) - handicapValue(b) || b.pos - a.pos);
-  $('selectedScoresDashboard').innerHTML =
-    `<table class="table"><thead><tr><th>Rank</th><th>Round</th><th>Score</th><th>${handicapValueLabel()}</th><th>Window</th><th>Expires in</th></tr></thead><tbody>${row.map((r, i) => `<tr><td><span class="rank">${i + 1}</span></td><td><div class="course" title="${escapeHTML(r.course)}">${escapeHTML(r.course || 'Unknown course')}</div><div class="hint">${dateShort(r.date)}</div></td><td>${r.score}/${r.par}</td><td class="num good">${signed(handicapValue(r))}</td><td>${r.pos}/${r.window}</td><td><span class="pill ${r.left <= 5 ? 'warn' : ''}">${r.left} rounds</span></td></tr>`).join('')}</tbody></table>`;
-  let exp = [...pos].sort((a, b) => a.left - b.left).slice(0, 4);
-  $('nextExpire').innerHTML =
-    exp
-      .map(
-        (r) =>
-          `<div style="padding:9px 0;border-bottom:1px solid #edf2ed"><div class="overline"><span style="font-weight:750;font-size:12px">${escapeHTML(r.course || 'Unknown course')}</span><span class="pill ${r.left <= 5 ? 'warn' : ''}">${r.left} new</span></div><div class="hint">${dateShort(r.date)} | ${Number.isFinite(handicapValue(r)) ? signed(handicapValue(r)) + ' ' + handicapValueLabel().toLowerCase() : 'Course rating missing'} | ${r.inBest ? 'Counted in estimate' : 'Outside current count'}</div></div>`,
-      )
-      .join('') || '<div class="empty">No qualifying rounds</div>';
-  renderQuick();
+  $('recentRounds').innerHTML = roundList(ordered().reverse().slice(0, 5), listContext(), { notes: false });
 }
-function renderQuick() {
-  let raw = $('quickScore').value,
-    n = Number(raw),
-    course = $('quickCourse').value;
-  if (!raw.trim() || !Number.isFinite(n)) {
-    $('quickResult').textContent = settings.useCourseRatings
-      ? 'Enter a gross score and select a rated course.'
-      : 'Enter a score to estimate.';
-    return;
-  }
-  if (settings.useCourseRatings && !course) {
-    $('quickResult').textContent =
-      'Save a course rating and slope on the Courses page, then choose that course.';
-    return;
-  }
-  let s = simulate(n, course);
-  if (s.invalid) {
-    $('quickResult').textContent = 'That course needs a saved Course Rating and Slope Rating.';
-    return;
-  }
-  let deltaText =
-    s.delta === null
-      ? 'Add more qualifying rounds to compare'
-      : `(${s.delta > 0 ? '+' : ''}${fmt(s.delta)} change)`;
-  $('quickResult').innerHTML =
-    `Estimated handicap: <strong style="color:#205a3b">${fmt(s.after.handicap)}</strong> <span class="muted">${deltaText}</span> | ${s.entering ? 'Score enters selected count' : 'Score does not enter selected count'}.`;
-}
+// ---- Rounds ----------------------------------------------------------------
 function renderHistory() {
-  let q = $('searchRounds').value.toLowerCase().trim(),
-    f = $('qualFilter').value,
-    sort = $('historySort').value;
-  let data = ordered().filter(
-    (r) =>
-      (f === 'all' || r.qualifying === (f === 'yes')) &&
-      [r.course, r.tee, r.date, dateShort(r.date), r.notes].join(' ').toLowerCase().includes(q),
+  const q = $('searchRounds').value.toLowerCase().trim();
+  const f = $('qualFilter').value;
+  const sort = $('historySort').value;
+  const data = ordered().filter(
+    (r) => (f === 'all' || r.qualifying === (f === 'yes')) && [r.course, r.tee, r.date, dateShort(r.date), r.notes].join(' ').toLowerCase().includes(q),
   );
   data.sort((a, b) =>
     sort === 'date-asc'
@@ -750,230 +677,69 @@ function renderHistory() {
             ? a.course.localeCompare(b.course)
             : b.date.localeCompare(a.date) || b.id.localeCompare(a.id),
   );
-  $('roundsCount').textContent = `${data.length} rounds`;
-  $('historyTable').innerHTML =
-    `<table class="table"><thead><tr><th>Date</th><th>Course</th><th>Gross</th><th>Par</th><th>${handicapValueLabel()}</th><th>Type</th><th>Notes</th><th>Action</th></tr></thead><tbody>${data.map((r) => `<tr><td>${dateShort(r.date)}</td><td><div class="course">${escapeHTML(r.course || 'Unknown course')}</div><div class="hint">${escapeHTML(r.tee)}${r.holes === 9 ? ' · 9 holes' : ''}${settings.useCourseRatings && Number.isFinite(r.rating) ? ' · ' + escapeHTML(SET_NAMES[r.ratingSet] || '') + ' ' + r.rating + ' / ' + r.slope : ''}</div></td><td class="num">${r.score}</td><td>${r.par}</td><td class="num ${Number.isFinite(handicapValue(r)) ? 'good' : ''}">${Number.isFinite(handicapValue(r)) ? signed(handicapValue(r)) : r.holes === 9 ? '9 holes' : `<button class="btn small" data-rate="${escapeHTML(r.id)}">Rate this tee</button>`}</td><td><span class="pill ${r.qualifying ? '' : 'no'}">${r.holes === 9 ? 'Not counted (9 holes)' : r.qualifying ? 'Qualifying' : 'Non-qualifying'}</span></td><td class="muted" title="${escapeHTML(r.notes)}">${escapeHTML(r.notes || '-')}</td><td><button class="btn small" data-edit="${escapeHTML(r.id)}">Edit</button></td></tr>`).join('')}</tbody></table>${data.length ? '' : '<div class="empty">No matching rounds</div>'}`;
-  document.querySelectorAll('[data-edit]').forEach((b) => (b.onclick = () => openRound(b.dataset.edit)));
+  $('roundsCount').textContent = `${data.length} ${data.length === 1 ? 'round' : 'rounds'}`;
+  $('historyTable').innerHTML = data.length ? roundList(data, listContext()) : `<div class="empty">${rounds.length ? 'No matching rounds' : 'No rounds yet'}</div>`;
 }
+// ---- Analysis: Forecast ------------------------------------------------------
+function scoreRow(r, badge, lead = '') {
+  const value = handicapValue(r);
+  return `<div class="score-row">${lead}<div class="sr-main"><strong>${escapeHTML(r.course || 'Unknown course')}</strong><span class="hint">${dateShort(r.date)} · ${r.score}/${r.par}</span></div><b class="sr-value">${Number.isFinite(value) ? signed(value) : '—'}</b>${badge}</div>`;
+}
+const dropBadge = (left) => `<span class="pill ${left <= 5 ? 'warn' : ''}" title="Qualifying rounds until it drops out">${left} ${left === 1 ? 'round' : 'rounds'} left</span>`;
 function renderForecast() {
-  let e = eligible(),
-    c = calc(e),
-    pos = positionInfo(e),
-    b = pos.filter((r) => r.inBest).sort((a, b) => a.left - b.left);
-  $('forecastKpis').innerHTML =
-    metric('Current estimate', fmt(c.handicap), hc.shortRule(settings), { featured: true, help: 'handicap' }) +
-    metric(
-      'Oldest counted score expires',
-      b.length ? b[0].left + ' rounds' : '-',
-      b.length ? dateShort(b[0].date) : 'No scores',
-    ) +
-    metric(
-      'Counted scores near expiry',
-      b.filter((r) => r.left <= 5).length,
-      'Within next 5 qualifying rounds',
-    ) +
-    metric(
-      settings.useCourseRatings ? 'Missing course ratings' : 'Outside the current count',
-      settings.useCourseRatings ? c.missing.length : c.other.length,
-      settings.useCourseRatings ? 'In the current score window' : 'Eligible replacement candidates',
-    );
-  $('expiryTable').innerHTML =
-    `<table class="table"><thead><tr><th>Course / date</th><th>Score</th><th>${handicapValueLabel()}</th><th>Window pos.</th><th>New rounds until exit</th><th>Remaining</th></tr></thead><tbody>${b.map((r) => `<tr><td><div class="course">${escapeHTML(r.course || 'Unknown course')}</div><div class="hint">${dateShort(r.date)}</div></td><td>${r.score}/${r.par}</td><td class="num good">${signed(handicapValue(r))}</td><td>${r.pos}/${r.window}</td><td><span class="pill ${r.left <= 5 ? 'warn' : ''}">${r.left}</span></td><td style="min-width:110px"><div class="meter"><i style="width:${(r.left / r.window) * 100}%"></i></div></td></tr>`).join('')}</tbody></table>`;
-  $('upcomingTable').innerHTML =
-    `<table class="table"><thead><tr><th>After new round #</th><th>Round leaving current window</th><th>${handicapValueLabel()}</th><th>Counted now?</th></tr></thead><tbody>${pos.map((r) => `<tr><td class="num">${r.left}</td><td><div class="course">${escapeHTML(r.course || 'Unknown course')}</div><span class="hint">${dateShort(r.date)}</span></td><td class="num">${Number.isFinite(handicapValue(r)) ? signed(handicapValue(r)) : 'Needs rating'}</td><td>${r.inBest ? '<span class="pill warn">Yes</span>' : '<span class="muted">No</span>'}</td></tr>`).join('')}</tbody></table>`;
-  $('replacements').innerHTML =
-    `<table class="table"><thead><tr><th>Rank outside current count</th><th>Course / date</th><th>${handicapValueLabel()}</th></tr></thead><tbody>${c.other.map((r, i) => `<tr><td>${i + 1}</td><td><div class="course">${escapeHTML(r.course || 'Unknown course')}</div><span class="hint">${dateShort(r.date)}</span></td><td class="num">${signed(handicapValue(r))}</td></tr>`).join('')}</tbody></table>`;
-  renderScenario();
+  const e = eligible();
+  const c = calc(e);
+  const pos = positionInfo(e);
+  const counted = pos.filter((r) => r.inBest).sort((a, b) => a.left - b.left);
+  const left = new Map(pos.map((r) => [r.id, r.left]));
+  $('expiryTable').innerHTML = counted.length ? counted.map((r) => scoreRow(r, dropBadge(r.left))).join('') : '<div class="empty">No counted scores yet.</div>';
+  $('replacements').innerHTML = c.other.length
+    ? c.other.map((r, i) => scoreRow(r, dropBadge(left.get(r.id)), `<span class="rank">${i + 1}</span>`)).join('')
+    : '<div class="empty">Every scored round in your window is counted.</div>';
 }
-function scenarioHTML(n, teeKeyValue = '') {
-  let s = simulate(n, teeKeyValue),
-    courseName = teeProfiles().find((p) => p.key === teeKeyValue)?.name || '';
-  if (s.invalid) return '<div class="note">Choose a course with saved Course Rating and Slope Rating.</div>';
-  let delta = s.delta,
-    deltaLabel =
-      delta === null
-        ? 'Add more qualifying rounds to compare'
-        : delta < -0.0001
-          ? fmt(Math.abs(delta)) + ' lower'
-          : delta > 0.0001
-            ? fmt(delta) + ' higher'
-            : 'No change',
-    scoreDescription = settings.useCourseRatings
-      ? `Gross score ${n} at ${escapeHTML(courseName)}`
-      : `${signed(n)} over par`;
-  return `<div class="projection"><div class="eyebrow">Projected estimate after one new qualifying round</div><div class="big">${fmt(s.after.handicap)}</div><div class="callout">${deltaLabel}${delta === null ? '' : ' vs ' + fmt(s.before.handicap)}</div><p>${scoreDescription}: ${s.entering ? 'the score enters the selected count.' : 'the score does not enter the selected count.'}</p></div><div class="stats3"><div class="statbox"><div class="n">${s.outgoing && Number.isFinite(handicapValue(s.outgoing)) ? signed(handicapValue(s.outgoing)) : '-'}</div><div class="l">Oldest round removed</div></div><div class="statbox"><div class="n">${s.exitingBest.length}</div><div class="l">Previous selected count displaced</div></div><div class="statbox"><div class="n">${s.newBest.length}</div><div class="l">New selected count entries</div></div></div><div class="section-label">Projected selected count</div><div class="tablewrap"><table class="table"><thead><tr><th>Course</th><th>Round</th><th>${handicapValueLabel()}</th></tr></thead><tbody>${[
-    ...s.after.best,
-  ]
-    .sort((a, b) => handicapValue(a) - handicapValue(b))
-    .map(
-      (r) =>
-        `<tr><td class="course">${escapeHTML(r.course || 'Unknown course')}</td><td>${r.id === 'simulation' ? 'Hypothetical' : dateShort(r.date)}</td><td class="num good">${signed(handicapValue(r))}</td></tr>`,
-    )
-    .join('')}</tbody></table></div>`;
-}
-function renderScenario() {
-  let raw = $('scenarioOver').value,
-    n = Number(raw),
-    course = $('scenarioCourse').value;
-  if (!raw.trim() || !Number.isFinite(n)) {
-    $('scenarioOutput').innerHTML = '<p>Enter a valid score.</p>';
-    return;
-  }
-  if (settings.useCourseRatings && !course) {
-    $('scenarioOutput').innerHTML =
-      '<p>Select a course with saved ratings. Add course values on the Courses page.</p>';
-    return;
-  }
-  $('scenarioOutput').innerHTML = scenarioHTML(n, course);
-}
-const openCourses = new Set(); // courses whose tee sets are showing
-function renderCourseBreakdown() {
-  const includeExcluded = $('includeExcludedRounds').checked;
-  const all = ordered();
-  const visible = includeExcluded ? all : all.filter((r) => r.qualifying);
-  const groups = groupByCourse(visible, handicapValue).sort((a, b) => b.n - a.n || (a.avg ?? Infinity) - (b.avg ?? Infinity));
-  const avgText = (v) => (v === null ? '—' : signed(Number(v.toFixed(1))));
-  const cells = (g) =>
-    `<td>${g.n}</td><td class="num">${avgText(g.avg)}</td><td class="num good">${g.best === null ? '—' : signed(g.best)}</td><td>${dateShort(g.last)}</td>`;
-  $('courseBreakdown').innerHTML = groups.length
-    ? `<table class="table"><thead><tr><th>Course</th><th>Rounds</th><th>Average</th><th>Best</th><th>Last played</th></tr></thead><tbody>${groups
-        .map((g) => {
-          const open = openCourses.has(g.key);
-          return (
-            `<tr><td class="course"><button type="button" class="tee-toggle" data-course-tees="${escapeHTML(g.key)}" aria-expanded="${open}"><span aria-hidden="true">${open ? '▾' : '▸'}</span> ${escapeHTML(g.name)}</button></td>${cells(g)}</tr>` +
-            (open ? g.tees.map((t) => `<tr class="tee-sub"><td>${escapeHTML(t.name)} tees</td>${cells(t)}</tr>`).join('') : '')
-          );
-        })
-        .join('')}</tbody></table>`
-    : `<div class="empty">${includeExcluded ? 'No rounds recorded yet.' : 'No qualifying rounds yet. Tick “Include non-qualifying rounds” to see the others.'}</div>`;
-  $('courseBreakdown')
-    .querySelectorAll('[data-course-tees]')
-    .forEach((b) => {
-      b.onclick = () => {
-        const key = b.dataset.courseTees;
-        if (!openCourses.delete(key)) openCourses.add(key);
-        renderCourseBreakdown();
-      };
-    });
-}
-function renderInsights() {
-  let e = eligible(),
-    eOver = e.map(over),
-    metricRounds = settings.useCourseRatings ? e.filter((r) => Number.isFinite(handicapValue(r))) : e,
-    metricValues = metricRounds.map(handicapValue),
-    l = ordered();
-  let last5 = metricRounds.slice(-5).map(handicapValue),
-    earlier = metricRounds.slice(-10, -5).map(handicapValue);
-  $('insightKpis').innerHTML =
-    metric('Rounds recorded', l.length, `${e.length} qualifying, ${l.length - e.length} excluded`, true) +
-    metric(
-      settings.useCourseRatings ? 'Lowest differential' : 'Lowest over par',
-      metricValues.length ? signed(Math.min(...metricValues)) : '-',
-      'Best recorded qualifying value',
-    ) +
-    metric(
-      settings.useCourseRatings ? 'Last 5 differential avg' : 'Last 5 avg',
-      last5.length ? signed(Number(avg(last5).toFixed(1))) : '-',
-      earlier.length
-        ? `Previous 5: ${signed(Number(avg(earlier).toFixed(1)))}`
-        : 'Recent qualifying performance',
-    ) +
-    metric(
-      'Courses played',
-      new Set(l.map((r) => r.course.trim()).filter(Boolean)).size,
-      'All recorded rounds',
-    );
-  let selectScoreRound = (r) => {
-    document.querySelectorAll('#allScoresChart .dot').forEach((dot) => {
-      let active = dot.dataset.roundId === r.id;
-      dot.classList.toggle('selected', active);
-      dot.setAttribute('aria-pressed', String(active));
-    });
-    let differential = courseDifferential(r),
-      roundSummary = settings.useCourseRatings
-        ? `${dateShort(r.date)} | ${r.score}/${r.par} | ${Number.isFinite(differential) ? signed(differential) + ' differential' : 'Needs course rating'} | ${signed(over(r))} over par`
-        : `${dateShort(r.date)} | ${r.score}/${r.par} | ${signed(over(r))} over par`;
-    $('scorePointDetails').hidden = false;
-    $('scorePointDetails').innerHTML =
-      `<div class="detail-copy"><strong>${escapeHTML(r.course || 'Unknown course')}</strong><span class="hint">${roundSummary}</span></div><button class="btn small" data-score-edit>Edit round</button>`;
-    $('scorePointDetails').querySelector('[data-score-edit]').onclick = () => openRound(r.id);
-  };
-  let scoreRounds = settings.useCourseRatings ? e.filter((r) => Number.isFinite(handicapValue(r))) : e;
-  $('statsScoreHeading').textContent = settings.useCourseRatings
-    ? 'Score differentials across rated rounds'
-    : 'Scores across all qualifying rounds';
-  lineChart($('allScoresChart'), scoreRounds, {
-    values: handicapValue,
-    describe: (r, v) =>
-      `${dateShort(r.date)} | ${r.course || 'Unknown course'} | ${r.score}/${r.par} | ${signed(v)} ${settings.useCourseRatings ? 'differential' : 'over par'}`,
-    onPoint: selectScoreRound,
-    ariaLabel: 'Scores over time',
-  });
-  let buckets = [-Infinity, 10, 15, 20, 25, 30, Infinity],
-    names = ['≤10', '11–15', '16–20', '21–25', '26–30', '31+'];
-  barChart(
-    $('distChart'),
-    names,
-    names.map((_, i) => eOver.filter((n) => n > buckets[i] && n <= buckets[i + 1]).length),
-    {
-      onSelect: (index) => {
-        if (index === null) {
-          $('distributionDetail').innerHTML = '';
-          $('distributionDetail').hidden = true;
-          return;
-        }
-        let matching = e
-            .filter((r) => over(r) > buckets[index] && over(r) <= buckets[index + 1])
-            .sort((a, b) => b.date.localeCompare(a.date)),
-          shown = matching.slice(0, 6),
-          label = names[index];
-        $('distributionDetail').hidden = false;
-        $('distributionDetail').innerHTML =
-          `<div class="drilldown-head"><span>${label} over par</span><span class="muted">${matching.length} qualifying ${matching.length === 1 ? 'round' : 'rounds'}</span></div>${matching.length ? `<div class="drilldown-list">${shown.map((r) => `<button class="round-chip" data-range-round="${escapeHTML(r.id)}">${dateShort(r.date)} | ${escapeHTML(r.course || 'Unknown course')} | ${signed(over(r))}</button>`).join('')}</div>${matching.length > shown.length ? `<div class="hint" style="margin-top:8px">Showing the 6 most recent rounds.</div>` : ''}` : '<div class="hint" style="margin-top:8px">No qualifying rounds in this range.</div>'}`;
-        $('distributionDetail')
-          .querySelectorAll('[data-range-round]')
-          .forEach(
-            (button) =>
-              (button.onclick = () => {
-                let r = e.find((round) => round.id === button.dataset.rangeRound);
-                if (r) selectScoreRound(r);
-              }),
-          );
-      },
-    },
-  );
-  renderCourseBreakdown();
-  let totals = new Map();
-  l.forEach((r) => {
-    let k = r.course || 'Unknown course';
-    totals.set(k, (totals.get(k) || 0) + 1);
-  });
-  let tops = [...totals].sort((a, b) => b[1] - a[1]).slice(0, 8),
-    max = Math.max(...tops.map((x) => x[1]), 1);
-  $('courseBars').innerHTML = tops
-    .map(
-      ([name, n]) =>
-        `<div class="barrow"><div title="${escapeHTML(name)}" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:650">${escapeHTML(name)}</div><div class="bar"><b style="width:${(n / max) * 100}%"></b></div><div class="num">${n}</div></div>`,
-    )
-    .join('');
-  // Extra statistics (js/insights.js): the handicap after each qualifying round, and going into each one.
-  renderExtraStats({
-    all: l,
+// ---- Analysis: Statistics ----------------------------------------------------
+function renderStatistics() {
+  const e = eligible();
+  renderStats({
+    all: ordered(),
     qualifying: e,
     valueOf: handicapValue,
-    label: handicapValueLabel(),
-    series: e.map((r, i) => ({ date: r.date, val: calc(e.slice(0, i + 1)).handicap })).filter((x) => Number.isFinite(x.val)),
+    ratingMode: settings.useCourseRatings,
+    series: hc.handicapSeries(e, settings),
     before: e.map((_, i) => (i < 1 ? null : calc(e.slice(0, i)).handicap)),
-    lineChart: (id, entries, options) => lineChart($(id), entries, options),
-    barChart: (id, labels, values, options) => barChart($(id), labels, values, options),
     esc: escapeHTML,
     dateShort,
     today: new Date().toLocaleDateString('en-CA'),
+    openCourse: (courseId, teeId) => {
+      switchView('courses');
+      library.focusTee(courseId, teeId);
+    },
   });
 }
+// ---- The whole app -----------------------------------------------------------
+function syncModeUI() {
+  const enabled = settings.useCourseRatings;
+  const sort = $('historySort');
+  sort.querySelector('[value="over-asc"]').textContent = enabled ? 'Lowest differential first' : 'Best scores first';
+  sort.querySelector('[value="over-desc"]').textContent = enabled ? 'Highest differential first' : 'Highest over par';
+  syncSelectionUI();
+  renderCalcBar();
+  renderOmittedNotice();
+  estimators.forEach((estimator) => estimator.refresh());
+}
+function setHandicapMode(enabled) {
+  if (settings.useCourseRatings === enabled) return;
+  settings.useCourseRatings = enabled;
+  saveSettings();
+  publishToFriends();
+  renderAll();
+  sheet?.refresh();
+  showToast(enabled ? 'Now using Rating + slope' : 'Now using Over par');
+}
+// Charts are drawn at the size of their box, so only the page on screen can draw them.
 function renderCharts() {
-  renderDashboard();
-  renderInsights();
+  if (currentView === 'dashboard') renderDashboard();
+  if (currentView === 'insights') renderStatistics();
 }
 function renderAll() {
   syncModeUI();
@@ -981,29 +747,70 @@ function renderAll() {
   renderDashboard();
   renderHistory();
   renderForecast();
-  renderInsights();
+  renderStatistics();
   if (currentView === 'courses') library?.refresh();
 }
-function switchView(v) {
-  if (v === 'admin' && role !== 'admin') v = 'dashboard';
+// ---- Pages and their addresses -----------------------------------------------
+// Each page has its own #address, so the Back button moves between pages instead of leaving the app.
+const ROUTES = {
+  dashboard: 'home',
+  rounds: 'rounds',
+  courses: 'courses',
+  forecast: 'analysis',
+  insights: 'analysis/statistics',
+  play: 'play',
+  friends: 'friends',
+  settings: 'settings',
+  guide: 'help',
+  admin: 'admin',
+};
+const TITLES = {
+  dashboard: 'Home',
+  rounds: 'Rounds',
+  courses: 'Courses',
+  forecast: 'Analysis',
+  insights: 'Analysis',
+  play: 'Handi Golf',
+  friends: 'Friends',
+  settings: 'Settings',
+  guide: 'Help',
+  admin: 'Course admin',
+};
+// Which header buttons make sense on a page.
+const PAGE_ACTIONS = {
+  dashboard: ['estimateTop', 'addTop'],
+  rounds: ['estimateTop', 'addTop'],
+  courses: ['addTop'],
+  insights: ['estimateTop', 'addTop'],
+  forecast: ['addTop'],
+};
+const viewFromHash = () => {
+  const hash = window.location.hash.slice(1);
+  return Object.keys(ROUTES).find((view) => ROUTES[view] === hash) || 'dashboard';
+};
+function switchView(v, { history: record = 'push' } = {}) {
+  if (v === 'analysis') v = analysisTab;
+  if (!ROUTES[v] || (v === 'admin' && role !== 'admin')) v = 'dashboard';
+  const section = v === 'forecast' || v === 'insights' ? 'analysis' : v;
+  if (section === 'analysis') analysisTab = v;
   setMobileMenu(false);
+  setAccountMenu(false);
   currentView = v;
-  document.querySelectorAll('.view').forEach((x) => x.classList.toggle('active', x.id === v));
-  document.querySelectorAll('[data-view]').forEach((b) => b.classList.toggle('active', b.dataset.view === v));
-  const titles = {
-    dashboard: ['Home'],
-    rounds: ['Rounds'],
-    forecast: ['Forecast'],
-    courses: ['Courses'],
-    admin: ['Course admin'],
-    insights: ['Statistics'],
-    play: ['Handi Golf'],
-    friends: ['Friends'],
-    settings: ['Settings'],
-    guide: ['Help'],
-  };
+  if (record && window.location.hash !== '#' + ROUTES[v]) window.history[record + 'State'](null, '', '#' + ROUTES[v]);
+  document.querySelectorAll('.view').forEach((x) => x.classList.toggle('active', x.id === section));
+  document.querySelectorAll('.atab').forEach((x) => (x.hidden = x.id !== analysisTab));
+  document.querySelectorAll('[data-view]').forEach((b) => {
+    const on = b.dataset.view === v || b.dataset.view === section;
+    b.classList.toggle('active', on);
+    if (b.hasAttribute('aria-pressed')) b.setAttribute('aria-pressed', String(on));
+    else if (on) b.setAttribute('aria-current', 'page');
+    else b.removeAttribute('aria-current');
+  });
   document.body.classList.toggle('on-play', v === 'play');
-  $('pageActions').hidden = v === 'friends';
+  const actions = PAGE_ACTIONS[v] || [];
+  ['estimateTop', 'addTop'].forEach((id) => ($(id).hidden = !actions.includes(id)));
+  $('pageActions').hidden = !actions.length;
+  $('pageTitle').textContent = TITLES[v];
   if (v === 'play' && session) showPlay(session.user, {
     openFriends: () => switchView('friends'),
     openFriendProfile: (uid) => { switchView('friends'); showFriendProfile(uid); },
@@ -1013,11 +820,10 @@ function switchView(v) {
   if (v === 'settings') renderSettings();
   if (v === 'courses') library?.refresh();
   if (v === 'admin') admin?.show();
-  if (sessionReady && ['dashboard', 'insights'].includes(v)) renderCharts();
-  $('pageTitle').textContent = titles[v][0];
   if (sessionReady) {
     renderCalcBar();
     renderOmittedNotice();
+    renderCharts();
   }
   window.scrollTo({ top: 0, behavior: 'instant' });
 }
@@ -1091,47 +897,20 @@ function chooseRatingSet(set) {
     fire(cd.updateRoundSnapshots(session.uid, updates), 're-score your rounds');
 }
 document.querySelectorAll('input[name="ratingSet"]').forEach((input) => input.addEventListener('change', () => chooseRatingSet(input.value)));
-function estimateModal() {
-  open('estimateOverlay');
-  $('estimateOver').value = $('quickScore').value || '18';
-  $('estimateCourse').value = $('quickCourse').value;
-  renderEstimate();
-}
-function renderEstimate() {
-  let raw = $('estimateOver').value,
-    n = Number(raw),
-    course = $('estimateCourse').value;
-  if (!raw.trim() || !Number.isFinite(n)) {
-    $('estimateResult').innerHTML = '<p>Enter a valid score.</p>';
-    return;
-  }
-  if (settings.useCourseRatings && !course) {
-    $('estimateResult').innerHTML =
-      '<p>Select a course with saved ratings. Add course values on the Courses page.</p>';
-    return;
-  }
-  $('estimateResult').innerHTML = scenarioHTML(n, course);
-}
-$('estimateCalculate').onclick = renderEstimate;
-$('estimateOver').addEventListener('input', renderEstimate);
-$('estimateCourse').addEventListener('change', renderEstimate);
-$('quickEstimate').onclick = renderQuick;
-$('quickScore').addEventListener('input', renderQuick);
-$('quickCourse').addEventListener('change', renderQuick);
-$('scenarioRun').onclick = renderScenario;
-$('scenarioOver').addEventListener('input', renderScenario);
-$('scenarioCourse').addEventListener('change', renderScenario);
-$('calcSummary').onclick = () => switchView('settings');
+$('saveCustomSelection').onclick = saveCustomSelection;
 $('customSelectionToggle').addEventListener('change', (evt) => {
   settings.useCustomSelection = evt.target.checked;
   saveSettings();
   renderAll();
-  showToast(evt.target.checked ? 'Custom score selection enabled' : 'WHS score-count schedule enabled');
+  showToast(evt.target.checked ? 'Using your best X of Y' : 'Using the WHS schedule');
 });
-$('saveCustomSelection').onclick = saveCustomSelection;
-$('includeExcludedRounds').addEventListener('change', renderCourseBreakdown);
+$('calcSummary').onclick = () => switchView('settings');
 $('addTop').onclick = () => openRound();
-$('estimateTop').onclick = estimateModal;
+$('estimateTop').onclick = () => {
+  estimators[1]?.refresh();
+  open('estimateOverlay');
+};
+$('accountToggle').onclick = () => setAccountMenu($('accountMenu').hidden);
 $('menuToggle').onclick = () => setMobileMenu(!$('sidebar').classList.contains('menu-open'));
 $('menuBackdrop').onclick = () => setMobileMenu(false);
 let chartWidth = window.innerWidth;
@@ -1143,15 +922,29 @@ window.addEventListener('resize', () => {
   clearTimeout(resizeTimer);
   resizeTimer = setTimeout(() => sessionReady && renderCharts(), 200);
 });
-document.addEventListener('click', (evt) => {
-  const mode = evt.target.closest('[data-mode]');
-  if (mode) setHandicapMode(mode.dataset.mode === 'rating');
-  const rate = evt.target.closest('[data-rate]');
-  if (rate) rateRoundTee(rate.dataset.rate);
-  if ($('sidebar').classList.contains('menu-open') && !evt.target.closest('#sidebar')) setMobileMenu(false);
+// Back and forward. With a window open, Back just closes it and stays on the page.
+window.addEventListener('popstate', () => {
+  if (!sessionReady) return;
+  const openModals = document.querySelectorAll('.modal-backdrop.show');
+  if (openModals.length) {
+    openModals.forEach((m) => close(m.id));
+    window.history.pushState(null, '', '#' + ROUTES[currentView]);
+    return;
+  }
+  switchView(viewFromHash(), { history: null });
 });
-document.querySelectorAll('[data-view]').forEach((b) => (b.onclick = () => switchView(b.dataset.view)));
-document.querySelectorAll('[data-go]').forEach((b) => (b.onclick = () => switchView(b.dataset.go)));
+document.addEventListener('click', (evt) => {
+  const hit = (selector) => evt.target.closest(selector);
+  let el;
+  if ((el = hit('[data-mode]'))) setHandicapMode(el.dataset.mode === 'rating');
+  else if ((el = hit('[data-rate]'))) rateRoundTee(el.dataset.rate);
+  else if ((el = hit('[data-edit]'))) openRound(el.dataset.edit);
+  else if ((el = hit('[data-view]'))) switchView(el.dataset.view);
+  else if ((el = hit('[data-go]'))) switchView(el.dataset.go);
+  else if (hit('[data-add-round-home]')) openRound();
+  if ($('sidebar').classList.contains('menu-open') && !hit('#sidebar')) setMobileMenu(false);
+  if (!$('accountMenu').hidden && !hit('.nav-bottom')) setAccountMenu(false);
+});
 document.querySelectorAll('[data-close]').forEach((b) => (b.onclick = () => close(b.dataset.close)));
 document.querySelectorAll('.modal-backdrop').forEach((b) =>
   b.addEventListener('mousedown', (e) => {
@@ -1162,6 +955,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     document.querySelectorAll('.modal-backdrop.show').forEach((b) => close(b.id));
     setMobileMenu(false);
+    setAccountMenu(false);
   }
 });
 ['searchRounds', 'qualFilter', 'historySort'].forEach((id) => $(id).addEventListener('input', renderHistory));
@@ -1180,6 +974,7 @@ function exportJSON() {
 }
 $('signOutNav').onclick = () => {
   setMobileMenu(false);
+  setAccountMenu(false);
   fb.logOut();
 };
 
@@ -1243,7 +1038,9 @@ function boot() {
   });
   cd.onCoursesChange(onCoursesChanged);
   initPopover((key) => helpFor(key, { settings, method: selectionMethodText() }));
-  initInsights();
+  initStats();
+  buildEstimators();
+  subscribeProfile(renderAccount);
   initAuth();
   initSettings({
     exportBackup: exportJSON,

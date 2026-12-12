@@ -12,7 +12,7 @@
 //   chooseRatingSet(set)  saves the account's rating set
 //   fire(promise, what), toast(text), close(), deleteRound(id)
 
-import * as cd from './course-data.js?v=20261212-3';
+import * as cd from './course-data.js?v=20261212-6';
 import {
   SET_LABEL,
   TEE_NAMES,
@@ -34,8 +34,8 @@ import {
   myRatingKey,
   courseHandicap,
   shotsText,
-} from './courses.js?v=20261212-3';
-import { modeSwitch } from './mode-switch.js?v=20261212-3';
+} from './courses.js?v=20261212-6';
+import { modeSwitch } from './mode-switch.js?v=20261212-6';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);

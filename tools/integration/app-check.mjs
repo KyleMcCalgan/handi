@@ -102,7 +102,7 @@ await t('the overview loads the player\'s rounds, with courses, tees and a handi
 });
 
 await t('a round with no rating offers "Rate this tee", and a 9-hole round is recorded but not counted', async () => {
-  const rows = qa('#historyTable tbody tr');
+  const rows = qa('#historyTable .round-row');
   const mac = rows.find((r) => /Maccauvlei/.test(r.textContent));
   assert.ok(q('[data-rate]', mac), 'Rate this tee button');
   const nine = rows.find((r) => /9 holes/.test(r.textContent));
@@ -113,7 +113,7 @@ await t('a round with no rating offers "Rate this tee", and a 9-hole round is re
 });
 
 await t('the what-if pickers list the tee sets the player has rated', async () => {
-  const opts = qa('#quickCourse option').map((o) => o.textContent);
+  const opts = qa('#forecastEstimator .est-course option').map((o) => o.textContent);
   assert.ok(opts.includes('Royal Durban Golf Club · White'), opts.join('|'));
   assert.ok(!opts.some((o) => /Maccauvlei/.test(o)), 'unrated tees are not offered');
 });
@@ -122,6 +122,82 @@ await t('what friends are sent leaves out 9-hole rounds', async () => {
   await until(() => globalThis.__published, 'a publish');
   assert.ok(globalThis.__published.rounds.every((r) => r.holes !== 9));
   assert.equal(globalThis.__published.rounds.length, 4);
+});
+
+/* ------------------------------------------------- navigation and pages */
+await t('Home answers what my handicap is, what changed and what is next', async () => {
+  assert.match(text($('sinceLast')), /Since your last round/);
+  assert.match(text($('sinceLast')), /Handicap change/);
+  assert.ok(qa('#recentRounds .round-row').length >= 4, 'recent rounds are listed');
+  assert.match(text(q('#kpis .card')), /includes a −2\.0 early-record adjustment/, text(q('#kpis .card')));
+  assert.match(text($('kpis')), /3 scored/, 'the unrated round is counted as qualifying but not scored');
+});
+
+await t('a round left out of the estimate is reported once, with a way to fix it', async () => {
+  assert.equal($('omittedNotice').hidden, false);
+  assert.match(text($('omittedNotice')), /1 round in your current window has no rating/);
+  assert.ok(q('[data-rate]', $('omittedNotice')));
+});
+
+await t('the mode switch at the top changes the whole app and is saved', async () => {
+  click(q('#calcSwitch [data-mode=overPar]'));
+  await until(async () => (await getDoc(doc(globalThis.__db, 'users/u1'))).data().useCourseRatings === false, 'the setting');
+  assert.equal($('omittedNotice').hidden, true, 'nothing is left out in over par mode');
+  assert.match(text($('kpis')), /Best qualifying round/);
+  assert.equal(q('#settingsSwitch .on').dataset.mode, 'overPar', 'Settings shows the same choice');
+  click(q('#settingsSwitch [data-mode=rating]'));
+  await until(async () => (await getDoc(doc(globalThis.__db, 'users/u1'))).data().useCourseRatings === true, 'back again');
+  assert.match(text($('kpis')), /Lowest differential/);
+});
+
+await t('every page has its own address, and Back returns to the page before', async () => {
+  click(q('.sidebar [data-view=courses]'));
+  assert.equal(window.location.hash, '#courses');
+  click(q('.sidebar [data-view=analysis]'));
+  assert.equal(window.location.hash, '#analysis');
+  assert.equal(q('.view.active').id, 'analysis');
+  click(q('.analysis-tabs [data-view=insights]'));
+  assert.equal(window.location.hash, '#analysis/statistics');
+  assert.equal($('forecast').hidden, true);
+  window.history.back();
+  await until(() => window.location.hash === '#analysis' && $('forecast').hidden === false, 'the Forecast tab again');
+  window.history.back();
+  await until(() => q('.view.active').id === 'courses', 'Courses again');
+});
+
+await t('the account menu holds Settings, Help and Sign out', async () => {
+  assert.equal($('accountMenu').hidden, true);
+  click($('accountToggle'));
+  assert.equal($('accountMenu').hidden, false);
+  assert.ok(q('#accountMenu [data-view=settings]') && q('#accountMenu [data-view=guide]') && q('#accountMenu #signOutNav'));
+  click(q('#accountMenu [data-view=settings]'));
+  assert.equal($('accountMenu').hidden, true);
+  assert.equal(q('.view.active').id, 'settings');
+  assert.ok($('estimateTop').hidden && $('addTop').hidden, 'no round buttons on Settings');
+});
+
+await t('one estimator: the Forecast tab and the pop-up give the same answer', async () => {
+  click(q('.sidebar [data-view=dashboard]'));
+  click($('estimateTop'));
+  const box = $('modalEstimator');
+  type(q('.est-score', box), '85');
+  select(q('.est-course', box), 'royaldurbangolfclub__white');
+  assert.match(text(q('.est-out', box)), /Handicap after this round/);
+  type(q('.est-score', $('forecastEstimator')), '85');
+  select(q('.est-course', $('forecastEstimator')), 'royaldurbangolfclub__white');
+  assert.equal(text(q('.est-out', $('forecastEstimator'))), text(q('.est-out', box)));
+  click(q('#estimateOverlay [data-close=estimateOverlay]'));
+});
+
+await t('results by course open into tee sets', async () => {
+  click(q('.sidebar [data-view=analysis]'));
+  click(q('.analysis-tabs [data-view=insights]'));
+  const row = qa('#courseBreakdown .course-row').find((r) => /Royal Durban/.test(r.textContent));
+  click(q('[data-course-tees]', row));
+  await until(() => q('#courseBreakdown .cr-tee'), 'the tee sets');
+  assert.match(text(q('#courseBreakdown .cr-tees')), /White tees/);
+  assert.ok(q('#courseBreakdown [data-open-course]'));
+  click(q('.sidebar [data-view=dashboard]'));
 });
 
 /* ---------------------------------------------------------- add a round */
@@ -517,6 +593,9 @@ await t('a new player can add their first round from the shared library', async 
 await t('an admin sees the admin page; a plain user is sent back to the overview', async () => {
   click(q('[data-view=admin]'));
   assert.equal(q('.view.active').id, 'dashboard', 'a plain user cannot open the admin page');
+  window.location.hash = '#admin';
+  window.dispatchEvent(new window.Event('popstate'));
+  assert.equal(q('.view.active').id, 'dashboard', 'nor by typing its address');
   await signIn('admin1', 'Kyle');
   assert.ok(!$('adminNavGroup').hidden, 'the admin menu shows for an admin');
   click(q('[data-view=admin]'));

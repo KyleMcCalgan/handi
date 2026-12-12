@@ -15,6 +15,7 @@ export const updateRounds = (input) => {
 };
 export const pausePublishing = () => {};
 export const resumePublishing = () => {};
+export const subscribeProfile = (fn) => (fn(), () => {});
 export const getProfile = () => ({ name: globalThis.__name || 'Kyle', code: 'ABCD2345' });
 export const getBackend = () => ({
   searchPlayers: async (term) => (globalThis.__players || []).filter((p) => p.name.toLowerCase().startsWith(term.toLowerCase())),
