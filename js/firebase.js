@@ -11,7 +11,7 @@
  *   users/{uid}/myRatings/{id}         the user's own rating/slope for a tee set, overriding the shared one
  *   courses/...  roles/...             the shared library and roles: see js/course-data.js and js/courses.js
  */
-import { firebaseConfig } from './firebase-config.js?v=20261212-13';
+import { firebaseConfig } from './firebase-config.js?v=20261215-1';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import {
   getAuth,
@@ -42,6 +42,7 @@ import {
   onSnapshot,
   writeBatch,
   deleteDoc,
+  setDoc,
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
 /* ---------------------------------------------------------------- setup */
@@ -165,7 +166,7 @@ export async function deleteAccount() {
   }
   roundInvites.docs.forEach((d) => refs.push(d.ref));
   if (code) refs.push(doc(db, 'friendCodes', code));
-  refs.push(doc(db, 'playerDirectory', uid), doc(db, 'sharedStats', uid), doc(db, 'roles', uid), doc(db, 'users', uid));
+  refs.push(doc(db, 'playerDirectory', uid), doc(db, 'sharedStats', uid), doc(db, 'sharedRounds', uid), doc(db, 'roles', uid), doc(db, 'users', uid));
 
   await deleteAll(refs);
   await deleteUser(user);
@@ -249,3 +250,9 @@ export function saveSettings(uid, settings) {
 }
 
 export const deleteRound = (uid, id) => deleteDoc(roundRef(uid, id));
+
+/** Puts a deleted round back exactly as it was (the Undo after deleting). `saved` is the document with its id. */
+export const restoreRound = (uid, saved) => {
+  const { id, ...data } = saved;
+  return setDoc(roundRef(uid, id), data);
+};

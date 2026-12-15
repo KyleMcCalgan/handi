@@ -2,15 +2,22 @@
 // and, one click in, each friend's profile.
 //
 // A profile only shows what that friend has chosen to share (js/profile.js
-// builds it; Settings controls it; firestore.rules enforces who can read it).
+// builds it; the "What friends can see" panel on this page controls your own; firestore.rules enforces who
+// can read it). A friend who shares at the full level gets the same view you have of yourself: every round on
+// a page of its own, a course-by-course breakdown and a handicap trend.
 // Every name and course comes from another person, so all of it is escaped.
 //
 // The app tells this view about changes through `setFriends` and asks it to
-// draw through `renderFriends`. `initFriends` supplies the few things it needs
-// from the app: getMine() -> { handicap, mode } | null, and toast(text).
+// draw through `renderFriends`. `initFriends` supplies what it needs from the
+// app: getMine() -> { handicap, mode } | null, toast(text) and go(param), which moves to a friend's
+// profile or round by its address.
 
-import * as social from './social.js?v=20261212-13';
-import { avatarColors, initial, timeAgo, liveDailyStreak, signedOver, comparable } from './profile.js?v=20261212-13';
+import * as social from './social.js?v=20261215-1';
+import { confirmDialog } from './dialog.js?v=20261215-1';
+import { avatarColors, initial, timeAgo, liveDailyStreak, signedOver, comparable, SHARE_LEVELS, LEVEL_INFO, fromShared } from './profile.js?v=20261215-1';
+import { roundGroups } from './round-list.js?v=20261215-1';
+import { roundDetailHTML } from './round-detail.js?v=20261215-1';
+import { lineChart } from './charts.js?v=20261215-1';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) =>
@@ -25,6 +32,10 @@ let host = null;
 let wired = false;
 let friends = [];
 let viewing = null; // a friend's uid while their profile is open
+let viewingRound = ''; // and the id of one of their rounds, while it is open
+let shareOpen = false; // the "What friends can see" choices are showing
+let roundsShown = 20;
+const sharedRounds = new Map(); // friend uid -> { rounds: [...] } | null ; absent = not fetched yet
 let message = { text: '', error: false };
 let draftCode = '';
 let searchTerm = '';
@@ -39,7 +50,6 @@ const isActive = () => $('friends') && $('friends').classList.contains('active')
 
 export function setFriends(list) {
   friends = list;
-  if (viewing && !friends.some((f) => f.uid === viewing && f.status === 'friend')) viewing = null;
   if (isActive()) {
     renderFriends();
     loadSummaries();
@@ -49,6 +59,9 @@ export function setFriends(list) {
 export function resetFriends() {
   friends = [];
   viewing = null;
+  viewingRound = '';
+  shareOpen = false;
+  sharedRounds.clear();
   summaries.clear();
   draftCode = '';
   searchTerm = '';
@@ -77,20 +90,28 @@ async function loadSummaries({ force = false } = {}) {
     fetching = false;
   }
   if (isActive()) renderFriends();
+  loadRoundsFor(viewing);
 }
 
-/** Called each time the Friends view opens. */
-export function showFriends() {
-  viewing = null;
+// A friend's rounds are only read when you open their profile and they share at the full level.
+async function loadRoundsFor(uid, { force = false } = {}) {
+  const s = uid && summaries.get(uid);
+  if (!s || s.level !== 'full' || (sharedRounds.has(uid) && !force)) return;
+  try {
+    sharedRounds.set(uid, await social.fetchSharedRounds(uid, { force }));
+  } catch (error) {
+    console.warn('could not load a friend\'s rounds', error);
+    sharedRounds.set(uid, null);
+  }
+  if (isActive() && viewing === uid) renderFriends();
+}
+
+/** Called each time the Friends view opens, with the part of the address after #friends/ if there is one. */
+export function showFriends(param = null) {
+  viewing = (param && param.friend) || null;
+  viewingRound = (param && param.round) || '';
+  roundsShown = 20;
   message = { text: '', error: false };
-  renderFriends();
-  loadSummaries({ force: true });
-}
-
-/** Opens an accepted friend's profile when navigating from a round. */
-export function showFriendProfile(uid) {
-  if (!friends.some((f) => f.uid === uid && f.status === 'friend')) return;
-  viewing = uid;
   renderFriends();
   loadSummaries({ force: true });
 }
@@ -159,10 +180,11 @@ function listHTML() {
         ${profile && profile.code
           ? `<div class="set-inline"><output class="friend-code">${esc(profile.code)}</output><button class="btn" type="button" data-act="copy">Copy</button></div>`
           : '<div class="hint">Setting up your profile…</div>'}
-        <div class="hint" style="margin-top:10px">Change your name or choose what friends can see in <button class="link-btn" type="button" data-go-settings>Settings</button>.</div>
+        <div class="hint" style="margin-top:10px">Change your display name in <button class="link-btn" type="button" data-go-settings>Settings</button>.</div>
         <div class="hint friend-section">Signed-in players can find you by your display name${profile && social.getBackend() ? `, ${esc(profile.name)} #${esc(social.getBackend().uid.slice(-6))}` : ''}. Your stats stay private until you accept a request.</div>
       </div>
     </div>
+    ${sharePanel()}
     ${incoming.length ? `<div class="panel friend-section"><div class="panel-head"><div><h2>Requests</h2></div></div>${incoming
       .map((f) => requestRow(f, `<button class="btn primary small" type="button" data-act="accept" data-id="${esc(f.id)}">Accept</button><button class="btn small" type="button" data-act="remove" data-id="${esc(f.id)}">Decline</button>`))
       .join('')}</div>` : ''}
@@ -181,6 +203,41 @@ function listHTML() {
 
 /* --------------------------------------------------------------- profile */
 
+/* -------------------------------------------------------- what you share */
+
+function sharePanel() {
+  const level = social.getPrivacy().level;
+  const ready = social.isPrivacyReady();
+  const info = LEVEL_INFO[level];
+  const cards = SHARE_LEVELS.map((key) => {
+    const l = LEVEL_INFO[key];
+    return `<label class="share-card${key === level ? ' on' : ''}"><input type="radio" name="shareLevel" value="${key}"${key === level ? ' checked' : ''}${ready ? '' : ' disabled'}>
+      <span class="sc-name">${esc(l.name)}</span><span class="sc-sum">${esc(l.summary)}</span>
+      ${l.items.length ? `<ul>${l.items.map((i) => `<li>${esc(i)}</li>`).join('')}</ul>` : ''}</label>`;
+  }).join('');
+  return `<div class="panel friend-section" id="sharePanel">
+    <div class="panel-head"><div><h2>What friends can see</h2><p>You share at the <strong>${esc(info.name)}</strong> level. ${esc(info.summary)}</p></div>
+      <button class="btn small" type="button" data-act="toggle-share" aria-expanded="${shareOpen}">${shareOpen ? 'Done' : 'Change'}</button></div>
+    ${shareOpen ? `<div class="share-levels" role="radiogroup" aria-label="What friends can see">${cards}</div>
+      <div class="hint">Only friends you have accepted can see this. Round notes, your own ratings and your email address are never shared.</div>` : ''}
+  </div>`;
+}
+
+async function onShareLevel(level) {
+  const previous = social.getPrivacy().level;
+  if (level === previous) return;
+  try {
+    await Promise.race([social.savePrivacy({ level }), new Promise((resolve) => setTimeout(resolve, 4000))]);
+    host.toast(`Friends now see: ${LEVEL_INFO[level].name}`);
+  } catch (error) {
+    console.error(error);
+    social.savePrivacy({ level: previous }).catch((e) => console.warn('could not restore the sharing level', e));
+    host.toast('Could not save that choice. Check your connection.');
+  }
+}
+
+/* --------------------------------------------------------------- profile */
+
 function comparisonFoot(s) {
   const mine = host.getMine();
   if (!comparable(mine, s)) return '';
@@ -190,9 +247,102 @@ function comparisonFoot(s) {
   return `You: ${mine.handicap.toFixed(1)} · ${Math.abs(diff).toFixed(1)} ${diff < 0 ? 'better' : 'higher'} than them`;
 }
 
+const listCtx = (s) => ({
+  ratingMode: s.mode === 'differential',
+  value: (r) => (Number.isFinite(r.value) ? r.value : null),
+  signed: signedOver,
+  dateShort,
+  esc,
+  handicap: typeof s.handicap === 'number' ? s.handicap : null,
+});
+
+/** The rounds a full-level friend shares, as the round pages expect them, newest first. */
+const friendRounds = (uid) => {
+  const doc = sharedRounds.get(uid);
+  return doc ? doc.rounds.map(fromShared) : null;
+};
+
+/** Course by course: how often, the average and best, and which tees. */
+function coursesHTML(rounds) {
+  const byCourse = new Map();
+  for (const r of rounds) {
+    const key = r.courseId || r.course;
+    if (!byCourse.has(key)) byCourse.set(key, { name: r.course, rounds: [], tees: new Map() });
+    const c = byCourse.get(key);
+    c.rounds.push(r);
+    const t = c.tees.get(r.teeId || r.tee) || { name: r.tee, n: 0, rating: null, slope: null, set: '' };
+    t.n++;
+    if (Number.isFinite(r.rating) && t.rating === null) Object.assign(t, { rating: r.rating, slope: r.slope, set: r.ratingSet });
+    c.tees.set(r.teeId || r.tee, t);
+  }
+  const list = [...byCourse.values()].sort((a, b) => b.rounds.length - a.rounds.length || a.name.localeCompare(b.name));
+  if (!list.length) return '<div class="empty">No rounds recorded yet.</div>';
+  return list
+    .map((c) => {
+      const full = c.rounds.filter((r) => r.holes !== 9);
+      const mean = full.length ? full.reduce((t, r) => t + r.score, 0) / full.length : null;
+      const best = full.length ? Math.min(...full.map((r) => r.score)) : null;
+      const last = c.rounds.reduce((m, r) => (r.date > m ? r.date : m), '');
+      const tees = [...c.tees.values()]
+        .sort((a, b) => b.n - a.n)
+        .map((t) => `<span class="chip-static">${esc(t.name || 'Tees')} · ${t.n}${t.rating !== null ? ` · ${esc(t.rating)}/${esc(t.slope)}` : ''}</span>`)
+        .join('');
+      return `<div class="fc-row"><div class="fc-main"><strong>${esc(c.name || 'Unknown course')}</strong>
+        <span class="hint">${c.rounds.length} ${c.rounds.length === 1 ? 'round' : 'rounds'}${mean !== null ? ` · average ${mean.toFixed(1)} · best ${best}` : ''} · last ${esc(dateShort(last))}</span>
+        <div class="fc-tees">${tees}</div></div></div>`;
+    })
+    .join('');
+}
+
+function roundPageHTML(f, s, rounds) {
+  const r = rounds.find((x) => x.id === viewingRound);
+  const name = (s && s.name) || f.name;
+  if (!r) {
+    return `<button class="link-btn back-link" type="button" data-act="open-friend" data-id="${esc(f.uid)}">‹ ${esc(name)}</button><div class="panel"><div class="empty">That round is not available.</div></div>`;
+  }
+  const full = rounds.filter((x) => x.holes !== 9 && x.courseId === r.courseId && x.teeId === r.teeId);
+  const scores = full.map((x) => x.score);
+  const here = r.holes !== 9 && full.length
+    ? { times: full.length, average: scores.reduce((a, b) => a + b, 0) / scores.length, best: Math.min(...scores), rank: 1 + scores.filter((x) => x < r.score).length }
+    : null;
+  const q = rounds.filter((x) => x.qualifying && x.holes !== 9 && Number.isFinite(x.after));
+  const prev = [...q].filter((x) => x.date < r.date || (x.date === r.date && x.id < r.id)).sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id))[0];
+  const status = r.holes === 9
+    ? { tone: 'off', title: 'Not counted', text: '9-hole rounds do not count towards the estimate yet.' }
+    : !r.qualifying
+      ? { tone: 'off', title: 'Not counted', text: 'This round is marked as not qualifying.' }
+      : r.counts
+        ? { tone: 'good', title: 'Counts towards their handicap', text: 'One of the scores their handicap is built from now.' }
+        : { tone: 'plain', title: 'Not one of the counted scores', text: 'It is not among the scores their handicap uses now.' };
+  const i = rounds.findIndex((x) => x.id === r.id);
+  const asc = [...rounds].sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
+  const at = asc.findIndex((x) => x.id === r.id);
+  return roundDetailHTML({
+    round: r,
+    readOnly: true,
+    backLabel: name,
+    ratingMode: s.mode === 'differential',
+    value: r.value,
+    ratingLine: Number.isFinite(r.rating) ? `${r.ratingSet === 'women' ? "Women's" : "Men's"} ${r.rating} / ${r.slope}` : '',
+    status,
+    after: Number.isFinite(r.after) ? { value: r.after, delta: prev && Number.isFinite(prev.after) ? r.after - prev.after : null } : null,
+    here,
+    older: i >= 0 && at > 0 ? asc[at - 1].id : '',
+    newer: at >= 0 && at < asc.length - 1 ? asc[at + 1].id : '',
+    esc,
+    signed: signedOver,
+    dateShort,
+  });
+}
+
 function profileHTML(f) {
   const s = summaries.get(f.uid);
   const name = (s && s.name) || f.name;
+  const full = s && s.level === 'full';
+  const rounds = full ? friendRounds(f.uid) : null;
+  if (viewingRound && full && rounds) {
+    return `<div data-friend-round>${roundPageHTML(f, s, rounds)}</div>`;
+  }
   const head = `
     <button class="link-btn back-link" type="button" data-act="back">‹ All friends</button>
     <div class="profile-head">
@@ -207,27 +357,41 @@ function profileHTML(f) {
   if (s === null) {
     return head + `<div class="panel"><div class="empty">${esc(name)} has not shared anything yet. Their stats appear here once they open Handi.</div></div>`;
   }
+  if (s.level === 'none') {
+    return head + `<div class="panel"><div class="empty">${esc(name)} keeps their stats private. Only their name is visible to you.</div></div>`;
+  }
 
   const hasHandicap = typeof s.handicap === 'number';
   const kind = s.mode === 'differential' ? 'Course differential' : 'Over par';
   const cards = [];
   cards.push(hasHandicap
     ? stat('Estimated handicap', s.handicap.toFixed(1), esc(kind) + (comparisonFoot(s) ? ' · ' + esc(comparisonFoot(s)) : ''))
-    : stat('Estimated handicap', '—', 'Not shared'));
-  cards.push(typeof s.roundsCount === 'number'
-    ? stat('Rounds recorded', s.roundsCount, `${s.qualifyingCount} qualifying`)
-    : stat('Rounds recorded', '—', 'Not shared'));
+    : stat('Estimated handicap', '—', 'No handicap yet'));
+  cards.push(stat('Rounds recorded', s.roundsCount ?? 0, `${s.qualifyingCount ?? 0} qualifying`));
   cards.push(s.best
     ? stat('Best round', signedOver(s.best.over), `${s.best.score}/${s.best.par} · ${esc(s.best.course || 'Unknown course')} · ${esc(dateShort(s.best.date))}`)
-    : stat('Best round', '—', typeof s.roundsCount === 'number' ? 'No qualifying rounds yet' : 'Not shared'));
+    : stat('Best round', '—', 'No qualifying rounds yet'));
 
-  const recent = s.recent
-    ? `<div class="tablewrap"><table class="table"><thead><tr><th>Date</th><th>Course</th><th>Score</th><th>Vs par</th></tr></thead><tbody>${s.recent
-        .map((r) => `<tr><td>${esc(dateShort(r.date))}</td><td class="course" title="${esc(r.course)}">${esc(r.course || 'Unknown course')}${r.q ? '' : ' <span class="pill no">Not counted</span>'}</td><td>${esc(r.score)}/${esc(r.par)}</td><td class="num">${esc(signedOver(r.score - r.par))}</td></tr>`)
-        .join('')}</tbody></table></div>`
-    : `<div class="empty">${typeof s.roundsCount === 'number' && s.roundsCount === 0 ? 'No rounds recorded yet.' : 'Not shared.'}</div>`;
+  let body;
+  if (full && rounds) {
+    const shown = rounds.slice(0, roundsShown);
+    const trend = rounds.filter((r) => r.qualifying && Number.isFinite(r.after)).length >= 2;
+    body = `${trend ? '<div class="panel friend-section"><div class="panel-head"><div><h2>Handicap trend</h2></div></div><div class="chart" id="friendTrend"></div></div>' : ''}
+      <div class="panel friend-section"><div class="panel-head"><div><h2>Rounds</h2><p>${rounds.length} ${rounds.length === 1 ? 'round' : 'rounds'}. Tap one to open it.</p></div></div>
+        <div class="round-list rounds-all friend-rounds">${rounds.length ? roundGroups(shown, listCtx(s)) : '<div class="empty">No rounds recorded yet.</div>'}</div>
+        ${rounds.length > shown.length ? `<div class="friend-more"><button class="btn small" type="button" data-act="more-rounds">Show more rounds</button></div>` : ''}</div>
+      <div class="panel friend-section"><div class="panel-head"><div><h2>Courses</h2><p>Where they play, and from which tees.</p></div></div>${coursesHTML(rounds)}</div>`;
+  } else {
+    const recent = s.recent
+      ? `<div class="tablewrap"><table class="table"><thead><tr><th>Date</th><th>Course</th><th>Score</th><th>Vs par</th></tr></thead><tbody>${s.recent
+          .map((r) => `<tr><td>${esc(dateShort(r.date))}</td><td class="course" title="${esc(r.course)}">${esc(r.course || 'Unknown course')}${r.q ? '' : ' <span class="pill no">Not counted</span>'}</td><td>${esc(r.score)}/${esc(r.par)}</td><td class="num">${esc(signedOver(r.score - r.par))}</td></tr>`)
+          .join('')}</tbody></table></div>`
+      : `<div class="empty">${s.roundsCount === 0 ? 'No rounds recorded yet.' : 'No rounds to show.'}</div>`;
+    body = `<div class="panel friend-section"><div class="panel-head"><div><h2>Latest five rounds</h2></div></div>${recent}</div>
+      ${full ? `<div class="hint friend-section">${rounds === undefined || !sharedRounds.has(f.uid) ? 'Loading their rounds…' : 'Their full round history could not be loaded.'}</div>` : ''}`;
+  }
 
-  let game = '<div class="empty">Not shared.</div>';
+  let game = '<div class="empty">No Handi Golf stats yet.</div>';
   if (s.game) {
     const g = s.game;
     const streak = liveDailyStreak(g, todayUtc());
@@ -249,7 +413,7 @@ function profileHTML(f) {
 
   return `${head}
     <div class="cards cards3">${cards.join('')}</div>
-    <div class="panel friend-section"><div class="panel-head"><div><h2>Latest five rounds</h2></div></div>${recent}</div>
+    ${body}
     <div class="panel friend-section"><div class="panel-head"><div><h2>Handi Golf</h2></div></div>${game}</div>`;
 }
 
@@ -261,6 +425,18 @@ export function renderFriends() {
   const focusedId = document.activeElement && document.activeElement.id;
   const friend = viewing && friends.find((f) => f.uid === viewing && f.status === 'friend');
   page.innerHTML = friend ? profileHTML(friend) : listHTML();
+  const trend = friend && $('friendTrend');
+  if (trend) {
+    const pts = (friendRounds(friend.uid) || [])
+      .filter((r) => r.qualifying && Number.isFinite(r.after))
+      .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
+    lineChart(trend, pts, {
+      values: (r) => r.after,
+      describe: (r, v) => `${dateShort(r.date)}: handicap ${v.toFixed(1)}`,
+      ariaLabel: 'Handicap over time',
+      emptyText: 'Appears after a few qualifying rounds.',
+    });
+  }
   if (!friend) {
     const input = ['friendCodeInput', 'playerSearch'].includes(focusedId) && $(focusedId);
     if (input) {
@@ -281,9 +457,24 @@ async function onClick(evt) {
   if (evt.target.closest('[data-go-settings]')) return host.goSettings();
   const open = evt.target.closest('[data-open]');
   if (open) {
-    viewing = open.dataset.open;
-    renderFriends();
-    window.scrollTo({ top: 0, behavior: 'instant' });
+    host.go({ friend: open.dataset.open });
+    return;
+  }
+  // a friend's round page: its own Earlier / Later buttons and back link, and the round cards in their list
+  const roundGo = evt.target.closest('[data-round-go]');
+  if (roundGo && viewing) {
+    evt.stopPropagation();
+    host.go({ friend: viewing, round: roundGo.dataset.roundGo });
+    return;
+  }
+  if (evt.target.closest('[data-round-back]') && viewing) {
+    evt.stopPropagation();
+    host.go({ friend: viewing });
+    return;
+  }
+  const card = evt.target.closest('.round-row[data-round]');
+  if (card && viewing) {
+    host.go({ friend: viewing, round: card.dataset.round });
     return;
   }
   const button = evt.target.closest('[data-act]');
@@ -291,8 +482,13 @@ async function onClick(evt) {
   if (!button || !backend) return;
   const { act, id, name } = button.dataset;
   try {
-    if (act === 'back') {
-      viewing = null;
+    if (act === 'back') host.go(null);
+    else if (act === 'open-friend') host.go({ friend: id });
+    else if (act === 'toggle-share') {
+      shareOpen = !shareOpen;
+      renderFriends();
+    } else if (act === 'more-rounds') {
+      roundsShown += 20;
       renderFriends();
     } else if (act === 'copy') {
       try {
@@ -309,9 +505,15 @@ async function onClick(evt) {
       const who = await backend.addByUser(id);
       setMessage('Request sent to ' + who + '. They will see it in their Friends list.');
     } else if (act === 'remove') {
-      if (name && !confirm('Remove ' + name + ' from your friends?')) return;
+      if (name && !(await confirmDialog({
+        title: `Remove ${name}?`,
+        message: 'You will stop seeing each other’s stats. You can send a new request later.',
+        confirmLabel: 'Remove friend',
+        cancelLabel: 'Keep',
+        danger: true,
+      }))) return;
       await backend.remove(id);
-      viewing = null;
+      host.go(null);
     }
   } catch (error) {
     console.error(error);
@@ -365,6 +567,17 @@ export function initFriends(callbacks) {
   const page = $('friendsPage');
   page.addEventListener('click', onClick);
   page.addEventListener('submit', onAdd);
+  page.addEventListener('change', (e) => {
+    if (e.target.name === 'shareLevel') onShareLevel(e.target.value);
+  });
+  page.addEventListener('keydown', (e) => {
+    const row = e.target.closest && e.target.closest('.round-row[data-round]');
+    if (row && viewing && e.target === row && (e.key === 'Enter' || e.key === ' ')) {
+      e.preventDefault();
+      e.stopPropagation();
+      host.go({ friend: viewing, round: row.dataset.round });
+    }
+  });
   page.addEventListener('input', (e) => {
     if (e.target.id === 'friendCodeInput') draftCode = e.target.value;
     if (e.target.id === 'playerSearch') searchTerm = e.target.value;

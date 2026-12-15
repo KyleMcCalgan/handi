@@ -8,8 +8,8 @@
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%23d6edcc'/%3E%3Cg fill='none' stroke='%2320533c' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M30 82V20'/%3E%3Cpath d='M32 22h40L58 36l14 14H32'/%3E%3Cpath d='M20 82h60'/%3E%3C/g%3E%3C/svg%3E"
     />
-    <link rel="stylesheet" href="css/styles.css?v=20261212-13" />
-    <link rel="stylesheet" href="game/game.css?v=20261212-13" />
+    <link rel="stylesheet" href="css/styles.css?v=20261215-1" />
+    <link rel="stylesheet" href="game/game.css?v=20261215-1" />
   </head>
   <body>
     <div class="auth" id="authScreen">
@@ -138,7 +138,11 @@
         </section>
 
         <section id="rounds" class="view">
-          <div class="panel">
+          <div class="rounds-bar">
+            <div class="hint" id="roundsCount"></div>
+            <button type="button" class="btn small" id="filterToggle" aria-expanded="false" aria-controls="roundFilters">Filter<span class="filter-count" id="filterCount" hidden></span></button>
+          </div>
+          <div class="panel rounds-filters" id="roundFilters" hidden>
             <div class="rowtop">
               <input id="searchRounds" class="field search" placeholder="Search courses, dates, notes…" aria-label="Search rounds" />
               <div class="filters">
@@ -155,9 +159,34 @@
                 </select>
               </div>
             </div>
-            <div class="hint" id="roundsCount"></div>
-            <div class="round-list" id="historyTable"></div>
+            <button type="button" class="link-btn" id="filterReset">Clear filters</button>
           </div>
+          <div class="round-list rounds-all" id="historyTable"></div>
+        </section>
+
+        <section id="roundDetail" class="view">
+          <div id="roundDetailBody"></div>
+        </section>
+
+        <section id="roundFlow" class="view">
+          <form id="roundForm" class="flow" novalidate>
+            <header class="flow-head">
+              <button class="iconbtn flow-back" type="button" id="flowBack" aria-label="Back">‹</button>
+              <div class="flow-title"><h2 id="roundTitle">Add a round</h2><span class="hint" id="flowStepName"></span></div>
+              <button class="iconbtn" type="button" id="flowClose" aria-label="Close without saving">×</button>
+            </header>
+            <div id="roundSheetBody" class="flow-body"></div>
+            <footer class="flow-foot">
+              <div class="flow-dots" id="flowDots" role="group" aria-label="Progress"></div>
+              <div class="flow-actions">
+                <button class="btn danger" type="button" id="deleteRound" hidden>Delete round</button>
+                <span class="flow-spacer"></span>
+                <button class="btn" type="button" id="flowPrev" hidden>Back</button>
+                <button class="btn primary" type="button" id="flowNext" hidden>Next</button>
+                <button class="btn primary" type="submit" id="roundSave" disabled hidden>Save round</button>
+              </div>
+            </footer>
+          </form>
         </section>
 
         <section id="courses" class="view">
@@ -301,19 +330,6 @@
                   <div id="selectionError" class="selection-error" role="alert" hidden></div>
                 </div>
                 <div id="selectionSummary" class="hint selection-summary"></div>
-              </div>
-            </div>
-
-            <div class="panel">
-              <div class="panel-head">
-                <div>
-                  <h2>What friends can see</h2>
-                  <p>Only friends you have accepted can see these.</p>
-                </div>
-              </div>
-              <div class="privacy-list" id="privacyList"></div>
-              <div class="set-note">
-                Never shared with anyone: your round notes, your course ratings and slopes, and your email address.
               </div>
             </div>
 
@@ -643,24 +659,6 @@
         <button type="button" id="moreToggle" aria-expanded="false" aria-controls="sidebarMenu"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="3.5" cy="8" r="1"></circle><circle cx="8" cy="8" r="1"></circle><circle cx="12.5" cy="8" r="1"></circle></svg><span>More</span><span class="nav-badge friends-badge" hidden></span></button>
       </nav>
     </div>
-    <div class="modal-backdrop sheet-backdrop" id="roundOverlay">
-      <div class="modal sheet" role="dialog" aria-modal="true" aria-labelledby="roundTitle">
-        <div class="modal-header">
-          <h2 id="roundTitle">Add a round</h2>
-          <button class="iconbtn" data-close="roundOverlay" aria-label="Close">×</button>
-        </div>
-        <form id="roundForm" novalidate>
-          <div id="roundSheetBody"></div>
-          <div class="modal-footer">
-            <button class="btn danger" type="button" id="deleteRound" style="display: none">Delete round</button>
-            <div style="margin-left: auto">
-              <button class="btn" type="button" data-close="roundOverlay">Cancel</button
-              ><button class="btn primary" type="submit" id="roundSave" disabled>Save round</button>
-            </div>
-          </div>
-        </form>
-      </div>
-    </div>
     <div class="modal-backdrop" id="estimateOverlay">
       <div class="modal" role="dialog" aria-modal="true" aria-labelledby="estimateTitle">
         <div class="modal-header">
@@ -674,6 +672,6 @@
       </div>
     </div>
     <div id="toast" class="toast" role="status"></div>
-    <script type="module" src="js/app.js?v=20261212-13"></script>
+    <script type="module" src="js/app.js?v=20261215-1"></script>
   </body>
 </html>

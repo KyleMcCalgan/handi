@@ -256,6 +256,46 @@ await check('a star is a boolean flag, and the old list entries are still readab
   await ok(setDoc(doc(as('u1'), 'users/u1/myCourses/maccauvlei'), {}));
 });
 
+
+/* -------------------------------------------- what friends can see, admin edits */
+await reset();
+await seedVenue();
+await check('an admin can change a tee set\'s holes, name and tag; others cannot', async () => {
+  await ok(updateDoc(doc(as('admin1'), 'courses/royaldurban/tees/white'), { name: 'Whites', holes: 9, source: 'official' }));
+  await no(updateDoc(doc(as('u1'), 'courses/royaldurban/tees/white'), { holes: 18 }));
+  await no(updateDoc(doc(as('admin1'), 'courses/royaldurban/tees/white'), { holes: 12 }));
+});
+await check('an admin can replace a rating and keep any tag; an adder can only replace with official', async () => {
+  await ok(updateDoc(doc(as('admin1'), 'courses/royaldurban/tees/white'), { men: block('admin1', 'community') }));
+  await no(updateDoc(doc(as('adder1'), 'courses/royaldurban/tees/white'), { men: block('adder1', 'community', { rating: 70 }) }));
+  await ok(updateDoc(doc(as('adder1'), 'courses/royaldurban/tees/white'), { men: block('adder1', 'official', { rating: 70 }) }));
+});
+
+const summary = (extra = {}) => ({ name: 'Una', level: 'full', roundsCount: 0, qualifyingCount: 0, updatedAt: serverTimestamp(), ...extra });
+const sharedRound = { i: 'r1', d: '2026-12-01', c: 'Royal Durban', ci: 'royaldurban', t: 'White', ti: 'white', h: 18, s: 85, p: 72, q: true, v: 12.1, n: true, r: 71.2, sl: 128, rs: 'men', ra: 14.2 };
+await check('the sharing level is none, mixed or full, and nothing else', async () => {
+  for (const level of ['none', 'mixed', 'full']) await ok(setDoc(doc(as('u1'), 'sharedStats/u1'), summary({ level })));
+  await no(setDoc(doc(as('u1'), 'sharedStats/u1'), summary({ level: 'everything' })));
+  await ok(setDoc(doc(as('u1'), 'sharedStats/u1'), (({ level, ...rest }) => rest)(summary())));
+  await no(setDoc(doc(as('u2'), 'sharedStats/u1'), summary()));
+});
+await check('every round is written only by its owner, in a list of at most 1000', async () => {
+  await ok(setDoc(doc(as('u1'), 'sharedRounds/u1'), { rounds: [sharedRound], updatedAt: serverTimestamp() }));
+  await no(setDoc(doc(as('u2'), 'sharedRounds/u1'), { rounds: [sharedRound], updatedAt: serverTimestamp() }));
+  await no(setDoc(doc(as('u1'), 'sharedRounds/u1'), { rounds: Array(1001).fill(sharedRound), updatedAt: serverTimestamp() }));
+  await no(setDoc(doc(as('u1'), 'sharedRounds/u1'), { rounds: [sharedRound], updatedAt: serverTimestamp(), notes: 'x' }));
+});
+await check('a friend reads the rounds only while the level is full; a stranger never does', async () => {
+  await seed((db) => setDoc(doc(db, 'friendships/u1_u2'), { users: ['u1', 'u2'], requestedBy: 'u1', status: 'accepted', names: { u1: 'Una', u2: 'Two' } }));
+  await ok(setDoc(doc(as('u1'), 'sharedStats/u1'), summary({ level: 'full' })));
+  await ok(getDoc(doc(as('u2'), 'sharedRounds/u1')));
+  await no(getDoc(doc(as('u3'), 'sharedRounds/u1')));
+  await ok(setDoc(doc(as('u1'), 'sharedStats/u1'), summary({ level: 'mixed' })));
+  await no(getDoc(doc(as('u2'), 'sharedRounds/u1')));
+  await ok(getDoc(doc(as('u1'), 'sharedRounds/u1')));
+});
+await check('the owner can remove the shared rounds', () => ok(deleteDoc(doc(as('u1'), 'sharedRounds/u1'))));
+
 await env.cleanup();
 console.log(`\n${passed} rules checks passed, ${failures.length} failed.`);
 if (failures.length) {

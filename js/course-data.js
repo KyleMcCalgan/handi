@@ -13,7 +13,7 @@
 // Like every Firestore write, a batch resolves only when the server confirms it, so screens should not wait
 // on it; the `cache*` helpers below put the result in the cache straight away.
 
-import { getDb } from './firebase.js?v=20261212-13';
+import { getDb } from './firebase.js?v=20261215-1';
 import {
   doc,
   collection,
@@ -28,8 +28,9 @@ import {
   startAfter,
   writeBatch,
   serverTimestamp,
+  deleteField,
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
-import { cleanName, docId, nameTokens, searchToken, checkId, myRatingKey, RATING_SETS } from './courses.js?v=20261212-13';
+import { cleanName, docId, nameTokens, checkId, myRatingKey, RATING_SETS, prepareVenue, searchPrepared } from './courses.js?v=20261215-1';
 
 const db = () => getDb();
 
@@ -97,20 +98,113 @@ export async function loadTees(venueId, { force = false } = {}) {
   return list;
 }
 
-/** Finds venues by name: asks Firestore for the longest typed word, then the caller ranks the results. */
-export async function searchVenues(text) {
-  const token = searchToken(text);
-  if (!token) return [];
-  const snap = await getDocs(query(collection(db(), 'courses'), where('nameTokens', 'array-contains', token), limit(40)));
-  const found = snap.docs.map(withId);
-  found.forEach((v) => venues.set(v.id, v));
-  return found;
+/* ----------------------------------------------------------------- search */
+// The library is searched here in the browser, not by Firestore (which can only match whole-word prefixes).
+// One list of every course (name, town, tag) is read once, kept in this tab and in localStorage, and refreshed
+// when it is older than INDEX_TTL_MS, so a visit costs one read per course at most twice a day, and usually none.
+// When the library grows past a couple of thousand courses, switch this to an incremental refresh
+// (courses carrying an `updatedAt`, asking only for what changed) instead of re-reading the lot.
+
+const INDEX_KEY = 'handi.venueIndex.v1';
+const INDEX_TTL_MS = 12 * 60 * 60 * 1000;
+let indexRows = null; // [{ id, name, town, country, source, createdBy, mergedInto }]
+let indexAt = 0;
+let indexPrepared = null;
+let indexLoading = null;
+
+const indexRow = (v) => ({
+  id: v.id,
+  name: v.name,
+  nameLower: v.nameLower,
+  town: v.town || '',
+  country: v.country || '',
+  source: v.source || 'community',
+  createdBy: v.createdBy || '',
+  ...(v.mergedInto ? { mergedInto: v.mergedInto } : {}),
+});
+
+function readStoredIndex() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(INDEX_KEY) || 'null');
+    if (raw && Array.isArray(raw.rows) && Number.isFinite(raw.at)) return raw;
+  } catch {
+    /* no storage, or damaged: fetch it again */
+  }
+  return null;
+}
+
+function storeIndex() {
+  try {
+    localStorage.setItem(INDEX_KEY, JSON.stringify({ at: indexAt, rows: indexRows }));
+  } catch {
+    /* storage full or blocked: the in-memory copy still works */
+  }
+}
+
+async function fetchIndex() {
+  const snap = await getDocs(collection(db(), 'courses'));
+  indexRows = snap.docs.map((d) => indexRow(withId(d)));
+  indexAt = Date.now();
+  indexPrepared = null;
+  storeIndex();
+}
+
+/** Makes sure the course list is loaded (from this tab, then storage, then Firestore). `force` re-reads it. */
+export async function loadVenueIndex({ force = false } = {}) {
+  if (!indexRows) {
+    const stored = readStoredIndex();
+    if (stored) {
+      indexRows = stored.rows;
+      indexAt = stored.at;
+      indexPrepared = null;
+    }
+  }
+  const stale = !indexRows || force || Date.now() - indexAt > INDEX_TTL_MS;
+  if (!stale) return indexRows;
+  if (!indexLoading) {
+    indexLoading = fetchIndex().finally(() => {
+      indexLoading = null;
+    });
+  }
+  try {
+    await indexLoading;
+  } catch (error) {
+    if (!indexRows) throw error; // nothing cached to fall back on
+    console.warn('could not refresh the course list, using the saved one', error);
+  }
+  return indexRows;
+}
+
+/** Courses are kept in the list as they are added, renamed, retagged or merged, so it never lags behind you. */
+function patchIndex(v) {
+  if (!indexRows || !v || !v.id) return;
+  const row = indexRow({ ...(indexRows.find((r) => r.id === v.id) || {}), ...v });
+  indexRows = [...indexRows.filter((r) => r.id !== v.id), row];
+  indexPrepared = null;
+  storeIndex();
+}
+
+/**
+ * Finds courses by what was typed (see searchPrepared in js/courses.js): anywhere in a word, in the town, with
+ * a slip or two, or by a short form. Resolves best first; `mine` is a Set of venue ids to put forward.
+ */
+export async function searchVenues(text, { mine = new Set(), uid = '', limit = 40 } = {}) {
+  const rows = await loadVenueIndex();
+  if (!indexPrepared) indexPrepared = rows.map(prepareVenue);
+  return searchPrepared(indexPrepared, text, { mine, uid, limit });
+}
+
+/** Every course in the list, A to Z, with merged duplicates left out (for browsing and filters). */
+export async function allVenues() {
+  const rows = await loadVenueIndex();
+  return rows.filter((r) => !r.mergedInto).sort(byName);
 }
 
 /* --------------------------------------------------------- cache updating */
 
 export function cacheVenue(v) {
   venues.set(v.id, v);
+  patchIndex(v);
   notify();
 }
 
@@ -400,6 +494,22 @@ export function renameVenue(id, name) {
 
 export const setVenueSource = (id, source) => writeBatch(db()).update(venueRef(id), { source }).commit();
 
+/** Admin: changes a course's name, town, country and tag in one write. Its id, and every round pointing at it, stays. */
+export function updateVenue(id, { name, town = '', country = '', source }) {
+  const clean = cleanName(name).slice(0, 80);
+  const fields = { name: clean, nameLower: clean.toLowerCase(), nameTokens: nameTokens(clean), source };
+  fields.town = cleanName(town) ? cleanName(town).slice(0, 60) : deleteField();
+  fields.country = cleanName(country) ? cleanName(country).slice(0, 40) : deleteField();
+  return writeBatch(db()).update(venueRef(id), fields).commit();
+}
+
+/** Admin: changes a tee set's name, tag and whether it is a 9 or an 18 hole set (its id stays the same). */
+export function updateTee(venueId, teeId, { name, holes, source }) {
+  return writeBatch(db())
+    .update(teeRef(venueId, teeId), { name: cleanName(name).slice(0, 30), holes: Number(holes) === 9 ? 9 : 18, source })
+    .commit();
+}
+
 /**
  * Merges a duplicate venue into another: its tee sets and ratings are copied across (anything the surviving
  * venue already has wins), and the duplicate is marked `mergedInto` so every round pointing at it still resolves.
@@ -426,6 +536,7 @@ export async function mergeVenue(fromId, intoId) {
   batch.update(venueRef(fromId), { mergedInto: intoId });
   await batch.commit();
   venues.delete(fromId);
+  patchIndex({ ...(from || {}), id: fromId, mergedInto: intoId });
   teeLists.delete(fromId);
   teeLists.delete(intoId);
   notify();
@@ -542,4 +653,5 @@ export async function runLibraryImport(uid, who, plan) {
     await batch.commit();
   }
   resetCourseCache();
+  indexAt = 0; // the course list is out of date now; read it again at the next search
 }

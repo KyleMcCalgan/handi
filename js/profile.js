@@ -9,16 +9,34 @@
 //
 // No DOM and no Firebase here, so tests/profile.test.js covers it in Node.
 
-import { dayNumber } from './stats.js?v=20261212-13';
+import { dayNumber } from './stats.js?v=20261215-1';
 
-export const PRIVACY_KEYS = ['handicap', 'rounds', 'recent', 'game'];
-export const PRIVACY_LABELS = {
-  handicap: ['Estimated handicap', 'Your estimated handicap and whether it is over par or a course differential.'],
-  rounds: ['Rounds and best round', 'How many rounds you have recorded, and your best qualifying round (score, course and date).'],
-  recent: ['Recent rounds', 'Your five most recent rounds: date, course, score and par. Notes are never shared.'],
-  game: ['Handi Golf stats', 'Holes played, average against par, best par-or-better streak, birdies and your Daily streak.'],
+// How much a player shows accepted friends, in three levels.
+//   none   friends see your name and nothing else
+//   mixed  your handicap, rounds played, best round, last five rounds and Handi Golf stats
+//   full   all of that plus every round (course, tees, score, differential, rating used) and a course-by-course view
+// Notes, course ratings you keep for yourself and email addresses are never shared at any level.
+export const SHARE_LEVELS = ['none', 'mixed', 'full'];
+export const DEFAULT_LEVEL = 'mixed';
+export const LEVEL_INFO = {
+  none: {
+    name: 'None',
+    summary: 'Friends see your name and nothing else.',
+    items: [],
+  },
+  mixed: {
+    name: 'Mixed',
+    summary: 'The headline numbers, not the full history.',
+    items: ['Estimated handicap', 'Rounds played and your best round', 'Your last five rounds', 'Handi Golf stats'],
+  },
+  full: {
+    name: 'Full',
+    summary: 'The same view of you that you have of yourself.',
+    items: ['Everything in Mixed', 'Every round: course, tees, score and differential', 'The rating and slope each round was scored with', 'A course-by-course breakdown and handicap trend'],
+  },
 };
 export const MAX_RECENT = 5;
+export const MAX_SHARED_ROUNDS = 1000;
 export const MAX_NAME = 24;
 
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -30,26 +48,31 @@ export const shortName = (s) => String(s || '').replace(/\s+/g, ' ').trim().slic
 // Use the same key for writing a directory entry and looking up a prefix.
 export const nameSearchKey = (s) => shortName(s).toLowerCase().slice(0, MAX_NAME);
 
-// Everything is shared until the owner switches it off.
+// The sharing choice is one level. Older accounts stored four on/off switches: all off became "none", anything
+// else "mixed" (nobody is moved up to "full" without choosing it). No choice yet means "mixed".
+const LEGACY_KEYS = ['handicap', 'rounds', 'recent', 'game'];
 export function normalizePrivacy(raw) {
-  const out = {};
-  for (const k of PRIVACY_KEYS) out[k] = raw && typeof raw[k] === 'boolean' ? raw[k] : true;
-  return out;
+  if (raw && SHARE_LEVELS.includes(raw.level)) return { level: raw.level };
+  if (raw && LEGACY_KEYS.some((k) => typeof raw[k] === 'boolean')) {
+    return { level: LEGACY_KEYS.every((k) => raw[k] === false) ? 'none' : 'mixed' };
+  }
+  return { level: DEFAULT_LEVEL };
 }
 
 // rounds: [{ id, date, course, score, par, qualifying }] (all recorded rounds)
 // handicap: number | null     mode: 'differential' | 'overPar'
 // lifetime: the game's lifetime stats (js/game/modes/endless.js) or null
 export function buildShared({ name, privacy, handicap, mode, rounds = [], lifetime = null }) {
-  const p = normalizePrivacy(privacy);
-  const doc = { name: shortName(name) || 'Golfer' };
+  const level = normalizePrivacy(privacy).level;
+  const doc = { name: shortName(name) || 'Golfer', level };
+  if (level === 'none') return doc;
 
-  if (p.handicap && isNum(handicap)) {
+  if (isNum(handicap)) {
     doc.handicap = round1(handicap);
     doc.mode = mode === 'differential' ? 'differential' : 'overPar';
   }
 
-  if (p.rounds) {
+  {
     doc.roundsCount = rounds.length;
     const q = rounds.filter((r) => r.qualifying);
     doc.qualifyingCount = q.length;
@@ -64,7 +87,7 @@ export function buildShared({ name, privacy, handicap, mode, rounds = [], lifeti
     if (best) doc.best = best;
   }
 
-  if (p.recent) {
+  {
     const recent = [...rounds]
       .sort((a, b) => b.date.localeCompare(a.date) || String(b.id).localeCompare(String(a.id)))
       .slice(0, MAX_RECENT)
@@ -72,7 +95,7 @@ export function buildShared({ name, privacy, handicap, mode, rounds = [], lifeti
     if (recent.length) doc.recent = recent;
   }
 
-  if (p.game && lifetime) {
+  if (lifetime) {
     const g = {};
     if (lifetime.holes > 0) {
       g.holes = lifetime.holes;
@@ -92,6 +115,58 @@ export function buildShared({ name, privacy, handicap, mode, rounds = [], lifeti
   }
   return doc;
 }
+
+// Every round, in a compact form, for friends of a player who chose "full". Notes are not part of it.
+// rounds: [{ id, date, course, courseId, tee, teeId, holes, score, par, qualifying, rating, slope, ratingSet,
+//            value, counts, after }]   value: the differential or over par, counts: it is one of the counted
+//            scores now, after: the handicap just after this round (or null)
+// Returns the list newest first, or null when the level is not "full".
+export function buildSharedRounds({ privacy, rounds = [] }) {
+  if (normalizePrivacy(privacy).level !== 'full') return null;
+  const num = (v) => (isNum(v) ? round2(v) : null);
+  return [...rounds]
+    .sort((a, b) => b.date.localeCompare(a.date) || String(b.id).localeCompare(String(a.id)))
+    .slice(0, MAX_SHARED_ROUNDS)
+    .map((r) => ({
+      i: clip(r.id, 60),
+      d: r.date,
+      c: clip(r.course, 80),
+      ci: clip(r.courseId, 120),
+      t: clip(r.tee, 30),
+      ti: clip(r.teeId, 120),
+      h: r.holes === 9 ? 9 : 18,
+      s: Number(r.score),
+      p: Number(r.par),
+      q: !!r.qualifying,
+      v: num(r.value),
+      n: !!r.counts,
+      r: num(r.rating),
+      sl: num(r.slope),
+      rs: r.ratingSet === 'women' ? 'women' : r.ratingSet === 'men' ? 'men' : '',
+      ra: num(r.after),
+    }));
+}
+
+/** A shared round (see buildSharedRounds) turned back into the shape the round pages use. */
+export const fromShared = (x) => ({
+  id: x.i,
+  date: x.d,
+  course: x.c,
+  courseId: x.ci,
+  tee: x.t,
+  teeId: x.ti,
+  holes: x.h,
+  score: x.s,
+  par: x.p,
+  qualifying: x.q,
+  value: x.v,
+  counts: x.n,
+  rating: x.r,
+  slope: x.sl,
+  ratingSet: x.rs,
+  after: x.ra,
+  notes: '',
+});
 
 // Used to skip a write when nothing a friend could see has changed.
 export const signature = (doc) => JSON.stringify(doc);

@@ -1,4 +1,4 @@
-// The Settings view: profile, what friends can see, your data (export / import),
+// The Settings view: profile, your data (export / import),
 // the account (password, sign out) and account deletion.
 //
 // The app (js/app.js) owns the rounds data, so it passes in the few things this
@@ -9,9 +9,8 @@
 //   afterDeleteFailed()   undo that if deleting did not go through
 //   toast(text)
 
-import * as fb from './firebase.js?v=20261212-13';
-import { subscribeProfile, getProfile, getPrivacy, isPrivacyReady, savePrivacy, renameSelf } from './social.js?v=20261212-13';
-import { PRIVACY_KEYS, PRIVACY_LABELS } from './profile.js?v=20261212-13';
+import * as fb from './firebase.js?v=20261215-1';
+import { subscribeProfile, getProfile, renameSelf } from './social.js?v=20261215-1';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) =>
@@ -43,27 +42,12 @@ function busy(button, on, label) {
 
 /* ---------------------------------------------------------------- render */
 
-function renderPrivacy() {
-  const box = $('privacyList');
-  const privacy = getPrivacy();
-  if (!box.firstChild) {
-    box.innerHTML = PRIVACY_KEYS.map(
-      (key) => `<label class="toggle"><input type="checkbox" data-privacy="${key}" /><span><strong>${esc(PRIVACY_LABELS[key][0])}</strong><div class="hint">${esc(PRIVACY_LABELS[key][1])}</div></span></label>`,
-    ).join('');
-  }
-  box.querySelectorAll('[data-privacy]').forEach((input) => {
-    input.checked = privacy[input.dataset.privacy];
-    input.disabled = !isPrivacyReady();
-  });
-}
-
 export function renderSettings() {
   const profile = getProfile();
   if (!nameDirty && document.activeElement !== $('setName')) $('setName').value = profile ? profile.name : '';
   $('nameSave').disabled = !profile;
   $('setCode').textContent = profile ? profile.code || 'Unavailable' : '…';
   $('copyCode').disabled = !(profile && profile.code);
-  renderPrivacy();
 
   const info = fb.accountInfo();
   if (info) {
@@ -103,18 +87,6 @@ async function onCopyCode() {
   } catch {
     say('nameMsg', 'Could not copy automatically. Select the code and copy it.', 'error');
   }
-}
-
-function onPrivacy(evt) {
-  const input = evt.target.closest('[data-privacy]');
-  if (!input) return;
-  const key = input.dataset.privacy;
-  savePrivacy({ [key]: input.checked }).catch((error) => {
-    console.error(error);
-    savePrivacy({ [key]: !input.checked }).catch((e) => console.warn('could not restore sharing choice', e));
-    host.toast('Could not save that choice. Check your connection.');
-  });
-  host.toast(input.checked ? PRIVACY_LABELS[key][0] + ' is visible to friends' : PRIVACY_LABELS[key][0] + ' is now hidden');
 }
 
 /* ------------------------------------------------------------------ data */
@@ -249,7 +221,6 @@ export function initSettings(callbacks) {
   $('nameForm').addEventListener('submit', onSaveName);
   $('setName').addEventListener('input', () => (nameDirty = true));
   $('copyCode').addEventListener('click', onCopyCode);
-  $('privacyList').addEventListener('change', onPrivacy);
   $('exportBtn').addEventListener('click', () => host.exportBackup());
   $('importBtn').addEventListener('click', () => $('importFile').click());
   $('importFile').addEventListener('change', onPickFile);

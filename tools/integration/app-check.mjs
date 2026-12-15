@@ -33,6 +33,13 @@ const failures = [];
 async function t(name, fn) {
   try {
     await fn();
+    await sleep(200);
+    const left = document.querySelector('.dlg');
+    if (left) {
+      const text = left.textContent.replace(/\s+/g, ' ').trim();
+      left.closest('.dlg-backdrop').remove();
+      throw new Error('left a dialog open: ' + text);
+    }
     passed++;
   } catch (e) {
     failures.push(`${name}\n      ${String(e.stack || e).split('\n').slice(0, 5).join('\n      ')}`);
@@ -72,6 +79,8 @@ await seed(async (db) => {
 
 /* ----------------------------------------------------------- start the app */
 const dom = installDom();
+globalThis.__nativeDialogs = 0;
+for (const name of ['confirm', 'alert', 'prompt']) window[name] = globalThis[name] = () => (globalThis.__nativeDialogs++, true);
 as('u1');
 globalThis.__uid = 'u1';
 globalThis.__name = 'Una';
@@ -101,13 +110,14 @@ await t('the overview loads the player\'s rounds, with courses, tees and a handi
   assert.match(text($('kpis')), /Estimated handicap/);
 });
 
-await t('a round with no rating offers "Rate this tee", and a 9-hole round is recorded but not counted', async () => {
+await t('a round with no rating says so, and a 9-hole round is recorded but not counted', async () => {
   const rows = qa('#historyTable .round-row');
   const mac = rows.find((r) => /Maccauvlei/.test(r.textContent));
-  assert.ok(q('[data-rate]', mac), 'Rate this tee button');
+  assert.match(mac.textContent, /Needs a rating/, 'a round with no rating says so');
   const nine = rows.find((r) => /9 holes/.test(r.textContent));
   assert.ok(nine, 'the 9-hole round is listed');
-  assert.match(nine.textContent, /Not counted/);
+  assert.match(nine.textContent, /not counted/i);
+  assert.ok(qa('#historyTable .rr-group-head').length >= 1, 'rounds are grouped by month');
   const card = qa('#kpis .card').find((c) => /Qualifying rounds/.test(c.textContent));
   assert.equal(text(q('.v', card)), '4', 'the 9-hole round is not counted, the four 18-hole rounds are: ' + text($('kpis')));
 });
@@ -204,8 +214,10 @@ await t('results by course open into tee sets', async () => {
 
 await t('the phone bar: + adds a round, More opens the menu, and a round line opens that round', async () => {
   click($('addFab'));
-  await until(() => $('roundOverlay').classList.contains('show') && q('#rsQuery'), 'the sheet');
-  click(q('#roundOverlay [data-close=roundOverlay]'));
+  await until(() => $('roundFlow').classList.contains('active') && q('#rsQuery'), 'the add round page');
+  assert.ok(document.body.classList.contains('on-flow'));
+  click($('flowClose'));
+  await until(() => !$('roundFlow').classList.contains('active'), 'to leave the add round page');
   click($('moreToggle'));
   assert.ok($('sidebar').classList.contains('menu-open'));
   click(q('.sidebar [data-view=analysis]'));
@@ -213,9 +225,16 @@ await t('the phone bar: + adds a round, More opens the menu, and a round line op
   assert.ok($('moreToggle').classList.contains('active'));
   click(q('#bottomNav [data-view=rounds]'));
   assert.equal(q('.view.active').id, 'rounds');
+  snap('rounds');
   click(q('#historyTable .round-row[data-round=a2] .rr-main'));
+  await until(() => $('roundDetail').classList.contains('active') && /Royal Durban Golf Club/.test(text($('roundDetailBody'))), 'the round page');
+  assert.match(window.location.hash, /^#rounds\/a2$/);
+  snap('round-detail');
+  assert.match(text($('roundDetailBody')), /Counts towards your handicap|Not counted|In your window/);
+  click(q('[data-edit=a2]'));
   await until(() => $('rsScore') && $('rsScore').value === '90', 'the round to edit');
-  click(q('#roundOverlay [data-close=roundOverlay]'));
+  click($('flowClose'));
+  await until(() => $('roundDetail').classList.contains('active'), 'back on the round page');
   click(q('#bottomNav [data-view=dashboard]'));
 });
 
@@ -228,9 +247,20 @@ await t('Analysis sections fold, with the first of each tab open', async () => {
 });
 
 /* ---------------------------------------------------------- add a round */
+const flowOpen = () => $('roundFlow').classList.contains('active');
 const openSheet = async () => {
   click($('addTop'));
-  await until(() => $('roundOverlay').classList.contains('show') && q('#roundSheetBody *'), 'the sheet');
+  await until(() => flowOpen() && q('#roundSheetBody *'), 'the add round page');
+};
+const goNext = async (waitFor) => {
+  await until(() => !$('flowNext').disabled, 'the Next button (' + $('flowNext').hidden + ' hidden; page: ' + text($('roundSheetBody')).slice(0, 250) + ')');
+  click($('flowNext'));
+  await until(() => q(waitFor), 'the next step');
+};
+const dialogOk = async () => {
+  const b = await until(() => q('.dlg [data-dlg=ok]'), 'a dialog');
+  globalThis.__lastDialog = text(q('.dlg'));
+  click(b);
 };
 const saved = async (id) => (await getDoc(doc(globalThis.__db, 'users/u1/rounds/' + id))).data();
 const latestRound = async (exceptIds) => {
@@ -239,21 +269,30 @@ const latestRound = async (exceptIds) => {
 };
 const known = ['a1', 'a2', 'a3', 'a4', 'a5'];
 
-await t('add a round at one of my courses: pick the tee, par and rating fill in, one Save', async () => {
+await t('add a round at one of my courses: pick it, score it, check it, one Save', async () => {
   await openSheet();
   assert.ok(q('#rsQuery'), 'the search box is first');
+  assert.equal(qa('#flowDots .dot').length, 3, 'three dots show the steps');
+  assert.equal(q('#flowDots .dot.on').getAttribute('aria-label'), 'Step 1 of 3: Course and tees');
+  assert.equal(window.location.hash, '#add/course');
   snap('sheet-1-search');
   const rows = qa('[data-pick-mine]');
-  assert.ok(rows.length >= 1, 'my courses are listed first');
+  assert.ok(rows.length >= 1, 'my courses are listed first: ' + text($('roundSheetBody')).slice(0, 300));
   assert.match(text(rows[0]), /Royal Durban Golf Club|Maccauvlei/);
   assert.match(text(rows.find((r) => /Royal Durban/.test(r.textContent))), /par 72 · 71\.2 \/ 128/, 'a 9-hole round does not set the par shown for the tee');
   click(rows.find((r) => /Royal Durban/.test(r.textContent)));
-  await until(() => q('#rsScore'), 'the details');
-  assert.equal($('rsPar').value, '72');
-  assert.ok($('rsPar').readOnly, 'par comes from the tee');
+  await until(() => q('#rsScore'), 'the score step');
+  assert.equal(window.location.hash, '#add/score', 'choosing one of my tees goes straight to the score');
+  assert.match(text(q('.rv-recap')), /Royal Durban Golf Club/);
   type($('rsScore'), '85');
   await until(() => /Differential/.test(text($('rsPreview'))), 'the preview');
   snap('sheet-2-details');
+  await goNext('#roundSave:not([hidden])');
+  assert.equal(window.location.hash, '#add/review');
+  snap('sheet-5-review');
+  assert.equal($('rsPar').value, '72');
+  assert.ok($('rsPar').readOnly, 'par comes from the tee');
+  assert.match(text($('roundSheetBody')), /Royal Durban Golf Club/);
   assert.match(text($('rsPreview')), /Differential \+?-?\d/);
   assert.match(text($('rsPreview')), /Men's 71\.2 \/ 128 \(Handi official\)/);
   click($('roundSave'));
@@ -261,47 +300,86 @@ await t('add a round at one of my courses: pick the tee, par and rating fill in,
   const r = doc1.data();
   known.push(doc1.id);
   assert.deepEqual([r.courseId, r.teeId, r.teeName, r.score, r.par, r.holes, r.ratingSet, r.rating, r.slope, r.ratingSource], ['royaldurbangolfclub', 'white', 'White', 85, 72, 18, 'men', 71.2, 128, 'official']);
-  assert.ok(!$('roundOverlay').classList.contains('show'), 'the sheet closes');
+  await until(() => $('roundDetail').classList.contains('active') && new RegExp('#rounds/' + doc1.id).test(window.location.hash), 'the new round page');
+  assert.match(text($('roundDetailBody')), /85/);
+});
+
+await t('the dots go back to earlier steps, and Back moves one step', async () => {
+  await openSheet();
+  click(qa('[data-pick-mine]').find((r) => /Royal Durban/.test(r.textContent)));
+  await until(() => q('#rsScore'), 'the score step');
+  type($('rsScore'), '80');
+  await goNext('#roundSave:not([hidden])');
+  click(q('#flowDots .dot[data-dot=course]'));
+  await until(() => q('input[name=rsTee]'), 'the first step, with the tees');
+  assert.equal(q('input[name=rsTee]:checked').value, 'white');
+  click($('flowNext'));
+  await until(() => $('rsScore') && $('rsScore').value === '80', 'the score kept');
+  click($('flowBack'));
+  await until(() => q('input[name=rsTee]'), 'back to the first step');
+  click($('flowClose'));
+  await until(() => !flowOpen(), 'to leave');
+  assert.equal((await getDocs(collection(globalThis.__db, 'users/u1/rounds'))).size, known.length, 'nothing saved');
 });
 
 await t('search the shared library, choose another tee set, and the rating shown is for the player\'s table', async () => {
   await openSheet();
-  type($('rsQuery'), 'durban');
-  const row = await until(() => q('[data-pick-venue]') || qa('[data-pick-mine]')[0], 'a result');
-  // my courses already shows Royal Durban, so search a course I have not played
   type($('rsQuery'), 'mac');
   await sleep(50);
   assert.ok(qa('[data-pick-mine]').some((r) => /Maccauvlei/.test(r.textContent)));
   type($('rsQuery'), 'royal durb');
   await sleep(500);
-  click($('roundOverlay').querySelector('[data-pick-mine]'));
+  click($('roundSheetBody').querySelector('[data-pick-mine]'));
+  await until(() => q('#rsScore'), 'the score step');
+  click(q('[data-goto=course]'));
   await until(() => qa('input[name=rsTee]').length >= 2, 'the tee list');
   const labels = qa('.rs-tee').map(text);
   assert.ok(labels.some((l) => /Blue/.test(l) && /73\.4 \/ 135/.test(l)), labels.join('|'));
   assert.ok(labels.some((l) => /White/.test(l) && /71\.2 \/ 128/.test(l)));
   choose(q('input[name=rsTee][value=blue]'));
   snap('sheet-3-tees');
-  await until(() => $('rsPar') && $('rsPar').value === '72', 'par');
+  await goNext('#rsScore');
   type($('rsScore'), '88');
+  await goNext('#rsPar');
+  await until(() => $('rsPar').value === '72', 'par');
   await until(() => /73\.4 \/ 135/.test(text($('rsPreview'))), 'preview for the Blue tees');
-  click(q('[data-change-course]'));
-  await until(() => q('#rsQuery'), 'back to search');
-  click(q('#roundOverlay .btn[data-close]') || q('[data-close=roundOverlay]'));
+  click($('flowClose'));
+  await until(() => !flowOpen(), 'to leave');
 });
 
-await t('cancelling the sheet writes nothing, even after starting a new course', async () => {
+await t('a fuzzy search finds a word from inside a name, and a slip in spelling', async () => {
+  await openSheet();
+  type($('rsQuery'), 'ritzburg');
+  await sleep(500);
+  assert.ok(qa('[data-new-venue]').length >= 1, 'nothing in the library has that word');
+  type($('rsQuery'), 'durbn');
+  await sleep(500);
+  assert.ok(qa('[data-pick-mine]').some((r) => /Royal Durban/.test(r.textContent)), 'a slip still finds Royal Durban');
+  click($('flowClose'));
+  await until(() => !flowOpen(), 'to leave');
+});
+
+await t('cancelling the add round page writes nothing, even after starting a new course', async () => {
   await openSheet();
   type($('rsQuery'), 'Zululand Golf Estate');
   await sleep(500);
   click(q('[data-new-venue]'));
   await until(() => $('rsVenueName'), 'the new course form');
   assert.equal($('rsVenueName').value, 'Zululand Golf Estate');
+  await goNext('#rsScore');
   type($('rsScore'), '99');
-  click(q('#roundOverlay [data-close=roundOverlay]'));
+  click($('flowClose'));
   await sleep(300);
-  assert.ok(!$('roundOverlay').classList.contains('show'));
+  assert.ok(!flowOpen());
   assert.equal((await getDoc(doc(globalThis.__db, 'courses/zululandgolfestate'))).exists(), false, 'no course was created');
   assert.equal((await getDocs(collection(globalThis.__db, 'users/u1/rounds'))).size, known.length, 'no round either');
+});
+
+await t('an add round address with nothing in progress goes back to the rounds', async () => {
+  window.location.hash = '#add/review';
+  window.dispatchEvent(new window.Event('popstate'));
+  await sleep(100);
+  assert.ok(!flowOpen(), 'the page needs a round in progress');
 });
 
 await t('add a round at a brand-new course with its own tee set and rating: all of it saved in one go', async () => {
@@ -312,9 +390,10 @@ await t('add a round at a brand-new course with its own tee set and rating: all 
   await until(() => $('rsVenueName'), 'the new course form');
   type($('rsVenueTown'), 'Eshowe');
   select($('rsTeeName'), 'Yellow');
-  await until(() => $('rsScore'), 'details');
-  type($('rsPar'), '71');
+  await goNext('#rsScore');
   type($('rsScore'), '84');
+  await goNext('#rsPar');
+  type($('rsPar'), '71');
   type($('rsRating'), '70.4');
   type($('rsSlope'), '126');
   await until(() => /Differential/.test(text($('rsPreview'))), 'preview');
@@ -334,10 +413,11 @@ await t('add a round at a brand-new course with its own tee set and rating: all 
 
 await t('keeping a rating for myself saves a personal value, not a shared one', async () => {
   await openSheet();
-  qa('[data-pick-mine]').find((r) => /Maccauvlei/.test(r.textContent)) ? click(qa('[data-pick-mine]').find((r) => /Maccauvlei/.test(r.textContent))) : assert.fail('Maccauvlei should be in my courses');
-  await until(() => $('rsRating'), 'the rating box for an unrated tee');
-  assert.match(text(q('#rsRating').closest('.rs-box')), /No Men's rating for these tees yet/);
+  click(qa('[data-pick-mine]').find((r) => /Maccauvlei/.test(r.textContent)));
+  await until(() => $('rsScore'), 'the score step');
   type($('rsScore'), '93');
+  await goNext('#rsRating');
+  assert.match(text(q('#rsRating').closest('.rs-box')), /No Men's rating for these tees yet/);
   type($('rsRating'), '69.9');
   type($('rsSlope'), '121');
   choose(q('input[name=rsShare][value=mine]'));
@@ -355,12 +435,13 @@ await t('keeping a rating for myself saves a personal value, not a shared one', 
 await t('a 9-hole round is saved without a rating and is not qualifying', async () => {
   await openSheet();
   click(qa('[data-pick-mine]').find((r) => /Royal Durban/.test(r.textContent)));
-  await until(() => $('rsScore'), 'details');
+  await until(() => $('rsScore'), 'the score step');
   click(q('[data-holes="9"]'));
-  await until(() => $('rsPar').value === '36', 'par for nine holes');
-  assert.ok($('rsQualifying').disabled);
   type($('rsScore'), '44');
   assert.match(text($('rsPreview')), /9-hole rounds do not produce a differential/);
+  await goNext('#rsPar');
+  assert.equal($('rsPar').value, '36');
+  assert.ok($('rsQualifying').disabled);
   click($('roundSave'));
   const r = await until(async () => latestRound(known), 'the round');
   known.push(r.id);
@@ -368,10 +449,15 @@ await t('a 9-hole round is saved without a rating and is not qualifying', async 
   assert.deepEqual([d.holes, d.qualifying, d.rating], [9, false, undefined]);
 });
 
-await t('edit a round: everything is filled in, and the saved rating is kept', async () => {
+await t('edit a round from its page: everything is filled in, and the saved rating is kept', async () => {
+  click(q('[data-view=rounds]'));
+  click(q('#historyTable .round-row[data-round=a1]'));
+  await until(() => $('roundDetail').classList.contains('active'), 'the round page');
   click(q('[data-edit="a1"]'));
-  await until(() => $('rsScore') && $('rsScore').value === '92', 'the edit sheet');
+  await until(() => $('rsScore') && $('rsScore').value === '92', 'the edit page');
   assert.equal($('roundTitle').textContent, 'Edit round');
+  assert.equal(window.location.hash, '#rounds/a1/edit');
+  assert.ok(!q('#flowDots .dot'), 'editing is one page, so no dots');
   assert.match(text($('roundSheetBody')), /Royal Durban Golf Club/);
   assert.match(text($('rsPreview')), /as saved/);
   type($('rsScore'), '91');
@@ -379,14 +465,35 @@ await t('edit a round: everything is filled in, and the saved rating is kept', a
   await until(async () => (await saved('a1')).score === 91, 'the edit');
   const r = await saved('a1');
   assert.deepEqual([r.rating, r.slope, r.ratingSource], [71.2, 128, 'official']);
+  await until(() => $('roundDetail').classList.contains('active'), 'back on the round page');
 });
 
-await t('delete a round from the edit sheet', async () => {
+await t('delete a round: a custom dialog asks first, and Undo puts it back', async () => {
   const id = known[known.length - 1];
-  click(q(`[data-edit="${id}"]`));
-  await until(() => $('deleteRound').style.display !== 'none', 'the delete button');
-  click($('deleteRound'));
+  click(q('[data-view=rounds]'));
+  click(q(`#historyTable .round-row[data-round="${id}"]`));
+  await until(() => $('roundDetail').classList.contains('active'), 'the round page');
+  click(q(`[data-delete-round="${id}"]`));
+  await until(() => q('.dlg'), 'the confirm dialog');
+  assert.match(text(q('.dlg')), /Delete this round\?/);
+  assert.equal(globalThis.__nativeDialogs, 0, 'no browser dialog was used');
+  click(q('.dlg [data-dlg=cancel]'));
+  await sleep(250);
+  assert.equal((await getDoc(doc(globalThis.__db, 'users/u1/rounds/' + id))).exists(), true, 'keeping it leaves it alone');
+  click(q(`[data-delete-round="${id}"]`));
+  await dialogOk();
   await until(async () => !(await getDoc(doc(globalThis.__db, 'users/u1/rounds/' + id))).exists(), 'the delete');
+  const undo = await until(() => q('#toast .toast-action'), 'the Undo button');
+  assert.match(text($('toast')), /Round deleted/);
+  click(undo);
+  await until(async () => (await getDoc(doc(globalThis.__db, 'users/u1/rounds/' + id))).exists(), 'the round to come back');
+  click(q('[data-view=rounds]'));
+  click(q(`#historyTable .round-row[data-round="${id}"]`));
+  await until(() => $('roundDetail').classList.contains('active'), 'the round page again');
+  click(q(`[data-delete-round="${id}"]`));
+  await dialogOk();
+  await until(async () => !(await getDoc(doc(globalThis.__db, 'users/u1/rounds/' + id))).exists(), 'the delete');
+  await until(() => $('rounds').classList.contains('active'), 'the rounds page after deleting');
 });
 
 /* ----------------------------------------------------------- course library */
@@ -434,20 +541,17 @@ await t('courses collapse and expand, one at a time or all at once, and the choi
 
 await t('Add round on a course opens the sheet on that course, on the tees last used, with the others one tap away', async () => {
   click(q('[data-add-round=royaldurbangolfclub]', cardOf('royaldurbangolfclub')));
-  await until(() => $('roundOverlay').classList.contains('show') && q('input[name=rsTee]'), 'the sheet on its tee sets');
+  await until(() => flowOpen() && q('input[name=rsTee]'), 'the page on its tee sets');
   assert.match(text(q('.rs-card')), /Royal Durban Golf Club/);
   assert.equal(q('input[name=rsTee]:checked').value, 'white', 'the tees last played are selected');
   assert.equal(qa('input[name=rsTee]').length, 2, 'the other tee sets are listed too');
-  await until(() => $('rsPar') && $('rsPar').value === '72', 'par from the tee');
   choose(q('input[name=rsTee][value=blue]'));
-  await until(() => /73\.4 \/ 135/.test(text($('rsPreview')) + text(q('.rs-tees'))), 'the Blue tees');
-  click(q('#roundOverlay [data-close=roundOverlay]'));
-  await sleep(150);
+  await until(() => /73\.4 \/ 135/.test(text(q('.rs-tees'))), 'the Blue tees');
+  click($('flowClose'));
+  await until(() => !flowOpen(), 'to leave');
 });
 
 await t('save my own values for a tee, and offer to apply them to earlier rounds', async () => {
-  let asked = 0;
-  globalThis.confirm = () => (asked++, true);
   const card = cardOf('royaldurbangolfclub');
   click(q('[data-panel-open=edit]', card));
   await until(() => q('.venue-panel .tee-edit'), 'the editor');
@@ -456,10 +560,10 @@ await t('save my own values for a tee, and offer to apply them to earlier rounds
   type($('edSlope'), '125');
   click(q('[data-save-mine]'));
   await until(async () => (await getDoc(doc(globalThis.__db, 'users/u1/myRatings/royaldurbangolfclub__white__men'))).exists(), 'the personal rating');
-  assert.ok(asked >= 1, 'asked whether to apply to earlier rounds');
+  assert.match(text(await until(() => q('.dlg'), 'the question about earlier rounds')), /Apply these values/);
+  await dialogOk();
   await until(async () => (await saved('a2')).ratingSource === 'mine', 'earlier rounds updated');
   assert.equal((await saved('a2')).rating, 70.5);
-  globalThis.confirm = () => true;
   assert.ok(!q('.venue-panel'), 'the panel closes after saving');
 });
 
@@ -501,11 +605,11 @@ await t('add a tee set to a course from the library', async () => {
   assert.equal((await getDoc(doc(globalThis.__db, 'courses/maccauvlei/tees/red'))).data().men.rating, 68.9);
 });
 
-await t('"Rate this tee" from the round history opens the editor on that tee', async () => {
+await t('"Add a rating" on an unrated round opens the editor on that tee', async () => {
   click(q('[data-view=rounds]'));
-  await sleep(100);
-  const btn = q('[data-rate]');
-  if (!btn) return; // the unrated round was scored above
+  click(q('#historyTable .round-row[data-round=a4]'));
+  await until(() => $('roundDetail').classList.contains('active'), 'the round page');
+  const btn = await until(() => q('[data-rate=a4]'), 'the Add a rating button');
   click(btn);
   await until(() => q('.tee-edit'), 'the editor');
 });
@@ -563,8 +667,9 @@ await t('a round can be scored with an AI found rating, and says so', async () =
   click(row);
   await until(() => q('input[name=rsTee]'), 'tees');
   choose(q('input[name=rsTee][value=white]'));
-  await until(() => $('rsScore'), 'details');
+  await goNext('#rsScore');
   type($('rsScore'), '88');
+  await goNext('#roundSave:not([hidden])');
   await until(() => /AI found/.test(text($('rsPreview'))), 'the preview naming the source');
   click($('roundSave'));
   const r = await until(async () => latestRound(known), 'the round');
@@ -574,13 +679,14 @@ await t('a round can be scored with an AI found rating, and says so', async () =
 
 /* -------------------------------------------------------------- settings */
 await t('changing the rating table re-scores earlier rounds where the course has that table', async () => {
-  globalThis.confirm = () => true;
   choose(q('input[name=ratingSet][value=women]'));
+  await dialogOk();
   await until(async () => (await getDoc(doc(globalThis.__db, 'users/u1'))).data().ratingSet === 'women', 'the setting');
   await until(async () => (await saved('a3')).ratingSet === 'women', 're-scored round');
   const r = await saved('a3');
   assert.deepEqual([r.rating, r.slope, r.ratingSource], [73.1, 130, 'official']);
   choose(q('input[name=ratingSet][value=men]'));
+  await dialogOk();
   await until(async () => (await getDoc(doc(globalThis.__db, 'users/u1'))).data().ratingSet === 'men', 'back to men');
 });
 
@@ -596,7 +702,8 @@ await t('a player with no rating table is asked once, in the Add Round sheet', a
   choose(q('input[name=rsSet][value=women]'));
   await until(async () => (await getDoc(doc(globalThis.__db, 'users/u7'))).data().ratingSet === 'women', 'the setting');
   await until(() => !q('input[name=rsSet]'), 'the prompt to go away');
-  click(q('#roundOverlay [data-close=roundOverlay]'));
+  click($('flowClose'));
+  await until(() => !flowOpen(), 'to leave');
 });
 
 await t('a new player can add their first round from the shared library', async () => {
@@ -611,8 +718,9 @@ await t('a new player can add their first round from the shared library', async 
   assert.match(qa('.rs-tee').map(text).join('|'), /73\.1 \/ 130/, "women's rating shown for a women's table");
   assert.match(qa('.rs-tee').map(text).join('|'), /Blue.*no Women's rating yet/);
   choose(q('input[name=rsTee][value=white]'));
-  await until(() => $('rsScore'), 'details');
+  await goNext('#rsScore');
   type($('rsScore'), '97');
+  await goNext('#roundSave:not([hidden])');
   click($('roundSave'));
   const snap = await until(async () => (await getDocs(collection(globalThis.__db, 'users/u7/rounds'))).docs[0], 'the round');
   const d = snap.data();
@@ -645,7 +753,8 @@ await t('the admin can find a player and make them a course adder, then revoke',
   await until(async () => (await getDoc(doc(globalThis.__db, 'roles/u3'))).exists(), 'the role');
   assert.equal((await getDoc(doc(globalThis.__db, 'roles/u3'))).data().role, 'adder');
   click(q('[data-revoke="u3"]'));
-  await until(async () => !(await getDoc(doc(globalThis.__db, 'roles/u3'))).exists(), 'the revoke');
+  await dialogOk();
+  await until(async () => !(await getDoc(doc(globalThis.__db, 'roles/u3'))).exists(), 'the revoke (dialog was: ' + globalThis.__lastDialog + ')');
 });
 
 await t('as an admin, the add-round sheet offers to tag new data official, and the library can replace a rating', async () => {
@@ -656,7 +765,8 @@ await t('as an admin, the add-round sheet offers to tag new data official, and t
   click(q('[data-new-venue]'));
   await until(() => $('rsSource'), 'the source selector');
   assert.equal($('rsSource').value, 'official', 'admins default to official');
-  click(q('#roundOverlay [data-close=roundOverlay]'));
+  click($('flowClose'));
+  await until(() => !flowOpen(), 'to leave');
   click(q('[data-view=courses]'));
   await until(() => q('[data-tab=find]'), 'the library');
   click(q('[data-tab=find]'));
@@ -674,6 +784,7 @@ await t('as an admin, the add-round sheet offers to tag new data official, and t
   type($('edRating'), '73.9');
   type($('edSlope'), '136');
   click(q('[data-save-shared]'));
+  await dialogOk();
   await until(async () => (await getDoc(doc(globalThis.__db, 'courses/royaldurbangolfclub/tees/blue'))).data().men.rating === 73.9, 'the replacement');
   const hist = await getDocs(collection(globalThis.__db, 'courses/royaldurbangolfclub/tees/blue/history'));
   assert.equal(hist.size, 1);
@@ -697,6 +808,7 @@ await t('an admin reviews AI found data: approve one rating, or the whole course
   // a second AI rating arrives (a later import), then "Approve all" handles it and retags the course
   await setDoc(doc(globalThis.__db, 'courses/aifoundclub/tees/white'), { women: block(76, 134, 72, 'ai', 'admin1', 'Kyle') }, { merge: true });
   click(q('.venue[data-venue=aifoundclub] [data-approve-venue]'));
+  await dialogOk();
   await until(async () => (await getDoc(doc(globalThis.__db, 'courses/aifoundclub'))).data().source === 'official', 'the course to be retagged');
   const tee = (await getDoc(doc(globalThis.__db, 'courses/aifoundclub/tees/white'))).data();
   assert.deepEqual([tee.men.source, tee.women.source, tee.women.addedByName], ['official', 'official', 'Kyle']);

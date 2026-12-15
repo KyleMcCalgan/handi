@@ -1,8 +1,10 @@
-// The Add / Edit round sheet: one sheet, one Save.
+// Add a round is a short run of pages, each with its own address (#add/course, #add/score, #add/review) and
+// dots at the bottom showing where you are. Editing a round is one page.
 //
-//   1. Where did you play?   your recent tees, then a search of the shared library, then "add it yourself"
-//   2. Which tees?           each tee set shows the rating for your rating set (men's or women's)
-//   3. How did it go?        date, holes, score, par (from the tee) and a live differential
+//   1. Where did you play?   your recent tees, then a search of the shared library, then "add it yourself";
+//                            then which tees (each shows the rating for your rating set)
+//   2. How did it go?        date, holes and score, with a live differential
+//   3. Check and save        a summary, a rating if the tees have none, and "more options" (par, counting, notes)
 //
 // Nothing is written until Save. Then the round and anything it needs (a new venue, a new tee set, a
 // shared rating, your own rating) are saved in one batch, so cancelling never leaves a course behind.
@@ -10,16 +12,17 @@
 // The app (js/app.js) passes in what it owns through `host`:
 //   context()          { uid, who, role, ratingSet, ratingMode, handicap, rounds, myRatings }
 //   chooseRatingSet(set)  saves the account's rating set
-//   fire(promise, what), toast(text), close(), deleteRound(id)
+//   fire(promise, what), toast(text), deleteRound(id)
+//   navigate(step)     moves to a step's address (the app then calls show(step))
+//   cancel()           leave without saving;  done(roundId, edited)  leave after saving
 
-import * as cd from './course-data.js?v=20261212-13';
+import * as cd from './course-data.js?v=20261215-1';
 import {
   SET_LABEL,
   TEE_NAMES,
   cleanName,
   docId,
-  matchesQuery,
-  rankVenues,
+  looseMatch,
   differential,
   validProfile,
   validPar,
@@ -34,8 +37,8 @@ import {
   myRatingKey,
   courseHandicap,
   shotsText,
-} from './courses.js?v=20261212-13';
-import { modeSwitch } from './mode-switch.js?v=20261212-13';
+} from './courses.js?v=20261215-1';
+import { modeSwitch } from './mode-switch.js?v=20261215-1';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -82,10 +85,11 @@ export function createRoundSheet(host) {
       addSource: isOfficialRole(c.role) ? 'official' : 'community',
       error: '',
       saving: false,
-      changing: false, // the mode and rating table choices are showing
+      mode: round ? 'edit' : 'add',
+      step: 'course',
+      changingCourse: false, // editing: the course and tee pickers are open
+      dir: 1,
     };
-    $('roundTitle').textContent = round ? 'Edit round' : 'Add a round';
-    $('deleteRound').style.display = round ? '' : 'none';
     const startVenue = round ? round.courseId : venueId;
     let startTee = round ? round.teeId : teeId;
     if (!round && startVenue && !startTee) {
@@ -99,6 +103,7 @@ export function createRoundSheet(host) {
       s.tees = cd.getTees(s.venue.id);
       loadTeesFor(s.venue.id);
     }
+    // "Add round" on a course skips the search and starts on the tees
     render();
   }
 
@@ -148,6 +153,7 @@ export function createRoundSheet(host) {
 
   /** The par the tee publishes for this player's rating set, if any. */
   function lockedPar() {
+    if (s.holes === 9) return null; // a tee set publishes the par of the full 18
     const tee = chosenTee();
     const b = tee ? blockFor(tee, curSet()) : null;
     return b && b.par ? b.par : null;
@@ -204,10 +210,10 @@ export function createRoundSheet(host) {
     s.searching = true;
     renderResults();
     try {
-      const found = await cd.searchVenues(q);
-      if (!s || seq !== searchSeq) return;
       const mine = new Set(myTees().map((r) => r.courseId));
-      s.results = rankVenues(found, q, { mine, uid: ctx().uid });
+      const found = await cd.searchVenues(q, { mine, uid: ctx().uid });
+      if (!s || seq !== searchSeq) return;
+      s.results = found;
       s.searchError = '';
     } catch (error) {
       console.warn('course search failed', error);
@@ -221,14 +227,27 @@ export function createRoundSheet(host) {
 
   /* ------------------------------------------------------------- render */
 
+  const STEPS = ['course', 'score', 'review'];
+  const STEP_NAMES = { course: 'Course and tees', score: 'Score', review: 'Check and save' };
+  const chosen = () => Boolean((s.venue || s.newVenue) && (s.teeId || s.newTee));
+  const scoreOk = () => s.score !== '' && Number.isFinite(Number(s.score)) && Number(s.score) > 0 && Number(s.score) <= 999;
+
+  /** Can this step be shown yet? Later steps need what the earlier ones collect. */
+  function canEnter(step) {
+    if (step === 'course') return true;
+    if (!chosen()) return false;
+    return step === 'score' || scoreOk();
+  }
+
   function render() {
     const body = $('roundSheetBody');
     const active = document.activeElement && body.contains(document.activeElement) ? document.activeElement : null;
     const focusId = active && active.id;
     const caret = active && typeof active.selectionStart === 'number' ? [active.selectionStart, active.selectionEnd] : null;
-    body.innerHTML = [renderSetPrompt(), renderCourse(), renderTees(), renderDetails(), s.error ? `<div class="rs-error" role="alert">${esc(s.error)}</div>` : ''].join('');
+    const parts = s.mode === 'edit' ? renderEditPage() : s.step === 'score' ? renderScoreStep() : s.step === 'review' ? renderReviewStep() : renderCourseStep();
+    body.innerHTML = `<div class="flow-step" data-step="${s.mode === 'edit' ? 'edit' : s.step}">${parts}${s.error ? `<div class="rs-error" role="alert">${esc(s.error)}</div>` : ''}</div>`;
     if (focusId && $(focusId)) {
-      $(focusId).focus();
+      $(focusId).focus({ preventScroll: true });
       if (caret) {
         try {
           $(focusId).setSelectionRange(caret[0], caret[1]);
@@ -236,35 +255,138 @@ export function createRoundSheet(host) {
           /* not a text input */
         }
       }
-    } else if (!s.venue && !s.newVenue && $('rsQuery') && !s.editId) {
-      $('rsQuery').focus();
     }
     renderResults();
     syncFooter();
   }
 
+  /** The title, the dots, and which buttons the footer shows for this step. */
   function syncFooter() {
-    const ready = Boolean((s.venue || s.newVenue) && (s.teeId || s.newTee));
-    $('roundSave').disabled = !ready || s.saving;
-    $('roundSave').textContent = s.saving ? 'Saving…' : 'Save round';
+    const add = s.mode === 'add';
+    const at = STEPS.indexOf(s.step);
+    $('roundTitle').textContent = add ? 'Add a round' : 'Edit round';
+    $('flowStepName').textContent = add ? STEP_NAMES[s.step] : '';
+    $('flowDots').hidden = !add;
+    $('flowDots').innerHTML = add
+      ? STEPS.map((name, i) => {
+          const state = i === at ? 'on' : i < at ? 'done' : '';
+          return `<button type="button" class="dot ${state}" data-dot="${name}" aria-label="Step ${i + 1} of ${STEPS.length}: ${esc(STEP_NAMES[name])}"${i === at ? ' aria-current="step"' : ''}${i > at && !canEnter(name) ? ' disabled' : ''}></button>`;
+        }).join('')
+      : '';
+    const last = !add || s.step === 'review';
+    $('deleteRound').hidden = add;
+    $('flowPrev').hidden = !add || at === 0;
+    $('flowNext').hidden = last;
+    $('flowNext').disabled = s.step === 'course' ? !chosen() : !scoreOk();
+    $('roundSave').hidden = !last;
+    $('roundSave').disabled = !chosen() || s.saving;
+    $('roundSave').textContent = s.saving ? 'Saving…' : add ? 'Save round' : 'Save changes';
   }
 
-  /** Asks for the mode and rating table once; afterwards it is one quiet line with a way to change them. */
+  /** Asks for the rating table once, the first time; afterwards the choice lives in Settings. */
   function renderSetPrompt() {
     const c = ctx();
     const set = curSet();
-    if (set && !s.changing) {
-      const how = c.ratingMode ? `Scoring with ${setName()} ratings` : 'Scoring over par';
-      return `<div class="rs-line"><span>${esc(how)}</span> <button type="button" class="link-btn" data-change-calc>Change</button></div>`;
-    }
+    if (set) return '';
     const choice = (value, label) => `<label class="rs-choice"><input type="radio" name="rsSet" value="${value}"${set === value ? ' checked' : ''}> ${label}</label>`;
-    return `<div class="rs-box${set ? '' : ' rs-attn'}">
+    return `<div class="rs-box rs-attn">
       <strong>How should your handicap be worked out?</strong>
       ${modeSwitch(c.ratingMode)}
       <strong>Which rating table applies to you?</strong>
       <div class="rs-choices inline">${choice('men', "Men's")}${choice('women', "Women's")}</div>
-      <div class="hint">Courses publish separate ratings for men and women. You can change both later.</div>
-      ${set ? '<button type="button" class="link-btn" data-done-calc>Done</button>' : ''}</div>`;
+      <div class="hint">Courses publish separate ratings for men and women. You can change both later in Settings.</div></div>`;
+  }
+
+  /* ---- the three steps (and the one edit page) ---- */
+
+  function renderCourseStep() {
+    return `<h3 class="flow-q">Where did you play?</h3>${renderSetPrompt()}${renderCourse()}${renderTees()}`;
+  }
+
+  /** The course and tees as one line, with a way back to the picker. */
+  function recap() {
+    const name = s.newVenue ? cleanName(s.newVenue.name) || 'New course' : (s.venue && s.venue.name) || '';
+    const teeName = s.newTee ? cleanName(s.newTee.name === '__other' ? s.newTee.custom : s.newTee.name) : chosenTee()?.name || '';
+    return `<div class="rv-recap"><div><strong>${esc(name)}</strong><span class="hint">${esc(teeName ? teeName + ' tees' : '')}</span></div>
+      <button type="button" class="link-btn" data-goto="course">Change</button></div>`;
+  }
+
+  function dateHolesScore() {
+    const nine = s.holes === 9;
+    return `<div class="rs-grid">
+      <div class="formfield"><label for="rsDate">Date</label><input type="date" id="rsDate" value="${esc(s.date)}" required></div>
+      <div class="formfield"><label>Holes</label><div class="rs-seg" role="group" aria-label="Holes played"><button type="button" class="${nine ? '' : 'on'}" data-holes="18">18</button><button type="button" class="${nine ? 'on' : ''}" data-holes="9">9</button></div></div>
+    </div>
+    <div class="formfield flow-score"><label for="rsScore">Gross score</label><input type="number" id="rsScore" min="1" max="999" inputmode="numeric" value="${esc(s.score)}" required></div>`;
+  }
+
+  function renderScoreStep() {
+    queueMicrotask(updatePreview);
+    return `${recap()}<h3 class="flow-q">How did it go?</h3>${dateHolesScore()}<div id="rsPreview" class="rs-preview"></div>`;
+  }
+
+  function parField() {
+    const par = lockedPar();
+    return `<div class="formfield"><label for="rsPar">Par${par ? ' (from the tee)' : ''}</label><input type="number" id="rsPar" min="1" max="200" value="${esc(s.par)}"${s.parUnlocked || !par ? '' : ' readonly'}>${par && !s.parUnlocked ? '<button type="button" class="link-btn" data-edit-par>Edit par</button>' : ''}</div>`;
+  }
+
+  function qualifyingAndNotes() {
+    const nine = s.holes === 9;
+    return `<label class="toggle"><input id="rsQualifying" type="checkbox"${s.qualifying && !nine ? ' checked' : ''}${nine ? ' disabled' : ''}><span><strong>Include in handicap calculation</strong><div class="hint">${nine ? '9-hole rounds are recorded but do not count towards the estimate yet.' : 'Turn off for scrambles or part rounds.'}</div></span></label>
+      <div class="formfield"><label for="rsNotes">Notes</label><textarea id="rsNotes" rows="2" maxlength="500" placeholder="e.g. Scramble, playing partner…">${esc(s.notes)}</textarea></div>`;
+  }
+
+  function ratingBox() {
+    if (!needsRatingInput()) return '';
+    const label = s.newTee ? 'Add its rating (optional)' : `No ${setName()} rating for these tees yet`;
+    return `<div class="rs-box"><strong>${esc(label)}</strong>
+      <div class="rs-grid">
+        <div class="formfield"><label for="rsRating">${esc(setName())} Course Rating</label><input type="number" id="rsRating" min="50" max="90" step="0.1" value="${esc(s.ratingIn.rating)}"></div>
+        <div class="formfield"><label for="rsSlope">Slope Rating</label><input type="number" id="rsSlope" min="55" max="155" step="1" value="${esc(s.ratingIn.slope)}"></div>
+      </div>
+      <div class="rs-choices">
+        <label class="rs-choice"><input type="radio" name="rsShare" value="share"${s.share === 'share' ? ' checked' : ''}> <span><strong>Share with everyone</strong><span class="hint"> Tagged ${esc(sourceLabel(sourceFor()))}. An official course adder can replace it later.</span></span></label>
+        <label class="rs-choice"><input type="radio" name="rsShare" value="mine"${s.share === 'mine' ? ' checked' : ''}> <span><strong>Keep for me only</strong><span class="hint"> Nobody else sees it.</span></span></label>
+      </div>
+      ${s.share === 'share' && !s.newTee ? renderSourcePick('This rating') : ''}</div>`;
+  }
+
+  function renderReviewStep() {
+    queueMicrotask(updatePreview);
+    const score = Number(s.score);
+    const par = Number(s.par);
+    const over = Number.isFinite(score) && Number.isFinite(par) ? score - par : null;
+    const needPar = s.parUnlocked || !lockedPar();
+    const row = (k, v) => `<div class="rv-row"><span>${k}</span><strong>${v}</strong></div>`;
+    return `<h3 class="flow-q">Check and save</h3>
+      <div class="rv-card">
+        ${row('Course', esc(s.newVenue ? cleanName(s.newVenue.name) : s.venue.name))}
+        ${row('Tees', esc(s.newTee ? cleanName(s.newTee.name === '__other' ? s.newTee.custom : s.newTee.name) : chosenTee()?.name || ''))}
+        ${row('Date', esc(s.date))}
+        ${row('Holes', esc(s.holes))}
+        ${row('Score', `${esc(s.score)}${over === null ? '' : ` <span class="hint">par ${esc(s.par)} · ${esc(signed(over))}</span>`}`)}
+      </div>
+      <div id="rsPreview" class="rs-preview"></div>
+      ${ratingBox()}
+      ${needPar ? `<div class="rs-grid">${parField()}</div>` : ''}
+      <details class="rs-more"><summary>More options</summary>
+        ${needPar ? '' : `<div class="rs-grid">${parField()}</div>`}
+        ${qualifyingAndNotes()}
+      </details>`;
+  }
+
+  function renderEditPage() {
+    queueMicrotask(updatePreview);
+    const picker = s.changingCourse || !chosen();
+    const head = picker
+      ? `${renderSetPrompt()}${renderCourse()}${renderTees()}`
+      : `<div class="rv-recap"><div><strong>${esc(s.venue ? s.venue.name : '')}</strong><span class="hint">${esc(chosenTee() ? chosenTee().name + ' tees' : '')}</span></div><button type="button" class="link-btn" data-change-course-edit>Change course or tees</button></div>`;
+    if (!chosen()) return head;
+    return `${head}${picker ? '' : renderSetPrompt()}
+      <section class="rs-step"><div class="rs-label">The round</div>${dateHolesScore()}
+        <div class="rs-grid">${parField()}</div>
+        ${ratingBox()}<div id="rsPreview" class="rs-preview"></div>
+        ${qualifyingAndNotes()}</section>`;
   }
 
   function renderCourse() {
@@ -285,7 +407,7 @@ export function createRoundSheet(host) {
         <div class="hint">${esc([v.town, v.country].filter(Boolean).join(', '))}${who}</div></div>
         <button type="button" class="btn small" data-change-course>Change</button></div></section>`;
     }
-    return `<section class="rs-step"><label class="rs-label" for="rsQuery">Where did you play?</label>
+    return `<section class="rs-step"><label class="rs-label rs-hidden" for="rsQuery">Search courses</label>
       <input id="rsQuery" class="field" type="search" autocomplete="off" placeholder="Search courses…" value="${esc(s.query)}" aria-controls="rsResults">
       <div id="rsResults" class="rs-list" aria-live="polite"></div></section>`;
   }
@@ -294,7 +416,7 @@ export function createRoundSheet(host) {
     const box = $('rsResults');
     if (!box || s.venue || s.newVenue) return;
     const q = s.query;
-    const mine = myTees().filter((r) => matchesQuery(r.course + ' ' + r.tee, q));
+    const mine = myTees().filter((r) => looseMatch(r.course + ' ' + r.tee, q));
     const out = [];
     if (mine.length) {
       out.push('<div class="rs-sub">My courses</div>');
@@ -367,39 +489,6 @@ export function createRoundSheet(host) {
     return html + '</section>';
   }
 
-  function renderDetails() {
-    if (!((s.venue || s.newVenue) && (s.teeId || s.newTee))) return '';
-    const c = ctx();
-    const tee = chosenTee();
-    const nine = s.holes === 9;
-    let html = '<section class="rs-step"><div class="rs-label">How did it go?</div><div class="rs-grid">';
-    html += `<div class="formfield"><label for="rsDate">Date</label><input type="date" id="rsDate" value="${esc(s.date)}" required></div>`;
-    html += `<div class="formfield"><label>Holes</label><div class="rs-seg" role="group" aria-label="Holes played"><button type="button" class="${nine ? '' : 'on'}" data-holes="18">18</button><button type="button" class="${nine ? 'on' : ''}" data-holes="9">9</button></div></div>`;
-    html += `<div class="formfield"><label for="rsScore">Gross score</label><input type="number" id="rsScore" min="1" max="999" inputmode="numeric" value="${esc(s.score)}" required></div>`;
-    const par = lockedPar();
-    html += `<div class="formfield"><label for="rsPar">Par${par ? ' (from the tee)' : ''}</label><input type="number" id="rsPar" min="1" max="200" value="${esc(s.par)}"${s.parUnlocked ? '' : ' readonly'}>${par && !s.parUnlocked ? '<button type="button" class="link-btn" data-edit-par>Edit par</button>' : ''}</div>`;
-    html += '</div>';
-    if (needsRatingInput()) {
-      const label = s.newTee ? 'Add its rating (optional)' : `No ${setName()} rating for these tees yet`;
-      html += `<div class="rs-box"><strong>${esc(label)}</strong>
-        <div class="rs-grid">
-          <div class="formfield"><label for="rsRating">${esc(setName())} Course Rating</label><input type="number" id="rsRating" min="50" max="90" step="0.1" value="${esc(s.ratingIn.rating)}"></div>
-          <div class="formfield"><label for="rsSlope">Slope Rating</label><input type="number" id="rsSlope" min="55" max="155" step="1" value="${esc(s.ratingIn.slope)}"></div>
-        </div>
-        <div class="rs-choices">
-          <label class="rs-choice"><input type="radio" name="rsShare" value="share"${s.share === 'share' ? ' checked' : ''}> <span><strong>Share with everyone</strong><span class="hint"> Tagged ${esc(sourceLabel(sourceFor()))}. An official course adder can replace it later.</span></span></label>
-          <label class="rs-choice"><input type="radio" name="rsShare" value="mine"${s.share === 'mine' ? ' checked' : ''}> <span><strong>Keep for me only</strong><span class="hint"> Nobody else sees it.</span></span></label>
-        </div>
-        ${s.share === 'share' && !s.newTee ? renderSourcePick('This rating') : ''}</div>`;
-    }
-    html += `<div id="rsPreview" class="rs-preview"></div>`;
-    html += `<label class="toggle"><input id="rsQualifying" type="checkbox"${s.qualifying && !nine ? ' checked' : ''}${nine ? ' disabled' : ''}><span><strong>Include in handicap calculation</strong><div class="hint">${nine ? '9-hole rounds are recorded but do not count towards the estimate yet.' : 'Turn off for scrambles or part rounds.'}</div></span></label>`;
-    html += `<details class="rs-more"${s.notes ? ' open' : ''}><summary>Notes</summary><textarea id="rsNotes" rows="2" maxlength="500" placeholder="e.g. Scramble, playing partner…">${esc(s.notes)}</textarea></details>`;
-    html += '</section>';
-    queueMicrotask(updatePreview);
-    return html;
-  }
-
   function updatePreview() {
     const box = $('rsPreview');
     if (!box || !s) return;
@@ -447,6 +536,45 @@ export function createRoundSheet(host) {
     render();
   }
 
+  /* ---- moving between steps ---- */
+
+  /** Checks the course step before leaving it; returns an error message, or ''. */
+  function courseProblem() {
+    if (s.newVenue && (cleanName(s.newVenue.name).length < 2 || docId(s.newVenue.name).length < 2)) return 'Enter the course name.';
+    if (s.newTee && s.newTee.name === '__other' && !docId(s.newTee.custom)) return 'Enter a name for the tee set.';
+    return '';
+  }
+
+  function go(step) {
+    if (!s || !STEPS.includes(step) || step === s.step) return;
+    if (STEPS.indexOf(step) > STEPS.indexOf(s.step)) {
+      const problem = s.step === 'course' ? courseProblem() : '';
+      if (problem) return fail(problem);
+      if (!canEnter(step)) return;
+    }
+    s.error = '';
+    host.navigate(step);
+  }
+
+  /** The app calls this when the address changes to one of the steps. Returns false if it cannot be shown. */
+  function show(step) {
+    if (!s) return false;
+    const wanted = s.mode === 'edit' ? 'course' : STEPS.includes(step) ? step : 'course';
+    const target = canEnter(wanted) ? wanted : 'course';
+    s.dir = STEPS.indexOf(target) < STEPS.indexOf(s.step) ? -1 : 1;
+    s.step = target;
+    render();
+    const pageEl = $('roundSheetBody').firstElementChild;
+    if (pageEl) pageEl.classList.add('enter', ...(s.dir < 0 ? ['back'] : []));
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    if (target === 'course' && s.mode === 'add' && $('rsQuery') && !s.venue) $('rsQuery').focus({ preventScroll: true });
+    else if (target === 'score' && $('rsScore') && !s.score) $('rsScore').focus({ preventScroll: true });
+    return true;
+  }
+
+  const next = () => go(STEPS[STEPS.indexOf(s.step) + 1]);
+  const back = () => (STEPS.indexOf(s.step) > 0 ? go(STEPS[STEPS.indexOf(s.step) - 1]) : host.cancel());
+
   function onClick(evt) {
     const t = evt.target;
     let el;
@@ -459,6 +587,7 @@ export function createRoundSheet(host) {
       applyTeeDefaults();
       render();
       loadTeesFor(r.courseId);
+      if (s.mode === 'add') go('score');
     } else if ((el = t.closest('[data-pick-venue]'))) pickVenue(el.dataset.pickVenue);
     else if (t.closest('[data-new-venue]')) {
       s.newVenue = { name: cleanName(s.query), town: '', country: '' };
@@ -494,17 +623,22 @@ export function createRoundSheet(host) {
     } else if ((el = t.closest('[data-holes]'))) {
       const holes = Number(el.dataset.holes) === 9 ? 9 : 18;
       if (holes !== s.holes) {
-        const wasDefault = s.par === (s.holes === 9 ? '36' : '72');
+        const wasDefault = s.par === (s.holes === 9 ? '36' : '72') || s.par === String(lockedPar() || '');
         s.holes = holes;
         if (s.useKeep) s.useKeep = false;
-        if (wasDefault || !s.par) s.par = holes === 9 ? '36' : '72';
+        const lock = lockedPar();
+        if (!s.editId) s.parUnlocked = !lock;
+        if (wasDefault || !s.par) s.par = String(lock || (holes === 9 ? 36 : 72));
         render();
       }
-    } else if (t.closest('[data-change-calc]')) {
-      s.changing = true;
-      render();
-    } else if (t.closest('[data-done-calc]')) {
-      s.changing = false;
+    } else if ((el = t.closest('[data-goto]'))) go(el.dataset.goto);
+    else if ((el = t.closest('[data-dot]'))) go(el.dataset.dot);
+    else if (t.closest('[data-change-course-edit]')) {
+      s.changingCourse = true;
+      s.venue = null;
+      s.teeId = '';
+      s.tees = [];
+      s.error = '';
       render();
     } else if (t.closest('[data-use-current]')) {
       s.useKeep = false;
@@ -516,7 +650,6 @@ export function createRoundSheet(host) {
     const t = evt.target;
     if (t.name === 'rsSet') {
       s.ratingSet = t.value;
-      s.changing = false;
       host.chooseRatingSet(t.value);
       render();
     } else if (t.name === 'rsTee') pickTee(t.value);
@@ -552,6 +685,7 @@ export function createRoundSheet(host) {
     else if (id === 'rsTeeCustom' && s.newTee) s.newTee.custom = t.value;
     else return;
     if (id === 'rsPar' || id === 'rsScore' || id === 'rsRating' || id === 'rsSlope') updatePreview();
+    if (id === 'rsScore') syncFooter();
   }
 
   /* --------------------------------------------------------------- save */
@@ -655,9 +789,9 @@ export function createRoundSheet(host) {
       host.fire(cd.saveRoundBundle(c.uid, c.who, bundle), 'save the round');
       cacheOptimistically(c, bundle, set);
       const edited = Boolean(s.editId);
-      host.close();
-      host.toast(edited ? 'Round updated' : 'Round added');
       s = null;
+      host.toast(edited ? 'Round updated' : 'Round added');
+      host.done(round.id, edited);
     } catch (error) {
       if (s) {
         s.saving = false;
@@ -690,12 +824,22 @@ export function createRoundSheet(host) {
     form.addEventListener('change', onChange);
     form.addEventListener('input', onInput);
     form.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' && e.target.id === 'rsQuery') e.preventDefault();
+      if (e.key !== 'Enter' || !s) return;
+      if (e.target.id === 'rsQuery') e.preventDefault();
+      else if (s.mode === 'add' && s.step !== 'review' && e.target.matches('input:not([type=radio]):not([type=checkbox])')) {
+        e.preventDefault();
+        if (!$('flowNext').disabled) next();
+      }
     });
     form.addEventListener('submit', (e) => {
       e.preventDefault();
-      save();
+      if (s && s.mode === 'add' && s.step !== 'review') next();
+      else save();
     });
+    $('flowNext').onclick = () => s && next();
+    $('flowPrev').onclick = () => s && back();
+    $('flowBack').onclick = () => s && back();
+    $('flowClose').onclick = () => host.cancel();
     $('deleteRound').onclick = () => s && s.editId && host.deleteRound(s.editId);
   }
 
@@ -709,5 +853,5 @@ export function createRoundSheet(host) {
     if (s) render();
   }
 
-  return { init, open, reset, refresh };
+  return { init, open, show, reset, refresh, active: () => Boolean(s), step: () => (s ? s.step : ''), mode: () => (s ? s.mode : ''), editId: () => (s ? s.editId : '') };
 }

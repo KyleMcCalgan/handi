@@ -1,0 +1,87 @@
+// One round on a page of its own: where and when, the score, what it counted as, the rating that scored it,
+// and how it sits among your other rounds at the same course. Used for your own rounds (with Edit and Delete)
+// and, read-only, for a friend's rounds.
+//
+// The app (or the Friends page) works out the facts and passes them in `d`; this file only lays them out.
+//   round      { id, date, course, tee, holes, score, par, qualifying, notes }
+//   ratingMode true when differentials are in use
+//   value      the round's differential (or over par); null when it has none
+//   ratingLine "Men's 71.2 / 128" ; ratingTag HTML for the source tag (or '')
+//   status     { tone: 'good' | 'plain' | 'off', title, text }
+//   after      { value, delta } the handicap after this round, or null
+//   here       { times, average, best, rank } at this course and tees (18-hole rounds), or null
+//   shots      text such as "14 shots", or ''
+//   older, newer   ids of the neighbouring rounds, or ''
+//   backLabel, readOnly, esc, signed, dateShort
+
+const WEEKDAY = (date) => {
+  const [y, m, d] = String(date).split('-').map(Number);
+  const dt = new Date(y, m - 1, d);
+  return Number.isNaN(dt.getTime()) ? date : dt.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+};
+
+const card = (k, v, foot = '', extra = '') =>
+  `<div class="card ${extra}"><div class="card-head"><div class="k">${k}</div></div><div class="v">${v}</div>${foot ? `<div class="foot">${foot}</div>` : ''}</div>`;
+
+export function roundDetailHTML(d) {
+  const e = d.esc;
+  const r = d.round;
+  const over = Number(r.score) - Number(r.par);
+  const valueText = Number.isFinite(d.value) ? d.signed(d.value) : '—';
+  const cards = [];
+  cards.push(
+    card(
+      d.ratingMode ? 'Differential' : 'Over par',
+      valueText,
+      Number.isFinite(d.value) ? (d.ratingMode ? `(${r.score} − rating) × 113 / slope` : `${r.score} against par ${r.par}`) : r.holes === 9 ? '9-hole rounds are not scored yet' : 'This tee has no rating yet',
+      'highlight',
+    ),
+  );
+  cards.push(card('Rating used', d.ratingLine ? e(d.ratingLine) : '—', d.ratingTag || (r.holes === 9 || d.ratingLine ? '' : 'None saved with this round')));
+  if (d.after) {
+    const mv = d.after.delta === null || Math.abs(d.after.delta) < 0.05 ? 'no change' : `${d.after.delta < 0 ? '▼' : '▲'} ${Math.abs(d.after.delta).toFixed(1)}`;
+    cards.push(card('Handicap after this round', Number.isFinite(d.after.value) ? d.after.value.toFixed(1) : '—', e(mv)));
+  } else if (d.shots) cards.push(card('Shots at these tees', e(d.shots), 'From your current estimate'));
+  else cards.push(card('Holes', e(r.holes), r.qualifying ? 'Qualifying' : 'Not qualifying'));
+
+  const here = d.here
+    ? `<div class="panel stack"><div class="panel-head"><div><h2>At these tees</h2></div></div>
+        <div class="stats-auto">
+          <div class="statbox"><div class="n">${e(d.here.times)}</div><div class="l">${d.here.times === 1 ? 'time played' : 'times played'}</div></div>
+          <div class="statbox"><div class="n">${e(d.here.average.toFixed(1))}</div><div class="l">average score</div></div>
+          <div class="statbox"><div class="n">${e(d.here.best)}</div><div class="l">best score</div></div>
+          <div class="statbox"><div class="n">${d.here.times > 1 ? `${e(d.here.rank)} of ${e(d.here.times)}` : '—'}</div><div class="l">this round, best first</div></div>
+        </div></div>`
+    : '';
+  const notes = r.notes && !d.readOnly ? `<div class="panel stack"><div class="panel-head"><div><h2>Notes</h2></div></div><p class="rd-notes">${e(r.notes)}</p></div>` : '';
+  const nav =
+    d.older || d.newer
+      ? `<nav class="rd-nav" aria-label="Other rounds">
+          ${d.older ? `<button type="button" class="btn small" data-round-go="${e(d.older)}">‹ Earlier round</button>` : '<span></span>'}
+          ${d.newer ? `<button type="button" class="btn small" data-round-go="${e(d.newer)}">Later round ›</button>` : '<span></span>'}
+        </nav>`
+      : '';
+  const rateButton = !d.readOnly && !Number.isFinite(d.value) && r.holes !== 9 && d.ratingMode
+    ? `<button type="button" class="btn small" data-rate="${e(r.id)}">Add a rating</button>`
+    : '';
+  const actions = d.readOnly
+    ? ''
+    : `<div class="rd-actions">${rateButton}<button type="button" class="btn" data-edit="${e(r.id)}">Edit round</button></div>`;
+  const status = d.status
+    ? `<div class="rd-status ${e(d.status.tone || 'plain')}"><strong>${e(d.status.title)}</strong><span>${e(d.status.text || '')}</span></div>`
+    : '';
+
+  return `<div class="rd">
+    <div class="rd-bar"><button type="button" class="link-btn back-link" data-round-back>‹ ${e(d.backLabel || 'Rounds')}</button>${actions}</div>
+    <section class="panel rd-hero">
+      <div class="rd-when">${e(WEEKDAY(r.date))}</div>
+      <h2 class="rd-course">${e(r.course || 'Unknown course')}</h2>
+      <div class="hint">${e([r.tee, r.holes === 9 ? '9 holes' : '18 holes'].filter(Boolean).join(' · '))}</div>
+      <div class="rd-score"><b>${e(r.score)}</b><span>par ${e(r.par)} · ${over === 0 ? 'level par' : `${Math.abs(over)} ${over < 0 ? 'under' : 'over'} par`}</span></div>
+      ${status}
+    </section>
+    <div class="cards cards3">${cards.join('')}</div>
+    ${here}${notes}${nav}
+    ${d.readOnly ? '' : `<div class="rd-danger"><button type="button" class="btn danger" data-delete-round="${e(r.id)}">Delete round</button></div>`}
+  </div>`;
+}

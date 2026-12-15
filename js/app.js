@@ -1,5 +1,5 @@
-import * as fb from './firebase.js?v=20261212-13';
-import * as cd from './course-data.js?v=20261212-13';
+import * as fb from './firebase.js?v=20261215-1';
+import * as cd from './course-data.js?v=20261215-1';
 import {
   teeKey,
   myRatingKey,
@@ -9,24 +9,30 @@ import {
   validPar,
   cleanName as cleanCourseName,
   docId as courseDocId,
-} from './courses.js?v=20261212-13';
-import { createRoundSheet } from './round-sheet.js?v=20261212-13';
-import { createLibrary } from './course-library.js?v=20261212-13';
-import { createAdmin } from './admin.js?v=20261212-13';
-import { showPlay, hidePlay, resetPlay } from './play.js?v=20261212-13';
-import { initAuth, showAuth, showApp } from './auth-ui.js?v=20261212-13';
-import { startSocial, stopSocial, subscribeFriends, updateRounds, pausePublishing, resumePublishing, getProfile, getBackend, subscribeProfile } from './social.js?v=20261212-13';
-import { initFriends, setFriends, showFriends, resetFriends, showFriendProfile, renderFriends } from './friends.js?v=20261212-13';
-import { initSettings, renderSettings, resetSettings } from './settings.js?v=20261212-13';
-import { renderStats, initStats } from './insights.js?v=20261212-13';
-import { createEstimator } from './estimator.js?v=20261212-13';
-import { roundList } from './round-list.js?v=20261212-13';
-import * as hc from './handicap.js?v=20261212-13';
-import { lineChart } from './charts.js?v=20261212-13';
-import { initPopover } from './popover.js?v=20261212-13';
-import { helpFor } from './help.js?v=20261212-13';
-import { modeSwitch } from './mode-switch.js?v=20261212-13';
-import { initMobile, showBottomNav } from './mobile.js?v=20261212-13';
+  courseHandicap,
+  shotsText,
+  sourceLabel,
+  sourceClass,
+} from './courses.js?v=20261215-1';
+import { createRoundSheet } from './round-sheet.js?v=20261215-1';
+import { createLibrary } from './course-library.js?v=20261215-1';
+import { createAdmin } from './admin.js?v=20261215-1';
+import { showPlay, hidePlay, resetPlay } from './play.js?v=20261215-1';
+import { initAuth, showAuth, showApp } from './auth-ui.js?v=20261215-1';
+import { startSocial, stopSocial, subscribeFriends, updateRounds, pausePublishing, resumePublishing, getProfile, getBackend, subscribeProfile } from './social.js?v=20261215-1';
+import { initFriends, setFriends, showFriends, resetFriends, renderFriends } from './friends.js?v=20261215-1';
+import { initSettings, renderSettings, resetSettings } from './settings.js?v=20261215-1';
+import { renderStats, initStats } from './insights.js?v=20261215-1';
+import { createEstimator } from './estimator.js?v=20261215-1';
+import { roundList, roundGroups } from './round-list.js?v=20261215-1';
+import { roundDetailHTML } from './round-detail.js?v=20261215-1';
+import * as hc from './handicap.js?v=20261215-1';
+import { lineChart } from './charts.js?v=20261215-1';
+import { initPopover } from './popover.js?v=20261215-1';
+import { helpFor } from './help.js?v=20261215-1';
+import { modeSwitch } from './mode-switch.js?v=20261215-1';
+import { initMobile, showBottomNav } from './mobile.js?v=20261215-1';
+import { showToast, confirmDialog, alertDialog, withUndo } from './dialog.js?v=20261215-1';
 
 let rounds = []; // derived: this user's rounds
 let settings = {
@@ -37,8 +43,9 @@ let settings = {
   ratingSet: null, // 'men' | 'women': which published rating table scores this player
 };
 let currentView = 'dashboard';
+let detailId = ''; // the round open on its own page
+let flowFrom = { view: 'rounds', param: null }; // where Add round was opened from, to go back there
 let analysisTab = 'forecast';
-let toastTimeout;
 let estimators = []; // the Forecast tab's and the pop-up's
 
 // Live Firestore data (the data model is described in firebase.js and js/course-data.js)
@@ -131,7 +138,7 @@ function onDataChange() {
   publishToFriends();
   if (!sessionReady) {
     sessionReady = true;
-    switchView(viewFromHash(), { history: 'replace' });
+    goToHash({ history: 'replace' });
     showApp();
   }
   $('adminNavGroup').hidden = role !== 'admin';
@@ -162,6 +169,18 @@ function publishToFriends() {
     rounds: rounds.filter((r) => r.holes !== 9),
     handicap: calc(eligible()).handicap,
     mode: settings.useCourseRatings ? 'differential' : 'overPar',
+    detailedRounds,
+  });
+}
+// Every round with what a friend needs to read it: its value, whether it counts, and the handicap just after it.
+// Only worked out when the player shares at the full level (js/social.js asks for it then).
+function detailedRounds() {
+  const e = eligible();
+  const counted = new Set(calc(e).best.map((r) => r.id));
+  const after = new Map(hc.handicapSeries(e, settings).map((x) => [x.id, x.val]));
+  return rounds.map((r) => {
+    const value = handicapValue(r);
+    return { ...r, value: Number.isFinite(value) ? value : null, counts: counted.has(r.id), after: after.has(r.id) ? after.get(r.id) : null };
   });
 }
 function updateFriendsBadge(list) {
@@ -264,7 +283,7 @@ function endSession() {
 function fire(promise, what) {
   promise.catch((error) => {
     console.error(error);
-    alert('Could not ' + what + ': ' + fb.describeError(error));
+    alertDialog('Could not ' + what, fb.describeError(error));
   });
 }
 function saveSettings() {
@@ -533,13 +552,6 @@ function setMobileMenu(open) {
   $('menuBackdrop').hidden = !open;
   if (!open && wasOpen && document.activeElement?.closest('#sidebarMenu')) button.focus({ preventScroll: true });
 }
-function showToast(s) {
-  let t = $('toast');
-  t.textContent = s;
-  t.classList.add('show');
-  clearTimeout(toastTimeout);
-  toastTimeout = setTimeout(() => t.classList.remove('show'), 2600);
-}
 // Only shown when something really is left out of the estimate, with the way to fix it.
 function renderOmittedNotice() {
   const missing = settings.useCourseRatings ? calc(eligible()).missing : [];
@@ -594,7 +606,7 @@ function scenarioHTML(n, teeKeyValue = '') {
     <p>${s.entering ? 'This score would count.' : 'This score would not count.'}${dropped}</p></div>`;
 }
 // ---- Home ------------------------------------------------------------------
-const listContext = () => ({ ratingMode: settings.useCourseRatings, value: handicapValue, signed, dateShort, esc: escapeHTML });
+const listContext = () => ({ ratingMode: settings.useCourseRatings, value: handicapValue, signed, dateShort, esc: escapeHTML, handicap: calc(eligible()).handicap });
 function renderSinceLast(e) {
   const box = $('sinceLast');
   if (!rounds.length) {
@@ -655,6 +667,9 @@ function renderDashboard() {
   $('recentRounds').innerHTML = roundList(ordered().reverse().slice(0, 5), listContext(), { notes: false });
 }
 // ---- Rounds ----------------------------------------------------------------
+function activeFilters() {
+  return ($('searchRounds').value.trim() ? 1 : 0) + ($('qualFilter').value !== 'all' ? 1 : 0) + ($('historySort').value !== 'date-desc' ? 1 : 0);
+}
 function renderHistory() {
   const q = $('searchRounds').value.toLowerCase().trim();
   const f = $('qualFilter').value;
@@ -673,8 +688,102 @@ function renderHistory() {
             ? a.course.localeCompare(b.course)
             : b.date.localeCompare(a.date) || b.id.localeCompare(a.id),
   );
+  const n = activeFilters();
+  $('filterCount').hidden = !n;
+  $('filterCount').textContent = String(n);
   $('roundsCount').textContent = `${data.length} ${data.length === 1 ? 'round' : 'rounds'}`;
-  $('historyTable').innerHTML = data.length ? roundList(data, listContext()) : `<div class="empty">${rounds.length ? 'No matching rounds' : 'No rounds yet'}</div>`;
+  const dated = sort === 'date-desc' || sort === 'date-asc';
+  $('historyTable').innerHTML = data.length
+    ? dated
+      ? roundGroups(data, listContext())
+      : roundList(data, listContext())
+    : rounds.length
+      ? '<div class="empty">No matching rounds. <button type="button" class="link-btn" id="filterResetInline">Clear filters</button></div>'
+      : `<div class="panel stack welcome"><h2>No rounds yet</h2><p>Add your first round to start your history.</p><button type="button" class="btn primary" data-add-round-home>Add round</button></div>`;
+}
+function setFiltersOpen(open) {
+  $('roundFilters').hidden = !open;
+  $('filterToggle').setAttribute('aria-expanded', String(open));
+}
+function resetFilters() {
+  $('searchRounds').value = '';
+  $('qualFilter').value = 'all';
+  $('historySort').value = 'date-desc';
+  renderHistory();
+}
+// ---- One round on its own page ---------------------------------------------
+function roundInfo(r) {
+  const e = eligible();
+  const all = ordered();
+  const value = handicapValue(r);
+  const c = calc(e);
+  let status;
+  if (r.holes === 9) status = { tone: 'off', title: 'Not counted', text: '9-hole rounds are recorded but do not count towards the estimate yet.' };
+  else if (!r.qualifying) status = { tone: 'off', title: 'Not counted', text: 'This round is marked as not qualifying.' };
+  else if (settings.useCourseRatings && !Number.isFinite(value)) status = { tone: 'off', title: 'Not counted yet', text: 'These tees have no rating, so there is no differential. Add a rating to include this round.' };
+  else {
+    const pos = positionInfo(e).find((p) => p.id === r.id);
+    if (!pos) status = { tone: 'off', title: 'Not counted', text: `It is older than your latest ${c.window} qualifying rounds.` };
+    else if (pos.inBest) status = { tone: 'good', title: 'Counts towards your handicap', text: `One of your best ${c.best.length} scores. It drops out after ${pos.left} more qualifying ${pos.left === 1 ? 'round' : 'rounds'}.` };
+    else status = { tone: 'plain', title: 'In your window, not counted', text: `It is among your latest ${c.window} qualifying rounds but not one of your best ${c.best.length}.` };
+  }
+  let after = null;
+  const at = e.findIndex((x) => x.id === r.id);
+  if (at >= 0) {
+    const now = calc(e.slice(0, at + 1)).handicap;
+    const before = at > 0 ? calc(e.slice(0, at)).handicap : null;
+    after = { value: now, delta: now !== null && before !== null ? now - before : null };
+    if (now === null) after = null;
+  }
+  let here = null;
+  if (r.holes !== 9 && r.courseId && r.teeId) {
+    const same = all.filter((x) => x.courseId === r.courseId && x.teeId === r.teeId && x.holes !== 9);
+    if (same.length) {
+      const scores = same.map((x) => x.score);
+      here = {
+        times: same.length,
+        average: avg(scores),
+        best: Math.min(...scores),
+        rank: 1 + scores.filter((x) => x < r.score).length,
+      };
+    }
+  }
+  const mineSource = r.ratingSource === 'mine';
+  const ratingLine = r.ratingSet && Number.isFinite(r.rating) ? `${SET_NAMES[r.ratingSet]} ${r.rating} / ${r.slope}` : '';
+  const ratingTag = ratingLine
+    ? mineSource
+      ? '<span class="tag mine">Your own values</span>'
+      : `<span class="tag ${sourceClass(r.ratingSource)}">${escapeHTML(sourceLabel(r.ratingSource))}</span>`
+    : '';
+  let shots = '';
+  if (settings.useCourseRatings && Number.isFinite(r.rating) && r.holes !== 9) {
+    const n = courseHandicap(c.handicap, r.rating, r.slope, r.par);
+    shots = n === null ? '' : shotsText(n);
+  }
+  const i = all.findIndex((x) => x.id === r.id);
+  return {
+    round: r,
+    ratingMode: settings.useCourseRatings,
+    value,
+    ratingLine,
+    ratingTag,
+    status,
+    after,
+    here,
+    shots,
+    older: i > 0 ? all[i - 1].id : '',
+    newer: i >= 0 && i < all.length - 1 ? all[i + 1].id : '',
+    esc: escapeHTML,
+    signed,
+    dateShort,
+  };
+}
+function renderRoundDetail() {
+  if (currentView !== 'roundDetail') return;
+  const r = rounds.find((x) => x.id === detailId);
+  $('roundDetailBody').innerHTML = r
+    ? roundDetailHTML(roundInfo(r))
+    : `<div class="panel stack welcome"><h2>Round not found</h2><p>It may have been deleted.</p><button type="button" class="btn primary" data-round-back>Back to rounds</button></div>`;
 }
 // ---- Analysis: Forecast ------------------------------------------------------
 function scoreRow(r, badge, lead = '') {
@@ -746,10 +855,14 @@ function renderAll() {
   renderHistory();
   renderForecast();
   renderStatistics();
+  renderRoundDetail();
   if (currentView === 'courses') library?.refresh();
 }
 // ---- Pages and their addresses -----------------------------------------------
 // Each page has its own #address, so the Back button moves between pages instead of leaving the app.
+//   #rounds/<id>          one round        #rounds/<id>/edit     editing it
+//   #add/course|score|review   adding a round, one address per step
+//   #friends/<uid>[/<round>]   a friend's profile and one of their rounds
 const ROUTES = {
   dashboard: 'home',
   rounds: 'rounds',
@@ -761,6 +874,8 @@ const ROUTES = {
   settings: 'settings',
   guide: 'help',
   admin: 'admin',
+  roundDetail: 'rounds',
+  roundFlow: 'add',
 };
 const TITLES = {
   dashboard: 'Home',
@@ -773,7 +888,11 @@ const TITLES = {
   settings: 'Settings',
   guide: 'Help',
   admin: 'Course admin',
+  roundDetail: 'Round',
+  roundFlow: 'Add round',
 };
+// The menu item a page belongs under.
+const NAV_OF = { roundDetail: 'rounds', roundFlow: 'rounds' };
 // Which header buttons make sense on a page.
 const PAGE_ACTIONS = {
   dashboard: ['estimateTop', 'addTop'],
@@ -782,30 +901,71 @@ const PAGE_ACTIONS = {
   insights: ['estimateTop', 'addTop'],
   forecast: ['addTop'],
 };
-const viewFromHash = () => {
-  const hash = window.location.hash.slice(1);
-  return Object.keys(ROUTES).find((view) => ROUTES[view] === hash) || 'dashboard';
+const FLOW_STEPS = ['course', 'score', 'review'];
+const hashFor = (v, param) => {
+  if (v === 'roundDetail') return `rounds/${encodeURIComponent(param?.id || '')}`;
+  if (v === 'roundFlow') return param?.edit ? `rounds/${encodeURIComponent(param.edit)}/edit` : `add/${FLOW_STEPS.includes(param?.step) ? param.step : 'course'}`;
+  if (v === 'friends' && param?.friend) return `friends/${encodeURIComponent(param.friend)}${param.round ? '/' + encodeURIComponent(param.round) : ''}`;
+  return ROUTES[v];
 };
-function switchView(v, { history: record = 'push' } = {}) {
+// Reads the address bar: which page, and the extra part of the address for pages that have one.
+const routeFromHash = () => {
+  const hash = window.location.hash.slice(1);
+  const [a, b, c] = hash.split('/').map((x) => {
+    try {
+      return decodeURIComponent(x);
+    } catch {
+      return x;
+    }
+  });
+  if (a === 'rounds' && b) return c === 'edit' ? { view: 'roundFlow', param: { edit: b } } : { view: 'roundDetail', param: { id: b } };
+  if (a === 'add') return { view: 'roundFlow', param: { step: b || 'course' } };
+  if (a === 'friends' && b) return { view: 'friends', param: { friend: b, round: c || '' } };
+  const view = Object.keys(ROUTES).find((x) => ROUTES[x] === hash && x !== 'roundDetail' && x !== 'roundFlow');
+  return { view: view || 'dashboard', param: null };
+};
+function switchView(v, { history: record = 'push', param = null } = {}) {
   if (v === 'analysis') v = analysisTab;
   if (!ROUTES[v] || (v === 'admin' && role !== 'admin')) v = 'dashboard';
+  // The add and edit pages only exist while a round is being worked on.
+  if (v === 'roundFlow') {
+    const wantEdit = param?.edit;
+    const fresh = wantEdit ? sheet.mode() === 'edit' && sheet.editId() === wantEdit : sheet.active() && sheet.mode() === 'add';
+    if (!fresh) {
+      const r = wantEdit ? rounds.find((x) => x.id === wantEdit) : null;
+      if (wantEdit && r && sessionReady) {
+        flowFrom = { view: 'roundDetail', param: { id: wantEdit } };
+        sheet.open({ round: r });
+      } else {
+        // an address with no round in progress (a reload, or Back after saving): go to where it started
+        return switchView(flowFrom.view === 'roundFlow' ? 'rounds' : flowFrom.view, { history: 'replace', param: flowFrom.param });
+      }
+    }
+  }
+  if (v === 'roundDetail') {
+    detailId = param?.id || detailId;
+    param = { id: detailId };
+  }
   const section = v === 'forecast' || v === 'insights' ? 'analysis' : v;
   if (section === 'analysis') analysisTab = v;
   setMobileMenu(false);
   setAccountMenu(false);
   currentView = v;
-  if (record && window.location.hash !== '#' + ROUTES[v]) window.history[record + 'State'](null, '', '#' + ROUTES[v]);
+  const hash = '#' + hashFor(v, param);
+  if (record && window.location.hash !== hash) window.history[record + 'State'](null, '', hash);
   document.querySelectorAll('.view').forEach((x) => x.classList.toggle('active', x.id === section));
   document.querySelectorAll('.atab').forEach((x) => (x.hidden = x.id !== analysisTab));
+  const navView = NAV_OF[v] || v;
   document.querySelectorAll('[data-view]').forEach((b) => {
-    const on = b.dataset.view === v || b.dataset.view === section;
+    const on = b.dataset.view === navView || b.dataset.view === section;
     b.classList.toggle('active', on);
     if (b.hasAttribute('aria-pressed')) b.setAttribute('aria-pressed', String(on));
     else if (on) b.setAttribute('aria-current', 'page');
     else b.removeAttribute('aria-current');
   });
   document.body.classList.toggle('on-play', v === 'play');
-  $('moreToggle').classList.toggle('active', !['dashboard', 'rounds', 'courses'].includes(v));
+  document.body.classList.toggle('on-flow', v === 'roundFlow');
+  $('moreToggle').classList.toggle('active', !['dashboard', 'rounds', 'courses'].includes(navView));
   showBottomNav();
   const actions = PAGE_ACTIONS[v] || [];
   ['estimateTop', 'addTop'].forEach((id) => ($(id).hidden = !actions.includes(id)));
@@ -813,13 +973,15 @@ function switchView(v, { history: record = 'push' } = {}) {
   $('pageTitle').textContent = TITLES[v];
   if (v === 'play' && session) showPlay(session.user, {
     openFriends: () => switchView('friends'),
-    openFriendProfile: (uid) => { switchView('friends'); showFriendProfile(uid); },
+    openFriendProfile: (uid) => switchView('friends', { param: { friend: uid } }),
   });
   else hidePlay();
-  if (v === 'friends' && session) showFriends();
+  if (v === 'friends' && session) showFriends(param);
   if (v === 'settings') renderSettings();
   if (v === 'courses') library?.refresh();
   if (v === 'admin') admin?.show();
+  if (v === 'roundFlow') sheet.show(param?.edit ? 'course' : param?.step);
+  if (v === 'roundDetail') renderRoundDetail();
   if (sessionReady) {
     renderCalcBar();
     renderOmittedNotice();
@@ -827,8 +989,37 @@ function switchView(v, { history: record = 'push' } = {}) {
   }
   window.scrollTo({ top: 0, behavior: 'instant' });
 }
+/** Switches to whatever the address bar says. */
+function goToHash(options = {}) {
+  const { view, param } = routeFromHash();
+  switchView(view, { ...options, param });
+}
+// Add round: the pages are only reachable while the sheet holds a round in progress.
+function startAddRound(preset = null) {
+  if (!sessionReady) return;
+  flowFrom = currentView === 'roundFlow' ? flowFrom : { view: currentView, param: currentView === 'roundDetail' ? { id: detailId } : null };
+  sheet.open({ ...(preset || {}) });
+  switchView('roundFlow', { param: { step: 'course' } });
+}
+function editRound(id) {
+  const r = rounds.find((x) => x.id === id);
+  if (!r) return;
+  flowFrom = { view: 'roundDetail', param: { id } };
+  sheet.open({ round: r });
+  switchView('roundFlow', { param: { edit: id } });
+}
+function leaveFlow() {
+  sheet?.reset();
+  switchView(flowFrom.view === 'roundFlow' ? 'rounds' : flowFrom.view, { history: 'replace', param: flowFrom.param });
+}
+// After a round is deleted, nothing should still be showing it.
+function leaveRoundPages(id) {
+  if (currentView === 'roundFlow' || (currentView === 'roundDetail' && detailId === id)) {
+    sheet?.reset();
+    switchView('rounds', { history: 'replace' });
+  }
+}
 function close(id) {
-  if (id === 'roundOverlay') sheet?.reset();
   $(id).classList.remove('show');
   document.body.style.overflow = '';
 }
@@ -836,17 +1027,22 @@ function open(id) {
   $(id).classList.add('show');
   document.body.style.overflow = 'hidden';
 }
-function openRound(id = null, preset = null) {
-  let r = id ? rounds.find((x) => x.id === id) : null;
-  sheet.open({ round: r, ...(preset || {}) });
-  open('roundOverlay');
-}
-function deleteRoundById(id) {
+async function deleteRoundById(id) {
   const r = rounds.find((x) => x.id === id);
-  if (!r || !confirm(`Permanently delete ${dateShort(r.date)} at ${r.course || 'unknown course'}?`)) return;
+  if (!r) return;
+  const ok = await confirmDialog({
+    title: 'Delete this round?',
+    message: 'It is removed from your history and your handicap is worked out again.',
+    detail: `${dateShort(r.date)} · ${r.course || 'Unknown course'} · ${r.score}`,
+    confirmLabel: 'Delete round',
+    cancelLabel: 'Keep it',
+    danger: true,
+  });
+  if (!ok) return;
+  const saved = rawRounds.find((x) => x.id === id);
   fire(fb.deleteRound(session.uid, id), 'delete the round');
-  close('roundOverlay');
-  showToast('Round deleted');
+  leaveRoundPages(id);
+  withUndo('Round deleted', () => saved && fire(fb.restoreRound(session.uid, saved), 'restore the round'));
 }
 // What the course modules need from the app (null when nobody is signed in).
 function courseContext() {
@@ -893,8 +1089,12 @@ function chooseRatingSet(set) {
     if (eff) updates.push({ id: r.id, ratingSet: set, rating: eff.rating, slope: eff.slope, ratingSource: eff.source });
   }
   if (!updates.length) return;
-  if (confirm(`Re-score your ${updates.length} earlier ${updates.length === 1 ? 'round' : 'rounds'} with ${SET_NAMES[set]} ratings where the course has them?\n\nOK re-scores them. Cancel leaves them as they were.`))
-    fire(cd.updateRoundSnapshots(session.uid, updates), 're-score your rounds');
+  confirmDialog({
+    title: `Re-score ${updates.length === 1 ? 'one earlier round' : `${updates.length} earlier rounds`}?`,
+    message: `Use ${SET_NAMES[set]} ratings where the course has them. Choosing "Leave them" keeps each round as it was saved.`,
+    confirmLabel: 'Re-score',
+    cancelLabel: 'Leave them',
+  }).then((ok) => ok && fire(cd.updateRoundSnapshots(session.uid, updates), 're-score your rounds'));
 }
 document.querySelectorAll('input[name="ratingSet"]').forEach((input) => input.addEventListener('change', () => chooseRatingSet(input.value)));
 $('saveCustomSelection').onclick = saveCustomSelection;
@@ -905,7 +1105,7 @@ $('customSelectionToggle').addEventListener('change', (evt) => {
   showToast(evt.target.checked ? 'Using your best X of Y' : 'Using the WHS schedule');
 });
 $('calcSummary').onclick = () => switchView('settings');
-$('addTop').onclick = () => openRound();
+$('addTop').onclick = () => startAddRound();
 $('estimateTop').onclick = () => {
   estimators[1]?.refresh();
   open('estimateOverlay');
@@ -928,21 +1128,25 @@ window.addEventListener('popstate', () => {
   const openModals = document.querySelectorAll('.modal-backdrop.show');
   if (openModals.length) {
     openModals.forEach((m) => close(m.id));
-    window.history.pushState(null, '', '#' + ROUTES[currentView]);
+    window.history.pushState(null, '', '#' + hashFor(currentView, currentView === 'roundDetail' ? { id: detailId } : null));
     return;
   }
-  switchView(viewFromHash(), { history: null });
+  goToHash({ history: null });
 });
 document.addEventListener('click', (evt) => {
   const hit = (selector) => evt.target.closest(selector);
   let el;
   if ((el = hit('[data-mode]'))) setHandicapMode(el.dataset.mode === 'rating');
   else if ((el = hit('[data-rate]'))) rateRoundTee(el.dataset.rate);
-  else if ((el = hit('[data-edit]'))) openRound(el.dataset.edit);
+  else if ((el = hit('[data-edit]'))) editRound(el.dataset.edit);
+  else if ((el = hit('[data-delete-round]'))) deleteRoundById(el.dataset.deleteRound);
+  else if ((el = hit('[data-round-go]'))) switchView('roundDetail', { param: { id: el.dataset.roundGo } });
+  else if (hit('[data-round-back]')) switchView('rounds');
   else if ((el = hit('[data-view]'))) switchView(el.dataset.view);
   else if ((el = hit('[data-go]'))) switchView(el.dataset.go);
-  else if (hit('[data-add-round-home]')) openRound();
-  else if ((el = hit('.round-row')) && !hit('button')) openRound(el.dataset.round);
+  else if (hit('[data-add-round-home]')) startAddRound();
+  else if (hit('#filterResetInline')) resetFilters();
+  else if ((el = hit('.round-row[data-round]')) && !hit('button') && !hit('#friendsPage')) switchView('roundDetail', { param: { id: el.dataset.round } });
   if ($('sidebar').classList.contains('menu-open') && !hit('#sidebar') && !hit('#moreToggle')) setMobileMenu(false);
   if (!$('accountMenu').hidden && !hit('.nav-bottom')) setAccountMenu(false);
 });
@@ -960,6 +1164,15 @@ document.addEventListener('keydown', (e) => {
   }
 });
 ['searchRounds', 'qualFilter', 'historySort'].forEach((id) => $(id).addEventListener('input', renderHistory));
+$('filterToggle').onclick = () => setFiltersOpen($('roundFilters').hidden);
+$('filterReset').onclick = resetFilters;
+document.addEventListener('keydown', (e) => {
+  const row = e.target.closest && e.target.closest('.round-row[data-round]');
+  if (row && !row.closest('#friendsPage') && (e.key === 'Enter' || e.key === ' ') && e.target === row) {
+    e.preventDefault();
+    switchView('roundDetail', { param: { id: row.dataset.round } });
+  }
+});
 function exportJSON() {
   let data = JSON.stringify(currentBackup(), null, 2),
     blob = new Blob([data], { type: 'application/json' }),
@@ -1012,13 +1225,15 @@ function boot() {
     chooseRatingSet,
     fire,
     toast: showToast,
-    close: () => close('roundOverlay'),
+    navigate: (step) => switchView('roundFlow', { param: { step } }),
+    cancel: leaveFlow,
+    done: (id) => switchView('roundDetail', { history: 'replace', param: { id } }),
     deleteRound: deleteRoundById,
   });
   sheet.init();
   library = createLibrary($('courseLibrary'), {
     context: courseContext,
-    addRound: (preset) => openRound(null, preset),
+    addRound: (preset) => startAddRound(preset),
     goSettings: () => switchView('settings'),
     fire,
     toast: showToast,
@@ -1041,7 +1256,7 @@ function boot() {
   initPopover((key) => helpFor(key, { settings, method: selectionMethodText() }));
   initStats();
   buildEstimators();
-  initMobile({ addRound: () => openRound(), onUnfold: renderCharts });
+  initMobile({ addRound: () => startAddRound(), onUnfold: renderCharts });
   // the name and friend code can arrive after a page that shows them is already open
   subscribeProfile(() => {
     renderAccount();
@@ -1059,6 +1274,7 @@ function boot() {
   initFriends({
     toast: showToast,
     goSettings: () => switchView('settings'),
+    go: (param) => switchView('friends', { param }),
     getMine: () => ({
       handicap: calc(eligible()).handicap,
       mode: settings.useCourseRatings ? 'differential' : 'overPar',

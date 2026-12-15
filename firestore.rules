@@ -13,7 +13,9 @@ rules_version = '2';
 //   users/{uid}/myRatings/{id}       personal rating/slope overrides, private to that user
 //   users/{uid}/game/{docId}         Handi Golf stats, settings, profile and sharing choices, private to that user
 //   sharedStats/{uid}                what a player chooses to show friends (handicap, recent rounds, game
-//                                    stats); written by the owner, readable by the owner and accepted friends
+//                                    stats; level none / mixed / full); written by the owner, readable by the
+//                                    owner and accepted friends
+//   sharedRounds/{uid}               every round, for players who share at the full level
 //   friendCodes/{code}               code -> { uid, name }; readable only by exact code (no listing)
 //   friendships/{uidA_uidB}          friend requests and friendships, visible to the two people
 //   dailyScores/{date_uid}           one Daily result per player per day, create-only; readable by
@@ -113,7 +115,7 @@ service cloud.firestore {
     function blockWriteOk(newB, oldB) {
       return validBlock(newB)
         && (isAdmin() || (newB.addedBy == request.auth.uid && newB.addedAt == request.time))
-        && (oldB == null ? sourceAllowed(newB.source) : (isOfficial() && newB.source == 'official'));
+        && (oldB == null ? sourceAllowed(newB.source) : (isAdmin() || (isOfficial() && newB.source == 'official')));
     }
 
     // A rating block is either left exactly as it was, or written through blockWriteOk.
@@ -300,10 +302,11 @@ service cloud.firestore {
     }
 
     function validShared(d) {
-      return d.keys().hasOnly(['name', 'handicap', 'mode', 'roundsCount', 'qualifyingCount', 'best',
+      return d.keys().hasOnly(['name', 'level', 'handicap', 'mode', 'roundsCount', 'qualifyingCount', 'best',
                                'recent', 'game', 'updatedAt'])
         && d.keys().hasAll(['name', 'updatedAt'])
         && validName(d.name)
+        && (!('level' in d) || d.level in ['none', 'mixed', 'full'])
         && d.updatedAt == request.time
         && (('handicap' in d) == ('mode' in d))
         && (!('handicap' in d) || (d.handicap is number && d.mode in ['overPar', 'differential']))
@@ -381,14 +384,15 @@ service cloud.firestore {
           && (!('women' in request.resource.data) || blockWriteOk(request.resource.data.women, null));
 
         // Ratings: a community user may fill an empty slot; an official user may also replace a value.
-        // An admin may also rename the tee set.
+        // An admin may also rename the tee set, retag it and change whether it is a 9 or 18 hole set.
         allow update: if signedIn()
           && ((request.resource.data.diff(resource.data).affectedKeys().hasOnly(['men', 'women'])
                && blockUntouchedOrOk(request.resource.data, resource.data, 'men')
                && blockUntouchedOrOk(request.resource.data, resource.data, 'women'))
               || (isAdmin()
-                  && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'source'])
+                  && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'source', 'holes'])
                   && validName2(request.resource.data.name, 1, 30)
+                  && request.resource.data.holes in [9, 18]
                   && request.resource.data.source in ['official', 'community', 'ai']));
 
         match /history/{historyId} {
@@ -545,6 +549,23 @@ service cloud.firestore {
     match /sharedStats/{ownerUid} {
       allow read: if signedIn() && (request.auth.uid == ownerUid || areFriends(ownerUid));
       allow create, update: if isOwner(ownerUid) && validShared(request.resource.data);
+      allow delete: if isOwner(ownerUid);
+    }
+
+    // Every round of a player who shares at the "full" level (the owner's browser writes it and removes it when
+    // the level changes). Friends can read it only while sharedStats says the level is still "full". Round notes
+    // are never part of it.
+    match /sharedRounds/{ownerUid} {
+      allow read: if signedIn()
+        && (request.auth.uid == ownerUid
+            || (areFriends(ownerUid)
+                && get(/databases/$(database)/documents/sharedStats/$(ownerUid)).data.get('level', 'mixed') == 'full'));
+      allow create, update: if isOwner(ownerUid)
+        && request.resource.data.keys().hasOnly(['rounds', 'updatedAt'])
+        && request.resource.data.keys().hasAll(['rounds', 'updatedAt'])
+        && request.resource.data.rounds is list
+        && request.resource.data.rounds.size() <= 1000
+        && request.resource.data.updatedAt == request.time;
       allow delete: if isOwner(ownerUid);
     }
 

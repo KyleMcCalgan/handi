@@ -1,6 +1,6 @@
 // Stand-in for js/firebase.js: no real sign-in, and Firestore is whatever the test puts in globalThis.__db
 // (an emulator connection authenticated as one test user).
-import { doc, collection, onSnapshot, writeBatch, deleteDoc } from 'firebase/firestore';
+import { doc, collection, onSnapshot, writeBatch, deleteDoc, setDoc } from 'firebase/firestore';
 
 export const configured = true;
 export const getDb = () => globalThis.__db;
@@ -38,3 +38,7 @@ export function saveSettings(uid, settings) {
   return batch.commit();
 }
 export const deleteRound = (uid, id) => deleteDoc(doc(getDb(), 'users', uid, 'rounds', id));
+export const restoreRound = (uid, saved) => {
+  const { id, ...data } = saved;
+  return setDoc(doc(getDb(), 'users', uid, 'rounds', id), data);
+};

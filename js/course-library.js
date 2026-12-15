@@ -17,14 +17,14 @@
 //   goSettings()       open Settings (to change the rating table)
 //   fire(promise, what), toast(text)
 
-import * as cd from './course-data.js?v=20261212-13';
+import * as cd from './course-data.js?v=20261215-1';
+import { confirmDialog } from './dialog.js?v=20261215-1';
 import {
   RATING_SETS,
   SET_LABEL,
   TEE_NAMES,
   cleanName,
   docId,
-  rankVenues,
   validProfile,
   validPar,
   RATING_ERROR,
@@ -39,7 +39,7 @@ import {
   myRatingKey,
   courseHandicap,
   shotsText,
-} from './courses.js?v=20261212-13';
+} from './courses.js?v=20261215-1';
 
 const PAGE_SIZE = 20;
 const COLLAPSED_KEY = 'handi.library.collapsed';
@@ -225,7 +225,7 @@ export function createLibrary(root, host) {
         <option value="ai"${ui.filter === 'ai' ? ' selected' : ''}>AI found (needs review)</option>
         <option value="me"${ui.filter === 'me' ? ' selected' : ''}>Added by me</option></select></div>`;
     if (searching) {
-      let list = rankVenues(ui.results, ui.query, { mine: new Set(myVenueIds()), uid: c.uid });
+      let list = ui.results;
       if (ui.filter === 'official') list = list.filter((v) => v.source === 'official');
       else if (ui.filter === 'community') list = list.filter((v) => v.source === 'community' || !v.source);
       else if (ui.filter === 'ai') list = list.filter((v) => v.source === 'ai');
@@ -492,7 +492,7 @@ export function createLibrary(root, host) {
     }
     ui.searching = true;
     try {
-      ui.results = await cd.searchVenues(q);
+      ui.results = await cd.searchVenues(q, { mine: new Set(myVenueIds()), uid: ctx().uid });
       ui.searchError = '';
     } catch (error) {
       console.warn('course search failed', error);
@@ -511,14 +511,17 @@ export function createLibrary(root, host) {
     if (box) box.textContent = text;
   };
 
-  function offerApply(venueId, teeId, set, values, source) {
+  async function offerApply(venueId, teeId, set, values, source) {
     const c = ctx();
     const mineRounds = c.rounds.filter((r) => r.courseId === venueId && r.teeId === teeId && r.ratingSet === set && r.holes !== 9);
     const changed = mineRounds.filter((r) => !Number.isFinite(r.rating) || r.rating !== values.rating || r.slope !== values.slope);
     if (!changed.length) return;
-    const ok = confirm(
-      `Apply these values to your ${changed.length} earlier ${changed.length === 1 ? 'round' : 'rounds'} at these tees?\n\nOK updates their differentials. Cancel leaves them as they were; new rounds use the new values either way.`,
-    );
+    const ok = await confirmDialog({
+      title: `Apply these values to ${changed.length === 1 ? 'one earlier round' : `${changed.length} earlier rounds`}?`,
+      message: 'This updates their differentials. New rounds use the new values either way.',
+      confirmLabel: 'Update rounds',
+      cancelLabel: 'Leave them',
+    });
     if (ok) host.fire(cd.updateRoundSnapshots(c.uid, changed.map((r) => ({ id: r.id, rating: values.rating, slope: values.slope, ratingSource: source }))), 'update your earlier rounds');
   }
 
@@ -553,7 +556,7 @@ export function createLibrary(root, host) {
     render({ force: true });
   }
 
-  function saveShared(form) {
+  async function saveShared(form) {
     const c = ctx();
     const { venue, tee } = form.dataset;
     const set = ui.panels.get(venue).set;
@@ -562,7 +565,11 @@ export function createLibrary(root, host) {
     const t = cd.getTee(venue, tee);
     const previous = t && t[set] ? t[set] : null;
     const source = allowedSources(c.role).includes(form.querySelector('#edSource')?.value) ? form.querySelector('#edSource').value : 'community';
-    if (previous && !confirm(`Replace the shared ${SET_LABEL[set]} rating for everyone?\n\nThe current value stays in the history.`)) return;
+    if (previous && !(await confirmDialog({
+      title: `Replace the shared ${SET_LABEL[set]} rating?`,
+      message: 'Everyone will see the new value. The current one stays in the history.',
+      confirmLabel: 'Replace for everyone',
+    }))) return;
     host.fire(cd.setSharedRating(c.uid, c.who, { venueId: venue, teeId: tee, set, values: r.values, source, previous }), 'share the rating');
     cd.cacheBlock(venue, tee, set, { ...r.values, source, addedBy: c.uid, addedByName: c.who });
     host.toast(previous ? 'Shared value replaced' : 'Shared with everyone');
@@ -590,7 +597,11 @@ export function createLibrary(root, host) {
   async function approveAll(venueId) {
     const c = ctx();
     const v = cd.getVenue(venueId);
-    if (!confirm(`Approve every AI-found rating for ${v ? v.name : 'this course'} as Handi official?\n\nThe AI-found values stay in the history.`)) return;
+    if (!(await confirmDialog({
+      title: `Approve the AI-found ratings for ${v ? v.name : 'this course'}?`,
+      message: 'They become Handi official. The AI-found values stay in the history.',
+      confirmLabel: 'Approve',
+    }))) return;
     try {
       const n = await cd.approveVenue(c.uid, c.who, venueId, { retagVenue: c.role === 'admin' });
       ui.details.forEach((_, k) => k.startsWith(venueId + '__') && ui.details.delete(k));
@@ -606,13 +617,18 @@ export function createLibrary(root, host) {
     render({ force: true });
   }
 
-  function check(venueId, teeId, set, kind) {
+  async function check(venueId, teeId, set, kind) {
     const c = ctx();
     const block = blockFor(cd.getTee(venueId, teeId), set);
     if (!block) return;
     let note = '';
     if (kind === 'flag') {
-      note = prompt('What looks wrong? (optional, up to 200 characters)') ?? null;
+      note = await confirmDialog({
+        title: 'Flag this rating',
+        message: 'An admin will look at it.',
+        confirmLabel: 'Flag rating',
+        field: { label: 'What looks wrong? (optional)', maxLength: 200, placeholder: 'e.g. The slope is for the white tees' },
+      });
       if (note === null) return;
     }
     host.fire(cd.submitCheck(c.uid, { venueId, teeId, set, kind, rating: block.rating, slope: block.slope, note }), kind === 'flag' ? 'flag the rating' : 'confirm the rating');

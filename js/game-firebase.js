@@ -13,8 +13,8 @@
 // The Daily draft (the round in progress) stays in this browser's localStorage:
 // it changes after every shot, and Daily is an honour-system game anyway.
 
-import { getDb } from './firebase.js?v=20261212-13';
-import { normalizePrivacy, nameSearchKey } from './profile.js?v=20261212-13';
+import { getDb } from './firebase.js?v=20261215-1';
+import { normalizePrivacy, nameSearchKey } from './profile.js?v=20261215-1';
 import {
   doc,
   getDoc,
@@ -327,6 +327,25 @@ export function createGameBackend(user) {
   const publishShared = (summary) =>
     setDoc(sharedRef(uid), { ...plain(summary), updatedAt: serverTimestamp() });
 
+  // Every round, for friends of a player who chose the full level (js/profile.js buildSharedRounds).
+  const sharedRoundsRef = (who) => doc(db, 'sharedRounds', who);
+  const publishSharedRounds = (rounds) => setDoc(sharedRoundsRef(uid), { rounds: plain(rounds), updatedAt: serverTimestamp() });
+  async function clearSharedRounds() {
+    const s = await getDoc(sharedRoundsRef(uid));
+    if (s.exists()) await deleteDoc(sharedRoundsRef(uid));
+  }
+  async function fetchSharedRounds(friendUid) {
+    try {
+      const s = await getDoc(sharedRoundsRef(friendUid));
+      if (!s.exists()) return null;
+      const d = s.data();
+      return { rounds: Array.isArray(d.rounds) ? d.rounds : [], updatedAtMs: d.updatedAt && d.updatedAt.toMillis ? d.updatedAt.toMillis() : null };
+    } catch (e) {
+      console.warn('could not read a friend\'s rounds', e);
+      return null;
+    }
+  }
+
   // A friend's summary, or null if they have not published one (or you may not read it).
   async function fetchShared(friendUid) {
     try {
@@ -346,6 +365,6 @@ export function createGameBackend(user) {
 
   return {
     uid, storage, daily, profile, setName, watchFriends, addByCode, addPlayer, searchPlayers, addByUser, publishDirectory, accept, remove,
-    loadPrivacy, savePrivacy, publishShared, fetchShared, watchLifetime,
+    loadPrivacy, savePrivacy, publishShared, fetchShared, publishSharedRounds, clearSharedRounds, fetchSharedRounds, watchLifetime,
   };
 }

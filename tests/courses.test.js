@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  prepareVenue,
+  searchPrepared,
+  looseMatch,
+  editDistance,
   docId,
   nameTokens,
   searchToken,
@@ -181,4 +185,64 @@ test('course handicap: index x slope / 113 + (rating - par)', () => {
   assert.equal(shotsText(1), 'you get 1 shot');
   assert.equal(shotsText(-2), 'you give 2');
   assert.equal(shotsText(null), '');
+});
+
+/* ---- fuzzy search ---- */
+
+const LIBRARY = [
+  { id: 'a', name: 'Pietermaritzburg Country Club', town: 'Pietermaritzburg', source: 'official' },
+  { id: 'b', name: 'Royal Durban Golf Club', town: 'Durban', source: 'official' },
+  { id: 'c', name: 'Durban Country Club', town: 'Durban', source: 'community' },
+  { id: 'd', name: 'St Francis Links', town: 'St Francis Bay', source: 'community' },
+  { id: 'e', name: 'Wild Coast Sun Country Club', town: 'Port Edward', source: 'community' },
+  { id: 'f', name: 'Old Merged Course', town: 'Durban', mergedInto: 'b' },
+].map((v) => v);
+const index = LIBRARY.map(prepareVenue);
+const find = (q, opts) => searchPrepared(index, q, opts).map((v) => v.id);
+
+test('search finds a word from the middle of a name', () => {
+  assert.deepEqual(find('maritzburg'), ['a']);
+  assert.deepEqual(find('ritzburg'), ['a']);
+});
+
+test('search tolerates a slip or two in a word', () => {
+  assert.ok(find('durbn').includes('b'));
+  assert.ok(find('pitermaritzburg').includes('a'));
+  assert.deepEqual(find('xyzqwv'), []);
+});
+
+test('search understands short forms and first letters', () => {
+  assert.deepEqual(find('pmb'), ['a']);
+  assert.deepEqual(find('rdgc'), ['b']);
+  assert.deepEqual(find('saint francis'), ['d']);
+  assert.deepEqual(find('stfrancis'), ['d']);
+});
+
+test('search looks at the town as well as the name', () => {
+  assert.deepEqual(find('port edward'), ['e']);
+  assert.ok(find('durban').includes('b') && find('durban').includes('c'));
+});
+
+test('the words golf and club never rule a course out, and merged courses never show', () => {
+  assert.ok(find('royal golf club').includes('b'));
+  assert.ok(!find('old merged').includes('f'));
+});
+
+test('your own and official courses come first among equal matches', () => {
+  const twins = [
+    { id: 'x', name: 'Hillcrest Golf Club', source: 'community' },
+    { id: 'y', name: 'Hillcrest Country Club', source: 'official' },
+  ].map(prepareVenue);
+  const order = (opts) => searchPrepared(twins, 'hillcrest', opts).map((v) => v.id);
+  assert.deepEqual(order(), ['y', 'x']);
+  assert.deepEqual(order({ mine: new Set(['x']) }), ['x', 'y']);
+  assert.equal(find('durban')[0], 'c', 'a name that starts with what was typed beats a plain match');
+});
+
+test('edit distance counts a swapped pair as one slip', () => {
+  assert.equal(editDistance('durban', 'durbna'), 1);
+  assert.equal(editDistance('golf', 'gulf'), 1);
+  assert.ok(editDistance('abc', 'xyzxyz') > 2);
+  assert.equal(looseMatch('Royal Durban', 'durb'), true);
+  assert.equal(looseMatch('Royal Durban', 'zzz'), false);
 });

@@ -68,6 +68,152 @@ export function matchesQuery(name, text) {
   return typed.every((t) => have.some((w) => w.startsWith(t)));
 }
 
+/* ------------------------------------------------------------ fuzzy search */
+//
+// The library is small enough to hold in the browser (a name and a town per course), so searching is done
+// here instead of asking Firestore for one whole-word prefix. A query finds a course when every word typed
+// matches the name or the town: from the start of a word, from inside a word ("maritzburg" finds
+// "Pietermaritzburg"), a word with a slip or two in it ("durbn"), a known short form ("pmb"), or the
+// first letters of the words ("rdgc"). Words like "golf" and "club" never exclude a course.
+
+/** Short forms people type, and what they stand for. Add a line to teach the search another one. */
+export const SEARCH_ALIASES = {
+  pmb: ['pietermaritzburg'],
+  maritzburg: ['pietermaritzburg'],
+  jhb: ['johannesburg'],
+  joburg: ['johannesburg'],
+  cpt: ['cape town'],
+  pta: ['pretoria'],
+  pe: ['port elizabeth', 'gqeberha'],
+  gqeberha: ['port elizabeth'],
+  durbs: ['durban'],
+  st: ['saint'],
+  saint: ['st'],
+  mt: ['mount'],
+  mount: ['mt'],
+  ft: ['fort'],
+  cc: ['country club'],
+  gc: ['golf club'],
+};
+
+/** Edit distance counting a swap of two neighbouring letters as one slip; gives up above `max`. */
+export function editDistance(a, b, max = 2) {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  const rows = [];
+  for (let i = 0; i <= a.length; i++) {
+    rows[i] = [i];
+    for (let j = 1; j <= b.length; j++) rows[i][j] = i === 0 ? j : 0;
+  }
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      rows[i][j] = Math.min(rows[i - 1][j] + 1, rows[i][j - 1] + 1, rows[i - 1][j - 1] + cost);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) rows[i][j] = Math.min(rows[i][j], rows[i - 2][j - 2] + 1);
+    }
+  }
+  return rows[a.length][b.length];
+}
+
+/** How well one typed word matches a list of words (0 = not at all, 100 = exactly). */
+function wordScore(q, list) {
+  let best = 0;
+  for (const w of list) {
+    let sc = 0;
+    if (w === q) sc = 100;
+    else if (w.startsWith(q)) sc = 85;
+    else if (q.length >= 3 && w.includes(q)) sc = 65;
+    else if (w.length >= 5 && q.length > w.length && q.includes(w)) sc = 55;
+    else if (q.length >= 4) {
+      const allowed = q.length >= 8 ? 2 : 1;
+      const d = Math.min(editDistance(q, w, allowed), editDistance(q, w.slice(0, q.length), allowed));
+      if (d <= allowed) sc = 50 - d * 10;
+    }
+    if (sc > best) best = sc;
+  }
+  return best;
+}
+
+/** What a venue needs to be searched: its words, its town's words and its run-together name. */
+export function prepareVenue(v) {
+  const nameWords = words(v.name);
+  const townWords = words([v.town, v.country].filter(Boolean).join(' '));
+  return {
+    v,
+    nameWords,
+    townWords,
+    compact: docId(v.name) + docId(v.town || ''),
+    initials: nameWords.map((w) => w[0]).join(''),
+    folded: fold(v.name).trim(),
+  };
+}
+
+/** The words of a query, each with the other ways of writing it. */
+function queryTerms(text) {
+  return words(text).map((w) => ({
+    word: w,
+    stop: STOP_WORDS.has(w),
+    options: [[w], ...(SEARCH_ALIASES[w] || []).map((alt) => words(alt))],
+  }));
+}
+
+/** Scores one prepared venue against the typed words; 0 means it is not a match. */
+export function scorePrepared(p, terms, whole) {
+  const all = [...p.nameWords, ...p.townWords];
+  let total = 0;
+  let needed = 0;
+  let allStop = terms.every((t) => t.stop);
+  for (const t of terms) {
+    let best = 0;
+    for (const option of t.options) {
+      // every word of an alternative ("country club") must be found
+      const parts = option.map((w) => Math.max(wordScore(w, p.nameWords), wordScore(w, p.townWords) * 0.85));
+      const sc = Math.min(...parts);
+      if (sc > best) best = sc;
+    }
+    if (!best && t.word.length >= 3 && t.word.length <= 6 && p.initials.startsWith(t.word) && terms.length === 1) best = 55;
+    if (t.stop && !allStop) {
+      total += best ? 5 : 0; // "golf" and "club" help a little and never rule a course out
+      continue;
+    }
+    needed++;
+    if (!best) {
+      total = -1;
+      break;
+    }
+    total += best;
+  }
+  if (total < 0 || (needed === 0 && !allStop)) {
+    // the words did not each match: the whole query run together might ("stfrancis", "royaldurban")
+    if (whole.length >= 4 && p.compact.includes(whole)) return 60;
+    return 0;
+  }
+  if (p.folded.startsWith(terms.map((t) => t.word).join(' '))) total += 25;
+  if (needed > 1 || terms.length > 1) total = total / Math.max(1, needed || terms.length) + (needed - 1) * 10;
+  return total;
+}
+
+/**
+ * Searches prepared venues (see prepareVenue). Returns the matching venues, best first. Your own courses, official
+ * ones and ones you added are nudged up, but a much better match still wins.
+ */
+export function searchPrepared(index, text, { mine = new Set(), uid = '', limit = 40 } = {}) {
+  const terms = queryTerms(text);
+  if (!terms.length) return [];
+  const whole = docId(text);
+  const out = [];
+  for (const p of index) {
+    if (p.v.mergedInto) continue;
+    const sc = scorePrepared(p, terms, whole);
+    if (!sc) continue;
+    out.push({ v: p.v, score: sc + (mine.has(p.v.id) ? 30 : 0) + (p.v.source === 'official' ? 6 : 0) + (uid && p.v.createdBy === uid ? 3 : 0) });
+  }
+  out.sort((a, b) => b.score - a.score || String(a.v.name).localeCompare(String(b.v.name)));
+  return out.slice(0, limit).map((x) => x.v);
+}
+
+/** Convenience for small lists: does `name` match what was typed? */
+export const looseMatch = (name, text) => !words(text).length || searchPrepared([prepareVenue({ id: '_', name })], text).length > 0;
+
 /** Venues that look like `name` but are not the same id, so duplicates are caught before they are made. */
 export function similarVenues(venues, name, limit = 6) {
   const id = docId(name);
