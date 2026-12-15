@@ -1,0 +1,116 @@
+# Status and next steps
+
+Last updated 15 December 2026, after commit `9516baf` (pushed to `main`, GitHub Pages built, Firestore rules published to `handi-golf`).
+
+## Done
+
+### Earlier phases (see `ui-rework-plan.md`)
+
+- Six pages with one home for each feature, a single place for the calculation settings, the phone layout with a bottom bar, and the wording and empty-state clean-up.
+- Round lines show a label only when a round does **not** count (done in this phase's round cards).
+
+### This phase (see `round-pages-friends-admin-plan.md` for the reasons)
+
+| Area | What exists now |
+| --- | --- |
+| Delete dialogs | `js/dialog.js`: one in-app dialog for every confirm, alert and prompt (no browser popups left). Undo toast (about 6 s) after deleting a round and after removing a course adder. |
+| Rounds page | Month blocks, one card per round, search and filters behind a Filter button (with a count of active filters). |
+| Round page | `#rounds/<id>`: what it counted as and why, rating used, handicap after, comparison at that course and tees, notes, earlier / later round, Edit, Delete, "Add a rating" when one is missing. |
+| Add round | `#add/course`, `#add/score`, `#add/review` with dots; recent courses jump to the score; rating asked only on the last step and only if missing; "More options" holds par, counting and notes; lands on the new round's page. Edit is one page at `#rounds/<id>/edit`. |
+| Friends | None / Mixed / Full on the Friends page (removed from Settings). Full friends see every round, a course breakdown with tees, a handicap trend and each round on its own page. Default Mixed; old switches map to None or Mixed. |
+| Course search | Cached course list searched in the browser: inside words, town, typos, short forms (`pmb`), initials (`rdgc`). Used by Add round, the Courses page and admin. |
+| Admin editor | Browse or search all courses, edit the course, tee sets (name, holes, tag) and each rating (par, rating, slope, tag) with history, add tee sets, approve AI values, merge. |
+| Firestore rules | Published: sharing `level`, `sharedRounds/{uid}`, admin edits of tee `holes`, admin may keep any tag when replacing a rating. |
+| Checks | `npm test` 119 pass; emulator checks: rules 69, data layer 16, app flows 44 (all pass). |
+
+## Still to do
+
+### 1. Josh's handicap against 18Birdies
+
+- Needs from you: Josh's rounds (a Handi backup export, a pasted list, or screenshots) and his 18Birdies Handicap Index with the date it was read. A per-round differential list from 18Birdies is best.
+- Plan: run his rounds through `js/handicap.js` locally, compare round by round, then import the same file on the alt account on the live site.
+- Expect some difference even with perfect data. The app leaves out net-double-bogey adjusted gross scores, the daily playing-conditions adjustment and caps (see Help → "What the app leaves out").
+
+### 2. Testing to do by hand next session
+
+Everything below was only covered by simulated-browser checks or stub data, not on a real device.
+
+**Real phone (iPhone and Android)**
+
+- [ ] Rounds page: cards read well, Filter button opens and closes, month headings are clear.
+- [ ] Tap a round: its page opens, Back works, Earlier / Later work, Edit and Delete work.
+- [ ] Add round end to end: dots update, the keyboard does not hide Next / Save, the footer stays pinned, the browser Back button steps between pages.
+- [ ] Add round from a recent course skips to the score; a brand-new course and tee set saves correctly.
+- [ ] Delete dialog fits the screen; Undo toast is tappable and sits above the bottom bar.
+- [ ] Reload on `#add/score` and `#rounds/<id>`: it should return to the rounds list or the round, not a blank page.
+
+**Friends (needs two real accounts that are friends)**
+
+- [ ] Switch your level None → Mixed → Full on the Friends page and confirm the other account sees exactly that each time.
+- [ ] At Full: the friend's round list, trend chart, course breakdown and a round page all load; "Show more rounds" works with more than 20 rounds.
+- [ ] Switch back from Full: the friend can no longer open your rounds (the `sharedRounds` document should be gone from the console).
+- [ ] An account that last used the old four switches lands on Mixed (or None if all were off), never Full.
+- [ ] Removing a friend stops them reading your data.
+- [ ] A new player's friend list and profile before anyone has shared anything.
+
+**Course search**
+
+- [ ] "maritzburg", "pmb", "durbn", "rdgc", a town name and a two-letter query on a phone.
+- [ ] A course added a moment ago shows up in search straight away, and after a reload.
+- [ ] Offline or slow network: search still works from the saved list.
+- [ ] Watch Firestore usage for a few days to confirm reads stay small (one read per course per device per 12 hours).
+
+**Admin editor (as admin)**
+
+- [ ] Open a course, change its name / town / country / tag and save; check the Courses page and Add round show the change.
+- [ ] Change a tee set's name, holes and tag; check saved rounds keep their own names.
+- [ ] Replace a rating and keep a non-official tag; open History and confirm the old value is listed.
+- [ ] Add a tee set, then give it men's and women's ratings.
+- [ ] Filters: AI found, Community, Official, Flagged; paging past 20 courses.
+- [ ] Merge two courses and confirm the surviving one has both tee sets.
+- [ ] Revoke a course adder, then Undo.
+- [ ] Try saving a course with the same name as another and confirm it is refused.
+
+**Dialogs and Undo**
+
+- [ ] Undo after deleting a round restores it exactly (date, tees, rating, notes).
+- [ ] Escape and tapping outside cancel; Enter confirms; focus returns where it was.
+- [ ] Re-scoring earlier rounds after changing rating table, and "Apply these values" after saving your own rating, both show the new dialog.
+
+### 3. Known limits and things to watch
+
+- Removing a friend, merging courses, replacing a shared rating and deleting an account have no Undo, by design.
+- Admin edits wait for the server to confirm (no offline saving); a slow connection shows "Saving…".
+- A saved shared rating cannot be blanked in the admin editor, only replaced. There is no way to delete a course or tee set (merge only), because other people's rounds point at them.
+- The course list is re-read in full every 12 hours per device. At about 1,500 courses, switch `loadVenueIndex` in `js/course-data.js` to an incremental refresh (courses carrying `updatedAt`).
+- A friend's trend chart and round pages depend on the owner's browser publishing; changes appear a couple of seconds after the owner changes anything and the friend reloads (shared data is cached for a minute).
+- The Friends page was exercised in a jsdom smoke test with stub data only. The emulator app check stubs the Friends page, so it has no automated check against real Firestore yet.
+- The last version bump (`npm run bump`) changed the `?v=` stamp in every site file, including the game. Run it again before the next deploy.
+
+### 4. Ideas still on the list (from `ui-rework-plan.md`)
+
+In the order agreed earlier:
+
+1. Target score on the estimator: "what do I need to shoot to reach 14.0?"
+2. Course passport, milestones, shareable round cards.
+3. Goal tracker, records board, year in review, calendar view.
+4. The rest of section 6 of the plan: automated checks on push (GitHub Action), friends comparison features ("you've both played here"), Play round status and auto-refresh, library filters (region, "no rating yet"), admin review queue by region, saving / offline indicator, 9-hole scoring, importing from other apps (needs a sample export), accessibility pass, splitting up `app.js`, library backup.
+
+## How to run the checks
+
+```sh
+npm test                       # 119 unit tests, no setup
+
+# emulator checks (need Java; firebase-tools, jsdom and the firebase SDK are already in node_modules)
+printf '{ "firestore": { "rules": "firestore.rules" }, "emulators": { "firestore": { "port": 8080 }, "ui": { "enabled": false } } }' > firebase.emulator.json
+npx firebase emulators:exec --config firebase.emulator.json --only firestore --project demo-handi "node tools/course-rules-check.mjs"
+npx firebase emulators:exec --config firebase.emulator.json --only firestore --project demo-handi "node tools/integration/data-check.mjs"
+npx firebase emulators:exec --config firebase.emulator.json --only firestore --project demo-handi "node tools/integration/app-check.mjs"
+```
+
+Set `SNAP_DIR=some-folder` for the app check to save the page's HTML at key screens, which can be screenshotted with headless Chrome.
+
+## How to deploy
+
+- Site: push to `main`; GitHub Pages builds it. Run `npm run bump` first so browsers load matching files.
+- Rules: `firebase deploy --only firestore:rules --project handi-golf` (publish rules before pushing a site change that depends on them).
