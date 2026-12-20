@@ -237,6 +237,21 @@ await check('nobody can write or read someone else\'s rounds', async () => {
   await no(getDoc(doc(as('u2'), 'users/u1/rounds/r1')));
 });
 
+await check('hole by hole scores are optional and must be 18 whole numbers on an 18-hole round', async () => {
+  const holes = (...over) => Object.assign(Array(18).fill(0), ...over.map((v, i) => ({ [i]: v })));
+  const rid = (n) => doc(as('u1'), 'users/u1/rounds/h' + n);
+  await ok(setDoc(rid(1), round({ holeScores: Array(18).fill(1) })));
+  await ok(setDoc(rid(2), round({ holeScores: holes(-4, 12) })));
+  await no(setDoc(rid(3), round({ holeScores: Array(17).fill(1) })));
+  await no(setDoc(rid(4), round({ holeScores: Array(19).fill(1) })));
+  await no(setDoc(rid(5), round({ holeScores: holes(13) })));
+  await no(setDoc(rid(6), round({ holeScores: holes(-5) })));
+  await no(setDoc(rid(7), round({ holeScores: holes(1.5) })));
+  await no(setDoc(rid(8), round({ holeScores: holes('1') })));
+  await no(setDoc(rid(9), round({ holeScores: 'x' })));
+  await no(setDoc(rid(10), round({ holes: 9, holeScores: Array(18).fill(0) })));
+});
+
 /* ----------------------------------------------- settings, own ratings */
 await check('settings accept a rating set, and still accept the old shape', async () => {
   const base = { useCourseRatings: true, useCustomSelection: false, customBestCount: 8, customWindowCount: 20 };

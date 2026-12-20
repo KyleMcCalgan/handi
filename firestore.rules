@@ -124,17 +124,33 @@ service cloud.firestore {
         || (d.get(k, null) != null && blockWriteOk(d.get(k, null), old.get(k, null)));
     }
 
+    // Hole by hole: 18 whole numbers, each one hole's strokes against par (hole 1 first), for the Prince of
+    // Wales score. Optional, and only on 18-hole rounds. The app checks that they add up to the score.
+    function validHoleScore(v) {
+      return v is int && v >= -4 && v <= 12;
+    }
+
+    function validHoleScores(h) {
+      return h is list && h.size() == 18
+        && validHoleScore(h[0]) && validHoleScore(h[1]) && validHoleScore(h[2]) && validHoleScore(h[3])
+        && validHoleScore(h[4]) && validHoleScore(h[5]) && validHoleScore(h[6]) && validHoleScore(h[7])
+        && validHoleScore(h[8]) && validHoleScore(h[9]) && validHoleScore(h[10]) && validHoleScore(h[11])
+        && validHoleScore(h[12]) && validHoleScore(h[13]) && validHoleScore(h[14]) && validHoleScore(h[15])
+        && validHoleScore(h[16]) && validHoleScore(h[17]);
+    }
+
     // A round points at a venue and a tee set, and carries a snapshot of the names and of the rating it
     // was scored with, so later corrections to the shared library never rewrite someone's history.
     function validRound(data) {
       return data.keys().hasOnly(['date', 'courseId', 'teeId', 'courseName', 'teeName', 'holes', 'ratingSet',
-                                  'rating', 'slope', 'ratingSource', 'score', 'par', 'qualifying', 'notes'])
+                                  'rating', 'slope', 'ratingSource', 'score', 'par', 'qualifying', 'notes', 'holeScores'])
         && data.keys().hasAll(['date', 'courseId', 'teeId', 'courseName', 'teeName', 'holes', 'ratingSet',
                                'score', 'par', 'qualifying', 'notes'])
         && data.courseName is string && data.courseName.size() >= 2 && data.courseName.size() <= 80
         && data.teeName is string && data.teeName.size() >= 1 && data.teeName.size() <= 30
         && data.teeId is string && data.teeId.size() > 0 && data.teeId.size() <= 200
         && data.holes in [9, 18]
+        && (!('holeScores' in data) || (data.holes == 18 && validHoleScores(data.holeScores)))
         && data.ratingSet in ['men', 'women']
         && (('rating' in data) == ('slope' in data))
         && (('rating' in data) == ('ratingSource' in data))

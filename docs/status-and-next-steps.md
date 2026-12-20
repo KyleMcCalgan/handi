@@ -23,6 +23,20 @@ Last updated 15 December 2026, after commit `9516baf` (pushed to `main`, GitHub 
 | Firestore rules | Published: sharing `level`, `sharedRounds/{uid}`, admin edits of tee `holes`, admin may keep any tag when replacing a rating. |
 | Checks | `npm test` 119 pass; emulator checks: rules 69, data layer 16, app flows 44 (all pass). |
 
+### Prince of Wales score (20 December 2026)
+
+| Area | What exists now |
+| --- | --- |
+| Score | `js/prince.js` (pure, `tests/prince.test.js`) and `js/prince-view.js`. Analysis has a third tab, `#analysis/prince`. Best strokes-against-par on each hole across the chosen rounds; the headline is that total against par, with the gross equivalent on the latest round's par. Checked against the spreadsheet example (four rounds, 86 on a par 72). |
+| Choosing rounds | Latest n (4 to start with), the latest n at one course, or tick any rounds (starts from what was on screen). The choice lives in the page, not in Firestore, so it resets on reload. |
+| Entering holes | Add round (score step) and Edit round have an optional "Hole by hole" section: 18 cells with − and +, "Fill empty holes with par", Clear. The score fills in from the holes when it is empty and follows them until typed over. Saving refuses holes that are part filled or do not add up to the score. 18-hole rounds only. |
+| Existing rounds | Rounds with no hole scores are listed under the tab; each button opens that round's edit page with the holes open and returns to the tab afterwards. |
+| Data | Optional `holeScores` on `users/{uid}/rounds/{id}`. Included in the JSON backup; on import they are kept only if they add up to the score. Not shared with friends. |
+| Firestore rules | `validRound` accepts `holeScores`: a list of 18 integers from -4 to 12, only on an 18-hole round. Published to `handi-golf`. |
+| Checks | `npm test` plus 9 new unit tests; rules check 70 (one new), app check 48 (four new: entering holes, refusing bad holes, the tab's three modes, the missing-rounds list; backup import extended). |
+
+Known limits: 9-hole rounds cannot take part; hole pars are not stored, only strokes against par; hole scores are not shown on the round's own page or to friends yet.
+
 ## Still to do
 
 ### 1. Josh's handicap against 18Birdies

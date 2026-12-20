@@ -9,7 +9,7 @@
 //
 // No DOM and no Firebase here, so tests/profile.test.js covers it in Node.
 
-import { dayNumber } from './stats.js?v=20261215-1';
+import { dayNumber } from './stats.js?v=20261220-2';
 
 // How much a player shows accepted friends, in three levels.
 //   none   friends see your name and nothing else

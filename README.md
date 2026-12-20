@@ -13,6 +13,7 @@ A personal handicap tracker that runs entirely in the browser. It is a static si
 - WHS score-count schedule, or a custom "best X of latest Y" window.
 - Home shows the handicap, what changed with the last round, the trend and recent rounds.
 - Analysis: which scores count and when they drop out, a "what if I shoot…" estimator, and statistics (history, spread, handicap records, per course and tee, when you play).
+- **Prince of Wales score** (Analysis → Prince of Wales): your best score on each hole taken from several rounds and added up, the round you would have played if every best hole had come together. Holes are compared as strokes against par, so the par of each hole does not matter and rounds from different courses can be mixed. It starts with your latest four rounds; choose any number of latest rounds, the latest rounds at one course, or tick the rounds you want. It needs each 18-hole round's hole-by-hole scores, which are optional on Add round and Edit round (each hole against par, with − and + buttons); rounds without them are listed on the tab with a button to fill them in. Hole scores must add up to the round's score, and are kept in the JSON backup.
 - Course handicap (how many shots you get) on each rated tee set.
 - Phone layout with a bottom bar; each page has its own address, so Back works.
 - Shared course library: courses have tee sets, and each tee set has its own Course Rating, Slope Rating and par for men and for women. Search for a course when adding a round, or add it yourself. Search runs in the browser over a cached list of every course (name and town), so it finds a word from inside a name ("maritzburg" finds Pietermaritzburg), the town, a slip in spelling ("durbn"), short forms such as "pmb" and initials such as "rdgc". The Courses page has My courses (collapsible cards) and Find courses, which browses the whole library A-Z a page at a time and can be narrowed by source. Every course and rating is tagged **Handi official**, **Community** or **AI found** (read by an AI from the official GolfRSA lists, waiting for an admin to review) and shows who added it. Anyone can fill a missing rating and confirm or flag one; only official users can replace one (the old value is kept in history). If a value is wrong for you, save your own: it applies only to your account.
@@ -39,7 +40,7 @@ The scorecard is shared with everyone invited to that round; shot-by-shot progre
 | `courses/{venueId}/tees/{teeId}/history/{id}` | What a rating used to be before an official user replaced it | Any signed-in user |
 | `courseChecks/{id}`                | "This rating is right" / "looks wrong"                            | Any signed-in user      |
 | `users/{uid}`                      | Your settings                                                     | Only you                |
-| `users/{uid}/rounds/{roundId}`     | Your rounds: course, tee set, holes, and the rating used          | Only you                |
+| `users/{uid}/rounds/{roundId}`     | Your rounds: course, tee set, holes, the rating used, and (optional) `holeScores`: 18 whole numbers, each hole against par | Only you |
 | `users/{uid}/myCourses/{venueId}`  | Courses you have starred                                          | Only you                |
 | `users/{uid}/myRatings/{id}`       | Your own rating and slope for a tee set (overrides the shared one) | Only you               |
 | `users/{uid}/game/{docId}`         | Game stats, profile and sharing preferences                       | Only you                |
@@ -143,6 +144,7 @@ Importing adds courses to the shared catalogue when they are new, reuses ones th
 │   ├── app.js            Data, navigation, Home, Rounds and Forecast
 │   ├── handicap.js       The handicap calculation (pure, unit-tested)
 │   ├── insights.js       The Statistics tab; stats.js holds its sums
+│   ├── prince-view.js    The Prince of Wales tab; prince.js holds its sums
 │   ├── charts.js, round-list.js, estimator.js, mobile.js, popover.js, help.js   Shared screen parts
 │   ├── firebase.js       Sign-in and the player's own Firestore data
 │   ├── courses.js        Course library logic (ids, search, source tags, rating resolution)

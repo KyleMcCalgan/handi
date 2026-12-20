@@ -1,9 +1,9 @@
 // Endless practice: a reproducible sequence per run, session scorecard and
 // lifetime stats (docs/game.md 7). DOM-touching.
 
-import { generateHole } from '../generate.js?v=20261215-1';
-import { scoreName } from '../rules.js?v=20261215-1';
-import { h, createPlay, resultCard, openDialog, formatVsPar, toneFor } from '../ui.js?v=20261215-1';
+import { generateHole } from '../generate.js?v=20261220-2';
+import { scoreName } from '../rules.js?v=20261220-2';
+import { h, createPlay, resultCard, openDialog, formatVsPar, toneFor } from '../ui.js?v=20261220-2';
 
 export function emptyLifetime() {
   return {

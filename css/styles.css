@@ -4201,3 +4201,215 @@ body.on-flow .bottomnav {
 .filter-count[hidden] {
   display: none;
 }
+
+/* ---- Hole by hole (Add round) and the Prince of Wales tab ------------------- */
+
+.analysis-tabs {
+  max-width: 100%;
+}
+.analysis-tabs button {
+  white-space: nowrap;
+}
+@media (max-width: 700px) {
+  .analysis-tabs {
+    width: 100%;
+  }
+  .analysis-tabs button {
+    flex: 1;
+    padding: 8px 8px;
+  }
+}
+
+.rs-holes {
+  margin-top: 4px;
+}
+.rs-holes .hint {
+  margin: 8px 0 10px;
+}
+.hole-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+@media (min-width: 701px) {
+  .hole-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+.hole-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.hole-cell label {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--muted);
+}
+.hole-step {
+  display: flex;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  overflow: hidden;
+  background: #fff;
+}
+.hole-step button {
+  flex: none;
+  width: 30px;
+  border: 0;
+  background: #f2f7f2;
+  color: var(--green);
+  font-weight: 800;
+  font-size: 16px;
+  line-height: 1;
+}
+.hole-step button:active {
+  background: var(--mint);
+}
+.hole-in {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  border: 0;
+  padding: 9px 2px;
+  text-align: center;
+  font-weight: 750;
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+.hole-in::-webkit-outer-spin-button,
+.hole-in::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+.hole-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+.hole-foot .hint {
+  margin: 0;
+}
+
+.prince-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 16px;
+  margin: 4px 0 14px;
+}
+.prince-count {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--muted);
+}
+.prince-count input {
+  width: 90px;
+}
+.prince-count select {
+  min-width: 200px;
+  max-width: 100%;
+}
+.prince-pick-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+}
+.prince-pick {
+  width: 100%;
+  max-height: 260px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.prince-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-bottom: 1px solid #eff2ef;
+}
+.prince-row:last-child {
+  border-bottom: 0;
+}
+.pow-boxes {
+  margin-top: 4px;
+}
+.pow-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.pow-table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.pow-table th,
+.pow-table td {
+  padding: 8px 7px;
+  text-align: center;
+  border-bottom: 1px solid #eff2ef;
+}
+.pow-table thead th {
+  color: #8b988e;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  background: #f8faf8;
+}
+.pow-table tbody th,
+.pow-table tfoot th,
+.pow-table thead th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  text-align: left;
+  background: #fff;
+  min-width: 118px;
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border-right: 1px solid var(--border);
+}
+.pow-table thead th:first-child {
+  background: #f8faf8;
+}
+.pow-where {
+  display: block;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pow-table td.pow-best {
+  background: var(--mint);
+  color: var(--green);
+  font-weight: 800;
+}
+.pow-table .pow-total {
+  font-weight: 850;
+  border-left: 1px solid var(--border);
+}
+.pow-table tfoot th,
+.pow-table tfoot td {
+  background: #f2f7f2;
+  color: var(--green);
+  font-weight: 850;
+  border-bottom: 0;
+  border-top: 2px solid var(--border);
+}
+.pow-table tfoot th {
+  background: #f2f7f2;
+}
+.pow-note {
+  margin: 10px 0 0;
+}

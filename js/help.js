@@ -64,6 +64,13 @@ const HELP = {
     title: 'When you play',
     text: `Average ${value(s)} by day of the week or month of the year, and how often you have played over the last twelve months.`,
   }),
+  prince: () => ({
+    title: 'Prince of Wales score',
+    text:
+      'Your best score on each hole, taken from several rounds and added up: the round you would have played if every best hole had come together.\n\n' +
+      'Holes are compared as strokes against par, so it does not matter what each hole\'s par is, and rounds from different courses can be mixed.\n\n' +
+      'It starts with your latest four rounds. Choose how many rounds, the latest rounds at one course, or tick any rounds you like. Only 18-hole rounds with every hole filled in take part; add the holes when you add or edit a round.',
+  }),
   library: () => ({
     title: 'Course library',
     text:

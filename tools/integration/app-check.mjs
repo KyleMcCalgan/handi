@@ -824,8 +824,8 @@ await t('importing an older backup files the rounds under White tees and shares 
     version: 2,
     rounds: [
       { id: 'old1', date: '2025-01-01', course: 'Zululand Golf Estate', score: 85, par: 71, qualifying: true, notes: '' },
-      { id: 'old2', date: '2025-02-01', course: 'Brand New Club', score: 90, par: 72, qualifying: true, notes: 'x' },
-      { id: 'old3', date: '2025-03-01', course: 'Royal Durban Golf Club', score: 88, par: 72, qualifying: true, notes: '' },
+      { id: 'old2', date: '2025-02-01', course: 'Brand New Club', score: 90, par: 72, qualifying: true, notes: 'x', holeScores: Array(18).fill(1) },
+      { id: 'old3', date: '2025-03-01', course: 'Royal Durban Golf Club', score: 88, par: 72, qualifying: true, notes: '', holeScores: Array(18).fill(0) },
     ],
     courseRatings: { 'brand new club': { rating: 70.2, slope: 124 }, 'royal durban golf club': { rating: 70, slope: 120 }, 'zululand golf estate': { rating: 69, slope: 118 } },
     settings: base,
@@ -840,13 +840,138 @@ await t('importing an older backup files the rounds under White tees and shares 
   assert.deepEqual([white.name, white.men.rating, white.men.par, white.men.source], ['White', 70.2, 72, 'community']);
   const o2 = await saved('old2');
   assert.deepEqual([o2.teeName, o2.ratingSet, o2.rating, o2.ratingSource, o2.holes], ['White', 'men', 70.2, 'community', 18]);
+  assert.deepEqual(o2.holeScores, Array(18).fill(1), 'hole scores that add up to the score come in with the backup');
   const o3 = await saved('old3');
+  assert.equal(o3.holeScores, undefined, 'hole scores that do not add up to the score are left out');
   assert.deepEqual([o3.ratingSource, o3.rating], ['mine', 70], 'differs from the official value, so it stays personal');
   assert.equal((await getDoc(doc(db, 'users/u1/myRatings/royaldurbangolfclub__white__men'))).data().rating, 70);
   const zulu = (await getDoc(doc(db, 'courses/zululandgolfestate/tees/yellow'))).exists();
   assert.ok(zulu, 'existing courses are untouched');
   assert.equal((await getDoc(doc(db, 'courses/zululandgolfestate/tees/white'))).exists(), true, 'a White tee set is added alongside');
   assert.equal((await getDoc(doc(db, 'users/u1'))).data().ratingSet, 'men', 'the account keeps its rating table');
+});
+
+/* ---------------------------------------------- hole by hole and Prince of Wales */
+await t('hole by hole scores are entered on the score step, fill in the score, and are saved with the round', async () => {
+  const before = (await getDocs(collection(globalThis.__db, 'users/u1/rounds'))).docs.map((d) => d.id);
+  await openSheet();
+  click(qa('[data-pick-mine]').find((r) => /Royal Durban/.test(r.textContent)));
+  await until(() => q('#rsScore'), 'the score step');
+  const details = q('.rs-holes');
+  assert.ok(details, 'the hole by hole section is on the score step');
+  assert.equal(qa('.hole-in').length, 18);
+  click(q('[data-holes-par]'));
+  await until(() => $('rsHole17') && $('rsHole17').value === '0', 'the empty holes filled with par');
+  click(q('[data-hole-step="0"][data-by="1"]'));
+  click(q('[data-hole-step="0"][data-by="1"]'));
+  click(q('[data-hole-step="0"][data-by="1"]'));
+  type($('rsHole17'), '-1');
+  await until(() => $('rsScore').value === '74', 'the score filled in from the holes (par 72, +3, -1): ' + $('rsScore').value);
+  assert.match(text($('rsHoleTotal')), /18 of 18 holes · \+2 · adds up to your score/);
+  snap('sheet-holes');
+  await goNext('#roundSave:not([hidden])');
+  assert.match(text(q('.rv-card')), /Hole by hole\s*Recorded/);
+  click($('roundSave'));
+  const doc1 = await until(async () => latestRound(before), 'the round to be saved');
+  const r = doc1.data();
+  assert.deepEqual(r.holeScores, [3, ...Array(16).fill(0), -1]);
+  assert.equal(r.score, 74);
+  assert.equal(r.holes, 18);
+  await until(() => $('roundDetail').classList.contains('active'), 'the new round page');
+});
+
+await t('holes that do not add up to the score, or are only part filled, stop the save with a plain message', async () => {
+  const id = (await getDocs(collection(globalThis.__db, 'users/u1/rounds'))).docs.find((d) => d.data().holeScores && d.data().score === 74)?.id;
+  click(q('[data-edit=' + id + ']'));
+  await until(() => $('rsScore') && $('rsScore').value === '74', 'the round to edit');
+  assert.ok(q('.rs-holes').open, 'a round with holes opens the section');
+  assert.equal($('rsHole0').value, '3');
+  type($('rsScore'), '80');
+  click($('roundSave'));
+  await until(() => q('.rs-error'), 'an error');
+  assert.match(text(q('.rs-error')), /Your holes add up to \+2 against par \(a score of 74\), but the round score is 80/);
+  type($('rsScore'), '74');
+  type($('rsHole5'), '');
+  click($('roundSave'));
+  await until(() => /Fill in all 18 holes, or clear them all/.test(text(q('.rs-error'))), 'the part-filled message');
+  click(q('[data-holes-clear]'));
+  click($('roundSave'));
+  await until(() => $('roundDetail').classList.contains('active'), 'the saved round page');
+  assert.equal((await saved(id)).holeScores, undefined, 'clearing the holes removes them');
+});
+
+await t('the Prince of Wales tab: the latest four rounds by default, then a course, then a hand-picked set', async () => {
+  const day = (n) => '2027-01-0' + n;
+  const ph = (...v) => v;
+  const sheet = [
+    ['p1', 1, 'Royal Durban Golf Club', 'royaldurbangolfclub', 109, ph(1, 1, 2, 4, 3, 2, 2, 0, 2, 4, 2, 1, 2, 3, 2, 1, 2, 3)],
+    ['p2', 2, 'Royal Durban Golf Club', 'royaldurbangolfclub', 105, ph(3, 1, 2, 2, 4, 3, 2, 2, 1, 1, 3, 1, 2, 1, 3, -1, 2, 1)],
+    ['p3', 3, 'Maccauvlei', 'maccauvlei', 111, ph(3, 2, 3, 1, 2, 2, 2, 2, 2, 3, 1, 1, 1, 1, 2, 2, 5, 4)],
+    ['p4', 4, 'Maccauvlei', 'maccauvlei', 101, ph(3, 2, 1, 0, 0, 4, 0, 1, 2, 1, 2, 2, 2, 2, 3, 2, 1, 1)],
+  ];
+  await seed(async (db) => {
+    for (const [id, n, course, courseId, score, holeScores] of sheet) {
+      await setDoc(doc(db, 'users/u1/rounds/' + id), {
+        date: day(n), courseId, teeId: 'white', courseName: course, teeName: 'White', holes: 18, ratingSet: 'men', score, par: 72,
+        qualifying: true, notes: '', holeScores,
+      });
+    }
+  });
+  await until(() => qa('#historyTable .round-row[data-round=p4]').length, 'the seeded rounds');
+  click(q('.sidebar [data-view=analysis]'));
+  click(q('.analysis-tabs [data-view=prince]'));
+  assert.equal(window.location.hash, '#analysis/prince');
+  assert.equal($('prince').hidden, false);
+  assert.equal($('forecast').hidden, true);
+  assert.equal(q('.analysis-tabs .active').dataset.view, 'prince');
+  assert.equal($('princeCount').value, '4');
+  const boxes = () => Object.fromEntries(qa('#princeResult .statbox').map((b) => [text(q('.l', b)), text(q('.n', b)) + ' | ' + text(q('.l.sub', b))]));
+  assert.match(boxes()['Prince of Wales score'], /^\+14 \| 86 on a par 72$/);
+  assert.match(boxes()['Rounds used'], /^4 \|/);
+  assert.match(boxes()['Best single round'], /^\+29 \|/);
+  assert.match(boxes()['Ahead of best round'], /^15 strokes/);
+  assert.equal(qa('#princeResult .pow-table tbody tr').length, 4);
+  assert.deepEqual(qa('#princeResult .pow-table tfoot td').map((td) => td.textContent).slice(0, 18), ['+1', '+1', '+1', '0', '0', '+2', '0', '0', '+1', '+1', '+1', '+1', '+1', '+1', '+2', '−1', '+1', '+1']);
+  snap('prince-latest');
+
+  type($('princeCount'), '2');
+  assert.match(boxes()['Rounds used'], /^2 \|/);
+  type($('princeCount'), '4');
+
+  click(q('[data-prince-mode=course]'));
+  await until(() => $('princeCourse'), 'the course picker');
+  select($('princeCourse'), 'maccauvlei');
+  type($('princeCount'), '1');
+  assert.match(boxes()['Rounds used'], /^1 \|/);
+  assert.match(boxes()['Prince of Wales score'], /^\+29 \|/);
+  assert.match(boxes()['Ahead of best round'], /^0 strokes/);
+  type($('princeCount'), '5');
+  assert.match(boxes()['Rounds used'], /^2 \|/, 'only two rounds with holes at that course');
+
+  click(q('[data-prince-mode=pick]'));
+  await until(() => q('[data-prince-pick]'), 'the round list');
+  assert.equal(qa('[data-prince-pick]:checked').length, 2, 'Pick rounds starts from what was on screen');
+  click(q('[data-prince-none]'));
+  assert.match(text($('princeResult')), /Tick at least one round/);
+  const box = (id) => q('[data-prince-pick=' + id + ']');
+  for (const id of ['p1', 'p2']) {
+    box(id).checked = true;
+    box(id).dispatchEvent(new window.Event('input', { bubbles: true }));
+  }
+  assert.match(boxes()['Rounds used'], /^2 \|/);
+  assert.match(boxes()['Prince of Wales score'], /^\+\d+ \|/);
+  snap('prince-pick');
+});
+
+await t('rounds with no hole scores are listed under the tab, and open for editing with the holes showing', async () => {
+  assert.match(text($('princeMissing')), /Rounds without hole scores/);
+  assert.ok(qa('[data-prince-add]').length >= 1);
+  click(q('[data-prince-add]'));
+  await until(() => $('roundFlow').classList.contains('active') && q('.rs-holes'), 'the edit page');
+  assert.ok(q('.rs-holes').open, 'the holes are open, ready to fill in');
+  click($('flowClose'));
+  await until(() => !flowOpen(), 'to leave');
+  assert.equal(window.location.hash, '#analysis/prince', 'leaving returns to the Prince of Wales tab');
 });
 
 await env.cleanup();

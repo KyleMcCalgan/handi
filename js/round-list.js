@@ -4,7 +4,7 @@
 //
 // ctx: { ratingMode, value(round) -> number | null, signed(n), dateShort(d), esc(s), handicap? }
 
-import { MONTHS } from './stats.js?v=20261215-1';
+import { MONTHS } from './stats.js?v=20261220-2';
 
 const SET_NAMES = { men: "Men's", women: "Women's" };
 const FULL_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];

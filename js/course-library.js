@@ -17,8 +17,8 @@
 //   goSettings()       open Settings (to change the rating table)
 //   fire(promise, what), toast(text)
 
-import * as cd from './course-data.js?v=20261215-1';
-import { confirmDialog } from './dialog.js?v=20261215-1';
+import * as cd from './course-data.js?v=20261220-2';
+import { confirmDialog } from './dialog.js?v=20261220-2';
 import {
   RATING_SETS,
   SET_LABEL,
@@ -39,7 +39,7 @@ import {
   myRatingKey,
   courseHandicap,
   shotsText,
-} from './courses.js?v=20261215-1';
+} from './courses.js?v=20261220-2';
 
 const PAGE_SIZE = 20;
 const COLLAPSED_KEY = 'handi.library.collapsed';

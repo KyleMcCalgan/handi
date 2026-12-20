@@ -8,8 +8,8 @@
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%23d6edcc'/%3E%3Cg fill='none' stroke='%2320533c' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M30 82V20'/%3E%3Cpath d='M32 22h40L58 36l14 14H32'/%3E%3Cpath d='M20 82h60'/%3E%3C/g%3E%3C/svg%3E"
     />
-    <link rel="stylesheet" href="css/styles.css?v=20261215-1" />
-    <link rel="stylesheet" href="game/game.css?v=20261215-1" />
+    <link rel="stylesheet" href="css/styles.css?v=20261220-2" />
+    <link rel="stylesheet" href="game/game.css?v=20261220-2" />
   </head>
   <body>
     <div class="auth" id="authScreen">
@@ -200,6 +200,7 @@
           <div class="tabbar analysis-tabs" role="group" aria-label="Analysis">
             <button type="button" data-view="forecast" aria-pressed="true">Forecast</button>
             <button type="button" data-view="insights" aria-pressed="false">Statistics</button>
+            <button type="button" data-view="prince" aria-pressed="false">Prince of Wales</button>
           </div>
           <div id="forecast" class="atab">
             <p class="hint rule-line" id="ruleLine"></p>
@@ -256,6 +257,15 @@
   <div class="panel-head"><div class="panel-title"><h2>When you play</h2><button class="info-trigger" type="button" data-help="when" aria-expanded="false" aria-label="About when you play">i</button></div><div class="tabbar" id="whenTabs" role="group" aria-label="Group by"><button type="button" data-when="weekday" aria-pressed="false">Weekday</button><button type="button" data-when="month" aria-pressed="false">Month</button><button type="button" data-when="recent" aria-pressed="false">Recent</button></div></div>
   <div id="when-weekday"><div id="xWeekday"></div></div><div id="when-month" hidden><div id="xMonth"></div></div><div id="when-recent" hidden><div class="chart" id="xMonthly"></div><div class="stats-auto" id="xActivity"></div></div>
 </div>
+          </div>
+          <div id="prince" class="atab" hidden>
+            <div class="panel welcome" id="princeIntro" hidden></div>
+            <div class="panel stack" id="princeSetup">
+              <div class="panel-head"><div class="panel-title"><h2>Prince of Wales score</h2><button class="info-trigger" type="button" data-help="prince" aria-expanded="false" aria-label="About the Prince of Wales score">i</button></div><div class="tabbar" id="princeMode" role="group" aria-label="Which rounds"><button type="button" data-prince-mode="latest" aria-pressed="true">Latest</button><button type="button" data-prince-mode="course" aria-pressed="false">At a course</button><button type="button" data-prince-mode="pick" aria-pressed="false">Pick rounds</button></div></div>
+              <div class="prince-controls" id="princeControls"></div>
+              <div id="princeResult"></div>
+            </div>
+            <div id="princeMissing"></div>
           </div>
         </section>
 
@@ -672,6 +682,6 @@
       </div>
     </div>
     <div id="toast" class="toast" role="status"></div>
-    <script type="module" src="js/app.js?v=20261215-1"></script>
+    <script type="module" src="js/app.js?v=20261220-2"></script>
   </body>
 </html>

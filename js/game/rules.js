@@ -1,10 +1,10 @@
 // Hole rules: strokes, penalties, putting rings, the stroke cap, and replay of
 // a logged shot sequence (docs/game.md 6). Pure.
 
-import { CLUB_ORDER, PLAY } from './constants.js?v=20261215-1';
-import { DEG, datan2 } from './math.js?v=20261215-1';
-import { pointInPoly } from './geometry.js?v=20261215-1';
-import { resolveShot, maxCarry } from './physics.js?v=20261215-1';
+import { CLUB_ORDER, PLAY } from './constants.js?v=20261220-2';
+import { DEG, datan2 } from './math.js?v=20261220-2';
+import { pointInPoly } from './geometry.js?v=20261220-2';
+import { resolveShot, maxCarry } from './physics.js?v=20261220-2';
 
 // State of one hole in play. `strokes` is the running total (shots + penalties,
 // plus putts once the ball is on the green).
