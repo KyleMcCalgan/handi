@@ -7,21 +7,22 @@
 //   chooseRatingSet(set), savedRound(id), status(), friends(), addFriend({ uid, name })
 //   ownCards()                your own cards, or null while they load
 //   openCard(id, history), openJoin(code, history), changed()
+//   picker                    the window to choose a friend in, see js/player-picker.js
 //   open(id), close(id)       a window of index.html
 //
 // Sharing is shown in three places, so it is drawn into any element with data-card-share="<card id>" and drawn again
 // there when something changes. Buttons anywhere with data-join="<action>" are heard here.
 
-import * as cd from './course-data.js?v=20261222-22';
-import * as sc from './scorecards-firebase.js?v=20261222-22';
-import * as jn from './joining.js?v=20261222-22';
-import { pictureOf, drawPicture, captionFor, pictureName } from './scorecard-image.js?v=20261222-22';
-import { newCode } from './codes.js?v=20261222-22';
-import { playerRound, roundIdFor, saveKind } from './live.js?v=20261222-22';
-import { describeError } from './firebase.js?v=20261222-22';
-import { avatar } from './live-start.js?v=20261222-22';
-import { showToast, confirmDialog, alertDialog } from './dialog.js?v=20261222-22';
-import { savedText } from './connection.js?v=20261222-22';
+import * as cd from './course-data.js?v=20261222-25';
+import * as sc from './scorecards-firebase.js?v=20261222-25';
+import * as jn from './joining.js?v=20261222-25';
+import { pictureOf, drawPicture, captionFor, pictureName } from './scorecard-image.js?v=20261222-25';
+import { newCode } from './codes.js?v=20261222-25';
+import { playerRound, roundIdFor, saveKind } from './live.js?v=20261222-25';
+import { describeError } from './firebase.js?v=20261222-25';
+import { avatar } from './live-start.js?v=20261222-25';
+import { showToast, confirmDialog, alertDialog } from './dialog.js?v=20261222-25';
+import { savedText } from './connection.js?v=20261222-25';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -42,7 +43,6 @@ export function createJoining(root, host) {
   let entries = null; // null until they load
   const joined = new Map(); // card id -> { stop, card, retry }: the cards of your entries
   let on = null; // { id, stop, retry, people, claims, failed }: who is on the card of yours that is open
-  let inviting = null; // { id, player }: choosing a friend for this player
   const asked = new Set(); // owners sent a friend request since the app opened
   const busy = new Set();
   let picture = null; // the picture on show: { file, url, caption, code }
@@ -149,9 +149,32 @@ export function createJoining(root, host) {
   }
 
   function invite(id, card, player, friend) {
-    inviting = null;
     sc.inviteFriend(uid, who(), id, card, player, friend).catch(problem(`Could not invite ${card.players[player].name}`));
     paint();
+  }
+
+  /** The window to invite somebody as one player on a card (js/player-picker.js). */
+  function chooseFriend(id, player) {
+    const card = ownCard(id);
+    if (!card) return;
+    const name = card.players[player].name;
+    const place = (friend) => {
+      if (on?.id !== id) return '';
+      const claim = on.claims?.find((c) => c.uid === friend);
+      return claim ? `Already on the card as ${card.players[claim.player]?.name}` : on.people?.some((p) => p.uid === friend) ? 'Already joined to look' : '';
+    };
+    host.picker.show({
+      title: `Invite ${name}`,
+      friendHelp: `Which friend is ${name}? They get an invite in Handi.`,
+      once: true,
+      full: () => false,
+      friends: () => jn.friendsFirst(host.friends(), [name]).map((f) => ({ ...f, note: place(f.uid) })),
+      friend(uid) {
+        invite(id, card, player, uid);
+        showToast(savedText('Invite sent', host.status()));
+      },
+      link: () => codeHTML(id),
+    });
   }
 
   /* --------------------------------------------------------------- sharing */
@@ -173,16 +196,11 @@ export function createJoining(root, host) {
     const { people, claims } = on?.id === id ? on : {};
     const known = Boolean(people && claims);
     const { players, lookers } = jn.whoIsOn(card, claims || [], people || []);
-    const taken = new Set([...players, ...lookers].map((x) => x.uid));
-    const friends = jn.friendsFirst(host.friends(), []).filter((f) => !taken.has(f.uid));
     const remove = (x, name) => `<button type="button" class="lv-drop" data-join="remove" data-card="${esc(id)}" data-uid="${esc(x.uid)}" data-player="${x.player}" data-name="${esc(name)}" aria-label="Remove ${esc(name)} from this scorecard">×</button>`;
     const rows = players.map((x) => {
-      const open = known && !x.state && inviting?.id === id && inviting.player === x.player;
       const as = x.as && x.as.toLowerCase() !== x.name.toLowerCase() ? ` as ${esc(x.as)}` : '';
-      const act = !known ? '' : x.state ? remove(x, x.as || x.name) : friends.length ? `<button type="button" class="jn-pill" data-join="pick" data-card="${esc(id)}" data-player="${x.player}" aria-expanded="${open}">Invite</button>` : '';
-      return `<li>${avatar(x.name, x.player)}<div class="jn-who"><strong>${esc(x.name)}</strong><span class="${x.state}">${known ? stateNames[x.state] + as : ''}</span></div>${act}</li>${
-        open ? `<li class="jn-friends"><div class="lv-known"><span>Which friend is ${esc(x.name)}?</span>${friends.map((f) => `<button type="button" data-join="invite" data-card="${esc(id)}" data-player="${x.player}" data-uid="${esc(f.uid)}">${esc(f.name)}</button>`).join('')}</div></li>` : ''
-      }`;
+      const act = !known ? '' : x.state ? remove(x, x.as || x.name) : `<button type="button" class="jn-pill" data-join="pick" data-card="${esc(id)}" data-player="${x.player}">Invite</button>`;
+      return `<li>${avatar(x.name, x.player)}<div class="jn-who"><strong>${esc(x.name)}</strong><span class="${x.state}">${known ? stateNames[x.state] + as : ''}</span></div>${act}</li>`;
     });
     const looking = lookers.map((x) => `<li>${avatar(x.name, 'x')}<div class="jn-who"><strong>${esc(x.name)}</strong><span>Joined to look. Did not play</span></div>${remove(x, x.name)}</li>`);
     const count = players.filter((x) => x.state === 'joined').length;
@@ -200,7 +218,10 @@ export function createJoining(root, host) {
     if (kind !== 'banner') watch(id);
     return `<div class="${kind === 'banner' ? '' : 'jn-share'}" data-card-share="${esc(id)}" data-kind="${kind}">${inside(id, kind)}</div>`;
   }
-  const paint = () => document.querySelectorAll('[data-card-share]').forEach((el) => (el.innerHTML = inside(el.dataset.cardShare, el.dataset.kind)));
+  function paint() {
+    document.querySelectorAll('[data-card-share]').forEach((el) => (el.innerHTML = inside(el.dataset.cardShare, el.dataset.kind)));
+    host.picker.refresh();
+  }
 
   /* ------------------------------------------------- Home and Scorecards */
 
@@ -444,7 +465,7 @@ export function createJoining(root, host) {
   document.addEventListener('click', (evt) => {
     const el = evt.target.closest('[data-join]');
     if (!el || !uid) return;
-    const { join: action, card: id, code, player, uid: person } = el.dataset;
+    const { join: action, card: id, code, player } = el.dataset;
     if (action === 'accept') accept(id);
     else if (action === 'decline') decline(id);
     else if (action === 'add') add(id);
@@ -459,10 +480,7 @@ export function createJoining(root, host) {
     else if (action === 'code-on' || action === 'code-new') changeCode(id, true);
     else if (action === 'code-off') changeCode(id, false);
     else if (action === 'remove') removePerson(el.dataset);
-    else if (action === 'pick') {
-      inviting = inviting?.id === id && inviting.player === Number(player) ? null : { id, player: Number(player) };
-      paint();
-    } else if (action === 'invite') invite(id, ownCard(id), Number(player), person);
+    else if (action === 'pick') chooseFriend(id, Number(player));
     else if (action === 'open') enter();
     else if (action === 'go') joinNow();
     else if (action === 'retry') look(page.code);
@@ -593,7 +611,7 @@ export function createJoining(root, host) {
       uid = '';
       codes = [];
       codesLoaded = false;
-      entries = inviting = page = null;
+      entries = page = null;
       asked.clear();
       busy.clear();
       root.innerHTML = '';

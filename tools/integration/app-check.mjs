@@ -1251,6 +1251,13 @@ const cardsOf = async (uid) => {
 };
 const roundOf = async (cardId) => (await getDoc(doc(globalThis.__db, 'users/u1/rounds/sc-' + cardId))).data();
 const tap = (sel) => click(q(sel, L));
+/** Adds a player through the window, on its "Someone else" tab. */
+const addNamed = (name) => {
+  if (!$('playerOverlay').classList.contains('show')) tap('[data-live-add]');
+  click(q('#playerBody [data-pick-tab=other]'));
+  type($('pkName'), name);
+  click($('pkAdd'));
+};
 const holeTitle = () => text(q('.lv-hole h3', L));
 let cardId = '';
 
@@ -1265,8 +1272,9 @@ await t('live: starting a round on a course with no scorecard, with a typed play
   click(await until(() => q('[data-pick-mine^=aifoundclub]', L), 'the course'));
   await until(() => q('input[name=lvTee]', L), 'the tees');
   assert.match(text(L), /No scorecard yet/);
-  tap('[data-live-add]');
-  type(q('[data-live-name="0"]', L), 'Dave <b>');
+  addNamed('Dave <b>');
+  click(q('#playerBody [data-pick-done]'));
+  assert.equal(q('[data-live-name="0"]', L).value, 'Dave <b>');
   snap('live-start');
   tap('[data-live-start]');
   assert.equal(holeTitle(), 'Hole 1', text(q('.rs-error', L)));
@@ -1422,7 +1430,9 @@ await t('live: nine holes at a new course adds the course, and a discarded round
   click(q('#scorecardsBody [data-live-new]'));
   type($('lvQuery'), 'Brand New Links');
   click(await until(() => q('[data-new-venue]', L), 'adding a course'));
-  assert.ok(q('[data-live-known]', L) === null, 'nobody was played with before: the card was deleted');
+  tap('[data-live-add]');
+  assert.ok(!q('[data-pick-name]'), 'nobody was played with before: the card was deleted');
+  click(q('#playerOverlay [data-close]'));
   tap('[data-live-first="10"]');
   tap('[data-live-start]');
   assert.equal(holeTitle(), 'Hole 10');
@@ -1475,10 +1485,21 @@ await t('joining: a friend picked at the start is invited, and the code shows on
   click($('liveTop'));
   click(await until(() => q('[data-pick-mine^=royaldurban]', L), 'the course'));
   await until(() => q('input[name=lvTee]:checked', L), 'the tees');
-  assert.equal(qa('[data-live-friend]', L).length, 1, 'only accepted friends');
-  tap('[data-live-friend=u8]');
+  tap('[data-live-add]');
+  const ann = () => q('#playerBody [data-pick-friend=u8]');
+  assert.equal(qa('#playerBody [data-pick-friend]').length, 1, 'only accepted friends');
+  click(ann());
+  click(ann());
+  assert.equal(qa('.lv-group li', L).length, 2, 'a second tap takes them off again: you, and Add a player');
+  click(ann());
+  assert.equal(ann().getAttribute('aria-pressed'), 'true');
+  snap('picker-friends');
   assert.match(text(q('.lv-group', L)), /Ann.*Invited at the start/);
-  for (const [i, name] of [[1, 'Dave'], [2, 'Sam']]) { tap('[data-live-add]'); type(q(`[data-live-name="${i}"]`, L), name); }
+  addNamed('Dave');
+  type($('pkName'), 'Sam');
+  click(q('#playerBody [data-pick-done]'));
+  assert.deepEqual(qa('[data-live-name]', L).map((x) => x.value), ['Dave', 'Sam'], 'a name typed last counts without tapping Add');
+  assert.ok(!q('[data-live-add]', L) && !$('playerOverlay').classList.contains('show'), 'four players is all');
   const had = new Set((await cardsOf('u1')).map((c) => c.id));
   tap('[data-live-start]');
   cardId = (await until(async () => (await cardsOf('u1')).find((c) => !had.has(c.id)), 'the card')).id;
@@ -1490,7 +1511,12 @@ await t('joining: a friend picked at the start is invited, and the code shows on
   tap('[data-live-card]');
   await until(() => /Ann.*Invited/.test(text(row('Ann'))), 'who is on the card');
   assert.match(text(row('Dave')), /Not joined/);
-  assert.ok(!q('button', row('Dave')), 'no friend is left to invite');
+  click(q('[data-join=pick]', row('Dave')));
+  assert.match(text(q('#playerBody [data-pick-friend=u8]')), /Already on the card as Ann/);
+  assert.ok(q('#playerBody [data-pick-friend=u8]').disabled);
+  click(q('#playerBody [data-pick-tab=other]'));
+  assert.ok(text($('pkLink')).includes(code.slice(0, 4) + ' ' + code.slice(4)), 'the other way in is the code');
+  click(q('#playerBody [data-pick-done]'));
   snap('join-share');
 });
 
@@ -1673,7 +1699,8 @@ await t('joining: the owner changes the code, removes somebody, and invites a fr
   await until(async () => !(await entryOf('u8')), 'Ann to be removed');
   click(await until(() => q('[data-join=pick][data-player="3"]', S), 'Invite'));
   snap('join-pick');
-  click(q('[data-join=invite][data-uid=u8]', S));
+  click(q('#playerBody [data-pick-friend=u8]'));
+  assert.ok(!$('playerOverlay').classList.contains('show'));
   await until(async () => (await entryOf('u8'))?.player === 3, 'the invite');
   click(await until(() => q('[data-join=code-off]', S), 'Turn off'));
   click(await until(() => q('.dlg [data-dlg=ok]'), 'the question'));

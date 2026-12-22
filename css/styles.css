@@ -5357,11 +5357,142 @@ body.on-play .offline-bar {
   color: var(--green2);
   font-weight: 700;
 }
-.lv-group .jn-friends {
-  background: #f7faf7;
+
+/* ---- The window for adding players (js/player-picker.js) ---- */
+#playerOverlay .modal {
+  padding: 20px;
 }
-.jn-friends .lv-known {
+#playerOverlay .modal-header {
+  margin-bottom: 14px;
+}
+#playerOverlay h2 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pk-tabs {
+  width: 100%;
+}
+.pk-tabs button {
+  flex: 1;
+  min-height: 44px;
+  font-size: 15px;
+}
+.pk-body {
+  height: min(340px, 48vh);
+  height: min(340px, 48dvh);
+  margin-top: 14px;
+  overflow-y: auto;
+}
+.pk-body > .hint {
+  margin: 0 0 12px;
+  color: #566a5e;
+  font-size: 13px;
+}
+.pk-body .field {
+  width: 100%;
+  font-size: 16px;
+}
+#pkQuery {
+  margin-bottom: 10px;
+}
+.pk-list {
   margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pk-list li + li {
+  margin-top: 6px;
+}
+.pk-list button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 58px;
+  padding: 8px 12px;
+  border: 2px solid var(--border);
+  border-radius: 14px;
+  background: #fff;
+  color: var(--text);
+  text-align: left;
+}
+.pk-list button.on {
+  border-color: var(--green);
+  background: var(--mint);
+}
+.pk-list button:disabled {
+  opacity: 0.55;
+}
+.pk-name {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pk-name strong {
+  font-size: 16px;
+}
+.pk-name small {
+  color: #566a5e;
+}
+.pk-list i {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  color: var(--green);
+  font-size: 20px;
+  font-style: normal;
+  font-weight: 700;
+}
+.pk-list .on .lv-avatar {
+  background: #fff;
+}
+.pk-list .on i {
+  background: var(--green);
+  color: #fff;
+  font-size: 15px;
+}
+.pk-type {
+  display: flex;
+  gap: 8px;
+}
+.pk-type .field {
+  flex: 1;
+  width: 0;
+  min-width: 0;
+}
+.pk-type .btn {
+  min-height: 46px;
+}
+.pk-body .lv-known {
+  margin-top: 16px;
+}
+.lv-known button:disabled {
+  opacity: 0.5;
+}
+.pk-empty {
+  padding: 26px 10px;
+  color: #566a5e;
+  text-align: center;
+}
+.pk-empty p {
+  margin: 6px 0 0;
+}
+.pk-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 14px;
+  color: #566a5e;
+  font-weight: 650;
+}
+.pk-foot .btn {
+  min-width: 110px;
+  min-height: 46px;
 }
 .lv-avatar.px {
   background: #e8ece9;

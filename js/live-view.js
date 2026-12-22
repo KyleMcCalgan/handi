@@ -12,18 +12,18 @@
 //   chooseRatingSet(set), savedRound(id), status(), openHit(), changed()
 //   go(sub, history)          '' | hole number | 'card' | 'finish'
 //   leave(), openCard(id, history)
-//   begun(id, card, friends), share(id, kind), friends()   joining (js/join-view.js)
+//   begun(id, card, friends), share(id, kind), friends(), picker   joining (js/join-view.js)
 
-import * as cd from './course-data.js?v=20261222-22';
-import * as sc from './scorecards-firebase.js?v=20261222-22';
-import * as lv from './live.js?v=20261222-22';
-import { describeError } from './firebase.js?v=20261222-22';
-import { cardFor } from './courses.js?v=20261222-22';
-import { readKept, keep, deviceId } from './live-store.js?v=20261222-22';
-import { createLiveStart, avatar } from './live-start.js?v=20261222-22';
-import { cardTable, showSwitch } from './scorecards-view.js?v=20261222-22';
-import { showToast, confirmDialog, alertDialog, withUndo } from './dialog.js?v=20261222-22';
-import { savedText } from './connection.js?v=20261222-22';
+import * as cd from './course-data.js?v=20261222-25';
+import * as sc from './scorecards-firebase.js?v=20261222-25';
+import * as lv from './live.js?v=20261222-25';
+import { describeError } from './firebase.js?v=20261222-25';
+import { cardFor } from './courses.js?v=20261222-25';
+import { readKept, keep, deviceId } from './live-store.js?v=20261222-25';
+import { createLiveStart, avatar } from './live-start.js?v=20261222-25';
+import { cardTable, showSwitch } from './scorecards-view.js?v=20261222-25';
+import { showToast, confirmDialog, alertDialog, withUndo } from './dialog.js?v=20261222-25';
+import { savedText } from './connection.js?v=20261222-25';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -68,6 +68,7 @@ export function createLive(root, host) {
     start: begin,
     playedWith,
     friends: host.friends,
+    picker: host.picker,
     cancel: host.leave,
   });
 

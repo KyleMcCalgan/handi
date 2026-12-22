@@ -215,7 +215,7 @@ for (const [screen, options] of Object.entries(SCREENS)) {
       const wide = await page.evaluate(() => {
         const limit = document.documentElement.clientWidth;
         const scrolls = (el) => el.closest('.sc-scroll');
-        return [...document.querySelectorAll('.main *')].filter((el) => el.getClientRects().length && !scrolls(el) && el.getBoundingClientRect().right > limit + 0.5).map((el) => el.className || el.tagName).slice(0, 3);
+        return [...document.querySelectorAll('.main *, .modal-backdrop.show *')].filter((el) => el.getClientRects().length && !scrolls(el) && el.getBoundingClientRect().right > limit + 0.5).map((el) => el.className || el.tagName).slice(0, 3);
       });
       const inner = await page.evaluate(() => [window.innerWidth, document.documentElement.scrollWidth]);
       assert.deepEqual([wide, Math.max(...inner)], [[], width], `${what} at ${width}`);
@@ -241,9 +241,13 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     await page.click('#livePage [data-pick-mine]');
     await page.waitForSelector('#livePage input[name=lvTee]:checked');
     for (const [i, name] of ['Josh', 'Dave', 'Samantha-Jane'].entries()) {
-      await tap('[data-live-add]');
-      await page.fill(`[data-live-name="${i}"]`, name);
+      if (!i) await tap('[data-live-add]');
+      await page.click('#playerBody [data-pick-tab=other]');
+      await page.fill('#pkName', name);
+      await page.click('#pkAdd');
     }
+    await fits('the window for players');
+    await page.click('#playerBody [data-pick-done]');
     await fits('the start page');
     await page.evaluate(() => window.scrollTo(0, 0));
     await shot(page, screen + '-live-start');
@@ -514,11 +518,17 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     await page.evaluate(() => (location.hash = '#live'));
     await page.click('#livePage [data-pick-mine]');
     await page.waitForSelector('#livePage input[name=lvTee]:checked');
-    await page.waitForSelector(`#livePage [data-live-friend="${ann.id}"]`);
-    await context.setOffline(true);
-    await page.click(`#livePage [data-live-friend="${ann.id}"]`);
     await page.click('#livePage [data-live-add]');
-    await page.fill('[data-live-name="1"]', 'Bartholomew-James');
+    await page.waitForSelector(`#playerBody [data-pick-friend="${ann.id}"]`);
+    await context.setOffline(true);
+    await page.click(`#playerBody [data-pick-friend="${ann.id}"]`);
+    await fits('the friends tab');
+    await shot(page, screen + '-picker-friends');
+    await page.click('#playerBody [data-pick-tab=other]');
+    await page.fill('#pkName', 'Bartholomew-James');
+    await fits('the names tab');
+    await shot(page, screen + '-picker-names');
+    await page.click('#playerBody [data-pick-done]');
     await fits('choosing friends');
     await page.evaluate(() => window.scrollTo(0, 9999));
     await shot(page, screen + '-join-start');
@@ -534,6 +544,13 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     await wait(() => at(`users/${ann.id}/scorecards/${joinedId}`), 'the invite');
     await text(page, '#livePage .jn-share', /Join with this code.*Ann ?Invited/);
     await fits('sharing');
+    await page.click('#livePage .jn-share [data-join=pick]');
+    await fits('inviting');
+    await shot(page, screen + '-picker-invite');
+    await page.click('#playerBody [data-pick-tab=other]');
+    await fits('inviting with the link');
+    await shot(page, screen + '-picker-link');
+    await page.click('#playerBody [data-pick-done]');
     await page.locator('.jn-share').scrollIntoViewIfNeeded();
     await shot(page, screen + '-join-share');
   });

@@ -4,15 +4,16 @@
 //   chooseRatingSet(set)
 //   start({ course, tee, libraryCard, courseHoles, holes, first, extras, players })
 //   playedWith()   names from your earlier scorecards, latest first
+//   picker         the window to choose players in, see js/player-picker.js
 //   friends()      [{ uid, name, status }], see js/social.js; one who is picked is invited (`friend` on the player)
 //   cancel()
 
-import * as cd from './course-data.js?v=20261222-22';
-import { cleanName, docId, teeKey, myRatingKey, cardFor, effectiveRating, courseHandicap, shotsText } from './courses.js?v=20261222-22';
-import { createCourseSearch, courseListHTML, playedTees } from './course-picker.js?v=20261222-22';
-import { MAX_PLAYERS } from './live.js?v=20261222-22';
-import { friendsFirst } from './joining.js?v=20261222-22';
-import { isInstalled } from './offline.js?v=20261222-22';
+import * as cd from './course-data.js?v=20261222-25';
+import { cleanName, docId, teeKey, myRatingKey, cardFor, effectiveRating, courseHandicap, shotsText } from './courses.js?v=20261222-25';
+import { createCourseSearch, courseListHTML, playedTees } from './course-picker.js?v=20261222-25';
+import { MAX_PLAYERS } from './live.js?v=20261222-25';
+import { friendsFirst } from './joining.js?v=20261222-25';
+import { isInstalled } from './offline.js?v=20261222-25';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -26,7 +27,7 @@ const TEE_COLOURS = { white: '#fff', yellow: '#f2c230', gold: '#c99a2e', red: '#
 const teeDot = (name) => `<i class="lv-dot" style="background:${TEE_COLOURS[String(name || '').toLowerCase().split(/[^a-z]+/).find((w) => TEE_COLOURS[w])] || '#93a399'}"></i>`;
 
 export function createLiveStart(root, host) {
-  const fresh = () => ({ venue: null, isNew: false, tees: [], loading: false, teeId: '', teeName: '', holes: 18, first: 1, extras: true, others: [], allFriends: false, error: '' });
+  const fresh = () => ({ venue: null, isNew: false, tees: [], loading: false, teeId: '', teeName: '', holes: 18, first: 1, extras: true, others: [], error: '' });
   let s = fresh();
   const $ = (id) => document.getElementById(id);
   const search = createCourseSearch({ context: host.context, changed: showResults });
@@ -92,20 +93,10 @@ export function createLiveStart(root, host) {
       (x, i) => `<li>${avatar(x.name, i + 1)}${x.friend ? `<div class="jn-who"><strong>${esc(x.name)}</strong><span>Invited at the start</span></div>` : `<input id="lvName${i}" data-live-name="${i}" maxlength="24" autocomplete="off" autocapitalize="words" enterkeyhint="done" value="${esc(x.name)}" placeholder="Player ${i + 2}" aria-label="Name of player ${i + 2}">`}${tees(x, i)}<button type="button" class="lv-drop" data-live-drop="${i}" aria-label="Remove player ${i + 2}">×</button></li>`,
     );
     const room = s.others.length < MAX_PLAYERS - 1;
-    const taken = new Set([who, ...s.others.map((x) => x.name)].map((x) => x.trim().toLowerCase()));
-    const lately = host.playedWith();
-    const everyFriend = friendsFirst(host.friends(), lately);
-    const friends = everyFriend.filter((f) => !s.others.some((x) => x.friend === f.uid));
-    const some = s.allFriends ? friends : friends.slice(0, 6);
-    const names = new Set(everyFriend.map((f) => f.name.toLowerCase()));
-    const known = lately.filter((x) => !taken.has(x.toLowerCase()) && !names.has(x.toLowerCase())).slice(0, 6);
-    const chips = (title, list) => (room && list.length ? `<div class="lv-known"><span>${title}</span>${list.join('')}</div>` : '');
     return `<section class="lv-part"><h4>Players <span>${s.others.length + 1} of ${MAX_PLAYERS}</span></h4>
       <ul class="lv-group"><li>${avatar(who, 0)}<strong>${esc(who)}</strong><span class="lv-you">You</span></li>${rows.join('')}
       ${room ? '<li class="lv-add"><button type="button" data-live-add><span class="lv-avatar" aria-hidden="true">+</span>Add a player</button></li>' : ''}</ul>
-      ${chips('Friends', [...some.map((f) => `<button type="button" data-live-friend="${esc(f.uid)}">+ ${esc(f.name)}</button>`), ...(friends.length > some.length ? ['<button type="button" data-live-friends>All friends</button>'] : [])])}
-      ${chips('Played with before', known.map((x) => `<button type="button" data-live-known="${esc(x)}">+ ${esc(x)}</button>`))}
-      <p class="hint">Anybody else can join with the code you get at the start.</p></section>`;
+</section>`;
   }
 
   const extrasHTML = () =>
@@ -161,6 +152,29 @@ export function createLiveStart(root, host) {
     render();
   }
 
+  /** The window to choose players in (js/player-picker.js). */
+  function choosePlayers() {
+    const same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
+    host.picker.show({
+      title: 'Add players',
+      friendHelp: 'They get an invite in Handi when you start, and can add their score to their own rounds.',
+      full: () => s.others.length >= MAX_PLAYERS - 1,
+      count: () => `${s.others.length + 1} of ${MAX_PLAYERS} players`,
+      friends: () => friendsFirst(host.friends(), host.playedWith()).map((f) => ({ ...f, on: s.others.some((x) => x.friend === f.uid) })),
+      friend(uid) {
+        const at = s.others.findIndex((x) => x.friend === uid);
+        if (at < 0) return put({ name: host.friends().find((f) => f.uid === uid).name, friend: uid });
+        s.others.splice(at, 1);
+        render();
+      },
+      names: () => {
+        const taken = [host.context().who, ...s.others.map((x) => x.name), ...friendsFirst(host.friends(), []).map((f) => f.name)];
+        return host.playedWith().filter((x) => !taken.some((y) => same(x, y))).slice(0, 8);
+      },
+      add: (name) => put({ name }),
+    });
+  }
+
   function fail(message) {
     s.error = message;
     render();
@@ -214,19 +228,8 @@ export function createLiveStart(root, host) {
     } else if ((el = t.closest('[data-live-extras]'))) {
       s.extras = Boolean(el.dataset.liveExtras);
       render();
-    } else if ((el = t.closest('[data-live-known]'))) {
-      put({ name: el.dataset.liveKnown });
-    } else if ((el = t.closest('[data-live-friend]'))) {
-      const friend = host.friends().find((f) => f.uid === el.dataset.liveFriend);
-      if (friend) put({ name: friend.name, friend: friend.uid });
-    } else if (t.closest('[data-live-friends]')) {
-      s.allFriends = true;
-      render();
-    } else if (t.closest('[data-live-add]')) {
-      s.others.push({ name: '', teeId: '' });
-      render();
-      root.querySelector(`[data-live-name="${s.others.length - 1}"]`)?.focus();
-    } else if ((el = t.closest('[data-live-drop]'))) {
+    } else if (t.closest('[data-live-add]')) choosePlayers();
+    else if ((el = t.closest('[data-live-drop]'))) {
       s.others.splice(Number(el.dataset.liveDrop), 1);
       render();
     } else if (t.closest('[data-live-start]')) start();

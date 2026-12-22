@@ -121,7 +121,7 @@ Deployed for testing on real phones. No Firestore rules changed.
 
 | Area | What exists now |
 | --- | --- |
-| Friends | Tap a friend when adding players. They are invited at the start, or when signal returns, and their place is held for them. Later: **Invite** beside a player on the scorecard. |
+| Friends | **Add a player** opens a window (`js/player-picker.js`): friends on one tab, someone else by name on the other. Friends are invited at the start, or when signal returns, and their place is held for them. Later: **Invite** beside a player on the scorecard opens the same window, with the link and code on the second tab. |
 | Link and code | Made at the start of a round with more than one player. Shown on the first hole, on the whole card and on the scorecard's page. The owner can change it or turn it off. A card from before this step has none until **Turn on** is tapped. |
 | Joining | An invite on Home and Scorecards (with a badge), *Got a code?* on Scorecards, or `#join/<code>`. An address opened while signed out is kept through signing in. Signing up from the link is step 5. |
 | Following | Joined cards are on the Scorecards page and update with every copy the owner's phone sends. |
