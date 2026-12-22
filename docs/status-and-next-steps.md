@@ -241,6 +241,8 @@ Everything below was only covered by simulated-browser checks or stub data, not 
 
 ### 4. Ideas still on the list (from `ui-rework-plan.md`)
 
+The full list, with the three ideas to plan first (game formats, head to head, golf day), is in [`ideas.md`](ideas.md).
+
 In the order agreed earlier:
 
 1. Target score on the estimator: "what do I need to shoot to reach 14.0?"
