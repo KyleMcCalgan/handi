@@ -3,16 +3,25 @@
 //   context()   { uid, who, ratingSet, handicap, rounds, myRatings }
 //   chooseRatingSet(set)
 //   start({ course, tee, libraryCard, courseHoles, holes, first, extras, players })
+//   playedWith()   names from your earlier scorecards, latest first
 //   cancel()
 
-import * as cd from './course-data.js?v=20261222-11';
-import { cleanName, docId, teeKey, myRatingKey, cardFor } from './courses.js?v=20261222-11';
-import { createCourseSearch, courseListHTML, teeListHTML, playedTees } from './course-picker.js?v=20261222-11';
-import { MAX_PLAYERS } from './live.js?v=20261222-11';
-import { isInstalled } from './offline.js?v=20261222-11';
+import * as cd from './course-data.js?v=20261222-14';
+import { cleanName, docId, teeKey, myRatingKey, cardFor, effectiveRating, courseHandicap, shotsText } from './courses.js?v=20261222-14';
+import { createCourseSearch, courseListHTML, playedTees } from './course-picker.js?v=20261222-14';
+import { MAX_PLAYERS } from './live.js?v=20261222-14';
+import { isInstalled } from './offline.js?v=20261222-14';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+const initial = (name) => name.trim().charAt(0).toUpperCase() || '?';
+/** A player's round badge, in the colour of their place in the group. */
+export const avatar = (name, place) => `<span class="lv-avatar p${place}" aria-hidden="true">${esc(initial(name))}</span>`;
+
+const TEE_COLOURS = { white: '#fff', yellow: '#f2c230', gold: '#c99a2e', red: '#c8402f', blue: '#2f66b5', black: '#1d1f1e', green: '#2f8c58', silver: '#b9c0c4', orange: '#e2802b', purple: '#7a4fa3', pink: '#e08bab' };
+/** The colour a tee set is named after, or grey. */
+const teeDot = (name) => `<i class="lv-dot" style="background:${TEE_COLOURS[String(name || '').toLowerCase().split(/[^a-z]+/).find((w) => TEE_COLOURS[w])] || '#93a399'}"></i>`;
 
 export function createLiveStart(root, host) {
   const fresh = () => ({ venue: null, isNew: false, tees: [], loading: false, teeId: '', teeName: '', holes: 18, first: 1, extras: true, others: [], error: '' });
@@ -29,44 +38,68 @@ export function createLiveStart(root, host) {
 
   /* ---------------------------------------------------------------- page */
 
+  function searchHTML() {
+    return `<h3 class="flow-q">Where are you playing?</h3><label class="rs-hidden" for="lvQuery">Search courses</label>
+      <input id="lvQuery" class="field lv-query" type="search" autocomplete="off" placeholder="Search courses…" value="${esc(search.state.query)}" aria-controls="lvResults">
+      <div id="lvResults" class="rs-list" aria-live="polite"></div>`;
+  }
+
   function courseHTML() {
-    if (!s.venue) {
-      return `<section class="rs-step"><label class="rs-label rs-hidden" for="lvQuery">Search courses</label>
-        <input id="lvQuery" class="field" type="search" autocomplete="off" placeholder="Search courses…" value="${esc(search.state.query)}" aria-controls="lvResults">
-        <div id="lvResults" class="rs-list" aria-live="polite"></div></section>`;
-    }
+    const known = card();
+    const facts = s.isNew ? 'New course' : s.loading ? 'Loading the course…' : known ? `Par ${known.pars.reduce((a, b) => a + b, 0)} · ${known.pars.length} holes` : 'No scorecard yet. Enter each par as you reach the hole';
     const name = s.isNew
-      ? `<div class="formfield"><label for="lvCourse">Course name</label><input id="lvCourse" maxlength="80" autocomplete="off" value="${esc(s.venue.name)}" placeholder="e.g. Royal Durban Golf Club"></div><button type="button" class="link-btn" data-live-course>Search again instead</button>`
-      : `<div class="rv-recap"><div><strong>${esc(s.venue.name)}</strong></div><button type="button" class="link-btn" data-live-course>Change</button></div>`;
+      ? `<label class="rs-hidden" for="lvCourse">Course name</label><input id="lvCourse" maxlength="80" autocomplete="off" value="${esc(s.venue.name)}" placeholder="Course name">`
+      : `<h3>${esc(s.venue.name)}</h3>`;
+    return `<section class="lv-hero lv-course"><div>${name}<span>${facts}</span></div><button type="button" data-live-course>Change</button></section>`;
+  }
+
+  /** One tee set as a tile: its colour, its name, and what it means for you. */
+  function teeHTML(t) {
     const { ratingSet: set, handicap, myRatings } = host.context();
-    const tees = s.loading
-      ? '<div class="rs-note">Loading the tees…</div>'
-      : typedTee()
-        ? `<div class="formfield"><label for="lvTee">Your tees</label><input id="lvTee" maxlength="30" autocomplete="off" value="${esc(s.teeName)}" placeholder="e.g. White"></div>`
-        : `<div class="rs-label">Your tees</div>${teeListHTML({ tees: s.tees, set, myRating: (id) => myRatings.get(myRatingKey(s.venue.id, id, set)) || null, handicap, selected: s.teeId, name: 'lvTee' })}`;
-    const hint = card() || s.loading ? '' : '<div class="rs-note">This course has no scorecard yet. You can enter each hole\'s par as you reach it.</div>';
-    return `<section class="rs-step">${name}${tees}${hint}</section>`;
+    const mine = (set && myRatings.get(myRatingKey(s.venue.id, t.id, set))) || null;
+    const eff = set ? effectiveRating(t, set, mine) : null;
+    const shots = eff && t.holes === 18 ? courseHandicap(handicap, eff.rating, eff.slope, eff.par) : null;
+    const lines = [eff ? `${eff.rating} / ${eff.slope}` : 'No rating', shots === null ? (t.holes === 9 ? '9 holes' : '') : shotsText(shots).replace('you get ', '')].filter(Boolean);
+    return `<label class="lv-tee"><input type="radio" name="lvTee" value="${esc(t.id)}"${s.teeId === t.id ? ' checked' : ''}><strong>${teeDot(t.name)}<span>${esc(t.name)}</span></strong>${lines.map((x) => `<small>${esc(x)}</small>`).join('')}</label>`;
+  }
+
+  function teesHTML() {
+    if (s.loading) return '';
+    const body = typedTee()
+      ? `<input id="lvTee" class="field" maxlength="30" autocomplete="off" value="${esc(s.teeName)}" placeholder="e.g. White" aria-label="Your tees">`
+      : `<div class="lv-tees">${s.tees.map(teeHTML).join('')}</div>`;
+    return `<section class="lv-part"><h4>Your tees</h4>${body}</section>`;
   }
 
   function holesHTML() {
-    const seg = (key, value, label) => `<button type="button" class="${s[key] === value ? 'on' : ''}" aria-pressed="${s[key] === value}" data-live-${key}="${value}">${label}</button>`;
-    return `<section class="rs-step"><div class="rs-grid">
-        <div class="formfield"><label>Holes</label><div class="rs-seg" role="group" aria-label="Holes">${seg('holes', 18, '18')}${seg('holes', 9, '9')}</div></div>
-        ${s.holes === 9 ? `<div class="formfield"><label>Which nine</label><div class="rs-seg" role="group" aria-label="Which nine">${seg('first', 1, 'Front')}${seg('first', 10, 'Back')}</div></div>` : ''}
-      </div></section>`;
+    const seg = (holes, first, label) => {
+      const on = s.holes === holes && (holes === 18 || s.first === first);
+      return `<button type="button" class="${on ? 'on' : ''}" aria-pressed="${on}" data-live-holes="${holes}" data-live-first="${first}">${label}</button>`;
+    };
+    return `<section class="lv-part"><h4>Holes</h4><div class="rs-seg lv-wide" role="group" aria-label="Holes">${seg(18, 1, 'All 18')}${seg(9, 1, 'Front 9')}${seg(9, 10, 'Back 9')}</div></section>`;
   }
 
   function playersHTML() {
-    const tees = (x, i) =>
-      s.tees.length > 1
-        ? `<select data-live-tee="${i}" aria-label="Tees for player ${i + 2}"><option value="">Same tees as you</option>${s.tees.map((t) => `<option value="${esc(t.id)}"${x.teeId === t.id ? ' selected' : ''}>${esc(t.name)}</option>`).join('')}</select>`
-        : '';
-    const rows = s.others.map((x, i) => `<div class="lv-other"><input data-live-name="${i}" maxlength="24" autocomplete="off" value="${esc(x.name)}" placeholder="Name" aria-label="Name of player ${i + 2}">${tees(x, i)}<button type="button" class="iconbtn" data-live-drop="${i}" aria-label="Remove player ${i + 2}">×</button></div>`);
-    return `<section class="rs-step"><div class="rs-label">Who is playing</div>
-      <div class="lv-you">${esc(host.context().who)} <span class="hint">you</span></div>${rows.join('')}
-      ${s.others.length < MAX_PLAYERS - 1 ? '<button type="button" class="link-btn" data-live-add>＋ Add a player</button>' : ''}</section>
-      <section class="rs-step"><label class="toggle"><input id="lvExtras" type="checkbox"${s.extras ? ' checked' : ''}><span><strong>Putts and fairways</strong><div class="hint">For every player, next to the score.</div></span></label></section>`;
+    const { who } = host.context();
+    const tees = (x, i) => {
+      if (s.tees.length < 2) return '';
+      const at = s.tees.find((t) => t.id === (x.teeId || s.teeId));
+      return `<span class="lv-pick">${teeDot(at?.name)}<select data-live-tee="${i}" aria-label="Tees for player ${i + 2}">${at ? '' : '<option value="">Tees</option>'}${s.tees.map((t) => `<option value="${esc(t.id)}"${at === t ? ' selected' : ''}>${esc(t.name)}</option>`).join('')}</select></span>`;
+    };
+    const rows = s.others.map(
+      (x, i) => `<li>${avatar(x.name, i + 1)}<input id="lvName${i}" data-live-name="${i}" maxlength="24" autocomplete="off" autocapitalize="words" enterkeyhint="done" value="${esc(x.name)}" placeholder="Player ${i + 2}" aria-label="Name of player ${i + 2}">${tees(x, i)}<button type="button" class="lv-drop" data-live-drop="${i}" aria-label="Remove player ${i + 2}">×</button></li>`,
+    );
+    const room = s.others.length < MAX_PLAYERS - 1;
+    const taken = new Set([who, ...s.others.map((x) => x.name)].map((x) => x.trim().toLowerCase()));
+    const known = room ? host.playedWith().filter((x) => !taken.has(x.toLowerCase())).slice(0, 6) : [];
+    return `<section class="lv-part"><h4>Players <span>${s.others.length + 1} of ${MAX_PLAYERS}</span></h4>
+      <ul class="lv-group"><li>${avatar(who, 0)}<strong>${esc(who)}</strong><span class="lv-you">You</span></li>${rows.join('')}
+      ${room ? '<li class="lv-add"><button type="button" data-live-add><span class="lv-avatar" aria-hidden="true">+</span>Add a player</button></li>' : ''}</ul>
+      ${known.length ? `<div class="lv-known"><span>Played with before</span>${known.map((x) => `<button type="button" data-live-known="${esc(x)}">+ ${esc(x)}</button>`).join('')}</div>` : ''}</section>`;
   }
+
+  const extrasHTML = () =>
+    `<section class="lv-part"><h4>What to record</h4><div class="rs-seg lv-wide" role="group" aria-label="What to record">${[[false, 'Score only'], [true, 'Score, putts, fairways']].map(([v, label]) => `<button type="button" class="${s.extras === v ? 'on' : ''}" aria-pressed="${s.extras === v}" data-live-extras="${v ? 1 : ''}">${label}</button>`).join('')}</div></section>`;
 
   function render() {
     const focus = document.activeElement?.id;
@@ -75,13 +108,16 @@ export function createLiveStart(root, host) {
       ? ''
       : `<div class="rs-box rs-attn"><strong>Which rating table applies to you?</strong><div class="rs-choices inline">${['men', 'women'].map((v) => `<label class="rs-choice"><input type="radio" name="lvSet" value="${v}"> ${v === 'men' ? "Men's" : "Women's"}</label>`).join('')}</div></div>`;
     const install = isInstalled() ? '' : '<p class="hint">Best with Handi installed, so your phone keeps the round safe. See Install Handi in Settings.</p>';
-    root.innerHTML = `<div class="flow"><header class="flow-head"><div class="flow-title"><h2>Score it live</h2><span class="hint">Works without signal</span></div>
+    root.innerHTML = `<div class="flow live live-start"><header class="flow-head"><div class="flow-title"><h2>Score it live</h2><span class="hint">Works without signal</span></div>
         <button class="iconbtn" type="button" data-live-cancel aria-label="Close">×</button></header>
-      <div class="flow-body"><h3 class="flow-q">Where are you playing?</h3>${ask}${courseHTML()}${s.venue ? holesHTML() + playersHTML() + install : ''}
+      <div class="flow-body">${ask}${s.venue ? courseHTML() + teesHTML() + holesHTML() + playersHTML() + extrasHTML() + install : searchHTML()}
         ${s.error ? `<div class="rs-error" role="alert">${esc(s.error)}</div>` : ''}</div>
       ${s.venue ? '<footer class="flow-foot"><div class="flow-actions"><button type="button" class="btn primary" data-live-start>Start round</button></div></footer>' : ''}</div>`;
     showResults();
-    if (focus && $(focus)) $(focus).focus({ preventScroll: true });
+    if (focus && $(focus) && root.contains($(focus))) {
+      $(focus).focus({ preventScroll: true });
+      if ($(focus).type === 'text') $(focus).setSelectionRange(99, 99);
+    }
   }
 
   /* ------------------------------------------------------------- changes */
@@ -155,9 +191,15 @@ export function createLiveStart(root, host) {
       render();
     } else if ((el = t.closest('[data-live-holes]'))) {
       s.holes = Number(el.dataset.liveHoles);
-      render();
-    } else if ((el = t.closest('[data-live-first]'))) {
       s.first = Number(el.dataset.liveFirst);
+      render();
+    } else if ((el = t.closest('[data-live-extras]'))) {
+      s.extras = Boolean(el.dataset.liveExtras);
+      render();
+    } else if ((el = t.closest('[data-live-known]'))) {
+      const blank = s.others.find((x) => !x.name.trim());
+      if (blank) blank.name = el.dataset.liveKnown;
+      else s.others.push({ name: el.dataset.liveKnown, teeId: '' });
       render();
     } else if (t.closest('[data-live-add]')) {
       s.others.push({ name: '', teeId: '' });
@@ -176,17 +218,29 @@ export function createLiveStart(root, host) {
     if (t.id === 'lvQuery') search.type(t.value);
     else if (t.id === 'lvCourse') s.venue.name = t.value;
     else if (t.id === 'lvTee') s.teeName = t.value;
-    else if (t.id === 'lvExtras') s.extras = t.checked;
-    else if (t.name === 'lvTee') s.teeId = t.value;
+    else if (t.name === 'lvTee') {
+      s.teeId = t.value;
+      render(); // the others play your tees until you choose
+      root.querySelector('input[name=lvTee]:checked')?.focus({ preventScroll: true });
+    }
     else if (t.name === 'lvSet') host.chooseRatingSet(t.value);
-    else if (t.dataset.liveName) s.others[Number(t.dataset.liveName)].name = t.value;
-    else if (t.dataset.liveTee) s.others[Number(t.dataset.liveTee)].teeId = t.value;
+    else if (t.dataset.liveName) {
+      s.others[Number(t.dataset.liveName)].name = t.value;
+      t.previousElementSibling.textContent = initial(t.value);
+    } else if (t.dataset.liveTee) {
+      s.others[Number(t.dataset.liveTee)].teeId = t.value;
+      render();
+    }
   }
 
   return {
     render,
     onClick,
     onInput,
+    /** Enter in a name puts the keyboard away. */
+    onKey(evt) {
+      if (evt.key === 'Enter' && evt.target.dataset.liveName) evt.target.blur();
+    },
     reset() {
       s = fresh();
       search.reset();

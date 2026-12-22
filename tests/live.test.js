@@ -51,6 +51,10 @@ test('the first tap is par, and putts stay within the strokes', () => {
   assert.deepEqual([c.players[0].strokes[0], c.players[0].putts[0], c.players[0].fairways[0]], [null, null, null]);
 });
 
+test('a score on a hole has its name', () => {
+  assert.deepEqual([[3, 4], [4, 4], [6, 4], [8, 4], [1, 3], [3, 5], [null, 4], [4, null]].map(([s, p]) => lv.resultName(s, p)), ['Birdie', 'Par', 'Double bogey', '4 over', 'Hole in one', 'Eagle', '', '']);
+});
+
 test('totals, missing holes and when to send a copy', () => {
   let c = score(card(), 0, 0, 3);
   assert.deepEqual(lv.totals(c, 0), { holes: 3, strokes: 15, toPar: 3, putts: 0, fairways: 0 });

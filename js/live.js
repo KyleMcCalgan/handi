@@ -13,9 +13,9 @@
 //                                 fairways, save? }. `save` is set at the end: 'full' | 'front' | 'back' | 'none'
 // Every function returns a new card and leaves the one it was given alone.
 
-import { validHoleScores } from './prince.js?v=20261222-11';
-import { MOST_PUTTS, validPutts, validFairways } from './hole-stats.js?v=20261222-11';
-import { validHolePars, validStrokeIndex } from './courses.js?v=20261222-11';
+import { validHoleScores } from './prince.js?v=20261222-14';
+import { MOST_PUTTS, validPutts, validFairways } from './hole-stats.js?v=20261222-14';
+import { validHolePars, validStrokeIndex } from './courses.js?v=20261222-14';
 
 export const MAX_PLAYERS = 4;
 export const MOST_STROKES = 15;
@@ -88,6 +88,14 @@ export function strokeIndexClash(card, i, value) {
 export const setStrokeIndex = (card, i, value) => ({ ...card, strokeIndex: put(card.strokeIndex, i, value) });
 
 /* ----------------------------------------------------------------- sums */
+
+/** What a score on a hole is called, or '' while either number is missing. */
+export function resultName(strokes, par) {
+  if (strokes === null || par === null) return '';
+  if (strokes === 1) return 'Hole in one';
+  const over = strokes - par;
+  return { '-3': 'Albatross', '-2': 'Eagle', '-1': 'Birdie', 0: 'Par', 1: 'Bogey', 2: 'Double bogey', 3: 'Triple bogey' }[over] || (over > 0 ? `${over} over` : `${-over} under`);
+}
 
 /** One player over some holes: strokes, against par (only holes with both), putts, and holes with a score. */
 export function totals(card, p, holes = range(card.holes)) {

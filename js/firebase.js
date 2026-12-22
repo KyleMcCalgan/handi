@@ -13,7 +13,7 @@
  *   scorecards/{id}                    scorecards of live rounds: see js/live.js and js/scorecards-firebase.js
  *   courses/...  roles/...             the shared library and roles: see js/course-data.js and js/courses.js
  */
-import { firebaseConfig } from './firebase-config.js?v=20261222-11';
+import { firebaseConfig } from './firebase-config.js?v=20261222-14';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import {
   getAuth,

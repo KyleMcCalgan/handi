@@ -39,7 +39,8 @@ await env.withSecurityRulesDisabled(async (c) => {
     name: 'Royal Durban', nameLower: 'royal durban', nameTokens: [], ...by,
     card: { pars: PARS, strokeIndex: PARS.map((_, i) => i + 1), addedBy: 'admin1', addedByName: 'A', addedAt: new Date() },
   });
-  await setDoc(doc(db, 'courses/royaldurban/tees/white'), { name: 'White', holes: 18, ...by });
+  const men = { par: 72, rating: 71.2, slope: 128, source: 'official', addedBy: 'admin1', addedByName: 'A', addedAt: new Date() };
+  for (const name of ['White', 'Yellow', 'Championship Blue', 'Red']) await setDoc(doc(db, 'courses/royaldurban/tees', name.toLowerCase().replace(' ', '')), { name, holes: 18, men, ...by });
   await setDoc(doc(db, 'users', uid), { useCourseRatings: false, useCustomSelection: false, customBestCount: 8, customWindowCount: 20, ratingSet: 'men' });
   for (const [i, score] of [92, 90, 88, 95, 86].entries()) {
     await setDoc(doc(db, 'users', uid, 'rounds', 'r' + i), {
@@ -203,6 +204,22 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     await context.setOffline(true);
   });
 
+  // Nothing may be wider than the screen: a phone then shows the whole page zoomed out, with the sides cut off.
+  const fits = async (what) => {
+    for (const width of screen === 'phone' ? [320, 360, 412] : [1280]) {
+      await page.setViewportSize({ width, height: 780 });
+      await page.waitForTimeout(60);
+      const wide = await page.evaluate(() => {
+        const limit = document.documentElement.clientWidth;
+        const scrolls = (el) => el.closest('.sc-scroll');
+        return [...document.querySelectorAll('.main *')].filter((el) => el.getClientRects().length && !scrolls(el) && el.getBoundingClientRect().right > limit + 0.5).map((el) => el.className || el.tagName).slice(0, 3);
+      });
+      const inner = await page.evaluate(() => [window.innerWidth, document.documentElement.scrollWidth]);
+      assert.deepEqual([wide, Math.max(...inner)], [[], width], `${what} at ${width}`);
+    }
+    await page.setViewportSize(options.viewport);
+  };
+
   await t(`${screen}: a live round scored with no network survives a restart, and is sent when it returns`, async () => {
     const cards = async () => {
       let list;
@@ -224,13 +241,21 @@ for (const [screen, options] of Object.entries(SCREENS)) {
       await tap('[data-live-add]');
       await page.fill(`[data-live-name="${i}"]`, name);
     }
+    await fits('the start page');
+    await page.evaluate(() => window.scrollTo(0, 0));
     await shot(page, screen + '-live-start');
+    await page.evaluate(() => window.scrollTo(0, 9999));
+    await shot(page, screen + '-live-start-2');
     await tap('[data-live-start]');
     for (let i = 0; i < 9; i++) {
       for (let p = 0; p < 4; p++) for (let n = 0; n <= (i + p) % 3; n++) await tap(`[data-live-strokes="${p}"][data-by="1"]`);
       await tap('[data-live-putts="0"][data-by="1"]');
       if (i !== 2 && i !== 6) await tap('[data-live-side="centre"][data-player="0"]');
-      if (i === 6) await shot(page, screen + '-live-hole');
+      if (i === 5) await shot(page, screen + '-live-hole-par4');
+      if (i === 6) {
+        await fits('a hole');
+        await shot(page, screen + '-live-hole');
+      }
       if (i < 8) await tap('[data-live-step="1"]');
     }
     await startAgain();
@@ -251,6 +276,7 @@ for (const [screen, options] of Object.entries(SCREENS)) {
       await swipe(80, 320);
       await page.waitForFunction(() => /Hole 9/.test(document.querySelector('.lv-hole').textContent), null, { timeout: 3000 });
       await tap('[data-live-card]');
+      await fits('the whole card');
       await shot(page, screen + '-live-card');
       await tap('.card-tall [data-live-hole="8"] button');
       await page.setViewportSize({ width: 844, height: 390 });
@@ -266,14 +292,20 @@ for (const [screen, options] of Object.entries(SCREENS)) {
       await tap('[data-live-strokes="0"][data-by="1"]');
     }
     await tap('[data-live-finish]');
+    await fits('check and finish');
     await shot(page, screen + '-live-finish');
     await tap('[data-live-done]');
     assert.match(await page.textContent('#toast'), /Round finished offline\. It will sync/);
     await page.waitForSelector('#scorecardsBody .pill.wait');
+    await fits('a scorecard');
     await shot(page, screen + '-scorecard');
+    await page.click('#scorecardsBody [data-round-go]');
+    await page.waitForSelector('#roundDetailBody [data-scorecard]');
+    await fits('the round');
     assert.equal((await cards()).length, had, 'nothing has been sent');
     await startAgain('#scorecards');
     await page.waitForSelector('#scorecardsBody [data-scorecard] .pill.wait', { timeout: 30000 });
+    await fits('the scorecards');
     await shot(page, screen + '-scorecards');
     await context.setOffline(false);
     let card;

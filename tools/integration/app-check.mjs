@@ -1264,7 +1264,7 @@ await t('live: starting a round on a course with no scorecard, with a typed play
   type($('lvQuery'), 'ai found');
   click(await until(() => q('[data-pick-mine^=aifoundclub]', L), 'the course'));
   await until(() => q('input[name=lvTee]', L), 'the tees');
-  assert.match(text(L), /no scorecard yet/);
+  assert.match(text(L), /No scorecard yet/);
   tap('[data-live-add]');
   type(q('[data-live-name="0"]', L), 'Dave <b>');
   snap('live-start');
@@ -1422,7 +1422,7 @@ await t('live: nine holes at a new course adds the course, and a discarded round
   click(q('#scorecardsBody [data-live-new]'));
   type($('lvQuery'), 'Brand New Links');
   click(await until(() => q('[data-new-venue]', L), 'adding a course'));
-  tap('[data-live-holes="9"]');
+  assert.ok(q('[data-live-known]', L) === null, 'nobody was played with before: the card was deleted');
   tap('[data-live-first="10"]');
   tap('[data-live-start]');
   assert.equal(holeTitle(), 'Hole 10');

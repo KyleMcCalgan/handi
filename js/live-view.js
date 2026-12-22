@@ -13,16 +13,16 @@
 //   go(sub, history)          '' | hole number | 'card' | 'finish'
 //   leave(), openCard(id, history)
 
-import * as cd from './course-data.js?v=20261222-11';
-import * as sc from './scorecards-firebase.js?v=20261222-11';
-import * as lv from './live.js?v=20261222-11';
-import { describeError } from './firebase.js?v=20261222-11';
-import { cardFor, effectiveRating, myRatingKey } from './courses.js?v=20261222-11';
-import { readKept, keep, deviceId } from './live-store.js?v=20261222-11';
-import { createLiveStart } from './live-start.js?v=20261222-11';
-import { cardTable, showSwitch } from './scorecards-view.js?v=20261222-11';
-import { showToast, confirmDialog, alertDialog, withUndo } from './dialog.js?v=20261222-11';
-import { savedText } from './connection.js?v=20261222-11';
+import * as cd from './course-data.js?v=20261222-14';
+import * as sc from './scorecards-firebase.js?v=20261222-14';
+import * as lv from './live.js?v=20261222-14';
+import { describeError } from './firebase.js?v=20261222-14';
+import { cardFor, effectiveRating, myRatingKey } from './courses.js?v=20261222-14';
+import { readKept, keep, deviceId } from './live-store.js?v=20261222-14';
+import { createLiveStart, avatar } from './live-start.js?v=20261222-14';
+import { cardTable, showSwitch } from './scorecards-view.js?v=20261222-14';
+import { showToast, confirmDialog, alertDialog, withUndo } from './dialog.js?v=20261222-14';
+import { savedText } from './connection.js?v=20261222-14';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -64,6 +64,7 @@ export function createLive(root, host) {
       render();
     },
     start: begin,
+    playedWith,
     cancel: host.leave,
   });
 
@@ -263,6 +264,11 @@ export function createLive(root, host) {
 
   /* -------------------------------------------------------------- finish */
 
+  function playedWith() {
+    const names = (all() || []).flatMap((c) => c.players.slice(1).map((x) => x.name));
+    return names.filter((x, i) => names.findIndex((y) => y.toLowerCase() === x.toLowerCase()) === i);
+  }
+
   /** What this card can add to the course's shared scorecard, or null. */
   function libraryCard(card) {
     const mine = lv.cardForLibrary(card, cd.getTee(card.courseId, card.players[0].teeId)?.holes === 9 ? 9 : 18);
@@ -320,16 +326,21 @@ export function createLive(root, host) {
   const page = (cls, top, body, foot) => {
     root.innerHTML = `<div class="flow live ${cls}">${top}<div class="flow-body">${body}${error ? `<div class="rs-error" role="alert">${esc(error)}</div>` : ''}</div><footer class="flow-foot"><div class="flow-actions">${foot}</div></footer></div>`;
   };
-  const stepper = (what, p, value, name) => `<div class="lv-step" role="group" aria-label="${esc(name)}">
-    <button type="button" data-live-${what}="${p}" data-by="-1" aria-label="One less">−</button><output class="${value === null ? 'none' : ''}">${value === null ? '–' : value}</output><button type="button" data-live-${what}="${p}" data-by="1" aria-label="One more">+</button></div>`;
+  const stepper = (what, p, value, name, mark = '') => `<div class="lv-step" role="group" aria-label="${esc(name)}">
+    <button type="button" data-live-${what}="${p}" data-by="-1" aria-label="One less">−</button><output class="${value === null ? 'none' : mark}">${value === null ? '–' : value}</output><button type="button" data-live-${what}="${p}" data-by="1" aria-label="One more">+</button></div>`;
 
   function playerHTML(card, x, p, i) {
     const t = lv.totals(card, p);
+    const par = card.pars[i];
+    const strokes = x.strokes[i];
+    const result = lv.resultName(strokes, par);
+    const mark = !result || strokes === par ? '' : strokes < par ? 'under' : 'over';
+    const total = t.toPar === null ? '' : t.toPar === 0 ? 'level' : signed(t.toPar);
     const sides = [['left', 'L'], ['centre', 'C'], ['right', 'R']].map(([side, name]) => `<button type="button" class="${x.fairways[i] === side ? 'on' : ''}" aria-pressed="${x.fairways[i] === side}" data-live-side="${side}" data-player="${p}" aria-label="Fairway ${side}">${name}</button>`);
     const extras = card.extras
-      ? `<div class="lv-extras"><span class="hint">Putts</span>${stepper('putts', p, x.putts[i], `Putts, ${x.name}`)}${card.pars[i] === 3 ? '' : `<div class="rs-seg lv-sides" role="group" aria-label="Fairway, ${esc(x.name)}">${sides.join('')}</div>`}</div>`
+      ? `<div class="lv-extras"><span>Putts</span>${stepper('putts', p, x.putts[i], `Putts, ${x.name}`)}${par === 3 ? '' : `<div class="lv-sides" role="group" aria-label="Fairway, ${esc(x.name)}">${sides.join('')}</div>`}</div>`
       : '';
-    return `<div class="lv-player"><div class="lv-main"><div class="lv-name"><strong>${esc(x.name)}</strong><span class="hint">${t.toPar === null ? '' : t.toPar === 0 ? 'level' : signed(t.toPar)}</span></div>${stepper('strokes', p, x.strokes[i], `Strokes, ${x.name}`)}</div>${extras}</div>`;
+    return `<div class="lv-player"><div class="lv-main">${avatar(x.name, p)}<div class="lv-name"><strong>${esc(x.name)}</strong><span>${[total && `<b>${total}</b>`, result].filter(Boolean).join(' · ') || 'No score yet'}</span></div>${stepper('strokes', p, strokes, `Strokes, ${x.name}`, mark)}</div>${extras}</div>`;
   }
 
   // The course has no scorecard: par, and the stroke index if it is known, are filled in on the way round.
@@ -342,16 +353,20 @@ export function createLive(root, host) {
   function holePage(i) {
     const { card } = at();
     const n = lv.holeNumber(card, i);
+    const scored = (h) => card.players.every((x) => x.strokes[h] !== null);
     const facts = [card.pars[i] ? `Par ${card.pars[i]}` : 'Par not entered', card.strokeIndex[i] ? `SI ${card.strokeIndex[i]}` : ''].filter(Boolean).join(' · ');
-    const before = Array.from({ length: i }, (_, h) => h).filter((h) => card.players.some((x) => x.strokes[h] === null)).map((h) => lv.holeNumber(card, h));
+    const before = Array.from({ length: i }, (_, h) => h).filter((h) => !scored(h)).map((h) => lv.holeNumber(card, h));
+    const strip = card.pars.map((_, h) => `<i class="${h === i ? 'here' : scored(h) ? 'done' : h < i ? 'gap' : ''}"></i>`).join('');
     const last = i === card.holes - 1;
+    const any = card.players.some((x) => x.strokes[i] !== null || x.putts[i] !== null || x.fairways[i] !== null);
     page(
       'live-hole',
-      head(card.courseName, fix ? 'Correcting the scorecard' : 'Saved on this phone as you go'),
-      `<div class="lv-hole"><button type="button" class="iconbtn" data-live-step="-1" aria-label="Previous hole"${i ? '' : ' disabled'}>‹</button><div><h3>Hole ${n}</h3><span>${facts}</span></div><button type="button" class="iconbtn" data-live-step="1" aria-label="Next hole"${last ? ' disabled' : ''}>›</button></div>
-      <div class="flow-step ${direction}">${typedHTML(card, i)}<div class="lv-players">${card.players.map((x, p) => playerHTML(card, x, p, i)).join('')}</div>
-      <div class="lv-under">${before.length ? `<span class="lv-missing">Score missing on ${listed(before)}</span>` : '<span></span>'}${card.players.some((x) => x.strokes[i] !== null || x.putts[i] !== null || x.fairways[i] !== null) ? '<button type="button" class="link-btn" data-live-clear>Clear this hole</button>' : ''}</div></div>`,
-      `<button type="button" class="btn" data-live-hit>What do I hit?</button><button type="button" class="btn" data-live-card>Scorecard</button>${last ? '<button type="button" class="btn primary" data-live-finish>Check and finish</button>' : ''}`,
+      `<header class="lv-hero"><div class="lv-top"><span>${fix ? 'Correcting · ' : ''}${esc(card.courseName)}</span><button type="button" data-live-close aria-label="${fix ? 'Close without saving' : 'Close. The round is kept'}">×</button></div>
+        <div class="lv-hole"><button type="button" data-live-step="-1" aria-label="Previous hole"${i ? '' : ' disabled'}>‹</button><div><h3>Hole ${n}</h3><span>${facts}</span></div><button type="button" data-live-step="1" aria-label="Next hole"${last ? ' disabled' : ''}>›</button></div>
+        <div class="lv-strip" aria-hidden="true">${strip}</div></header>`,
+      `<div class="flow-step ${direction}">${before.length ? `<p class="lv-missing">Score missing on ${listed(before)}</p>` : ''}${typedHTML(card, i)}<div class="lv-players">${card.players.map((x, p) => playerHTML(card, x, p, i)).join('')}</div>
+      <div class="lv-under"><button type="button" class="link-btn" data-live-hit>What do I hit?</button>${any ? '<button type="button" class="link-btn" data-live-clear>Clear this hole</button>' : ''}</div></div>`,
+      `<button type="button" class="btn" data-live-card>Scorecard</button>${last ? '<button type="button" class="btn primary" data-live-finish>Check and finish</button>' : `<button type="button" class="btn primary" data-live-step="1">Hole ${n + 1} ›</button>`}`,
     );
     direction = '';
   }
@@ -381,7 +396,7 @@ export function createLive(root, host) {
         ? `<div class="rs-choices">${choices.map((c) => `<label class="rs-choice"><input type="radio" name="lvSave" value="${c}" data-live-save="0"${c === kind ? ' checked' : ''}> ${SAVES[c]}</label>`).join('')}</div>`
         : !p && kind === 'none' ? '<p class="hint">Without a full nine or eighteen, nothing is added to your rounds. The scorecard is still kept.</p>' : '';
       const pars = p ? [] : lv.parsNeeded(card, 0).map((i) => lv.holeNumber(card, i));
-      return `<div class="rv-card lv-check"><div class="lv-check-top"><strong>${esc(x.name)}</strong><b>${t.holes ? t.strokes : '–'}</b></div>
+      return `<div class="rv-card lv-check"><div class="lv-check-top">${avatar(x.name, p)}<strong>${esc(x.name)}</strong><b>${t.holes ? t.strokes : '–'}</b></div>
         ${missing.length ? `<p class="lv-missing">No score on ${listed(missing.map((i) => lv.holeNumber(card, i)))}</p>` : ''}
         ${pars.length ? `<p class="lv-missing">Par missing on ${listed(pars)}</p>` : ''}${pick}
         ${p ? '' : lv.saveKind(card, 0) === 'none' ? '' : `<p class="hint">${fix ? (round ? 'Your round is updated too.' : fix.before.players[0].save === 'none' ? 'This is added to your rounds.' : 'You deleted this round, so it stays out of your rounds.') : 'This is added to your rounds.'}</p>`}</div>`;
@@ -580,6 +595,7 @@ export function createLive(root, host) {
   root.addEventListener('click', onClick);
   root.addEventListener('input', onInput);
   root.addEventListener('change', onChange);
+  root.addEventListener('keydown', (evt) => !at() && start.onKey(evt));
   root.addEventListener('touchstart', onTouchStart, { passive: true });
   root.addEventListener('touchend', onTouchEnd, { passive: true });
   root.addEventListener('touchcancel', () => (touch = null), { passive: true });

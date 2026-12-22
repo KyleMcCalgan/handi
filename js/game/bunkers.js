@@ -1,12 +1,12 @@
 // Bunker generators (docs/game.md 5.6). Pure. All shapes are polygons rounded
 // with 2 Chaikin passes, checked against the placement rules as they are made.
 
-import { GEN, CLUBS } from './constants.js?v=20261222-11';
-import { dsin, dcos, PI, DEG } from './math.js?v=20261222-11';
-import { makeNoise } from './rng.js?v=20261222-11';
-import { toWorld } from './centerline.js?v=20261222-11';
-import { chaikin, roundPoly, isSimple, polyDist, polyInside, pointInPoly, distPointPoly } from './geometry.js?v=20261222-11';
-import { blob } from './water.js?v=20261222-11';
+import { GEN, CLUBS } from './constants.js?v=20261222-14';
+import { dsin, dcos, PI, DEG } from './math.js?v=20261222-14';
+import { makeNoise } from './rng.js?v=20261222-14';
+import { toWorld } from './centerline.js?v=20261222-14';
+import { chaikin, roundPoly, isSimple, polyDist, polyInside, pointInPoly, distPointPoly } from './geometry.js?v=20261222-14';
+import { blob } from './water.js?v=20261222-14';
 
 export function buildBunkers(rng, ctx, water) {
   const B = GEN.bunkers;

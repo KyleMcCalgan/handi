@@ -108,7 +108,8 @@ For the owner only: the other players are typed names, and nobody else can see a
 | Finishing | The card and the owner's round (`sc-{cardId}`, with `scorecardId`) are written together or not at all. A new course or tee set is added afterwards. |
 | Corrections | On the Scorecards page. The owner's round follows, keeping notes, qualifying and rating. A deleted round stays deleted. |
 | Firestore rules | `validScorecard`, and `scorecardId` on a round. **Publish the rules before the site.** The largest card uses 700 to 800 of the 1,000 steps a write may take, so step 4 has to add checks sparingly. |
-| Checks | `npm test` 179; rules 80, data layer 16, app 70, offline 27. |
+| Checks | `npm test` 180; rules 80, data layer 16, app 70, offline 27. |
+| Redesign after the first phone test | Start: course banner, coloured tee tiles, a list of players with names from earlier cards one tap away. Hole: banner with progress, a card per player, birdie / bogey marks, and the next hole at the bottom. Handi's own bar is hidden while scoring. A row with a tee list used to be wider than the phone; the offline check now measures every live screen at 320, 360 and 412 wide, with several tee sets. |
 
 **To try on real phones**
 
@@ -194,7 +195,7 @@ In the order agreed earlier:
 ## How to run the checks
 
 ```sh
-npm test                       # 179 unit tests, no setup
+npm test                       # 180 unit tests, no setup
 
 # emulator checks (need Java; firebase-tools, jsdom and the firebase SDK are already in node_modules)
 printf '{ "firestore": { "rules": "firestore.rules" }, "emulators": { "firestore": { "port": 8080 }, "ui": { "enabled": false } } }' > firebase.emulator.json
