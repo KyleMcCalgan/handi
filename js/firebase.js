@@ -9,9 +9,10 @@
  *                                      rating the round was scored with
  *   users/{uid}/myCourses/{venueId}    venues the user has starred
  *   users/{uid}/myRatings/{id}         the user's own rating/slope for a tee set, overriding the shared one
+ *   users/{uid}/clubs/{clubId}         the user's yardage book: one club and its distances, in metres
  *   courses/...  roles/...             the shared library and roles: see js/course-data.js and js/courses.js
  */
-import { firebaseConfig } from './firebase-config.js?v=20261222-1';
+import { firebaseConfig } from './firebase-config.js?v=20261222-2';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import {
   getAuth,
@@ -148,7 +149,7 @@ export async function deleteAccount() {
   const code = profile.exists() ? profile.data().code || null : null;
 
   const refs = [];
-  for (const name of ['rounds', 'myCourses', 'myRatings', 'game']) {
+  for (const name of ['rounds', 'myCourses', 'myRatings', 'clubs', 'game']) {
     const snap = await getDocs(collection(db, 'users', uid, name));
     snap.docs.forEach((d) => refs.push(d.ref));
   }
@@ -212,6 +213,7 @@ const settingsDoc = (settings) => {
     customWindowCount: settings.customWindowCount,
   };
   if (settings.ratingSet === 'men' || settings.ratingSet === 'women') d.ratingSet = settings.ratingSet;
+  if (settings.distanceUnit === 'm' || settings.distanceUnit === 'yd') d.distanceUnit = settings.distanceUnit;
   return d;
 };
 
@@ -220,9 +222,10 @@ const settingsDoc = (settings) => {
 /**
  * Subscribes to a player's own data. Each handler is called with fresh data immediately (from the local
  * cache) and again whenever anything changes. Returns a function that stops all the listeners.
+ * The yardage book reports its own failure (`clubsError`), so a problem there never keeps the player out of the app.
  * (The shared course library is not subscribed to as a whole: it is read on demand, see js/course-data.js.)
  */
-export function watchUserData(uid, { settings, rounds, myCourses, myRatings, error }) {
+export function watchUserData(uid, { settings, rounds, myCourses, myRatings, clubs, clubsError, error }) {
   const idMap = (snapshot) => new Map(snapshot.docs.map((d) => [d.id, d.data()]));
   const stops = [
     onSnapshot(settingsRef(uid), (s) => settings(s.exists() ? s.data() : {}), error),
@@ -233,6 +236,7 @@ export function watchUserData(uid, { settings, rounds, myCourses, myRatings, err
     ),
     onSnapshot(collection(db, 'users', uid, 'myCourses'), (s) => myCourses(idMap(s)), error),
     onSnapshot(collection(db, 'users', uid, 'myRatings'), (s) => myRatings(idMap(s)), error),
+    onSnapshot(collection(db, 'users', uid, 'clubs'), (s) => clubs(s.docs.map((d) => ({ id: d.id, ...d.data() }))), clubsError),
   ];
   return () => stops.forEach((stop) => stop());
 }
@@ -246,6 +250,18 @@ export function watchUserData(uid, { settings, rounds, myCourses, myRatings, err
 export function saveSettings(uid, settings) {
   const batch = writeBatch(db);
   batch.set(settingsRef(uid), settingsDoc(settings));
+  return batch.commit();
+}
+
+/** Writes the clubs that changed and removes the ones taken out, in one go. Distances are in metres. */
+export function saveClubs(uid, { set = [], remove = [] }) {
+  const batch = writeBatch(db);
+  for (const { id, name, notes, half, threeQuarter, full } of set) {
+    const data = { name, notes };
+    for (const [key, value] of Object.entries({ half, threeQuarter, full })) if (value !== null) data[key] = value;
+    batch.set(doc(db, 'users', uid, 'clubs', id), data);
+  }
+  remove.forEach((id) => batch.delete(doc(db, 'users', uid, 'clubs', id)));
   return batch.commit();
 }
 

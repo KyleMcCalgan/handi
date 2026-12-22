@@ -41,6 +41,17 @@ Known limits: 9-hole rounds cannot take part; hole pars are not stored, only str
 
 `courses/{venueId}.card` holds `{ pars, strokeIndex?, addedBy, addedByName, addedAt }`. See `js/scorecard.js`, `js/scorecard-import.js`, `validCard` in `firestore.rules`. Checks: `npm test` 133, rules 73, data layer 16, app 50. Publish the rules before pushing the site.
 
+### Yardage book (22 December 2026, not yet deployed)
+
+| Area | What exists now |
+| --- | --- |
+| Page | `#yardage`, in the menu under Courses (under More on a phone). `js/yardage.js` (pure, `tests/yardage.test.js`) and `js/yardage-view.js`. |
+| Clubs | Name, note, and carry at 50%, 75% and full, each optional. The whole bag is one form; "Start with a standard set" fills in 13 names. |
+| What do I hit? | The closest club and swing to a distance, then the next three. Wind and height are rules of thumb (`WINDS` and `playsLike`). |
+| Gaps | Between neighbouring full swings: over 20 m is marked as a big gap, under 5 m as very close. |
+| Data | `users/{uid}/clubs/{clubId}`, always in metres; `distanceUnit` (`m` or `yd`, metres until chosen) in the settings. In the JSON backup, removed with the account, not shared with friends. |
+| Firestore rules | `validClub`, and `distanceUnit` in `validSettings`. **Publish the rules before pushing the site.** If they are missing, only this page reports a problem. |
+
 ## Still to do
 
 ### 1. Josh's handicap against 18Birdies

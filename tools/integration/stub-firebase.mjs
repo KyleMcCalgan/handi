@@ -18,10 +18,11 @@ const settingsRef = (uid) => doc(getDb(), 'users', uid);
 const settingsDoc = (s) => {
   const d = { useCourseRatings: s.useCourseRatings, useCustomSelection: s.useCustomSelection, customBestCount: s.customBestCount, customWindowCount: s.customWindowCount };
   if (s.ratingSet === 'men' || s.ratingSet === 'women') d.ratingSet = s.ratingSet;
+  if (s.distanceUnit === 'm' || s.distanceUnit === 'yd') d.distanceUnit = s.distanceUnit;
   return d;
 };
 
-export function watchUserData(uid, { settings, rounds, myCourses, myRatings, error }) {
+export function watchUserData(uid, { settings, rounds, myCourses, myRatings, clubs, clubsError, error }) {
   const db = getDb();
   const idMap = (snap) => new Map(snap.docs.map((d) => [d.id, d.data()]));
   const stops = [
@@ -29,12 +30,23 @@ export function watchUserData(uid, { settings, rounds, myCourses, myRatings, err
     onSnapshot(collection(db, 'users', uid, 'rounds'), (s) => rounds(s.docs.map((d) => ({ id: d.id, ...d.data() }))), error),
     onSnapshot(collection(db, 'users', uid, 'myCourses'), (s) => myCourses(idMap(s)), error),
     onSnapshot(collection(db, 'users', uid, 'myRatings'), (s) => myRatings(idMap(s)), error),
+    onSnapshot(collection(db, 'users', uid, 'clubs'), (s) => clubs(s.docs.map((d) => ({ id: d.id, ...d.data() }))), clubsError),
   ];
   return () => stops.forEach((stop) => stop());
 }
 export function saveSettings(uid, settings) {
   const batch = writeBatch(getDb());
   batch.set(settingsRef(uid), settingsDoc(settings));
+  return batch.commit();
+}
+export function saveClubs(uid, { set = [], remove = [] }) {
+  const batch = writeBatch(getDb());
+  for (const { id, name, notes, half, threeQuarter, full } of set) {
+    const data = { name, notes };
+    for (const [key, value] of Object.entries({ half, threeQuarter, full })) if (value !== null) data[key] = value;
+    batch.set(doc(getDb(), 'users', uid, 'clubs', id), data);
+  }
+  remove.forEach((id) => batch.delete(doc(getDb(), 'users', uid, 'clubs', id)));
   return batch.commit();
 }
 export const deleteRound = (uid, id) => deleteDoc(doc(getDb(), 'users', uid, 'rounds', id));

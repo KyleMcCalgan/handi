@@ -3,7 +3,7 @@
 // and 120 Hz devices behave the same. Locks are quantised to the integers the
 // resolver consumes.
 
-import { CLUBS, LIE_AIM_SPEED, METER, PLAY } from './constants.js?v=20261222-1';
+import { CLUBS, LIE_AIM_SPEED, METER, PLAY } from './constants.js?v=20261222-2';
 
 // Triangle wave 0 -> 1 -> 0 with `oneWayMs` per leg.
 export function triangle(tMs, oneWayMs) {

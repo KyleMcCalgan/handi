@@ -9,8 +9,8 @@
 //   afterDeleteFailed()   undo that if deleting did not go through
 //   toast(text)
 
-import * as fb from './firebase.js?v=20261222-1';
-import { subscribeProfile, getProfile, renameSelf } from './social.js?v=20261222-1';
+import * as fb from './firebase.js?v=20261222-2';
+import { subscribeProfile, getProfile, renameSelf } from './social.js?v=20261222-2';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) =>
@@ -119,10 +119,11 @@ function renderImportPreview() {
     <ul>
       <li>${esc(rounds)}</li>
       <li>${esc(courses)}</li>
+      ${s.clubs ? `<li>${s.clubs} ${s.clubs === 1 ? 'club' : 'clubs'} for your yardage book</li>` : ''}
       ${s.skipped ? `<li>${s.skipped} ${s.skipped === 1 ? 'round' : 'rounds'} skipped: no usable course name</li>` : ''}
       <li>Your handicap calculation settings will be set to the ones in the file</li>
     </ul>
-    <div class="hint">Nothing of yours is deleted. Rounds with the same ID are replaced.</div>
+    <div class="hint">Nothing of yours is deleted. Rounds and clubs with the same ID are replaced.</div>
     ${importButtons()}`;
   box.hidden = false;
   wireImportButtons();

@@ -16,7 +16,7 @@
 //   navigate(step)     moves to a step's address (the app then calls show(step))
 //   cancel()           leave without saving;  done(roundId, edited)  leave after saving
 
-import * as cd from './course-data.js?v=20261222-1';
+import * as cd from './course-data.js?v=20261222-2';
 import {
   SET_LABEL,
   TEE_NAMES,
@@ -38,9 +38,9 @@ import {
   courseHandicap,
   shotsText,
   cardFor,
-} from './courses.js?v=20261222-1';
-import { modeSwitch } from './mode-switch.js?v=20261222-1';
-import { HOLE_COUNT, LOWEST_HOLE, HIGHEST_HOLE, validHoleScores } from './prince.js?v=20261222-1';
+} from './courses.js?v=20261222-2';
+import { modeSwitch } from './mode-switch.js?v=20261222-2';
+import { HOLE_COUNT, LOWEST_HOLE, HIGHEST_HOLE, validHoleScores } from './prince.js?v=20261222-2';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);

@@ -71,6 +71,25 @@ const HELP = {
       'Holes are compared as strokes against par, so it does not matter what each hole\'s par is, and rounds from different courses can be mixed.\n\n' +
       'It starts with your latest four rounds. Choose how many rounds, the latest rounds at one course, or tick any rounds you like. Only 18-hole rounds with every hole filled in take part; add the holes when you add or edit a round.',
   }),
+  whatToHit: () => ({
+    title: 'What do I hit?',
+    text:
+      'The club and swing in your book that carries closest to the distance, with the next closest below it.\n\n' +
+      'Wind and height use rules of thumb. Into the wind adds about 6% for every 10 km/h, and a wind behind you takes off half as much. An uphill target plays longer by its height, a downhill one shorter.\n\n' +
+      'It does not know about the lie, the temperature or how far the ball rolls.',
+  }),
+  yardages: () => ({
+    title: 'My clubs',
+    text:
+      'How far the ball carries in the air with each club, at half, three-quarter and full swing. Use your normal shot, not your best one.\n\n' +
+      'Clubs are listed longest first. Leave out any swing you do not use, and add a note for anything worth remembering.',
+  }),
+  gaps: () => ({
+    title: 'Gaps between clubs',
+    text:
+      'The step from each full swing to the next club down. A big gap (more than 20 m, about 22 yd) is a distance you may have to manufacture a shot for.\n\n' +
+      'Two clubs less than 5 m apart do nearly the same job, so one of them could make room for another.',
+  }),
   library: () => ({
     title: 'Course library',
     text:
