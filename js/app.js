@@ -27,6 +27,7 @@ import { createEstimator } from './estimator.js?v=20261220-2';
 import { roundList, roundGroups } from './round-list.js?v=20261220-2';
 import { roundDetailHTML } from './round-detail.js?v=20261220-2';
 import * as hc from './handicap.js?v=20261220-2';
+import { scoreRecord } from './stats.js?v=20261220-2';
 import { lineChart } from './charts.js?v=20261220-2';
 import { initPopover } from './popover.js?v=20261220-2';
 import { helpFor } from './help.js?v=20261220-2';
@@ -741,19 +742,7 @@ function roundInfo(r) {
     after = { value: now, delta: now !== null && before !== null ? now - before : null };
     if (now === null) after = null;
   }
-  let here = null;
-  if (r.holes !== 9 && r.courseId && r.teeId) {
-    const same = all.filter((x) => x.courseId === r.courseId && x.teeId === r.teeId && x.holes !== 9);
-    if (same.length) {
-      const scores = same.map((x) => x.score);
-      here = {
-        times: same.length,
-        average: avg(scores),
-        best: Math.min(...scores),
-        rank: 1 + scores.filter((x) => x < r.score).length,
-      };
-    }
-  }
+  const here = r.holes !== 9 && r.courseId && r.teeId ? scoreRecord(all.filter((x) => x.courseId === r.courseId && x.teeId === r.teeId), r) : null;
   const mineSource = r.ratingSource === 'mine';
   const ratingLine = r.ratingSet && Number.isFinite(r.rating) ? `${SET_NAMES[r.ratingSet]} ${r.rating} / ${r.slope}` : '';
   const ratingTag = ratingLine

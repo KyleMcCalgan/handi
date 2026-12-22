@@ -19,6 +19,7 @@
 
 import * as cd from './course-data.js?v=20261220-2';
 import { confirmDialog } from './dialog.js?v=20261220-2';
+import { scoreRecord } from './stats.js?v=20261220-2';
 import {
   RATING_SETS,
   SET_LABEL,
@@ -307,6 +308,13 @@ export function createLibrary(root, host) {
     return `<div class="tee-set${lead}"><span class="set-name">${label}</span><span><strong>${eff.rating} / ${eff.slope}</strong>${par}</span>${chip}${shared}${shots === null ? '' : `<span class="shots">${esc(shotsText(shots))}</span>`}</div>`;
   }
 
+  /** The player's own record at a tee set, by the same rule as "At these tees" on a round's page. */
+  function recordLine(v, t) {
+    const rec = scoreRecord(ctx().rounds.filter((r) => r.teeId === t.id && (cd.getVenue(r.courseId)?.id || r.courseId) === v.id));
+    if (!rec) return '';
+    return `<div class="hint tee-record">Your qualifying rounds: ${rec.times} · average ${rec.average.toFixed(1)} · best ${rec.best}</div>`;
+  }
+
   /** A tee set: read-only. While a panel is open, clicking a row switches the panel to it. */
   function teeRow(v, t, selected) {
     const sets = [mySet(), ...RATING_SETS.filter((s) => s !== mySet())];
@@ -314,7 +322,7 @@ export function createLibrary(root, host) {
     return `<div class="tee${selected ? ' selected' : ''}${clickable ? ' pickable' : ''}" data-tee-row="${esc(keyOf(v.id, t.id))}"${clickable ? ` data-pick-tee="${esc(t.id)}" data-venue="${esc(v.id)}"` : ''}>
       <div class="tee-main">
         <div class="tee-name"><strong>${esc(t.name)}</strong> <span class="hint">${t.holes} holes</span></div>
-        <div class="tee-sets">${sets.map((s) => setLine(v, t, s)).join('')}</div></div></div>`;
+        <div class="tee-sets">${sets.map((s) => setLine(v, t, s)).join('')}${recordLine(v, t)}</div></div></div>`;
   }
 
   /* --------------------------------------------------------------- panel */

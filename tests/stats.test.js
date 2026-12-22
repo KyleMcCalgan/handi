@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   mean, median, stdev, summarize, dayNumber, rolling, recentVsPrevious, handicapRange, beatRate,
-  streaks, personalBests, byCategory, monthOf, weekdayOf, monthCounts, courseExtremes, activity, qualifyingSplit,
+  streaks, personalBests, byCategory, monthOf, weekdayOf, monthCounts, courseExtremes, activity, qualifyingSplit, scoreRecord,
 } from '../js/stats.js';
 
 const close = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) < eps, a + ' != ' + b);
@@ -140,6 +140,18 @@ test('activity: windows, pace, longest break', () => {
   assert.equal(a.daysSinceLast, 2);
   assert.equal(a.longestGap, dayNumber('2026-05-20') - dayNumber('2026-03-01'));
   assert.ok(a.perMonth > 0.5 && a.perMonth < 1);
+});
+
+test('a tee record ignores scrambles and 9-hole rounds', () => {
+  const r = (score, extra = {}) => ({ score, holes: 18, qualifying: true, ...extra });
+  const scramble = r(67, { qualifying: false });
+  const nine = r(42, { holes: 9, qualifying: false });
+  const rounds = [r(90), r(84), scramble, nine];
+  assert.deepEqual(scoreRecord(rounds, rounds[0]), { times: 2, average: 87, best: 84, rank: 2 });
+  assert.equal(scoreRecord(rounds, scramble).rank, null);
+  assert.equal(scoreRecord(rounds, scramble).best, 84);
+  assert.equal(scoreRecord([scramble, nine]), null);
+  assert.equal(scoreRecord([]), null);
 });
 
 test('qualifying split', () => {

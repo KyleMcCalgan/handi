@@ -9,7 +9,7 @@
 //   ratingLine "Men's 71.2 / 128" ; ratingTag HTML for the source tag (or '')
 //   status     { tone: 'good' | 'plain' | 'off', title, text }
 //   after      { value, delta } the handicap after this round, or null
-//   here       { times, average, best, rank } at this course and tees (18-hole rounds), or null
+//   here       scoreRecord() at this course and tees (js/stats.js): { times, average, best, rank }, or null
 //   shots      text such as "14 shots", or ''
 //   older, newer   ids of the neighbouring rounds, or ''
 //   backLabel, readOnly, esc, signed, dateShort
@@ -45,12 +45,12 @@ export function roundDetailHTML(d) {
   else cards.push(card('Holes', e(r.holes), r.qualifying ? 'Qualifying' : 'Not qualifying'));
 
   const here = d.here
-    ? `<div class="panel stack"><div class="panel-head"><div><h2>At these tees</h2></div></div>
+    ? `<div class="panel stack"><div class="panel-head"><div><h2>At these tees</h2><p>Qualifying 18-hole rounds</p></div></div>
         <div class="stats-auto">
           <div class="statbox"><div class="n">${e(d.here.times)}</div><div class="l">${d.here.times === 1 ? 'time played' : 'times played'}</div></div>
           <div class="statbox"><div class="n">${e(d.here.average.toFixed(1))}</div><div class="l">average score</div></div>
           <div class="statbox"><div class="n">${e(d.here.best)}</div><div class="l">best score</div></div>
-          <div class="statbox"><div class="n">${d.here.times > 1 ? `${e(d.here.rank)} of ${e(d.here.times)}` : '—'}</div><div class="l">this round, best first</div></div>
+          <div class="statbox"><div class="n">${d.here.rank && d.here.times > 1 ? `${e(d.here.rank)} of ${e(d.here.times)}` : '—'}</div><div class="l">this round, best first</div></div>
         </div></div>`
     : '';
   const notes = r.notes && !d.readOnly ? `<div class="panel stack"><div class="panel-head"><div><h2>Notes</h2></div></div><p class="rd-notes">${e(r.notes)}</p></div>` : '';

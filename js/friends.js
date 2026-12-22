@@ -17,6 +17,7 @@ import { confirmDialog } from './dialog.js?v=20261220-2';
 import { avatarColors, initial, timeAgo, liveDailyStreak, signedOver, comparable, SHARE_LEVELS, LEVEL_INFO, fromShared } from './profile.js?v=20261220-2';
 import { roundGroups } from './round-list.js?v=20261220-2';
 import { roundDetailHTML } from './round-detail.js?v=20261220-2';
+import { scoreRecord } from './stats.js?v=20261220-2';
 import { lineChart } from './charts.js?v=20261220-2';
 
 const $ = (id) => document.getElementById(id);
@@ -279,16 +280,14 @@ function coursesHTML(rounds) {
   if (!list.length) return '<div class="empty">No rounds recorded yet.</div>';
   return list
     .map((c) => {
-      const full = c.rounds.filter((r) => r.holes !== 9);
-      const mean = full.length ? full.reduce((t, r) => t + r.score, 0) / full.length : null;
-      const best = full.length ? Math.min(...full.map((r) => r.score)) : null;
+      const record = scoreRecord(c.rounds);
       const last = c.rounds.reduce((m, r) => (r.date > m ? r.date : m), '');
       const tees = [...c.tees.values()]
         .sort((a, b) => b.n - a.n)
         .map((t) => `<span class="chip-static">${esc(t.name || 'Tees')} · ${t.n}${t.rating !== null ? ` · ${esc(t.rating)}/${esc(t.slope)}` : ''}</span>`)
         .join('');
       return `<div class="fc-row"><div class="fc-main"><strong>${esc(c.name || 'Unknown course')}</strong>
-        <span class="hint">${c.rounds.length} ${c.rounds.length === 1 ? 'round' : 'rounds'}${mean !== null ? ` · average ${mean.toFixed(1)} · best ${best}` : ''} · last ${esc(dateShort(last))}</span>
+        <span class="hint">${c.rounds.length} ${c.rounds.length === 1 ? 'round' : 'rounds'}${record ? ` · average ${record.average.toFixed(1)} · best ${record.best}` : ''} · last ${esc(dateShort(last))}</span>
         <div class="fc-tees">${tees}</div></div></div>`;
     })
     .join('');
@@ -300,11 +299,7 @@ function roundPageHTML(f, s, rounds) {
   if (!r) {
     return `<button class="link-btn back-link" type="button" data-act="open-friend" data-id="${esc(f.uid)}">‹ ${esc(name)}</button><div class="panel"><div class="empty">That round is not available.</div></div>`;
   }
-  const full = rounds.filter((x) => x.holes !== 9 && x.courseId === r.courseId && x.teeId === r.teeId);
-  const scores = full.map((x) => x.score);
-  const here = r.holes !== 9 && full.length
-    ? { times: full.length, average: scores.reduce((a, b) => a + b, 0) / scores.length, best: Math.min(...scores), rank: 1 + scores.filter((x) => x < r.score).length }
-    : null;
+  const here = r.holes !== 9 ? scoreRecord(rounds.filter((x) => x.courseId === r.courseId && x.teeId === r.teeId), r) : null;
   const q = rounds.filter((x) => x.qualifying && x.holes !== 9 && Number.isFinite(x.after));
   const prev = [...q].filter((x) => x.date < r.date || (x.date === r.date && x.id < r.id)).sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id))[0];
   const status = r.holes === 9

@@ -201,6 +201,21 @@ export function niceTicks(min, max, count = 4) {
   return { lo, hi, ticks, decimals };
 }
 
+// Your record at one tee set, in strokes. Only qualifying 18-hole rounds count, so a scramble or a 9-hole score
+// never becomes a best or drags an average. rounds: the rounds at that tee set; round: the one being ranked, if any.
+// rank is null when that round does not count. Returns null when no round counts.
+export function scoreRecord(rounds, round = null) {
+  const counts = (r) => r.qualifying && r.holes !== 9 && isNum(r.score);
+  const scores = rounds.filter(counts).map((r) => r.score);
+  if (!scores.length) return null;
+  return {
+    times: scores.length,
+    average: mean(scores),
+    best: Math.min(...scores),
+    rank: round && counts(round) ? 1 + scores.filter((s) => s < round.score).length : null,
+  };
+}
+
 // Results by course, and by tee set within each course, so different tees are never averaged together.
 // rounds: [{ courseId, course, teeId, tee, holes, date, qualifying }]; valueOf(round) -> number | null.
 // 9-hole rounds are counted but left out of the averages, which compare full rounds.
