@@ -4,6 +4,9 @@ export const hidePlay = () => {};
 export const resetPlay = () => {};
 export const initAuth = () => {};
 export const showAuth = () => {};
+export const showInvite = (code) => {
+  globalThis.__invite = code;
+};
 export const showApp = () => {
   globalThis.__appShown = true;
 };

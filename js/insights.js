@@ -14,8 +14,8 @@
 import {
   summarize, rolling, recentVsPrevious, handicapRange, beatRate, streaks, personalBests, byCategory, monthOf,
   weekdayOf, monthCounts, activity, qualifyingSplit, groupByCourse, MONTHS, WEEKDAYS,
-} from './stats.js?v=20261222-17';
-import { lineChart, barChart } from './charts.js?v=20261222-17';
+} from './stats.js?v=20261222-22';
+import { lineChart, barChart } from './charts.js?v=20261222-22';
 
 const $ = (id) => document.getElementById(id);
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);

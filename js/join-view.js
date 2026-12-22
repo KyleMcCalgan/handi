@@ -1,30 +1,35 @@
 // Joining a scorecard. For its owner: the link and code, who has joined, and inviting friends. For everybody else:
-// invites, the Join page (#join/<code>), the cards they joined and Add to my rounds. The decisions are in js/joining.js.
+// invites, the Join page (#join/<code>), the cards they joined and Add to my rounds. The decisions are in js/joining.js,
+// and the picture of a finished card in js/scorecard-image.js.
 //
 // `host` is what the app provides:
 //   context()                 see courseContext() in js/app.js
 //   chooseRatingSet(set), savedRound(id), status(), friends(), addFriend({ uid, name })
 //   ownCards()                your own cards, or null while they load
 //   openCard(id, history), openJoin(code, history), changed()
+//   open(id), close(id)       a window of index.html
 //
 // Sharing is shown in three places, so it is drawn into any element with data-card-share="<card id>" and drawn again
 // there when something changes. Buttons anywhere with data-join="<action>" are heard here.
 
-import * as cd from './course-data.js?v=20261222-17';
-import * as sc from './scorecards-firebase.js?v=20261222-17';
-import * as jn from './joining.js?v=20261222-17';
-import { newCode } from './codes.js?v=20261222-17';
-import { playerRound, roundIdFor, saveKind } from './live.js?v=20261222-17';
-import { describeError } from './firebase.js?v=20261222-17';
-import { avatar } from './live-start.js?v=20261222-17';
-import { showToast, confirmDialog, alertDialog } from './dialog.js?v=20261222-17';
-import { savedText } from './connection.js?v=20261222-17';
+import * as cd from './course-data.js?v=20261222-22';
+import * as sc from './scorecards-firebase.js?v=20261222-22';
+import * as jn from './joining.js?v=20261222-22';
+import { pictureOf, drawPicture, captionFor, pictureName } from './scorecard-image.js?v=20261222-22';
+import { newCode } from './codes.js?v=20261222-22';
+import { playerRound, roundIdFor, saveKind } from './live.js?v=20261222-22';
+import { describeError } from './firebase.js?v=20261222-22';
+import { avatar } from './live-start.js?v=20261222-22';
+import { showToast, confirmDialog, alertDialog } from './dialog.js?v=20261222-22';
+import { savedText } from './connection.js?v=20261222-22';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const day = (d) => String(d).split('-').reverse().join('/');
 const RETRY = 2500;
 const WAIT = 12000; // a request on a signal that never answers
+
+const byTouch = () => Boolean(window.matchMedia?.('(pointer: coarse)').matches);
 
 const within = (promise, ms = WAIT) =>
   Promise.race([promise, new Promise((_, reject) => setTimeout(() => reject(Object.assign(new Error('timed out'), { code: 'unavailable' })), ms))]);
@@ -40,6 +45,7 @@ export function createJoining(root, host) {
   let inviting = null; // { id, player }: choosing a friend for this player
   const asked = new Set(); // owners sent a friend request since the app opened
   const busy = new Set();
+  let picture = null; // the picture on show: { file, url, caption, code }
   let page = null; // the Join page: { code, state, found, player, error }
 
   const who = () => host.context()?.who.slice(0, 40) || 'Golfer';
@@ -321,9 +327,61 @@ export function createJoining(root, host) {
 
   const settle = (id) => sc.settleOffer(uid, id).catch((e) => console.warn('could not note that the score was added', e));
 
+  /* ---------------------------------------------------------- the picture */
+
+  // A phone's share menu has the chat apps in it; on a computer a download is more use.
+  const canShare = (file) => Boolean(byTouch() && navigator.share && navigator.canShare?.({ files: [file] }));
+
+  /** Shows the picture first: a phone only opens its share menu straight after a tap, so it has to be ready by then. */
+  async function showPicture(id) {
+    const card = ownCard(id);
+    if (!card || busy.has('picture')) return;
+    busy.add('picture');
+    try {
+      const [mine] = codesOf(id);
+      const code = mine?.code || '';
+      const file = new File([await drawPicture(pictureOf(card, code, jn.siteText(window.location)))], pictureName(card), { type: 'image/png' });
+      clearPicture();
+      picture = { file, url: URL.createObjectURL(file), code, caption: captionFor(card, code && jn.joinLink(window.location, code)) };
+      const share = canShare(file);
+      document.getElementById('pictureBody').innerHTML = `<img src="${picture.url}" alt="Scorecard of ${esc(card.courseName)}, ${day(card.date)}">
+        <p class="hint">${share ? (code ? 'Some apps leave out the text with the link. Send the link as well if they do.' : 'The link is off, so the picture goes without it.') : code ? 'The text to send with it, with the link, is copied when you download.' : 'The link is off, so the picture has no code on it.'}</p>
+        <div class="jn-send"><button type="button" class="btn primary" data-join="${share ? 'picture-share' : 'picture-save'}">${share ? 'Share picture' : 'Download picture'}</button>${code ? `<button type="button" class="btn" data-join="send" data-code="${code}">${byTouch() && navigator.share ? 'Send link' : 'Copy link'}</button>` : ''}</div>`;
+      host.open('pictureOverlay');
+    } catch (e) {
+      problem('Could not make the picture')(e);
+    } finally {
+      busy.delete('picture');
+    }
+  }
+  function clearPicture() {
+    if (picture) URL.revokeObjectURL(picture.url);
+    picture = null;
+  }
+
+  async function sharePicture() {
+    try {
+      await navigator.share({ files: [picture.file], text: picture.caption });
+      host.close('pictureOverlay');
+    } catch (e) {
+      if (e.name === 'AbortError') return; // closed without choosing an app
+      console.warn('could not share the picture', e);
+      savePicture();
+    }
+  }
+  async function savePicture() {
+    const { url, file, caption } = picture;
+    const a = Object.assign(document.createElement('a'), { href: url, download: file.name });
+    document.body.append(a);
+    a.click();
+    a.remove();
+    const copied = await navigator.clipboard?.writeText(caption).then(() => true, () => false);
+    showToast(copied ? 'Picture downloaded and its text copied' : 'Picture downloaded', { ms: 4000 });
+  }
+
   async function send(code) {
     const url = jn.joinLink(window.location, code);
-    if (!navigator.share) return copy(code);
+    if (!byTouch() || !navigator.share) return copy(code);
     try {
       await navigator.share({ title: 'Handi scorecard', text: 'Join my scorecard on Handi to follow the scores and add yours to your rounds.', url });
     } catch (e) {
@@ -395,6 +453,9 @@ export function createJoining(root, host) {
     else if (action === 'friend') addFriend(id);
     else if (action === 'send') send(code);
     else if (action === 'copy') copy(code);
+    else if (action === 'picture') showPicture(id);
+    else if (action === 'picture-share') sharePicture();
+    else if (action === 'picture-save') savePicture();
     else if (action === 'code-on' || action === 'code-new') changeCode(id, true);
     else if (action === 'code-off') changeCode(id, false);
     else if (action === 'remove') removePerson(el.dataset);
@@ -526,6 +587,9 @@ export function createJoining(root, host) {
       stops = [];
       for (const [id, x] of joined) drop(id, x);
       unwatch();
+      clearPicture();
+      host.close('pictureOverlay');
+      document.getElementById('pictureBody').innerHTML = '';
       uid = '';
       codes = [];
       codesLoaded = false;

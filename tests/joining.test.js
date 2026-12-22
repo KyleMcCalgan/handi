@@ -24,6 +24,10 @@ test('a code is read from what was typed or from a whole link', () => {
   assert.equal(jn.readCode(jn.joinLink({ origin: 'https://x.test', pathname: '/handi/' }, 'ABCD2345')), 'ABCD2345');
 });
 
+test('the address on the picture is short enough to type', () => {
+  for (const pathname of ['/handi/', '/handi/index.html']) assert.equal(jn.siteText({ host: 'x.github.io', pathname }), 'x.github.io/handi');
+});
+
 test('a score is offered once the card is finished, and only when there is a round in it', () => {
   const c = card();
   assert.equal(jn.offerFor(c, 1), 'wait');

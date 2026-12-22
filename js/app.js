@@ -1,5 +1,5 @@
-import * as fb from './firebase.js?v=20261222-17';
-import * as cd from './course-data.js?v=20261222-17';
+import * as fb from './firebase.js?v=20261222-22';
+import * as cd from './course-data.js?v=20261222-22';
 import {
   teeKey,
   myRatingKey,
@@ -14,40 +14,41 @@ import {
   sourceLabel,
   sourceClass,
   cardFor,
-} from './courses.js?v=20261222-17';
-import { createRoundSheet } from './round-sheet.js?v=20261222-17';
-import { createLibrary } from './course-library.js?v=20261222-17';
-import { createAdmin } from './admin.js?v=20261222-17';
-import { showPlay, hidePlay, resetPlay } from './play.js?v=20261222-17';
-import { initAuth, showAuth, showApp } from './auth-ui.js?v=20261222-17';
-import { startSocial, stopSocial, subscribeFriends, getFriends, updateRounds, pausePublishing, resumePublishing, getProfile, getBackend, subscribeProfile } from './social.js?v=20261222-17';
-import { initFriends, setFriends, showFriends, resetFriends, renderFriends } from './friends.js?v=20261222-17';
-import { initSettings, renderSettings, resetSettings } from './settings.js?v=20261222-17';
-import { renderStats, initStats } from './insights.js?v=20261222-17';
-import { createEstimator } from './estimator.js?v=20261222-17';
-import { roundList, roundGroups } from './round-list.js?v=20261222-17';
-import { roundDetailHTML } from './round-detail.js?v=20261222-17';
-import * as hc from './handicap.js?v=20261222-17';
-import { scoreRecord } from './stats.js?v=20261222-17';
-import { lineChart } from './charts.js?v=20261222-17';
-import { initPopover } from './popover.js?v=20261222-17';
-import { helpFor } from './help.js?v=20261222-17';
-import { modeSwitch } from './mode-switch.js?v=20261222-17';
-import { validHoleScores, holesMatchScore } from './prince.js?v=20261222-17';
-import { validPutts, validFairways, puttsProblem, roundHoleStats } from './hole-stats.js?v=20261222-17';
-import { createConnection, barText, savedText, backText } from './connection.js?v=20261222-17';
-import { scorecardTable } from './scorecard.js?v=20261222-17';
-import { isScorecardFile, planScorecards } from './scorecard-import.js?v=20261222-17';
-import { initPrince, renderPrince } from './prince-view.js?v=20261222-17';
-import { initYardage, renderYardage, resetYardage } from './yardage-view.js?v=20261222-17';
-import { normalizeClub, validUnit, MAX_CLUBS } from './yardage.js?v=20261222-17';
-import { createLive } from './live-view.js?v=20261222-17';
-import { createJoining } from './join-view.js?v=20261222-17';
-import { initScorecards, showScorecards, renderScorecards } from './scorecards-view.js?v=20261222-17';
-import { initMobile, showBottomNav } from './mobile.js?v=20261222-17';
-import { initOffline } from './offline.js?v=20261222-17';
-import { initInstall } from './install-view.js?v=20261222-17';
-import { showToast, confirmDialog, alertDialog, withUndo } from './dialog.js?v=20261222-17';
+} from './courses.js?v=20261222-22';
+import { createRoundSheet } from './round-sheet.js?v=20261222-22';
+import { createLibrary } from './course-library.js?v=20261222-22';
+import { createAdmin } from './admin.js?v=20261222-22';
+import { showPlay, hidePlay, resetPlay } from './play.js?v=20261222-22';
+import { initAuth, showAuth, showApp, showInvite } from './auth-ui.js?v=20261222-22';
+import { startSocial, stopSocial, subscribeFriends, getFriends, updateRounds, pausePublishing, resumePublishing, getProfile, getBackend, subscribeProfile } from './social.js?v=20261222-22';
+import { initFriends, setFriends, showFriends, resetFriends, renderFriends } from './friends.js?v=20261222-22';
+import { initSettings, renderSettings, resetSettings } from './settings.js?v=20261222-22';
+import { renderStats, initStats } from './insights.js?v=20261222-22';
+import { createEstimator } from './estimator.js?v=20261222-22';
+import { roundList, roundGroups } from './round-list.js?v=20261222-22';
+import { roundDetailHTML } from './round-detail.js?v=20261222-22';
+import * as hc from './handicap.js?v=20261222-22';
+import { scoreRecord } from './stats.js?v=20261222-22';
+import { lineChart } from './charts.js?v=20261222-22';
+import { initPopover } from './popover.js?v=20261222-22';
+import { helpFor } from './help.js?v=20261222-22';
+import { modeSwitch } from './mode-switch.js?v=20261222-22';
+import { validHoleScores, holesMatchScore } from './prince.js?v=20261222-22';
+import { validPutts, validFairways, puttsProblem, roundHoleStats } from './hole-stats.js?v=20261222-22';
+import { createConnection, barText, savedText, backText } from './connection.js?v=20261222-22';
+import { scorecardTable } from './scorecard.js?v=20261222-22';
+import { isScorecardFile, planScorecards } from './scorecard-import.js?v=20261222-22';
+import { initPrince, renderPrince } from './prince-view.js?v=20261222-22';
+import { initYardage, renderYardage, resetYardage } from './yardage-view.js?v=20261222-22';
+import { normalizeClub, validUnit, MAX_CLUBS } from './yardage.js?v=20261222-22';
+import { createLive } from './live-view.js?v=20261222-22';
+import { readCode } from './joining.js?v=20261222-22';
+import { createJoining } from './join-view.js?v=20261222-22';
+import { initScorecards, showScorecards, renderScorecards } from './scorecards-view.js?v=20261222-22';
+import { initMobile, showBottomNav } from './mobile.js?v=20261222-22';
+import { initOffline } from './offline.js?v=20261222-22';
+import { initInstall } from './install-view.js?v=20261222-22';
+import { showToast, confirmDialog, alertDialog, withUndo } from './dialog.js?v=20261222-22';
 
 let rounds = []; // derived: this user's rounds
 let settings = {
@@ -175,6 +176,7 @@ function onDataChange() {
   publishToFriends();
   if (!sessionReady) {
     sessionReady = true;
+    openWaitingJoin();
     goToHash({ history: 'replace' });
     showApp();
   }
@@ -343,11 +345,45 @@ function stopSession() {
   estimators = [];
   buildEstimators();
 }
+// A scorecard link opened while signed out. The address keeps it through signing in or up on the same page; this copy is
+// for somebody who closes the page on the way (to read an email, say) and opens Handi again within a day.
+const JOIN_KEY = 'handi.join';
+const JOIN_KEPT_MS = 24 * 60 * 60 * 1000;
+const joinCode = () => {
+  const { view, param } = routeFromHash();
+  return view === 'join' ? readCode(param.code) : '';
+};
+function waitingJoin() {
+  const code = joinCode();
+  try {
+    if (code) localStorage.setItem(JOIN_KEY, JSON.stringify({ code, at: Date.now() }));
+    const kept = JSON.parse(localStorage.getItem(JOIN_KEY));
+    return code || (kept && Date.now() - kept.at < JOIN_KEPT_MS ? readCode(kept.code) : '');
+  } catch {
+    return code;
+  }
+}
+function forgetJoin() {
+  try {
+    localStorage.removeItem(JOIN_KEY);
+  } catch {
+    /* storage blocked: nothing was kept */
+  }
+}
+function openWaitingJoin() {
+  const code = waitingJoin();
+  forgetJoin();
+  if (code && routeFromHash().view === 'dashboard') window.history.replaceState(null, '', '#' + hashFor('join', { code }));
+}
 function endSession() {
   // after signing out the next player starts on Home; an address opened while signed out is kept
-  if (session) window.history.replaceState(null, '', window.location.pathname + window.location.search);
+  if (session) {
+    window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    forgetJoin();
+  }
   stopSession();
   showAuth('signedOut');
+  showInvite(waitingJoin());
 }
 // Fire-and-forget: Firestore resolves a write only when the server confirms it (never, while offline),
 // and the listeners above already show local writes immediately, so the UI never waits on this.
@@ -1271,6 +1307,7 @@ window.addEventListener('resize', () => {
 });
 // Back and forward. With a window open, Back just closes it and stays on the page.
 window.addEventListener('popstate', () => {
+  if (!session && joinCode()) showInvite(waitingJoin()); // a link opened over the sign-in screen
   if (!sessionReady) return;
   const openModals = document.querySelectorAll('.modal-backdrop.show');
   if (openModals.length) {
@@ -1436,6 +1473,8 @@ function boot() {
     openCard: (id, how = 'push') => switchView('scorecards', { history: how, param: { id } }),
     openJoin: (code, how = 'push') => switchView('join', { history: how, param: { code } }),
     changed: scorecardsChanged,
+    open,
+    close,
   });
   initScorecards({
     cards: () => {

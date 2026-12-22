@@ -5160,6 +5160,37 @@ body.on-play .offline-bar {
 }
 
 /* ---- Joining a scorecard (js/join-view.js) ---- */
+.auth-invite {
+  margin-bottom: 20px;
+}
+.auth-invite strong {
+  font-size: 17px;
+}
+.auth-invite b {
+  margin-top: 6px;
+  font-size: 20px;
+}
+#pictureBody img {
+  display: block;
+  max-width: 100%;
+  max-height: 58vh;
+  max-height: 58dvh;
+  margin: 0 auto;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+#pictureBody .hint {
+  margin: 12px 0;
+}
+.jn-send {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.jn-send .btn {
+  flex: 1 1 140px;
+  min-height: 48px;
+}
 .live-home-actions {
   display: flex;
   flex-wrap: wrap;

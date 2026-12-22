@@ -12,8 +12,8 @@
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%23d6edcc'/%3E%3Cg fill='none' stroke='%2320533c' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M30 82V20'/%3E%3Cpath d='M32 22h40L58 36l14 14H32'/%3E%3Cpath d='M20 82h60'/%3E%3C/g%3E%3C/svg%3E"
     />
-    <link rel="stylesheet" href="css/styles.css?v=20261222-17" />
-    <link rel="stylesheet" href="game/game.css?v=20261222-17" />
+    <link rel="stylesheet" href="css/styles.css?v=20261222-22" />
+    <link rel="stylesheet" href="game/game.css?v=20261222-22" />
   </head>
   <body>
     <div class="auth" id="authScreen">
@@ -41,6 +41,9 @@
           <div class="auth-card">
             <div class="auth-brand compact"><span class="brandmark"><svg viewBox="0 0 16 16" width="60%" height="60%" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14V2.5"></path><path d="M4.5 3H12L9.6 5.2 12 7.4H4.5"></path><path d="M2.5 14h11"></path></svg></span> Handi</div>
             <div id="authForms" hidden>
+              <div class="jn-ticket auth-invite" id="authInvite" hidden>
+                <div><strong>You have been sent a scorecard</strong><span>Create a free account, or sign in, and it opens. Then you can add your score to your rounds.</span><b id="authInviteCode"></b></div>
+              </div>
               <h1 class="auth-title" id="authTitle">Welcome back</h1>
               <p class="auth-sub" id="authSub">Sign in to see your rounds, courses and handicap on any device.</p>
               <div class="tabbar auth-tabs" role="group" aria-label="Sign in or create an account">
@@ -762,6 +765,10 @@
                   <strong>Scorecards</strong>. They see the whole card, and when you finish they can add their own score to
                   their rounds. You can remove somebody, and change or turn off the code, on the scorecard.
                 </p>
+                <p>
+                  <strong>Share picture</strong> on a finished scorecard makes a picture of it to send, with the link.
+                  Somebody without Handi can create an account from that link and goes straight to the scorecard.
+                </p>
               </div>
             </div>
           </div>
@@ -774,6 +781,15 @@
         <button type="button" data-view="courses"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 14V2.5"></path><path d="M3.5 3H12L9.5 5.1 12 7.2H3.5"></path><path d="M2 14h12"></path></svg><span>Courses</span></button>
         <button type="button" id="moreToggle" aria-expanded="false" aria-controls="sidebarMenu"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="3.5" cy="8" r="1"></circle><circle cx="8" cy="8" r="1"></circle><circle cx="12.5" cy="8" r="1"></circle></svg><span>More</span><span class="nav-badge more-badge" hidden></span></button>
       </nav>
+    </div>
+    <div class="modal-backdrop" id="pictureOverlay">
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="pictureTitle">
+        <div class="modal-header">
+          <h2 id="pictureTitle">Share the scorecard</h2>
+          <button class="iconbtn" type="button" data-close="pictureOverlay" aria-label="Close">×</button>
+        </div>
+        <div id="pictureBody"></div>
+      </div>
     </div>
     <div class="modal-backdrop" id="estimateOverlay">
       <div class="modal" role="dialog" aria-modal="true" aria-labelledby="estimateTitle">
@@ -823,6 +839,6 @@
       </div>
     </div>
     <div id="toast" class="toast" role="status"></div>
-    <script type="module" src="js/app.js?v=20261222-17"></script>
+    <script type="module" src="js/app.js?v=20261222-22"></script>
   </body>
 </html>

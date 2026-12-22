@@ -5,7 +5,7 @@
 //   PART=offline|joining    only the checks of joining a scorecard, or all the others
 //   SHOTS=folder            saves screenshots at phone and desktop widths
 import { createServer } from 'node:http';
-import { readFileSync, existsSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { join, extname } from 'node:path';
 import assert from 'node:assert/strict';
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
@@ -495,6 +495,11 @@ for (const [screen, options] of Object.entries(SCREENS)) {
       await p.fill('#authEmail', mail);
       await p.fill('#authPassword', 'secret1');
       await p.click('#authSubmit');
+      if (hash) {
+        // a link starts on Create account, and finds out that this person has one
+        await text(p, '#authError', /already have an account/);
+        await p.click('#authSubmit');
+      }
       await p.waitForSelector('.shell:not([hidden])', { timeout: 30000 });
     } };
   };
@@ -610,6 +615,58 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     const round = await wait(() => at(`users/${ann.id}/rounds/sc-${joinedId}`), 'the round');
     assert.deepEqual([round.score, round.ratingSet], [76, 'women']);
     assert.equal((await list(`users/${ann.id}/rounds`)).length, 1);
+  });
+
+  await t(`${screen}: joining: the finished card becomes a picture to share or download`, async () => {
+    if (options.hasTouch) await page.evaluate(() => {
+      navigator.canShare = () => true;
+      navigator.share = async (x) => (window.shared = { text: x.text, type: x.files[0].type, size: x.files[0].size });
+    });
+    await page.click('#scorecardsBody [data-join=picture]');
+    await page.waitForFunction(() => document.querySelector('#pictureBody img')?.naturalWidth === 1080);
+    await fits('the picture');
+    await shot(page, screen + '-picture-window');
+    const image = await page.evaluate(async () => {
+      const bytes = new Uint8Array(await (await fetch(document.querySelector('#pictureBody img').src)).arrayBuffer());
+      return btoa(bytes.reduce((s, b) => s + String.fromCharCode(b), ''));
+    });
+    if (process.env.SHOTS) writeFileSync(join(process.env.SHOTS, screen + '-picture.png'), Buffer.from(image, 'base64'));
+    if (options.hasTouch) {
+      await page.click('#pictureBody [data-join=picture-share]');
+      const sent = await page.waitForFunction(() => window.shared).then((x) => x.jsonValue());
+      assert.match(sent.text, /^Our round at Royal Durban\. .*\/handi\/#join\/[A-Z0-9]{8}$/);
+      assert.ok(sent.type === 'image/png' && sent.size > 20000 && sent.size < 1e6, JSON.stringify(sent));
+    } else {
+      const [download] = await Promise.all([page.waitForEvent('download'), page.click('#pictureBody [data-join=picture-save]')]);
+      assert.match(download.suggestedFilename(), /^royal-durban-.*\.png$/);
+      await page.click('#pictureOverlay [data-close]');
+    }
+    await page.waitForFunction(() => !document.querySelector('#pictureOverlay.show'));
+  });
+
+  await t(`${screen}: joining: somebody with no account goes from the link to having the scorecard`, async () => {
+    const code = (await page.textContent('#scorecardsBody .jn-ticket b')).replace(' ', '');
+    const mine = await browser.newContext(options);
+    let p = await mine.newPage();
+    watch(p);
+    await p.goto(url + '#join/' + code);
+    await p.waitForSelector('#authInvite:not([hidden])', { timeout: 30000 });
+    assert.equal(await p.textContent('#authSubmitText'), 'Create account');
+    const wide = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    assert.equal(wide, 0);
+    await shot(p, screen + '-link-signup');
+    await p.close(); // off to look something up
+    p = await mine.newPage();
+    watch(p);
+    await p.goto(url);
+    await p.waitForSelector('#authInvite:not([hidden])', { timeout: 30000 });
+    await p.fill('#authEmail', `new-${screen}-${Date.now()}@example.com`);
+    await p.fill('#authPassword', 'secret1');
+    await p.click('#authSubmit');
+    await p.click('.jn-tile:last-child', { timeout: 30000 }); // everybody who played has joined already
+    await p.click('#joinPage [data-join=go]');
+    await text(p, '#scorecardsBody', /You joined to look/);
+    await mine.close();
   });
 
   await t(`${screen}: joining: the page says it needs signal, and that a code is wrong`, async () => {

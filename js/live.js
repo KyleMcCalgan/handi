@@ -13,9 +13,9 @@
 //                                 fairways, save? }. `save` is set at the end: 'full' | 'front' | 'back' | 'none'
 // Every function returns a new card and leaves the one it was given alone.
 
-import { validHoleScores } from './prince.js?v=20261222-17';
-import { MOST_PUTTS, validPutts, validFairways } from './hole-stats.js?v=20261222-17';
-import { validHolePars, validStrokeIndex } from './courses.js?v=20261222-17';
+import { validHoleScores } from './prince.js?v=20261222-22';
+import { MOST_PUTTS, validPutts, validFairways } from './hole-stats.js?v=20261222-22';
+import { validHolePars, validStrokeIndex } from './courses.js?v=20261222-22';
 
 export const MAX_PLAYERS = 4;
 export const MOST_STROKES = 15;

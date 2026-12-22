@@ -7,8 +7,8 @@
 //   esc, signed, dateShort
 // Its buttons (data-live-continue, data-live-correct, data-card-delete, data-round-go) are heard by js/app.js.
 
-import { totals, holeNumber, lastHolePlayed, roundIdFor } from './live.js?v=20261222-17';
-import { greensHit } from './hole-stats.js?v=20261222-17';
+import { totals, holeNumber, lastHolePlayed, roundIdFor } from './live.js?v=20261222-22';
+import { greensHit } from './hole-stats.js?v=20261222-22';
 
 const SHOWS = [['strokes', 'Strokes'], ['putts', 'Putts'], ['fairways', 'Fairways']];
 let host = null;
@@ -94,7 +94,7 @@ function cardHTML(card) {
   const playing = card.status === 'playing';
   const actions = [
     host.hasRound(card.id) ? `<button type="button" class="btn" data-round-go="${e(roundIdFor(card.id))}">My round</button>` : '',
-    entry ? '' : playing ? `<button type="button" class="btn primary" data-live-continue="${e(card.id)}">Continue round</button>` : `<button type="button" class="btn" data-live-correct="${e(card.id)}">Correct scores</button>`,
+    entry ? '' : playing ? `<button type="button" class="btn primary" data-live-continue="${e(card.id)}">Continue round</button>` : `<button type="button" class="btn" data-live-correct="${e(card.id)}">Correct scores</button><button type="button" class="btn primary" data-join="picture" data-card="${e(card.id)}">Share picture</button>`,
   ];
   const foot = entry ? `<button type="button" class="btn" data-join="leave" data-card="${e(card.id)}">Remove from my scorecards</button>` : `<button type="button" class="btn danger" data-card-delete="${e(card.id)}">Delete scorecard</button>`;
   return `<div class="rd">${back}<div class="rd-actions">${actions.join('')}</div></div>${entry ? host.joining.mineHTML(card.id) : ''}

@@ -1,6 +1,6 @@
 # Live round and shared scorecards: draft plan
 
-Status: **steps 1 to 4 built** (22 December 2026; see `status-and-next-steps.md`). Next: step 5, the picture and sign-up from the link.
+Status: **steps 1 to 5 built** (22 December 2026; see `status-and-next-steps.md`). Step 6 is a list of ideas for later.
 
 One person, the **owner**, creates a scorecard and scores the round on their phone for up to four players. Everyone who
 joins sees the same full scorecard on a new Scorecards page and can add their own score to their rounds.
@@ -159,7 +159,7 @@ After the round, **Share picture** opens the phone's own share menu (WhatsApp an
 - If they do nothing, they still have the picture.
 - The picture is a PNG drawn on the phone, so it is not uploaded anywhere. To stay readable in a chat it holds only the
   course, date, pars, names (shortened to about 12 letters), strokes per hole, and out, in and total. Putts, fairways,
-  stroke indexes and tees are left out.
+  stroke indexes and tees are left out. It also has each player's score against par, the code and Handi's address.
 - On a computer it downloads the picture and copies the caption. Some apps drop the caption when a picture is attached, so
   there is also a **Send link** button, and the code is printed on the picture itself.
 - On an iPhone links open in Safari, not the installed app. Joining there still works, because it is saved to the account.

@@ -7,12 +7,12 @@
 //   friends()      [{ uid, name, status }], see js/social.js; one who is picked is invited (`friend` on the player)
 //   cancel()
 
-import * as cd from './course-data.js?v=20261222-17';
-import { cleanName, docId, teeKey, myRatingKey, cardFor, effectiveRating, courseHandicap, shotsText } from './courses.js?v=20261222-17';
-import { createCourseSearch, courseListHTML, playedTees } from './course-picker.js?v=20261222-17';
-import { MAX_PLAYERS } from './live.js?v=20261222-17';
-import { friendsFirst } from './joining.js?v=20261222-17';
-import { isInstalled } from './offline.js?v=20261222-17';
+import * as cd from './course-data.js?v=20261222-22';
+import { cleanName, docId, teeKey, myRatingKey, cardFor, effectiveRating, courseHandicap, shotsText } from './courses.js?v=20261222-22';
+import { createCourseSearch, courseListHTML, playedTees } from './course-picker.js?v=20261222-22';
+import { MAX_PLAYERS } from './live.js?v=20261222-22';
+import { friendsFirst } from './joining.js?v=20261222-22';
+import { isInstalled } from './offline.js?v=20261222-22';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);

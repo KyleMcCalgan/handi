@@ -4,16 +4,19 @@
 // player, joined, done?, code? }. `player` is their place on the card, 1 to 3, or 0 when they did not play. `joined` is
 // false while it is an invite. `done` means Home need not offer the score again.
 
-import { cleanCode } from './codes.js?v=20261222-17';
-import { scoreFields } from './live.js?v=20261222-17';
+import { cleanCode, codeText } from './codes.js?v=20261222-22';
+import { scoreFields } from './live.js?v=20261222-22';
 
 /** The code in what somebody typed or pasted, a whole link included, or '' when there is none. */
 export function readCode(text) {
   const code = cleanCode(String(text || '').split(/#join\//i).pop());
   return code.length === 8 ? code : '';
 }
-export const codeText = (code) => `${code.slice(0, 4)} ${code.slice(4)}`;
+export { codeText };
 export const joinLink = (location, code) => `${location.origin}${location.pathname}#join/${code}`;
+
+/** The address as people type it, for the picture. */
+export const siteText = (location) => (location.host + location.pathname).replace(/^www\.|\/(index\.html)?$/g, '');
 
 /** What a joined player can do with their score: 'add', 'wait' until the owner finishes, or 'none'. */
 export function offerFor(card, player) {

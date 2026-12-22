@@ -2,11 +2,13 @@
 // Everything Firebase-specific stays in js/firebase.js; this file only drives the screen.
 //
 //   showAuth(state, message)  'setup' | 'loading' | 'error' | 'signedOut'
+//   showInvite(code)          a scorecard is waiting: says so, and starts on Create account ('' for none)
 //   showApp()                 hides the sign-in screen and shows the app
 //   initAuth()                wires the form once, at start-up
 
-import * as fb from './firebase.js?v=20261222-17';
-import { holeArt } from './auth-art.js?v=20261222-17';
+import * as fb from './firebase.js?v=20261222-22';
+import { codeText } from './codes.js?v=20261222-22';
+import { holeArt } from './auth-art.js?v=20261222-22';
 
 const $ = (id) => document.getElementById(id);
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -121,6 +123,12 @@ export function showAuth(state, message = '') {
   }
 }
 
+export function showInvite(code) {
+  $('authInvite').hidden = !code;
+  $('authInviteCode').textContent = code ? codeText(code) : '';
+  if (code) setMode('signup');
+}
+
 export function showApp() {
   $('authScreen').hidden = true;
   document.querySelector('.shell').hidden = false;
@@ -131,7 +139,6 @@ export function showApp() {
 // Which field a Firebase error belongs to, so the message appears next to it.
 const FIELD_FOR = {
   'auth/invalid-email': 'email',
-  'auth/email-already-in-use': 'email',
   'auth/weak-password': 'password',
   'auth/missing-password': 'password',
 };
@@ -144,7 +151,12 @@ async function run(action) {
     await action();
   } catch (error) {
     const field = FIELD_FOR[error && error.code];
-    if (field) {
+    if (error?.code === 'auth/email-already-in-use') {
+      // a scorecard link starts on Create account, also for people who have one
+      setMode('signin');
+      setFormError('You already have an account. Sign in with your password.');
+      $('authPassword').focus();
+    } else if (field) {
       setFieldError(field, fb.describeError(error));
       $(field === 'email' ? 'authEmail' : 'authPassword').focus();
     } else {

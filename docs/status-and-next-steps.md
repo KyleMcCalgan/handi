@@ -138,6 +138,22 @@ Deployed for testing on real phones. No Firestore rules changed.
 - [ ] Finish: both are offered their own score, and adding it changes their handicap and not yours.
 - [ ] Change the code, then try the old link. Remove somebody and check their card goes.
 
+### Picture and sign-up from the link (22 December 2026, step 5 of `live-round-plan.md`)
+
+| Area | What exists now |
+| --- | --- |
+| Share picture | On the owner's finished scorecard. The picture is drawn on the phone (`js/scorecard-image.js`) and shown first, because a phone only opens its share menu straight after a tap. Then **Share picture** and **Send link**. On a computer: **Download picture**, which also copies the text, and **Copy link**. |
+| On the picture | Course, date, short names, totals against par, strokes per hole with birdie and bogey marks, the code and Handi's address. With the link turned off it goes without a code. |
+| Signing up | A link opened while signed out says a scorecard is waiting and starts on Create account. Somebody who has an account is moved to Sign in. The link is also kept on the device for a day (`handi.join`), for somebody who closes the page on the way. |
+| Firestore rules | Not changed. |
+| Checks | `npm test` 191; rules 92, data layer 16, app 81, offline and joining 43. |
+
+**To try on real phones**
+
+- [ ] Share the picture to WhatsApp: is it sharp in the chat, and does the text with the link come along?
+- [ ] Open the link on a phone with no account: sign up, pick a name, add the score.
+- [ ] The same with Continue with Google. Google refuses to work inside some chat apps' own browsers; the email form does work there.
+
 ## Still to do
 
 ### 1. Josh's handicap against 18Birdies

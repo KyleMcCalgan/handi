@@ -12,6 +12,7 @@ A personal handicap tracker that runs entirely in the browser. It is a static si
 - **Putts and fairways** (optional): next to the hole-by-hole scores on Add round and Edit round, record putts and where each tee shot finished (left, centre or right) on 18-hole rounds. The round's page shows the totals and greens in regulation, worked out from the strokes and putts. Private to you, and part of the JSON backup.
 - **Score it live**: score a round hole by hole for up to four players, with putts and fairways if you want them. Every tap is saved on the phone, a copy goes to your account after every three holes, and another phone can carry on from it. Turn the phone on its side for the whole card. If the course has no scorecard, enter each hole's par (and optionally its stroke index) as you reach it, and save it for everybody at the end. Finishing adds your score to your rounds and works without signal. Cards are kept on the **Scorecards** page, where correcting one updates your round.
 - **Join a scorecard**: pick a friend as a player and they are invited; anybody else joins with the card's link or code (Scorecards → *Got a code?*), as one of the players or only to look. Everyone who joined sees the whole card, up to the last copy while it is being played, and adds their own score to their own rounds when it is finished. The owner sees who joined, can remove them, and can change or turn off the code. See `docs/live-round-plan.md`.
+- **Share picture**: a finished scorecard becomes a picture to send, with the link and the code. It is drawn on the phone and not uploaded. Somebody without an account signs up from the link and goes straight to the scorecard.
 - Handicap estimate in two modes: over par, or course differential `(score − Course Rating) × 113 / Slope Rating`.
 - WHS score-count schedule, or a custom "best X of latest Y" window.
 - Home shows the handicap, what changed with the last round, the trend and recent rounds.
@@ -185,6 +186,7 @@ Importing adds courses to the shared catalogue when they are new, reuses ones th
 │   ├── scorecards-firebase.js Firestore for scorecards and joining them
 │   ├── joining.js       Who may join as whom, codes and links (pure)
 │   ├── join-view.js     Invites, the Join page, the link and code, Add to my rounds
+│   ├── scorecard-image.js The picture of a finished scorecard
 │   ├── codes.js         Eight-character codes, for friends and scorecards
 │   ├── scorecards-view.js The Scorecards page and the full card
 │   ├── course-library.js The Courses page

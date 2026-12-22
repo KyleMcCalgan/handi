@@ -1601,6 +1601,54 @@ await t('joining: a new player chooses a rating table first, and nine holes are 
   assert.deepEqual([round.holes, round.score, round.qualifying, 'rating' in round], [9, 36, false, false]);
 });
 
+await t('joining: the owner shares a picture of the finished card, with the link', async () => {
+  await swap('u1', 'Una', FRIEND);
+  goTo('#scorecards/' + cardId);
+  await sleep(200); // the address change arrives late here, and closes an open window like Back does
+  const drawn = [];
+  const pen = new Proxy({}, { get: (o, k) => (k in o ? o[k] : k === 'measureText' ? () => ({ width: 10 }) : k === 'createLinearGradient' ? () => ({ addColorStop() {} }) : k === 'fillText' ? (s) => drawn.push(s) : () => {}), set: (o, k, v) => ((o[k] = v), true) });
+  window.HTMLCanvasElement.prototype.getContext = () => pen;
+  window.HTMLCanvasElement.prototype.toBlob = (done) => done(new Blob(['x'], { type: 'image/png' }));
+  const shared = [];
+  const { matchMedia } = window;
+  window.matchMedia = () => ({ matches: true });
+  URL.createObjectURL = () => 'blob:x';
+  URL.revokeObjectURL = () => {};
+  const phone = { canShare: () => true, share: async (x) => void shared.push(x) };
+  for (const [k, value] of Object.entries(phone)) Object.defineProperty(navigator, k, { value, configurable: true });
+  click(await until(() => q('[data-join=picture]', S), 'Share picture'));
+  await until(() => $('pictureOverlay').classList.contains('show') || q('.dlg'), 'the picture');
+  assert.equal(text(q('.dlg')), '');
+  const code = await codeNow();
+  assert.ok(drawn.includes('Royal Durban Golf Club') && drawn.includes(code.slice(0, 4) + ' ' + code.slice(4)) && drawn.includes('90'), drawn.join('|'));
+  click(q('#pictureBody [data-join=picture-share]'));
+  await until(() => !$('pictureOverlay').classList.contains('show'), 'it to close');
+  assert.match(shared[0].files[0].name, /^royal-durban-golf-club-.*\.png$/);
+  assert.match(shared[0].text, new RegExp('^Our round at Royal Durban Golf Club\\..*#join/' + code + '$'));
+  for (const k of Object.keys(phone)) delete navigator[k];
+  window.matchMedia = matchMedia;
+});
+
+await t('joining: a link opened while signed out is kept for a day, and only for the next sign-in', async () => {
+  const code = await codeNow();
+  globalThis.__fireUser(null);
+  assert.equal(globalThis.__invite, '');
+  goTo('#join/' + code);
+  assert.equal(globalThis.__invite, code);
+  goTo('#home'); // the page was closed, and Handi opened again
+  await signIn('u7', 'Sev');
+  await until(() => /Which player are you/.test(text(J)), 'the Join page');
+  assert.equal(window.location.hash, '#join/' + code);
+  globalThis.__fireUser(null);
+  assert.equal(globalThis.__invite, '');
+  await signIn('u7', 'Sev');
+  assert.equal(window.location.hash, '#home');
+  globalThis.__fireUser(null);
+  localStorage.setItem('handi.join', JSON.stringify({ code, at: Date.now() - 25 * 3600 * 1000 }));
+  await signIn('u7', 'Sev');
+  assert.equal(window.location.hash, '#home', 'an old link is forgotten');
+});
+
 await t('joining: a correction changes the card for everybody and nobody else\'s round', async () => {
   await swap('u1', 'Una', FRIEND);
   goTo('#scorecards/' + cardId);
