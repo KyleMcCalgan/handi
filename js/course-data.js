@@ -13,11 +13,13 @@
 // Like every Firestore write, a batch resolves only when the server confirms it, so screens should not wait
 // on it; the `cache*` helpers below put the result in the cache straight away.
 
-import { getDb } from './firebase.js?v=20261222-4';
+import { getDb } from './firebase.js?v=20261222-6';
 import {
   doc,
   collection,
   getDoc,
+  getDocFromCache,
+  getDocFromServer,
   getDocs,
   setDoc,
   deleteDoc,
@@ -30,8 +32,8 @@ import {
   serverTimestamp,
   deleteField,
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
-import { validHoleScores } from './prince.js?v=20261222-4';
-import { cleanName, docId, nameTokens, checkId, myRatingKey, RATING_SETS, prepareVenue, searchPrepared } from './courses.js?v=20261222-4';
+import { validHoleScores } from './prince.js?v=20261222-6';
+import { cleanName, docId, nameTokens, checkId, myRatingKey, RATING_SETS, prepareVenue, searchPrepared } from './courses.js?v=20261222-6';
 
 const db = () => getDb();
 
@@ -505,14 +507,29 @@ export async function writeScorecards(uid, who, { updates, cards }) {
 /* ------------------------------------------------------------------ roles */
 
 /** 'admin', 'adder' or 'none' for this user. A failed read means 'none': the rules decide what is allowed anyway. */
-export async function loadMyRole(uid) {
+const roleIn = (snap) => {
+  const role = snap.exists() ? snap.data().role : null;
+  return role === 'admin' || role === 'adder' ? role : 'none';
+};
+
+/**
+ * Calls `found` with the role saved on this device, if there is one, then with the server's answer. Opening the app
+ * waits for a role, and with a weak signal the server can take many seconds to answer or give up.
+ */
+export async function watchMyRole(uid, found) {
+  const ref = doc(db(), 'roles', uid);
+  let known = false;
   try {
-    const snap = await getDoc(doc(db(), 'roles', uid));
-    const role = snap.exists() ? snap.data().role : null;
-    return role === 'admin' || role === 'adder' ? role : 'none';
+    found(roleIn(await getDocFromCache(ref)));
+    known = true;
+  } catch {
+    /* never read on this device: wait for the server */
+  }
+  try {
+    found(roleIn(await getDocFromServer(ref)));
   } catch (e) {
-    console.warn('could not read your course role', e);
-    return 'none';
+    console.warn('could not check your course role', e);
+    if (!known) found('none');
   }
 }
 

@@ -18,6 +18,11 @@ const seed = (fn) => env.withSecurityRulesDisabled((c) => fn(c.firestore()));
 
 const cd = await import(new URL('../../js/course-data.js', import.meta.url).href);
 const { planLibraryImport, runLibraryImport } = cd;
+const myRole = async (uid) => {
+  let role = null; // the last answer is the server's
+  await cd.watchMyRole(uid, (r) => (role = r));
+  return role;
+};
 
 let passed = 0;
 const failures = [];
@@ -143,11 +148,11 @@ await t('only an admin can grant and revoke the adder role', async () => {
   as('admin1');
   await cd.grantAdder('admin1', { uid: 'u5', name: 'Five' });
   assert.deepEqual((await cd.listAdders()).map((a) => a.uid).sort(), ['adder1', 'u5']);
-  assert.equal(await cd.loadMyRole('admin1'), 'admin');
-  assert.equal(await cd.loadMyRole('u5'), 'adder');
-  assert.equal(await cd.loadMyRole('nobody'), 'none');
+  assert.equal(await myRole('admin1'), 'admin');
+  assert.equal(await myRole('u5'), 'adder');
+  assert.equal(await myRole('nobody'), 'none');
   await cd.revokeAdder('u5');
-  assert.equal(await cd.loadMyRole('u5'), 'none');
+  assert.equal(await myRole('u5'), 'none');
 });
 
 await t('an adder can add an official tee set to an existing venue', async () => {

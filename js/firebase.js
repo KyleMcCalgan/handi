@@ -12,10 +12,15 @@
  *   users/{uid}/clubs/{clubId}         the user's yardage book: one club and its distances, in metres
  *   courses/...  roles/...             the shared library and roles: see js/course-data.js and js/courses.js
  */
-import { firebaseConfig } from './firebase-config.js?v=20261222-4';
+import { firebaseConfig } from './firebase-config.js?v=20261222-6';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import {
   getAuth,
+  initializeAuth,
+  indexedDBLocalPersistence,
+  browserLocalPersistence,
+  browserSessionPersistence,
+  browserPopupRedirectResolver,
   onAuthStateChanged,
   GoogleAuthProvider,
   signInWithPopup,
@@ -55,12 +60,55 @@ export const configured = REQUIRED_KEYS.every(
   (key) => firebaseConfig[key] && !String(firebaseConfig[key]).startsWith('PASTE_'),
 );
 
+// Firebase says who is signed in only after asking the network, and on a phone also after loading the Google pop-up
+// helper. With no signal both fail at once, but a weak signal can hold them for minutes. So when somebody was signed
+// in here last time, the helper is left until it is needed and the account check gets START_WAIT_MS; if that runs out,
+// Firebase carries on with the account saved on this device.
+const SIGNED_IN_KEY = 'handi.signedIn';
+const START_WAIT_MS = 4000;
+
+function wasSignedIn() {
+  try {
+    return localStorage.getItem(SIGNED_IN_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function rememberSignedIn(on) {
+  try {
+    if (on) localStorage.setItem(SIGNED_IN_KEY, '1');
+    else localStorage.removeItem(SIGNED_IN_KEY);
+  } catch {
+    /* no storage: the normal start is used */
+  }
+}
+
+function startAuth(app) {
+  if (!wasSignedIn()) {
+    const normal = getAuth(app);
+    onAuthStateChanged(normal, (user) => rememberSignedIn(Boolean(user)));
+    return normal;
+  }
+  const quick = initializeAuth(app, { persistence: [indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence] });
+  const realFetch = window.fetch;
+  window.fetch = (input, init) =>
+    realFetch(input, /identitytoolkit|securetoken/.test(String(input)) ? { ...init, signal: AbortSignal.timeout(START_WAIT_MS) } : init);
+  quick.authStateReady().finally(() => (window.fetch = realFetch));
+  onAuthStateChanged(quick, (user) => {
+    rememberSignedIn(Boolean(user));
+    // The sign-in screen needs the helper loaded before Google is tapped, or Safari blocks the pop-up: start afresh.
+    if (!user) setTimeout(() => window.location.reload());
+  });
+  return quick;
+}
+
 let auth = null;
 let db = null;
 
 if (configured) {
   const app = initializeApp(firebaseConfig);
-  auth = getAuth(app);
+  auth = startAuth(app);
   try {
     // Keeps data on the device so the app opens instantly and works offline.
     db = initializeFirestore(app, {
@@ -78,7 +126,7 @@ export const getDb = () => db;
 /* ----------------------------------------------------------------- auth */
 
 export const onUser = (callback) => onAuthStateChanged(auth, callback);
-export const signInWithGoogle = () => signInWithPopup(auth, new GoogleAuthProvider());
+export const signInWithGoogle = () => signInWithPopup(auth, new GoogleAuthProvider(), browserPopupRedirectResolver);
 export const signInWithEmail = (email, password) => signInWithEmailAndPassword(auth, email, password);
 export const createAccount = (email, password) => createUserWithEmailAndPassword(auth, email, password);
 export const sendReset = (email) => sendPasswordResetEmail(auth, email);
@@ -111,7 +159,7 @@ export async function reauthenticate(password) {
     if (!password) throw Object.assign(new Error('Enter your password.'), { code: 'auth/missing-password' });
     await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, password));
   } else {
-    await reauthenticateWithPopup(user, new GoogleAuthProvider());
+    await reauthenticateWithPopup(user, new GoogleAuthProvider(), browserPopupRedirectResolver);
   }
 }
 

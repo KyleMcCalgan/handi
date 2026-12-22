@@ -53,6 +53,30 @@ Known limits: 9-hole rounds cannot take part; hole pars are not stored, only str
 | Data | `users/{uid}/clubs/{clubId}`, always in metres; `distanceUnit` (`m` or `yd`, metres until chosen) in the settings. In the JSON backup, removed with the account, not shared with friends. |
 | Firestore rules | `validClub`, and `distanceUnit` in `validSettings`. The first version is live; `miss` and `total` were added after it, so **publish the rules before pushing them**. |
 
+### Offline app (22 December 2026, step 1 of `live-round-plan.md`)
+
+Deployed for testing on real phones. No Firestore rules changed.
+
+| Area | What exists now |
+| --- | --- |
+| Opening with no signal | `sw.js` keeps the site's files and the three Firebase files. Paths are relative, so it works under `/handi/` and on localhost. |
+| Updates | A version is saved whole or not at all; a half-finished deploy is refused and tried again. An open page keeps its own version, and the next start or reload uses the new one. `npm run bump` writes the version and file list; `tests/offline.test.js` fails if a file is missing. **A push without a bump does not reach anyone who has opened Handi before.** |
+| Installing | `manifest.webmanifest`, `icons/`, and "Install Handi" in Settings (`js/install.js`, `js/install-view.js`), which also shows the version and whether it is saved on the device. |
+| Start-up | The role is read from the device first (`watchMyRole`), so it no longer holds up opening the app. |
+| Checks | `npm test` 159; rules 75, data layer 16, app 59, and the new offline check in a real browser. |
+
+**A weak signal.** With no signal Handi opens in under a second. With bars but nothing getting through, Firebase's sign-in start-up used to hold it for 30 seconds on a computer and over two minutes with an iPhone's browser identity. When somebody was signed in last time, `startAuth` in `js/firebase.js` now leaves the Google pop-up helper until it is needed and gives the account check 4 seconds, so it opens in about 4.5 seconds.
+
+**Google sign-in in an installed iPhone app** is untested on a real phone, and reports about it disagree. The pop-up stays, with email sign-in as the backup (decided 22 December 2026). `signInWithRedirect` is not a way out while the site is on GitHub Pages: Safari blocks the storage it needs unless the site and the sign-in page share a domain.
+
+**To try on real phones**
+
+- [ ] iPhone: install from Safari, sign in with email, then with Google. Android: install with the button in Settings.
+- [ ] Wait for "Handi is saved on this device", close the app fully, flight mode on, open it: rounds are there.
+- [ ] Edit a round in flight mode, close and reopen, flight mode off: the change reaches another device.
+- [ ] Turn the phone: both directions work.
+- [ ] After the next deploy: the version in Settings changes after closing and opening again.
+
 ## Still to do
 
 ### 1. Josh's handicap against 18Birdies
@@ -129,7 +153,7 @@ In the order agreed earlier:
 ## How to run the checks
 
 ```sh
-npm test                       # 119 unit tests, no setup
+npm test                       # 159 unit tests, no setup
 
 # emulator checks (need Java; firebase-tools, jsdom and the firebase SDK are already in node_modules)
 printf '{ "firestore": { "rules": "firestore.rules" }, "emulators": { "firestore": { "port": 8080 }, "ui": { "enabled": false } } }' > firebase.emulator.json
@@ -142,5 +166,5 @@ Set `SNAP_DIR=some-folder` for the app check to save the page's HTML at key scre
 
 ## How to deploy
 
-- Site: push to `main`; GitHub Pages builds it. Run `npm run bump` first so browsers load matching files.
+- Site: push to `main`; GitHub Pages builds it. Run `npm run bump` first: without it, devices that have opened Handi before keep the old version.
 - Rules: `firebase deploy --only firestore:rules --project handi-golf` (publish rules before pushing a site change that depends on them).

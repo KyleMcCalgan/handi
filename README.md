@@ -22,6 +22,7 @@ A personal handicap tracker that runs entirely in the browser. It is a static si
 - Shared course library: courses have tee sets, and each tee set has its own Course Rating, Slope Rating and par for men and for women. Search for a course when adding a round, or add it yourself. Search runs in the browser over a cached list of every course (name and town), so it finds a word from inside a name ("maritzburg" finds Pietermaritzburg), the town, a slip in spelling ("durbn"), short forms such as "pmb" and initials such as "rdgc". The Courses page has My courses (collapsible cards) and Find courses, which browses the whole library A-Z a page at a time and can be narrowed by source. Every course and rating is tagged **Handi official**, **Community** or **AI found** (read by an AI from the official GolfRSA lists, waiting for an admin to review) and shows who added it. Anyone can fill a missing rating and confirm or flag one; only official users can replace one (the old value is kept in history). If a value is wrong for you, save your own: it applies only to your account.
 - Rating table: choose men's or women's ratings in Settings; it decides which published rating scores your rounds.
 - Course admin (admins only): find or browse every course (filter by tag or flagged), then edit everything about one in a single place: its name, town, country and tag, each tee set's name, 9 or 18 holes and tag, and every men's and women's par, rating and slope with who added it and its history. Add tee sets, approve AI found values, merge duplicates, review flagged ratings, make other players course adders and import official courses from a file. A rating that is replaced keeps its old value in the history.
+- **Works without signal**: once opened with signal, Handi opens with your rounds in flight mode, and rounds you add are sent when the signal returns. Settings → **Install Handi** puts it on a phone or computer with its own icon: a button where the browser has one, short steps for Share → Add to Home Screen on an iPhone.
 - JSON backup export and import.
 - **Play**: Handi Golf, a small golf minigame. Endless mode lets friends share a seed to play the same sequence of holes; Daily is the same three holes for everyone each day (UTC), one attempt, with a friends leaderboard and a global "better than X% of players" score. Invited rounds let any number of friends play the same nine holes in their own time, with a leaderboard and scorecards. See `docs/game.md`.
 
@@ -119,7 +120,7 @@ If you used a version before tee sets existed, your courses, ratings and rounds 
 
 `npm test` runs the unit tests and needs nothing installed.
 
-Before pushing a change to the site, run `npm run bump`: it gives every script and stylesheet reference a new `?v=` stamp so browsers do not mix old and new files (`npm test` checks they all agree). The security rules, the data layer and the app's main flows are also checked against the Firebase emulator; see [`tools/integration/README.md`](tools/integration/README.md).
+Before pushing a change to the site, run `npm run bump`: it gives every script and stylesheet reference a new `?v=` stamp so browsers do not mix old and new files, and writes that version and the list of files into the service worker, `sw.js` (`npm test` checks they all agree). **Without a bump, nobody who has opened Handi before gets the change**, because their device keeps the version it saved. The security rules, the data layer and the app's main flows are also checked against the Firebase emulator; see [`tools/integration/README.md`](tools/integration/README.md).
 
 ## Run locally
 
@@ -129,6 +130,12 @@ The app uses ES modules, so it must be served over HTTP rather than opened as a 
 npx serve .
 # or: python -m http.server 8000
 ```
+
+On `localhost` the service worker asks the network first, so edits show on reload. To see what players get, open `http://handi.localhost:8000` instead (Chrome or Edge).
+
+### How the offline app updates
+
+`sw.js` saves a version whole or not at all. The page you have open is never changed; a new version is saved in the background and used the next time Handi is opened or reloaded. Settings → Install Handi shows the version and whether it is saved on the device.
 
 ## Moving existing data in
 
@@ -142,6 +149,8 @@ Importing adds courses to the shared catalogue when they are new, reuses ones th
 ```
 .
 ├── index.html            Page markup
+├── manifest.webmanifest, icons/   What an installed Handi is called and looks like
+├── sw.js                 Keeps the site's files on the device (its file list is written by `npm run bump`)
 ├── css/
 │   └── styles.css        All styling
 ├── js/
@@ -152,6 +161,8 @@ Importing adds courses to the shared catalogue when they are new, reuses ones th
 │   ├── yardage-view.js   The Yardage book page; yardage.js holds its sums
 │   ├── club-finder.js    "What do I hit?", on that page and in the Home pop-up
 │   ├── charts.js, round-list.js, estimator.js, mobile.js, popover.js, help.js   Shared screen parts
+│   ├── offline.js        Registers sw.js and looks for new versions
+│   ├── install-view.js   "Install Handi" in Settings; install.js picks the help for the device
 │   ├── firebase.js       Sign-in and the player's own Firestore data
 │   ├── courses.js        Course library logic (ids, search, source tags, rating resolution)
 │   ├── course-data.js    Course library reads and writes

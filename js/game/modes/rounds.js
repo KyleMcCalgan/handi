@@ -1,7 +1,7 @@
 // Invited, asynchronous nine-hole rounds.
-import { h, createPlay, resultCard, openDialog, toneFor } from '../ui.js?v=20261222-4';
-import { scoreName } from '../rules.js?v=20261222-4';
-import { roundHoles, emptyRoundDraft, roundStates, roundResult, rankRoundPlayers } from '../rounds-model.js?v=20261222-4';
+import { h, createPlay, resultCard, openDialog, toneFor } from '../ui.js?v=20261222-6';
+import { scoreName } from '../rules.js?v=20261222-6';
+import { roundHoles, emptyRoundDraft, roundStates, roundResult, rankRoundPlayers } from '../rounds-model.js?v=20261222-6';
 
 export function createRounds(root, env) {
   const { rounds, social, settings, openFriendProfile } = env;

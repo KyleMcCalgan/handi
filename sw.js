@@ -1,0 +1,172 @@
+// The service worker: keeps the site's files on the device, so Handi opens with no signal.
+//
+//  - A version is saved whole or not at all. If any file is missing, or carries another version's ?v= stamp (a
+//    deploy caught half way), nothing is kept and the browser tries again later.
+//  - An open page is never changed. It loaded all its files at the start, and each of its addresses carries its own
+//    ?v= stamp, so it can only ever be given its own version; the previous version is kept for a page still loading.
+//  - The page itself has no stamp, so opening or reloading Handi is what moves to the newest saved version.
+//  - Only the files listed here are handled. Firebase's sign-in and database traffic goes straight to the network.
+//  - On localhost the network comes first, so an edit shows without a new version. Use another name for this
+//    machine, such as http://handi.localhost:8000, to see what players get.
+//
+// `npm run bump` writes the block below (tools/bump-version.mjs). Without it nobody gets a change to the site.
+
+/* bump:start */
+const VERSION = '20261222-6';
+const FILES = [
+  'css/styles.css',
+  'game/game.css',
+  'game/index.html',
+  'game/local-adapters.js',
+  'icons/apple-touch-icon.png',
+  'icons/icon-192.png',
+  'icons/icon-512.png',
+  'icons/icon-maskable-512.png',
+  'index.html',
+  'js/admin.js',
+  'js/app.js',
+  'js/auth-art.js',
+  'js/auth-ui.js',
+  'js/charts.js',
+  'js/club-finder.js',
+  'js/course-data.js',
+  'js/course-library.js',
+  'js/courses.js',
+  'js/dialog.js',
+  'js/estimator.js',
+  'js/firebase-config.js',
+  'js/firebase.js',
+  'js/friends.js',
+  'js/game-firebase.js',
+  'js/game/bunkers.js',
+  'js/game/centerline.js',
+  'js/game/constants.js',
+  'js/game/corridor.js',
+  'js/game/generate.js',
+  'js/game/geometry.js',
+  'js/game/green.js',
+  'js/game/index.js',
+  'js/game/math.js',
+  'js/game/meter.js',
+  'js/game/modes/daily.js',
+  'js/game/modes/endless.js',
+  'js/game/modes/rounds.js',
+  'js/game/physics.js',
+  'js/game/render.js',
+  'js/game/rng.js',
+  'js/game/rounds-model.js',
+  'js/game/rules.js',
+  'js/game/ui.js',
+  'js/game/validate.js',
+  'js/game/water.js',
+  'js/handicap.js',
+  'js/help.js',
+  'js/insights.js',
+  'js/install-view.js',
+  'js/install.js',
+  'js/mobile.js',
+  'js/mode-switch.js',
+  'js/offline.js',
+  'js/play.js',
+  'js/popover.js',
+  'js/prince-view.js',
+  'js/prince.js',
+  'js/profile.js',
+  'js/round-detail.js',
+  'js/round-list.js',
+  'js/round-sheet.js',
+  'js/rounds-firebase.js',
+  'js/scorecard-import.js',
+  'js/scorecard.js',
+  'js/settings.js',
+  'js/social.js',
+  'js/stats.js',
+  'js/yardage-view.js',
+  'js/yardage.js',
+  'manifest.webmanifest',
+];
+const LIBRARIES = [
+  'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js',
+  'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js',
+  'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js',
+];
+/* bump:end */
+
+const PREFIX = 'handi-';
+const CACHE = PREFIX + VERSION;
+const BASE = new URL('./', self.location.href);
+const LOCAL = ['localhost', '127.0.0.1'].includes(BASE.hostname);
+
+// The address a file is asked for by: scripts and styles carry the stamp, and a page goes by its folder.
+const addressOf = (file) =>
+  new URL((/\.(js|css)$/.test(file) ? `${file}?v=${VERSION}` : file.replace(/(^|\/)index\.html$/, '$1')) || './', BASE).href;
+const ADDRESSES = new Set([...FILES.map(addressOf), ...LIBRARIES]);
+const PATHS = new Set(FILES.map((file) => new URL(file, BASE).pathname));
+
+/** The saved address that answers a request, or null when the request is not ours to handle. */
+function keyFor({ method, mode, url: href }) {
+  if (method !== 'GET') return null;
+  const url = new URL(href);
+  url.hash = '';
+  if (mode === 'navigate') {
+    url.search = '';
+    url.pathname = url.pathname.replace(/\/index\.html$/, '/');
+  }
+  if (ADDRESSES.has(url.href)) return url.href;
+  const older = url.origin === BASE.origin && PATHS.has(url.pathname) && url.searchParams.has('v');
+  return older ? url.href : null;
+}
+
+async function download(address) {
+  const response = await fetch(address, { cache: 'no-cache' });
+  if (!response.ok) throw new Error(`${address} answered ${response.status}`);
+  if (!LIBRARIES.includes(address)) {
+    const type = response.headers.get('content-type') || '';
+    if (/html|javascript/.test(type)) {
+      const other = [...(await response.clone().text()).matchAll(/\?v=(\d[\d-]*)/g)].find((m) => m[1] !== VERSION);
+      if (other) throw new Error(`${address} is from version ${other[1]}, not ${VERSION}`);
+    }
+  }
+  // A browser refuses to open a page from a saved response that was redirected, so keep a plain copy.
+  return response.redirected ? new Response(await response.blob(), { headers: response.headers }) : response;
+}
+
+async function saveVersion() {
+  const files = await Promise.all([...ADDRESSES].map(async (address) => [address, await download(address)]));
+  const cache = await caches.open(CACHE);
+  await Promise.all(files.map(([address, response]) => cache.put(address, response)));
+}
+
+// The cache names of this app, oldest first (other projects can share this web address).
+const ourCaches = async () => (await caches.keys()).filter((name) => name.startsWith(PREFIX));
+
+async function removeOldVersions() {
+  const others = (await ourCaches()).filter((name) => name !== CACHE);
+  await Promise.all(others.slice(0, -1).map((name) => caches.delete(name)));
+}
+
+async function saved(key) {
+  for (const name of [CACHE, ...(await ourCaches()).reverse()]) {
+    const hit = await (await caches.open(name)).match(key);
+    if (hit) return hit;
+  }
+  return null;
+}
+
+async function answer(request, key) {
+  if (!LOCAL) return (await saved(key)) || fetch(request);
+  try {
+    return await fetch(request);
+  } catch (error) {
+    const hit = await saved(key);
+    if (hit) return hit;
+    throw error;
+  }
+}
+
+self.addEventListener('install', (event) => event.waitUntil(saveVersion().then(() => self.skipWaiting())));
+self.addEventListener('activate', (event) => event.waitUntil(removeOldVersions()));
+self.addEventListener('fetch', (event) => {
+  const key = keyFor(event.request);
+  if (key) event.respondWith(answer(event.request, key));
+});
