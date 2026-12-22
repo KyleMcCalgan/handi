@@ -252,6 +252,23 @@ await check('hole by hole scores are optional and must be 18 whole numbers on an
   await no(setDoc(rid(10), round({ holes: 9, holeScores: Array(18).fill(0) })));
 });
 
+await check('putts and fairways are optional, one entry per hole with gaps allowed, and only on an 18-hole round', async () => {
+  const list = (fill, ...over) => Object.assign(Array(18).fill(fill), over);
+  const rid = (n) => doc(as('u1'), 'users/u1/rounds/p' + n);
+  await ok(setDoc(rid(1), round({ putts: list(2), fairways: list('centre', 'left', 'right', null), holeScores: list(1) })));
+  await ok(setDoc(rid(2), round({ putts: list(null, 0, 12) })));
+  await no(setDoc(rid(3), round({ putts: Array(17).fill(2) })));
+  await no(setDoc(rid(4), round({ putts: list(2, 13) })));
+  await no(setDoc(rid(5), round({ putts: list(2, -1) })));
+  await no(setDoc(rid(6), round({ putts: list(2, 1.5) })));
+  await no(setDoc(rid(7), round({ putts: list(2, '2') })));
+  await no(setDoc(rid(8), round({ fairways: list('centre', 'middle') })));
+  await no(setDoc(rid(9), round({ fairways: Array(19).fill(null) })));
+  await no(setDoc(rid(10), round({ holes: 9, putts: list(2) })));
+  await no(setDoc(rid(11), round({ holes: 9, fairways: list('left') })));
+  await no(setDoc(rid(12), round({ putts: 'x' })));
+});
+
 /* ----------------------------------------------- settings, own ratings */
 await check('settings accept a rating set, and still accept the old shape', async () => {
   const base = { useCourseRatings: true, useCustomSelection: false, customBestCount: 8, customWindowCount: 20 };

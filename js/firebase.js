@@ -12,7 +12,7 @@
  *   users/{uid}/clubs/{clubId}         the user's yardage book: one club and its distances, in metres
  *   courses/...  roles/...             the shared library and roles: see js/course-data.js and js/courses.js
  */
-import { firebaseConfig } from './firebase-config.js?v=20261222-6';
+import { firebaseConfig } from './firebase-config.js?v=20261222-7';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import {
   getAuth,
@@ -271,15 +271,24 @@ const settingsDoc = (settings) => {
  * Subscribes to a player's own data. Each handler is called with fresh data immediately (from the local
  * cache) and again whenever anything changes. Returns a function that stops all the listeners.
  * The yardage book reports its own failure (`clubsError`), so a problem there never keeps the player out of the app.
+ * `connection` hears, whenever it changes, whether the rounds are only this device's copy and which are not yet confirmed
+ * by the server: { fromCache, pending: [id], all: [id] } (see js/connection.js).
  * (The shared course library is not subscribed to as a whole: it is read on demand, see js/course-data.js.)
  */
-export function watchUserData(uid, { settings, rounds, myCourses, myRatings, clubs, clubsError, error }) {
+export function watchUserData(uid, { settings, rounds, myCourses, myRatings, clubs, clubsError, connection, error }) {
   const idMap = (snapshot) => new Map(snapshot.docs.map((d) => [d.id, d.data()]));
+  let first = true;
   const stops = [
     onSnapshot(settingsRef(uid), (s) => settings(s.exists() ? s.data() : {}), error),
     onSnapshot(
       collection(db, 'users', uid, 'rounds'),
-      (s) => rounds(s.docs.map((d) => ({ id: d.id, ...d.data() }))),
+      { includeMetadataChanges: true },
+      (s) => {
+        // The first answer, or a change to a round; the rest only says how things stand with the server.
+        if (first || s.docChanges().length) rounds(s.docs.map((d) => ({ id: d.id, ...d.data() })));
+        first = false;
+        connection({ fromCache: s.metadata.fromCache, pending: s.docs.filter((d) => d.metadata.hasPendingWrites).map((d) => d.id), all: s.docs.map((d) => d.id) });
+      },
       error,
     ),
     onSnapshot(collection(db, 'users', uid, 'myCourses'), (s) => myCourses(idMap(s)), error),

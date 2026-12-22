@@ -2,7 +2,7 @@ import { register } from 'node:module';
 register('./loader.mjs', import.meta.url);
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
-import { doc, getDoc, setDoc, deleteDoc, getDocs, collection, Timestamp } from 'firebase/firestore';
+import { doc, getDoc, setDoc, updateDoc, deleteField, deleteDoc, getDocs, collection, Timestamp } from 'firebase/firestore';
 import assert from 'node:assert/strict';
 import { installDom, until, sleep, type, click, choose, select } from './dom.mjs';
 
@@ -844,8 +844,8 @@ await t('importing an older backup files the rounds under White tees and shares 
     version: 2,
     rounds: [
       { id: 'old1', date: '2025-01-01', course: 'Zululand Golf Estate', score: 85, par: 71, qualifying: true, notes: '' },
-      { id: 'old2', date: '2025-02-01', course: 'Brand New Club', score: 90, par: 72, qualifying: true, notes: 'x', holeScores: Array(18).fill(1) },
-      { id: 'old3', date: '2025-03-01', course: 'Royal Durban Golf Club', score: 88, par: 72, qualifying: true, notes: '', holeScores: Array(18).fill(0) },
+      { id: 'old2', date: '2025-02-01', course: 'Brand New Club', score: 90, par: 72, qualifying: true, notes: 'x', holeScores: Array(18).fill(1), putts: Array(18).fill(2), fairways: ['left', ...Array(17).fill(null)] },
+      { id: 'old3', date: '2025-03-01', course: 'Royal Durban Golf Club', score: 88, par: 72, qualifying: true, notes: '', holeScores: Array(18).fill(0), putts: Array(18).fill(9) },
     ],
     courseRatings: { 'brand new club': { rating: 70.2, slope: 124 }, 'royal durban golf club': { rating: 70, slope: 120 }, 'zululand golf estate': { rating: 69, slope: 118 } },
     settings: base,
@@ -861,7 +861,9 @@ await t('importing an older backup files the rounds under White tees and shares 
   const o2 = await saved('old2');
   assert.deepEqual([o2.teeName, o2.ratingSet, o2.rating, o2.ratingSource, o2.holes], ['White', 'men', 70.2, 'community', 18]);
   assert.deepEqual(o2.holeScores, Array(18).fill(1), 'hole scores that add up to the score come in with the backup');
+  assert.deepEqual([o2.putts, o2.fairways[0]], [Array(18).fill(2), 'left'], 'and so do putts and fairways');
   const o3 = await saved('old3');
+  assert.equal(o3.putts, undefined, 'more putts than strokes are left out');
   assert.equal(o3.holeScores, undefined, 'hole scores that do not add up to the score are left out');
   assert.deepEqual([o3.ratingSource, o3.rating], ['mine', 70], 'differs from the official value, so it stays personal');
   assert.equal((await getDoc(doc(db, 'users/u1/myRatings/royaldurbangolfclub__white__men'))).data().rating, 70);
@@ -890,7 +892,7 @@ await t('hole by hole scores are entered on the score step, fill in the score, a
   assert.match(text($('rsHoleTotal')), /18 of 18 holes · \+2 · adds up to your score/);
   snap('sheet-holes');
   await goNext('#roundSave:not([hidden])');
-  assert.match(text(q('.rv-card')), /Hole by hole\s*Recorded/);
+  assert.match(text(q('.rv-card')), /Hole by hole\s*Scores/);
   click($('roundSave'));
   const doc1 = await until(async () => latestRound(before), 'the round to be saved');
   const r = doc1.data();
@@ -918,6 +920,65 @@ await t('holes that do not add up to the score, or are only part filled, stop th
   click($('roundSave'));
   await until(() => $('roundDetail').classList.contains('active'), 'the saved round page');
   assert.equal((await saved(id)).holeScores, undefined, 'clearing the holes removes them');
+});
+
+await t('putts and fairways: entered hole by hole, checked against the score, shown with greens, and cleared', async () => {
+  await seed((db) => setDoc(doc(db, 'courses/royaldurbangolfclub'), { card: { pars: [3, ...Array(16).fill(4), 5], addedBy: 'admin1', addedByName: 'Kyle', addedAt: ts } }, { merge: true }));
+  globalThis.__fireUser(null); // so the course is read again
+  await signIn('u1', 'Una');
+  await sleep(500);
+  const before = (await getDocs(collection(globalThis.__db, 'users/u1/rounds'))).docs.map((d) => d.id);
+  await openSheet();
+  click(qa('[data-pick-mine]').find((r) => /Royal Durban/.test(r.textContent)));
+  await until(() => q('#rsScore'), 'the score step');
+  click(q('[data-holes-par]'));
+  await until(() => $('rsScore').value === '72', 'the score filled in from the holes');
+  click(q('[data-hole-tab="putts"]'));
+  click(q('[data-putt-step="0"][data-by="1"]'));
+  assert.equal($('rsPutt0').value, '2', 'the first tap fills in 2');
+  click(q('[data-holes-par]'));
+  type($('rsPutt1'), '5');
+  await until(() => /18 of 18 holes · 39 putts/.test(text($('rsHoleTotal'))), 'the putts added up');
+  snap('sheet-putts');
+  click(q('[data-hole-tab="fairways"]'));
+  assert.equal(q('[data-fairway="0"]'), null, 'a par 3 has no fairway');
+  click(q('[data-fairway="1"][data-side="centre"]'));
+  click(q('[data-fairway="2"][data-side="left"]'));
+  click(q('[data-fairway="3"][data-side="right"]'));
+  click(q('[data-fairway="3"][data-side="right"]'));
+  assert.match(text($('rsHoleTotal')), /1 of 2 fairways hit/, 'a second tap clears');
+  snap('sheet-fairways');
+  await goNext('#roundSave:not([hidden])');
+  assert.match(text(q('.rv-card')), /Hole by hole\s*Scores, putts, fairways/);
+  click($('roundSave'));
+  await until(() => q('.rs-error'), 'an error');
+  assert.match(text(q('.rs-error')), /Hole 2 has 5 putts but a score of 4/);
+  click(q('[data-dot="score"]'));
+  await until(() => $('rsPutt1'), 'the putts, where the problem is');
+  type($('rsPutt1'), '1');
+  await goNext('#roundSave:not([hidden])');
+  click($('roundSave'));
+  const r = (await until(async () => latestRound(before), 'the round to be saved'));
+  assert.deepEqual(r.data().putts, [2, 1, ...Array(16).fill(2)]);
+  assert.deepEqual(r.data().fairways, [null, 'centre', 'left', ...Array(15).fill(null)]);
+  await until(() => $('roundDetail').classList.contains('active') && q('.rd-holes'), 'the round page with its totals');
+  assert.match(text(q('.rd-holes')), /35putts.*1 of 2fairways hit · 1 left, 0 right.*17 of 18greens in regulation/);
+  assert.match(text(q('.sc-table')), /Putts212.*Fairway–CL.*Green/);
+  snap('round-putts');
+  click(q('[data-edit=' + r.id + ']'));
+  await until(() => q('.rs-holes') && q('.rs-holes').open, 'the round to edit, with its holes open');
+  for (const tab of ['putts', 'fairways']) {
+    click(q('[data-hole-tab="' + tab + '"]'));
+    click(q('[data-holes-clear]'));
+  }
+  click($('roundSave'));
+  await until(async () => (await saved(r.id)).putts === undefined, 'the putts removed');
+  assert.equal((await saved(r.id)).fairways, undefined);
+  assert.ok((await saved(r.id)).holeScores, 'the scores stay');
+  // the course goes back to having no scorecard, which a later check adds
+  await seed((db) => updateDoc(doc(db, 'courses/royaldurbangolfclub'), { card: deleteField() }));
+  globalThis.__fireUser(null);
+  await signIn('u1', 'Una');
 });
 
 await t('the Prince of Wales tab: the latest four rounds by default, then a course, then a hand-picked set', async () => {

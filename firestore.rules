@@ -165,11 +165,22 @@ service cloud.firestore {
         && validHoleScore(h[16]) && validHoleScore(h[17]);
     }
 
+    // Putts and fairways: one entry per hole, null where it was not recorded. The app checks that the putts fit
+    // the score; greens in regulation are worked out, not stored.
+    function validPutts(p) {
+      return p is list && p.size() == 18 && p.hasOnly([null, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+    }
+
+    function validFairways(f) {
+      return f is list && f.size() == 18 && f.hasOnly([null, 'left', 'centre', 'right']);
+    }
+
     // A round points at a venue and a tee set, and carries a snapshot of the names and of the rating it
     // was scored with, so later corrections to the shared library never rewrite someone's history.
     function validRound(data) {
       return data.keys().hasOnly(['date', 'courseId', 'teeId', 'courseName', 'teeName', 'holes', 'ratingSet',
-                                  'rating', 'slope', 'ratingSource', 'score', 'par', 'qualifying', 'notes', 'holeScores'])
+                                  'rating', 'slope', 'ratingSource', 'score', 'par', 'qualifying', 'notes', 'holeScores',
+                                  'putts', 'fairways'])
         && data.keys().hasAll(['date', 'courseId', 'teeId', 'courseName', 'teeName', 'holes', 'ratingSet',
                                'score', 'par', 'qualifying', 'notes'])
         && data.courseName is string && data.courseName.size() >= 2 && data.courseName.size() <= 80
@@ -177,6 +188,8 @@ service cloud.firestore {
         && data.teeId is string && data.teeId.size() > 0 && data.teeId.size() <= 200
         && data.holes in [9, 18]
         && (!('holeScores' in data) || (data.holes == 18 && validHoleScores(data.holeScores)))
+        && (!('putts' in data) || (data.holes == 18 && validPutts(data.putts)))
+        && (!('fairways' in data) || (data.holes == 18 && validFairways(data.fairways)))
         && data.ratingSet in ['men', 'women']
         && (('rating' in data) == ('slope' in data))
         && (('rating' in data) == ('ratingSource' in data))

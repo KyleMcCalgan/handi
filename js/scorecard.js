@@ -1,7 +1,8 @@
 // A course's scorecard (par and stroke index of each hole): the table and the form that edits it. The data lives
 // on the shared venue document as `card`; the checks on it are in js/courses.js.
 
-import { HOLE_PARS, validHolePars, validStrokeIndex } from './courses.js?v=20261222-6';
+import { greensHit, hasFairway } from './hole-stats.js?v=20261222-7';
+import { HOLE_PARS, validHolePars, validStrokeIndex } from './courses.js?v=20261222-7';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -11,13 +12,20 @@ const signed = (n) => (n > 0 ? '+' + n : String(n));
 /**
  * The scorecard as a table, nine holes to a block. `card` may be null when only a round's holes are known.
  * `vsPar` (a round's 18 numbers against par) adds the score row: as strokes when they agree with `total`,
- * otherwise as against par.
+ * otherwise as against par. `putts` and `fairways` (js/hole-stats.js) add their rows, and greens when both the scores
+ * and the putts are known.
  */
-export function scorecardTable(card, { vsPar = null, total = null } = {}) {
-  const count = card ? card.pars.length : vsPar ? vsPar.length : 0;
+export function scorecardTable(card, { vsPar = null, total = null, putts = null, fairways = null } = {}) {
+  const known = vsPar || putts || fairways;
+  const count = card ? card.pars.length : known ? known.length : 0;
   if (!count) return '';
   const round = vsPar && vsPar.length === count ? vsPar : null;
   const gross = round && card && sum(card.pars) + sum(round) === Number(total) ? round.map((v, i) => card.pars[i] + v) : null;
+  const fits = (a) => (a && a.length === count ? a : null);
+  const greens = fits(putts) && round ? greensHit(round, putts) : null;
+  const drives = fits(fairways);
+  const blank = (v) => v ?? '–';
+  const tally = (values, hit) => (values.some((v) => v !== null) ? values.filter((v) => v === hit).length : '');
   const blocks = [];
   for (let from = 0; from < count; from += 9) {
     const pick = (a) => a.slice(from, from + 9);
@@ -28,6 +36,12 @@ export function scorecardTable(card, { vsPar = null, total = null } = {}) {
     if (card && card.strokeIndex) rows.push(row('Stroke', pick(card.strokeIndex)));
     if (gross) rows.push(row('Score', pick(gross), sum(pick(gross)), 'sc-score'));
     else if (round) rows.push(row('To par', pick(round).map(signed), signed(sum(pick(round))), 'sc-score'));
+    if (fits(putts)) rows.push(row('Putts', pick(putts).map(blank), sum(pick(putts).filter((v) => v !== null))));
+    if (drives) {
+      const shown = drives.map((v, i) => (hasFairway(card && card.pars, i) ? v : null));
+      rows.push(row('Fairway', pick(shown).map((v) => (v ? v[0].toUpperCase() : '–')), tally(pick(shown), 'centre')));
+    }
+    if (greens) rows.push(row('Green', pick(greens).map((v) => (v === null ? '–' : v ? '✓' : '·')), tally(pick(greens), true)));
     blocks.push(`<div class="sc-scroll"><table class="sc-table"><tbody>${rows.join('')}</tbody></table></div>`);
   }
   return `<div class="scorecard">${blocks.join('')}</div>`;

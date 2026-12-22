@@ -77,7 +77,28 @@ Deployed for testing on real phones. No Firestore rules changed.
 - [ ] Turn the phone: both directions work.
 - [ ] After the next deploy: the version in Settings changes after closing and opening again.
 
+### Putts and fairways (22 December 2026, step 2 of `live-round-plan.md`)
+
+| Area | What exists now |
+| --- | --- |
+| Entering | "Hole by hole" on Add and Edit round has a switch: Score, Putts, Fairways. Each is optional and holes can be left empty, except that scores are all 18 or none, as before. A par 3 has no fairway when the course has a scorecard. 18-hole rounds only. |
+| Checks | Putts can never be more than the strokes on a hole (when the par is known) or than the round's score. |
+| Seeing | The round's page shows total putts, fairways hit (and misses left and right) and greens in regulation, and a row for each in the table. |
+| Data | Optional `putts` and `fairways` on `users/{uid}/rounds/{id}`: 18 entries, null where not recorded. Greens are worked out (`js/hole-stats.js`), not stored. In the JSON backup, not shared with friends. |
+| Firestore rules | `validPutts` and `validFairways`. **Publish the rules before the site.** |
+
+### Offline messages and the Add round swipe (22 December 2026)
+
+- `js/connection.js` decides between online, offline and syncing. It goes by the database as well as the browser, so a signal that carries nothing counts as offline after about 5 seconds.
+- A bar shows while offline or syncing, saving says "Round added offline. It will sync when you are connected.", unsent rounds carry "Waiting to sync", and "Back online. 1 round synced." closes it. A deleted round has no mark, as it is no longer in the list.
+- The course list in Add round could not be swiped on Android: styles left from when it was a pop-up (`overscroll-behavior: contain`) held the swipe. Removed; the offline check now swipes it.
+- Checks: `npm test` 169; rules 76, data layer 16, app 60, offline 23.
+
 ## Still to do
+
+### 0. For the live round (step 3)
+
+- [ ] When a course has no scorecard, let the owner enter each hole's par and stroke index on reaching it, and offer to save the card to the library once every hole is filled in.
 
 ### 1. Josh's handicap against 18Birdies
 
@@ -153,7 +174,7 @@ In the order agreed earlier:
 ## How to run the checks
 
 ```sh
-npm test                       # 159 unit tests, no setup
+npm test                       # 169 unit tests, no setup
 
 # emulator checks (need Java; firebase-tools, jsdom and the firebase SDK are already in node_modules)
 printf '{ "firestore": { "rules": "firestore.rules" }, "emulators": { "firestore": { "port": 8080 }, "ui": { "enabled": false } } }' > firebase.emulator.json

@@ -1,6 +1,7 @@
 // Handi in a real browser with the network cut: the site's own files, sw.js and sign-in, served from /handi/ like the
 // live site, with Firebase pointed at the emulators. See README.md in this folder.
 //   BROWSER=msedge|chrome   which installed browser to use (default msedge)
+//   SCREEN=phone|desktop    only one of the two, so they can run side by side (each with its own ports)
 //   SHOTS=folder            saves screenshots at phone and desktop widths
 import { createServer } from 'node:http';
 import { readFileSync, existsSync, mkdirSync } from 'node:fs';
@@ -97,6 +98,7 @@ const shot = async (page, name) => {
 };
 
 for (const [screen, options] of Object.entries(SCREENS)) {
+  if (process.env.SCREEN && process.env.SCREEN !== screen) continue;
   // *.localhost is this machine but is not named "localhost", so sw.js behaves as it does on the live site.
   const url = `http://handi.localhost:${sitePort}/handi/`;
   const context = await browser.newContext(options);
@@ -148,6 +150,26 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     return ms + ' ms';
   });
 
+  await t(`${screen}: with no network a bar says so`, async () => {
+    await page.waitForFunction(() => /You are offline/.test(document.getElementById('offlineBar').textContent) && !document.getElementById('offlineBar').hidden);
+  });
+
+  if (options.hasTouch) await t(`${screen}: the course list in Add round moves with a swipe`, async () => {
+    await page.evaluate(() => document.getElementById('addFab').click());
+    await page.waitForSelector('#rsResults');
+    await page.evaluate(() => {
+      const row = '<button type="button" class="rs-row"><span><strong>Course</strong></span></button>';
+      document.getElementById('rsResults').innerHTML = row.repeat(25);
+      window.scrollTo(0, 0);
+    });
+    const touch = await context.newCDPSession(page);
+    const send = (type, y) => touch.send('Input.dispatchTouchEvent', { type, touchPoints: y ? [{ x: 190, y }] : [] });
+    await send('touchStart', 600);
+    for (let y = 580; y > 250; y -= 20) await send('touchMove', y);
+    await send('touchEnd');
+    await page.waitForFunction(() => window.scrollY > 100, null, { timeout: 3000 });
+  });
+
   await t(`${screen}: a round changed with no network is kept after a restart and sent when it returns`, async () => {
     const score = screen === 'phone' ? 84 : 83;
     const saved = async () => {
@@ -160,12 +182,20 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     await page.fill('#rsScore', String(score));
     await page.click('#roundSave');
     await page.waitForFunction((s) => document.querySelector('#roundDetail.active') && document.getElementById('roundDetailBody').textContent.includes(s), String(score));
+    assert.match(await page.textContent('#toast'), /Round updated offline\. It will sync when you are connected/);
+    assert.match(await page.textContent('#offlineBar'), /1 round will sync/);
+    assert.match(await page.textContent('.rd-hero'), /Waiting to sync/);
+    await shot(page, screen + '-offline-saved');
     assert.notEqual(await saved(), score);
     await startAgain('#rounds/r4');
     await page.waitForFunction((s) => document.getElementById('roundDetailBody').textContent.includes(s), String(score));
     await context.setOffline(false);
     for (let i = 0; i < 100 && (await saved()) !== score; i++) await page.waitForTimeout(200);
     assert.equal(await saved(), score);
+    await page.waitForFunction(() => /Back online\. 1 round synced/.test(document.getElementById('toast').textContent));
+    await shot(page, screen + '-back-online');
+    assert.equal(await page.isVisible('#offlineBar'), false);
+    assert.doesNotMatch(await page.textContent('.rd-hero'), /Waiting to sync/);
     await context.setOffline(true);
   });
 
@@ -222,6 +252,7 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     const began = await startAgain();
     await appShown(page);
     const ms = Date.now() - began;
+    await page.waitForFunction(() => /You are offline/.test(document.getElementById('offlineBar').textContent), null, { timeout: 15000 });
     await context.unrouteAll();
     assert.ok(ms < 8000, `took ${ms} ms`);
     return ms + ' ms';

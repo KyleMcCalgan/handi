@@ -12,6 +12,8 @@
 //   here       scoreRecord() at this course and tees (js/stats.js): { times, average, best, rank }, or null
 //   shots      text such as "14 shots", or ''
 //   holesTable HTML of the hole-by-hole table (see js/scorecard.js), or ''
+//   holeStats  roundHoleStats() of the round (js/hole-stats.js): putts, fairways and greens, or null
+//   waiting    saved on this device but not sent yet
 //   older, newer   ids of the neighbouring rounds, or ''
 //   backLabel, readOnly, esc, signed, dateShort
 
@@ -23,6 +25,16 @@ const WEEKDAY = (date) => {
 
 const card = (k, v, foot = '', extra = '') =>
   `<div class="card ${extra}"><div class="card-head"><div class="k">${k}</div></div><div class="v">${v}</div>${foot ? `<div class="foot">${foot}</div>` : ''}</div>`;
+
+/** Putts, fairways and greens as boxes above the holes; only what was recorded. */
+function holeStatBoxes({ putts, fairways, greens }) {
+  const box = (n, label) => `<div class="statbox"><div class="n">${n}</div><div class="l">${label}</div></div>`;
+  const boxes = [];
+  if (putts) boxes.push(box(putts.total, putts.holes === 18 ? `putts · ${(putts.total / 18).toFixed(1)} a hole` : `putts on ${putts.holes} ${putts.holes === 1 ? 'hole' : 'holes'}`));
+  if (fairways) boxes.push(box(`${fairways.hit} of ${fairways.of}`, `fairways hit · ${fairways.left} left, ${fairways.right} right`));
+  if (greens) boxes.push(box(`${greens.hit} of ${greens.of}`, 'greens in regulation'));
+  return boxes.length ? `<div class="stats-auto rd-holes">${boxes.join('')}</div>` : '';
+}
 
 export function roundDetailHTML(d) {
   const e = d.esc;
@@ -79,10 +91,10 @@ export function roundDetailHTML(d) {
       <h2 class="rd-course">${e(r.course || 'Unknown course')}</h2>
       <div class="hint">${e([r.tee, r.holes === 9 ? '9 holes' : '18 holes'].filter(Boolean).join(' · '))}</div>
       <div class="rd-score"><b>${e(r.score)}</b><span>par ${e(r.par)} · ${over === 0 ? 'level par' : `${Math.abs(over)} ${over < 0 ? 'under' : 'over'} par`}</span></div>
-      ${status}
+      ${d.waiting ? '<span class="pill wait">Waiting to sync</span>' : ''}${status}
     </section>
     <div class="cards cards3">${cards.join('')}</div>
-    ${d.holesTable ? `<div class="panel stack"><div class="panel-head"><div><h2>Hole by hole</h2></div></div>${d.holesTable}</div>` : ''}
+    ${d.holesTable ? `<div class="panel stack"><div class="panel-head"><div><h2>Hole by hole</h2></div></div>${d.holeStats ? holeStatBoxes(d.holeStats) : ''}${d.holesTable}</div>` : ''}
     ${here}${notes}${nav}
     ${d.readOnly ? '' : `<div class="rd-danger"><button type="button" class="btn danger" data-delete-round="${e(r.id)}">Delete round</button></div>`}
   </div>`;

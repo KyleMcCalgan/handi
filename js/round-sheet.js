@@ -13,10 +13,11 @@
 //   context()          { uid, who, role, ratingSet, ratingMode, handicap, rounds, myRatings }
 //   chooseRatingSet(set)  saves the account's rating set
 //   fire(promise, what), toast(text), deleteRound(id)
+//   saved(text)        says a round was saved, and with no connection that it will be sent later
 //   navigate(step)     moves to a step's address (the app then calls show(step))
 //   cancel()           leave without saving;  done(roundId, edited)  leave after saving
 
-import * as cd from './course-data.js?v=20261222-6';
+import * as cd from './course-data.js?v=20261222-7';
 import {
   SET_LABEL,
   TEE_NAMES,
@@ -38,9 +39,10 @@ import {
   courseHandicap,
   shotsText,
   cardFor,
-} from './courses.js?v=20261222-6';
-import { modeSwitch } from './mode-switch.js?v=20261222-6';
-import { HOLE_COUNT, LOWEST_HOLE, HIGHEST_HOLE, validHoleScores } from './prince.js?v=20261222-6';
+} from './courses.js?v=20261222-7';
+import { modeSwitch } from './mode-switch.js?v=20261222-7';
+import { MOST_PUTTS, FAIRWAYS, validPutts, validFairways, hasFairway, puttsProblem } from './hole-stats.js?v=20261222-7';
+import { HOLE_COUNT, LOWEST_HOLE, HIGHEST_HOLE, validHoleScores } from './prince.js?v=20261222-7';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -81,8 +83,11 @@ export function createRoundSheet(host) {
       qualifying: round ? round.qualifying : true,
       notes: round ? round.notes : '',
       holeScores: round && validHoleScores(round.holeScores) ? round.holeScores.map(String) : Array(HOLE_COUNT).fill(''),
+      putts: round && validPutts(round.putts) ? round.putts.map((v) => (v === null ? '' : String(v))) : Array(HOLE_COUNT).fill(''),
+      fairways: round && validFairways(round.fairways) ? [...round.fairways] : Array(HOLE_COUNT).fill(null),
+      holeTab: 'score', // 'score' | 'putts' | 'fairways': what the hole by hole cells show
       scoreAuto: false, // the score was filled in from the holes, so it follows them until typed over
-      holesOpen: Boolean(openHoles || (round && validHoleScores(round.holeScores))),
+      holesOpen: Boolean(openHoles || (round && (validHoleScores(round.holeScores) || validPutts(round.putts) || validFairways(round.fairways)))),
       keep: round && Number.isFinite(round.rating) ? { rating: round.rating, slope: round.slope, source: round.ratingSource } : null,
       useKeep: Boolean(round && Number.isFinite(round.rating)),
       ratingIn: { rating: '', slope: '' },
@@ -325,31 +330,78 @@ export function createRoundSheet(host) {
     <div class="formfield flow-score"><label for="rsScore">Gross score</label><input type="number" id="rsScore" min="1" max="999" inputmode="numeric" value="${esc(s.score)}" required></div>`;
   }
 
-  /** Each hole's score against par, for the Prince of Wales score. Optional, 18-hole rounds only. */
+  /** The pars of the course's scorecard, when it has all 18. */
+  function holePars() {
+    const card = s.venue ? cardFor(cd.getVenue(s.venue.id) || s.venue) : null;
+    return card && card.pars.length === HOLE_COUNT ? card.pars : null;
+  }
+
+  const HOLE_TABS = {
+    score: ['Score', 'Each hole against par: 0 is par, 1 a bogey, −1 a birdie. Used for your Prince of Wales score, and with putts for greens in regulation.'],
+    putts: ['Putts', 'The first tap fills in 2. Leave a hole empty if you did not count.'],
+    fairways: ['Fairways', 'Where your tee shot finished: left, centre (a hit) or right. Tap again to clear.'],
+  };
+
+  /** One hole: its number, par and stroke, then what the chosen tab records. */
+  function holeCell(i, info, pars) {
+    const n = i + 1;
+    if (s.holeTab === 'fairways') {
+      const sides = FAIRWAYS.map((side) => `<button type="button" class="hole-side${s.fairways[i] === side ? ' on' : ''}" data-fairway="${i}" data-side="${side}" aria-pressed="${s.fairways[i] === side}" aria-label="Hole ${n} ${side}">${side[0].toUpperCase()}</button>`).join('');
+      return `<div class="hole-cell"><label>${n}${info}</label><div class="hole-step" role="group" aria-label="Hole ${n} fairway">${hasFairway(pars, i) ? sides : '<span class="hole-side hole-none">No fairway</span>'}</div></div>`;
+    }
+    const putts = s.holeTab === 'putts';
+    const id = (putts ? 'rsPutt' : 'rsHole') + i;
+    const step = putts ? 'data-putt-step' : 'data-hole-step';
+    const [min, max, value, what] = putts ? [0, MOST_PUTTS, s.putts[i], 'putts'] : [LOWEST_HOLE, HIGHEST_HOLE, s.holeScores[i], 'against par'];
+    return `<div class="hole-cell"><label for="${id}">${n}${info}</label>
+        <div class="hole-step"><button type="button" tabindex="-1" ${step}="${i}" data-by="-1" aria-label="Hole ${n} one ${putts ? 'putt ' : ''}fewer">−</button>
+        <input type="number" class="hole-in" id="${id}" min="${min}" max="${max}" step="1"${putts ? ' inputmode="numeric"' : ''} value="${esc(value)}" aria-label="Hole ${n} ${what}" placeholder="–">
+        <button type="button" tabindex="-1" ${step}="${i}" data-by="1" aria-label="Hole ${n} one ${putts ? 'putt ' : ''}more">+</button></div></div>`;
+  }
+
+  /** Each hole's score against par, putts and fairway. Optional, 18-hole rounds only. */
   function holeEntry() {
     if (s.holes === 9) return '';
     const card = s.venue ? cardFor(cd.getVenue(s.venue.id) || s.venue) : null;
-    const info = (i) => (card && card.pars.length === HOLE_COUNT ? ` <span class="hole-info">par ${card.pars[i]}${card.strokeIndex ? ' · stroke ' + card.strokeIndex[i] : ''}</span>` : '');
-    const cells = s.holeScores.map((v, i) => `<div class="hole-cell"><label for="rsHole${i}">${i + 1}${info(i)}</label>
-        <div class="hole-step"><button type="button" tabindex="-1" data-hole-step="${i}" data-by="-1" aria-label="Hole ${i + 1} one fewer">−</button>
-        <input type="number" class="hole-in" id="rsHole${i}" min="${LOWEST_HOLE}" max="${HIGHEST_HOLE}" step="1" value="${esc(v)}" aria-label="Hole ${i + 1} against par" placeholder="–">
-        <button type="button" tabindex="-1" data-hole-step="${i}" data-by="1" aria-label="Hole ${i + 1} one more">+</button></div></div>`).join('');
+    const pars = holePars();
+    const info = (i) => (pars ? ` <span class="hole-info">par ${pars[i]}${card.strokeIndex ? ' · stroke ' + card.strokeIndex[i] : ''}</span>` : '');
+    const cells = Array.from({ length: HOLE_COUNT }, (_, i) => holeCell(i, info(i), pars)).join('');
+    const tabs = Object.entries(HOLE_TABS).map(([key, [name]]) => `<button type="button" class="${s.holeTab === key ? 'on' : ''}" aria-pressed="${s.holeTab === key}" data-hole-tab="${key}">${name}</button>`).join('');
+    const fill = { score: 'Fill empty holes with par', putts: 'Fill empty holes with 2' }[s.holeTab];
     queueMicrotask(updateHoleTotal);
     return `<details class="rs-more rs-holes"${s.holesOpen ? ' open' : ''}><summary>Hole by hole (optional)</summary>
-      <p class="hint">Each hole against par: 0 is par, 1 a bogey, −1 a birdie. It is only used for your Prince of Wales score, so you can leave it out.</p>
+      <div class="rs-seg hole-tabs" role="group" aria-label="What to fill in">${tabs}</div>
+      <p class="hint">${HOLE_TABS[s.holeTab][1]}${s.holeTab === 'fairways' && !pars ? ' This course has no scorecard yet, so leave the par 3s empty.' : ''}</p>
       <div class="hole-grid">${cells}</div>
       <div class="hole-foot"><span id="rsHoleTotal" class="hint" aria-live="polite"></span>
-        <span><button type="button" class="link-btn" data-holes-par>Fill empty holes with par</button> <button type="button" class="link-btn" data-holes-clear>Clear</button></span></div>
+        <span>${fill ? `<button type="button" class="link-btn" data-holes-par>${fill}</button> ` : ''}<button type="button" class="link-btn" data-holes-clear>Clear</button></span></div>
     </details>`;
   }
 
   const holeNumbers = () => s.holeScores.map((v) => (v === '' ? null : Number(v)));
   const holesFilled = () => s.holeScores.filter((v) => v !== '').length;
+  const puttNumbers = () => s.putts.map((v) => (v === '' ? null : Number(v)));
+  // A fairway tapped before the course was changed to one where the hole is a par 3 does not count.
+  const fairwayList = () => s.fairways.map((v, i) => (hasFairway(holePars(), i) ? v : null));
+
+  /** The line under the holes for putts and fairways. */
+  function sideTotal() {
+    if (s.holeTab === 'putts') {
+      const filled = puttNumbers().filter((v) => v !== null);
+      return filled.length ? `${filled.length} of ${HOLE_COUNT} holes · ${filled.reduce((a, b) => a + b, 0)} putts` : '';
+    }
+    const drives = fairwayList().filter(Boolean);
+    return drives.length ? `${drives.filter((v) => v === 'centre').length} of ${drives.length} fairways hit` : '';
+  }
 
   /** The running total under the holes, and the score filled in from them when it is still empty. */
   function updateHoleTotal() {
     const box = $('rsHoleTotal');
     if (!s || !box) return;
+    if (s.holeTab !== 'score') {
+      box.textContent = sideTotal();
+      return;
+    }
     const n = holesFilled();
     if (!n) {
       box.textContent = '';
@@ -382,6 +434,41 @@ export function createRoundSheet(host) {
     s.holesOpen = true;
     if ($('rsHole' + i)) $('rsHole' + i).value = s.holeScores[i];
     updateHoleTotal();
+  }
+
+  function stepPutts(i, by) {
+    const cur = s.putts[i] === '' ? NaN : Number(s.putts[i]);
+    s.putts[i] = String(Number.isFinite(cur) ? Math.min(MOST_PUTTS, Math.max(0, cur + by)) : 2);
+    s.holesOpen = true;
+    if ($('rsPutt' + i)) $('rsPutt' + i).value = s.putts[i];
+    updateHoleTotal();
+  }
+
+  function tapFairway(i, side) {
+    s.fairways[i] = s.fairways[i] === side ? null : side;
+    s.holesOpen = true;
+    $('roundSheetBody').querySelectorAll(`[data-fairway="${i}"]`).forEach((b) => {
+      const on = b.dataset.side === s.fairways[i];
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', String(on));
+    });
+    updateHoleTotal();
+  }
+
+  /** { putts?, fairways? } to save with the round; throws a plain message when the putts do not fit the score. */
+  function sidesToSave(holeScores) {
+    if (s.holes === 9) return {};
+    const out = {};
+    const putts = puttNumbers();
+    const problem = puttsProblem(putts, { holeScores, pars: holePars(), score: Number(s.score) });
+    if (problem) {
+      s.holeTab = 'putts';
+      throw new Error(problem);
+    }
+    if (validPutts(putts)) out.putts = putts;
+    const fairways = fairwayList();
+    if (validFairways(fairways)) out.fairways = fairways;
+    return out;
   }
 
   /** The 18 numbers to save, null when none were entered; throws a plain message when they are half done or wrong. */
@@ -429,6 +516,11 @@ export function createRoundSheet(host) {
       ${s.share === 'share' && !s.newTee ? renderSourcePick('This rating') : ''}</div>`;
   }
 
+  const recorded = () => {
+    const names = [holesFilled() === HOLE_COUNT && 'scores', s.putts.some((v) => v !== '') && 'putts', fairwayList().some(Boolean) && 'fairways'].filter(Boolean);
+    return names.map((name, i) => (i ? name : name[0].toUpperCase() + name.slice(1)));
+  };
+
   function renderReviewStep() {
     queueMicrotask(updatePreview);
     const score = Number(s.score);
@@ -443,7 +535,7 @@ export function createRoundSheet(host) {
         ${row('Date', esc(s.date))}
         ${row('Holes', esc(s.holes))}
         ${row('Score', `${esc(s.score)}${over === null ? '' : ` <span class="hint">par ${esc(s.par)} · ${esc(signed(over))}</span>`}`)}
-        ${s.holes === 18 && holesFilled() === HOLE_COUNT ? row('Hole by hole', 'Recorded') : ''}
+        ${s.holes === 18 && recorded().length ? row('Hole by hole', recorded().join(', ')) : ''}
       </div>
       <div id="rsPreview" class="rs-preview"></div>
       ${ratingBox()}
@@ -712,12 +804,21 @@ export function createRoundSheet(host) {
         render();
       }
     } else if ((el = t.closest('[data-hole-step]'))) stepHole(Number(el.dataset.holeStep), Number(el.dataset.by));
-    else if (t.closest('[data-holes-par]')) {
-      s.holeScores = s.holeScores.map((v) => (v === '' ? '0' : v));
+    else if ((el = t.closest('[data-putt-step]'))) stepPutts(Number(el.dataset.puttStep), Number(el.dataset.by));
+    else if ((el = t.closest('[data-fairway]'))) tapFairway(Number(el.dataset.fairway), el.dataset.side);
+    else if ((el = t.closest('[data-hole-tab]'))) {
+      s.holeTab = el.dataset.holeTab;
+      s.holesOpen = true;
+      render();
+    } else if (t.closest('[data-holes-par]')) {
+      if (s.holeTab === 'putts') s.putts = s.putts.map((v) => (v === '' ? '2' : v));
+      else s.holeScores = s.holeScores.map((v) => (v === '' ? '0' : v));
       s.holesOpen = true;
       render();
     } else if (t.closest('[data-holes-clear]')) {
-      s.holeScores = Array(HOLE_COUNT).fill('');
+      if (s.holeTab === 'putts') s.putts = Array(HOLE_COUNT).fill('');
+      else if (s.holeTab === 'fairways') s.fairways = Array(HOLE_COUNT).fill(null);
+      else s.holeScores = Array(HOLE_COUNT).fill('');
       render();
     } else if ((el = t.closest('[data-goto]'))) go(el.dataset.goto);
     else if ((el = t.closest('[data-dot]'))) go(el.dataset.dot);
@@ -765,7 +866,7 @@ export function createRoundSheet(host) {
     }
     const map = { rsDate: 'date', rsScore: 'score', rsPar: 'par', rsNotes: 'notes' };
     if (t.classList.contains('hole-in')) {
-      s.holeScores[Number(id.slice(6))] = t.value;
+      (id.startsWith('rsPutt') ? s.putts : s.holeScores)[Number(id.slice(6))] = t.value;
       s.holesOpen = true;
       updateHoleTotal();
       return;
@@ -807,8 +908,13 @@ export function createRoundSheet(host) {
     if (!s.score || !Number.isFinite(score) || score <= 0 || score > 999) return fail('Enter your gross score.');
     if (!s.par || !Number.isFinite(par) || par <= 0 || par > 200) return fail('Enter the par.');
     let holeScores = null;
+    let sides = {};
     try {
+      const tab = s.holeTab;
+      s.holeTab = 'score'; // where a problem with the scores is put right
       holeScores = holesToSave();
+      s.holeTab = tab;
+      sides = sidesToSave(holeScores);
     } catch (error) {
       s.holesOpen = true;
       return fail(error.message);
@@ -885,6 +991,7 @@ export function createRoundSheet(host) {
         notes: s.notes.trim().slice(0, 500),
       };
       if (holeScores) round.holeScores = holeScores;
+      Object.assign(round, sides);
       if (snap) {
         round.rating = snap.rating;
         round.slope = snap.slope;
@@ -896,7 +1003,7 @@ export function createRoundSheet(host) {
       cacheOptimistically(c, bundle, set);
       const edited = Boolean(s.editId);
       s = null;
-      host.toast(edited ? 'Round updated' : 'Round added');
+      host.saved(edited ? 'Round updated' : 'Round added');
       host.done(round.id, edited);
     } catch (error) {
       if (s) {
@@ -937,7 +1044,7 @@ export function createRoundSheet(host) {
       if (e.target.id === 'rsQuery') e.preventDefault();
       else if (e.target.classList.contains('hole-in')) {
         e.preventDefault();
-        $('rsHole' + (Number(e.target.id.slice(6)) + 1))?.focus();
+        $(e.target.id.slice(0, 6) + (Number(e.target.id.slice(6)) + 1))?.focus();
       } else if (s.mode === 'add' && s.step !== 'review' && e.target.matches('input:not([type=radio]):not([type=checkbox])')) {
         e.preventDefault();
         if (!$('flowNext').disabled) next();

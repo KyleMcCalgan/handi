@@ -31,6 +31,8 @@ For the offline check, also `npm install --no-save playwright-core`, add `"auth"
 npx firebase emulators:exec --config firebase.emulator.json --only firestore,auth --project demo-handi "node tools/integration/offline-check.mjs"
 ```
 
+`SCREEN=phone` or `SCREEN=desktop` runs only that half of the offline check.
+
 To run checks at the same time, give each its own config file with different ports for `firestore` (`port` and `websocketPort`), `auth`, `hub` and `logging`.
 
 Each prints `N checks passed, M failed` and exits non-zero on a failure. `firebase.emulator.json` is only for the emulator

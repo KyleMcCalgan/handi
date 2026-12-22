@@ -2,9 +2,10 @@
 // Used for "Recent rounds" on Home and, grouped by month, for the whole history on Rounds. A friend's rounds
 // use the same card.
 //
-// ctx: { ratingMode, value(round) -> number | null, signed(n), dateShort(d), esc(s), handicap? }
+// ctx: { ratingMode, value(round) -> number | null, signed(n), dateShort(d), esc(s), handicap?, waiting(id)? }
+// `waiting` says a round is saved on this device but not sent yet.
 
-import { MONTHS } from './stats.js?v=20261222-6';
+import { MONTHS } from './stats.js?v=20261222-7';
 
 const SET_NAMES = { men: "Men's", women: "Women's" };
 const FULL_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -31,13 +32,14 @@ export function roundRow(r, ctx, { notes = true, href = '' } = {}) {
       ? '<span>9 holes</span>'
       : '<span class="rr-needs">Needs a rating</span>';
   const label = notCountedLabel(r);
+  const waiting = Boolean(ctx.waiting && ctx.waiting(r.id));
   const beat = Number.isFinite(value) && Number.isFinite(ctx.handicap) && r.qualifying && r.holes !== 9 && value <= ctx.handicap;
   const classes = ['round-row', label ? 'rr-off' : '', beat ? 'rr-good' : ''].filter(Boolean).join(' ');
   const name = `${ctx.dateShort(r.date)} at ${r.course || 'unknown course'}, ${r.score}`;
   return `<article class="${classes}" data-round="${e(r.id)}"${href ? ` data-href="${e(href)}"` : ''} tabindex="0" role="link" aria-label="${e(name)}">
     <div class="rr-date" title="${e(ctx.dateShort(r.date))}"><strong>${Number(day)} ${MONTHS[Number(month) - 1] || ''}</strong><span>${e(year)}</span></div>
     <div class="rr-main"><strong class="rr-course">${e(r.course || 'Unknown course')}</strong><span class="hint">${e(tees.join(' · '))}</span>
-      ${label || (notes && r.notes) ? `<span class="rr-tags">${label ? `<span class="pill no">${e(label)}</span>` : ''}${notes && r.notes ? `<span class="rr-note" title="${e(r.notes)}">${e(r.notes)}</span>` : ''}</span>` : ''}</div>
+      ${label || waiting || (notes && r.notes) ? `<span class="rr-tags">${waiting ? '<span class="pill wait">Waiting to sync</span>' : ''}${label ? `<span class="pill no">${e(label)}</span>` : ''}${notes && r.notes ? `<span class="rr-note" title="${e(r.notes)}">${e(r.notes)}</span>` : ''}</span>` : ''}</div>
     <div class="rr-score"><b>${e(r.score)}</b><span>par ${e(r.par)}</span></div>
     <div class="rr-value">${counts}</div>
     <span class="rr-chev" aria-hidden="true">›</span>
