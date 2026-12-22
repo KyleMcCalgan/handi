@@ -1453,6 +1453,203 @@ await t('live: nine holes at a new course adds the course, and a discarded round
   assert.equal(window.location.hash, '#scorecards');
 });
 
+/* ------------------------------------- joining: u1 scores, u8 is a friend, u9 is not */
+const J = $('joinPage');
+const S = $('scorecardsBody');
+const entryOf = async (uid, id = cardId) => { let d; await seed(async (db) => (d = (await getDoc(doc(db, 'users', uid, 'scorecards', id))).data())); return d; };
+const roundFor = async (uid) => { let d; await seed(async (db) => (d = (await getDoc(doc(db, 'users', uid, 'rounds', 'sc-' + cardId))).data())); return d; };
+const codeNow = async () => { let c; await seed(async (db) => (c = (await getDocs(collection(db, 'scorecardCodes'))).docs.find((d) => d.data().cardId === cardId)?.id)); return c; };
+const row = (name) => qa('.jn-share .lv-group li').find((li) => text(li).includes(name));
+const goTo = (hash) => { window.location.hash = hash; window.dispatchEvent(new window.PopStateEvent('popstate')); };
+const swap = async (uid, name, friends = []) => { globalThis.__fireUser(null); globalThis.__friends = friends; await signIn(uid, name); };
+const FRIEND = [{ id: 'u1_u8', uid: 'u8', name: 'Ann', status: 'friend' }];
+
+await t('joining: a friend picked at the start is invited, and the code shows on the first hole', async () => {
+  await seed(async (db) => {
+    await setDoc(doc(db, 'friendships/u1_u8'), { users: ['u1', 'u8'], requestedBy: 'u1', status: 'accepted', names: {} });
+    for (const u of ['u8', 'u9']) await setDoc(doc(db, 'users', u), u === 'u8' ? { ...base, ratingSet: 'women' } : base);
+    await setDoc(doc(db, 'users/u8/rounds/x1'), { date: new Date().toLocaleDateString('en-CA'), courseId: 'royaldurbangolfclub', teeId: 'white', courseName: 'Royal Durban Golf Club', teeName: 'White', holes: 18, ratingSet: 'women', score: 99, par: 72, qualifying: true, notes: '' });
+  });
+  await swap('u1', 'Una', [...FRIEND, { id: 'x', uid: 'u5', name: 'Pending', status: 'outgoing' }]);
+  click(q('.sidebar [data-view=dashboard]'));
+  click($('liveTop'));
+  click(await until(() => q('[data-pick-mine^=royaldurban]', L), 'the course'));
+  await until(() => q('input[name=lvTee]:checked', L), 'the tees');
+  assert.equal(qa('[data-live-friend]', L).length, 1, 'only accepted friends');
+  tap('[data-live-friend=u8]');
+  assert.match(text(q('.lv-group', L)), /Ann.*Invited at the start/);
+  for (const [i, name] of [[1, 'Dave'], [2, 'Sam']]) { tap('[data-live-add]'); type(q(`[data-live-name="${i}"]`, L), name); }
+  const had = new Set((await cardsOf('u1')).map((c) => c.id));
+  tap('[data-live-start]');
+  cardId = (await until(async () => (await cardsOf('u1')).find((c) => !had.has(c.id)), 'the card')).id;
+  const code = await until(codeNow, 'the code');
+  await until(() => text(q('.jn-banner', L)).includes(code.slice(0, 4) + ' ' + code.slice(4)), 'the code on hole 1');
+  assert.ok(!('uid' in (await cardsOf('u1')).find((c) => c.id === cardId).players[1]), 'the card carries no accounts');
+  assert.deepEqual([(await until(() => entryOf('u8'), 'the invite')).player, (await entryOf('u8')).joined], [1, false]);
+  snap('join-banner');
+  tap('[data-live-card]');
+  await until(() => /Ann.*Invited/.test(text(row('Ann'))), 'who is on the card');
+  assert.match(text(row('Dave')), /Not joined/);
+  assert.ok(!q('button', row('Dave')), 'no friend is left to invite');
+  snap('join-share');
+});
+
+await t('joining: the friend gets a badge and an invite on Home, joins, and sees the round being played', async () => {
+  await swap('u8', 'Ann');
+  click(q('.sidebar [data-view=dashboard]'));
+  await until(() => /Una added you to a scorecard.*you are Ann/.test(text($('liveHome'))), 'the invite');
+  assert.deepEqual([text(q('.cards-badge')), text(q('.more-badge')), q('.cards-badge').hidden], ['1', '1', false]);
+  snap('join-invite');
+  click(q('#liveHome [data-join=accept]'));
+  assert.equal(window.location.hash, '#scorecards/' + cardId);
+  await until(async () => (await entryOf('u8')).joined, 'joining');
+  await until(() => /You are Ann\. Scores arrive/.test(text(S)), 'the card');
+  assert.ok(q('.cards-badge').hidden);
+  assert.ok(!q('[data-live-continue], [data-live-correct], [data-card-delete], [data-join=remove]', S), 'nothing only the owner may do');
+  assert.match(text($('liveHome')), /^$/, 'Home does not offer to continue it');
+});
+
+await t('joining: somebody who is not a friend opens the link and picks a player nobody has', async () => {
+  const code = await codeNow();
+  globalThis.__friends = [];
+  globalThis.__fireUser(null);
+  goTo('#join/' + code.toLowerCase());
+  await signIn('u9', 'Guest <i>');
+  await until(() => q('input[name=jnPlayer]', J), 'the players');
+  assert.deepEqual(qa('.jn-tile strong', J).map(text), ['Dave', 'Sam', 'I did not play']);
+  assert.match(text(J), /people who are not your friends/);
+  click(q('[data-join=go]', J));
+  assert.match(text(q('.rs-error', J)), /Choose which player/);
+  choose(q('input[name=jnPlayer][value="2"]', J));
+  snap('join-page');
+  click(q('[data-join=go]', J));
+  await until(() => window.location.hash === '#scorecards/' + cardId, 'the card');
+  await until(() => /You are Dave/.test(text(S)), 'the player');
+  click(q('[data-join=friend]', S));
+  await until(() => /Friend request sent/.test(text(S)), 'the request');
+  assert.deepEqual(globalThis.__asked, { uid: 'u1', name: 'Una' });
+  click(q('.sidebar [data-view=scorecards]'));
+  assert.match(text(q('.card-list', S)), /scored by Una/);
+  snap('join-list');
+  type($('jnCode'), 'nope');
+  click(q('[data-join=open]', S));
+  assert.match(text($('jnCodeError')), /8 letters/);
+  type($('jnCode'), 'https://x.test/handi/#join/' + code);
+  click(q('[data-join=open]', S));
+  await until(() => window.location.hash === '#scorecards/' + cardId, 'the card they are on already');
+  goTo('#join/ZZZZ9999');
+  await until(() => /does not open a scorecard/.test(text(J)), 'a wrong code');
+});
+
+await t('joining: the owner sees who joined, finishes, and each is offered only their own score', async () => {
+  await swap('u1', 'Una', FRIEND);
+  goTo('#scorecards/' + cardId);
+  await until(() => /Dave.*Joined as Guest <i>/.test(text(row('Dave'))), 'who joined');
+  assert.match(text(q('.jn-share h3', S)), /2 of 3 joined/);
+  snap('join-owner');
+  click(q('[data-live-continue]', S));
+  const pars = (await cardsOf('u1')).find((c) => c.id === cardId).pars;
+  for (let i = 0; i < 18; i++) {
+    tap('[data-live-card]');
+    tap(`.card-wide [data-live-hole="${i}"] button`);
+    if (pars[i] === null) tap('[data-live-par="4"]');
+    for (const p of [0, 1, 2]) for (let n = 0; n <= (p < 2 ? p : 0); n++) if (p < 2 || i < 9) tap(`[data-live-strokes="${p}"][data-by="1"]`);
+  }
+  tap('[data-live-finish]');
+  assert.deepEqual(qa('[data-live-save]', L).map((x) => [x.dataset.liveSave, x.value, x.checked]), [['2', 'front', true], ['2', 'none', false]], 'Sam has no scores and Dave has nine');
+  tap('[data-live-done]');
+  await until(async () => (await cardsOf('u1')).find((c) => c.id === cardId).status === 'finished', 'the finished card');
+  assert.equal(await roundFor('u8'), undefined, 'nothing is put into anybody else\'s rounds');
+});
+
+await t('joining: Add to my rounds warns about a round that day, uses your own table, and adds once', async () => {
+  await swap('u8', 'Ann');
+  click(q('.sidebar [data-view=dashboard]'));
+  const button = await until(() => q('#liveHome [data-join=add]'), 'the offer');
+  snap('join-offer');
+  click(button);
+  click(button);
+  assert.match(text(await until(() => q('.dlg'), 'the warning')), /already have a round here.*99/);
+  click(q('.dlg [data-dlg=cancel]'));
+  await sleep(100);
+  assert.equal(await roundFor('u8'), undefined);
+  click(q('#liveHome [data-join=add]'));
+  click(await until(() => q('.dlg [data-dlg=ok]'), 'the warning again'));
+  const round = await until(() => roundFor('u8'), 'the round');
+  assert.deepEqual([round.score, round.par, round.ratingSet, round.rating, round.qualifying, round.notes, round.scorecardId], [90, 72, 'women', 73.1, true, '', cardId]);
+  await until(() => !q('#liveHome [data-join=add]'), 'the offer to go');
+  assert.equal((await entryOf('u8')).done, true);
+  goTo('#scorecards/' + cardId);
+  await until(() => q('[data-round-go]', S), 'My round');
+  assert.ok(!q('[data-join=add]', S));
+  await deleteDoc(doc(globalThis.__db, 'users/u8/rounds/sc-' + cardId));
+  await until(() => q('[data-join=add]', S), 'the button on the card is back after the round is deleted');
+  click(q('.sidebar [data-view=dashboard]'));
+  assert.ok(!q('#liveHome [data-join=add]'), 'but Home does not ask again');
+});
+
+await t('joining: a new player chooses a rating table first, and nine holes are added as nine', async () => {
+  await swap('u9', 'Guest');
+  goTo('#scorecards/' + cardId);
+  const button = await until(() => q('[data-join=add]', S), 'the button');
+  assert.ok(button.disabled);
+  snap('join-table');
+  choose(q('[data-join-set][value=men]', S));
+  await until(() => q('[data-join=add]', S) && !q('[data-join=add]', S).disabled, 'the button to work');
+  click(q('[data-join=add]', S));
+  const round = await until(() => roundFor('u9'), 'the round');
+  assert.deepEqual([round.holes, round.score, round.qualifying, 'rating' in round], [9, 36, false, false]);
+});
+
+await t('joining: a correction changes the card for everybody and nobody else\'s round', async () => {
+  await swap('u1', 'Una', FRIEND);
+  goTo('#scorecards/' + cardId);
+  click(await until(() => q('[data-live-correct]', S), 'Correct scores'));
+  tap('.card-wide [data-live-hole="0"] button');
+  tap('[data-live-strokes="2"][data-by="1"]');
+  tap('[data-live-card]');
+  tap('[data-live-finish]');
+  tap('[data-live-done]');
+  await until(async () => (await cardsOf('u1')).find((c) => c.id === cardId).turn === 2, 'the correction');
+  assert.equal((await roundFor('u9')).score, 36);
+});
+
+await t('joining: the owner changes the code, removes somebody, and invites a friend for the free player', async () => {
+  const old = await codeNow();
+  click(await until(() => q('[data-join=code-new]', S), 'the code'));
+  click(await until(() => q('.dlg [data-dlg=ok]'), 'the question'));
+  await until(async () => (await codeNow()) && (await codeNow()) !== old, 'a new code');
+  click(await until(() => q('[data-join=remove]', row('Ann') || S), 'the button'));
+  assert.match(text(await until(() => q('.dlg'), 'the question')), /Remove Ann/);
+  click(q('.dlg [data-dlg=ok]'));
+  await until(async () => !(await entryOf('u8')), 'Ann to be removed');
+  click(await until(() => q('[data-join=pick][data-player="3"]', S), 'Invite'));
+  snap('join-pick');
+  click(q('[data-join=invite][data-uid=u8]', S));
+  await until(async () => (await entryOf('u8'))?.player === 3, 'the invite');
+  click(await until(() => q('[data-join=code-off]', S), 'Turn off'));
+  click(await until(() => q('.dlg [data-dlg=ok]'), 'the question'));
+  await until(() => /The link is off/.test(text(S)), 'the link to be off');
+  assert.equal(await codeNow(), undefined);
+});
+
+await t('joining: No thanks removes the invite, and a deleted card goes from everybody but not their rounds', async () => {
+  await swap('u8', 'Ann');
+  goTo('#scorecards');
+  click(await until(() => q('[data-join=decline]', S), 'the invite'));
+  await until(async () => !(await entryOf('u8')), 'the invite to go');
+  await swap('u1', 'Una', FRIEND);
+  goTo('#scorecards/' + cardId);
+  click(await until(() => q('[data-card-delete]', S), 'Delete'));
+  click(await until(() => q('.dlg [data-dlg=ok]'), 'the question'));
+  await until(async () => !(await entryOf('u9')) && !(await cardsOf('u1')).some((c) => c.id === cardId), 'the card to go');
+  await swap('u9', 'Guest');
+  assert.equal((await roundFor('u9')).score, 36);
+  goTo('#rounds/sc-' + cardId);
+  click(await until(() => q('#roundDetailBody [data-scorecard]'), 'View scorecard'));
+  await until(() => /no longer available/.test(text(S)), 'the message');
+});
+
 await env.cleanup();
 console.log(`\n${passed} app checks passed, ${failures.length} failed.`);
 if (failures.length) {

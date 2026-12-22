@@ -10,10 +10,11 @@
  *   users/{uid}/myCourses/{venueId}    venues the user has starred
  *   users/{uid}/myRatings/{id}         the user's own rating/slope for a tee set, overriding the shared one
  *   users/{uid}/clubs/{clubId}         the user's yardage book: one club and its distances, in metres
- *   scorecards/{id}                    scorecards of live rounds: see js/live.js and js/scorecards-firebase.js
+ *   scorecards/{id}                    scorecards of live rounds: see js/live.js and js/scorecards-firebase.js, which
+ *                                      also describes users/{uid}/scorecards and scorecardCodes
  *   courses/...  roles/...             the shared library and roles: see js/course-data.js and js/courses.js
  */
-import { firebaseConfig } from './firebase-config.js?v=20261222-14';
+import { firebaseConfig } from './firebase-config.js?v=20261222-17';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import {
   getAuth,
@@ -205,7 +206,22 @@ export async function deleteAccount() {
   const checks = await getDocs(query(collection(db, 'courseChecks'), where('uid', '==', uid)));
   checks.docs.forEach((d) => refs.push(d.ref));
   const scorecards = await getDocs(query(collection(db, 'scorecards'), where('ownerUid', '==', uid)));
-  scorecards.docs.forEach((d) => refs.push(d.ref));
+  const codes = await getDocs(query(collection(db, 'scorecardCodes'), where('ownerUid', '==', uid)));
+  codes.docs.forEach((d) => refs.push(d.ref));
+  // Each card goes in a batch of its own with everybody's way in to it, because the rules look at the card for each of
+  // those and may only look at so many documents in one batch.
+  const cards = [];
+  for (const { id, ref } of scorecards.docs) {
+    const people = await getDocs(collection(ref, 'people'));
+    const claimed = await getDocs(collection(ref, 'claimed'));
+    const uids = new Set([...people.docs.map((d) => d.id), ...claimed.docs.map((d) => d.data().uid)]);
+    cards.push([...[...uids].map((who) => doc(db, 'users', who, 'scorecards', id)), ...people.docs.map((d) => d.ref), ...claimed.docs.map((d) => d.ref), ref]);
+  }
+  // Other people's cards keep this player's name and scores as plain text.
+  const joined = await getDocs(collection(db, 'users', uid, 'scorecards'));
+  for (const { id, ref, data } of joined.docs.map((d) => ({ id: d.id, ref: d.ref, data: d.data() }))) {
+    cards.push([ref, doc(db, 'scorecards', id, 'people', uid), ...(data.player ? [doc(db, 'scorecards', id, 'claimed', String(data.player))] : [])]);
+  }
   const friendships = await getDocs(query(collection(db, 'friendships'), where('users', 'array-contains', uid)));
   friendships.docs.forEach((d) => refs.push(d.ref));
   // Remove this player's round data before their invitation, which grants
@@ -220,6 +236,7 @@ export async function deleteAccount() {
   if (code) refs.push(doc(db, 'friendCodes', code));
   refs.push(doc(db, 'playerDirectory', uid), doc(db, 'sharedStats', uid), doc(db, 'sharedRounds', uid), doc(db, 'roles', uid), doc(db, 'users', uid));
 
+  for (const card of cards) await deleteAll(card);
   await deleteAll(refs);
   await deleteUser(user);
 }

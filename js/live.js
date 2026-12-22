@@ -13,9 +13,9 @@
 //                                 fairways, save? }. `save` is set at the end: 'full' | 'front' | 'back' | 'none'
 // Every function returns a new card and leaves the one it was given alone.
 
-import { validHoleScores } from './prince.js?v=20261222-14';
-import { MOST_PUTTS, validPutts, validFairways } from './hole-stats.js?v=20261222-14';
-import { validHolePars, validStrokeIndex } from './courses.js?v=20261222-14';
+import { validHoleScores } from './prince.js?v=20261222-17';
+import { MOST_PUTTS, validPutts, validFairways } from './hole-stats.js?v=20261222-17';
+import { validHolePars, validStrokeIndex } from './courses.js?v=20261222-17';
 
 export const MAX_PLAYERS = 4;
 export const MOST_STROKES = 15;
@@ -167,11 +167,11 @@ export function scoreFields(card, p) {
 
 export const roundIdFor = (cardId) => 'sc-' + cardId;
 
-/** The owner's round, ready to save, or null. `rating` is { rating, slope, source } or null. */
-export function ownerRound(cardId, card, { ratingSet, rating = null }) {
-  const fields = scoreFields(card, 0);
+/** Player `p`'s round, ready to save, or null. `rating` is { rating, slope, source } or null. */
+export function playerRound(cardId, card, p, { ratingSet, rating = null }) {
+  const fields = scoreFields(card, p);
   if (!fields) return null;
-  const { teeId, teeName } = card.players[0];
+  const { teeId, teeName } = card.players[p];
   const round = {
     id: roundIdFor(cardId), date: card.date, courseId: card.courseId, courseName: card.courseName, teeId, teeName,
     ratingSet, qualifying: fields.holes === 18, notes: '', scorecardId: cardId, ...fields,
@@ -180,7 +180,7 @@ export function ownerRound(cardId, card, { ratingSet, rating = null }) {
   return round;
 }
 
-/** A saved round after its card was corrected: the score changes; notes, the qualifying choice and the rating stay. */
+/** The owner's saved round after the card was corrected: the score changes; notes, the qualifying choice and the rating stay. */
 export function correctedRound(saved, card) {
   const fields = scoreFields(card, 0);
   if (!fields) return null;

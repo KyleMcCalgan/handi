@@ -8,7 +8,13 @@ rules_version = '2';
 //   courses/{venueId}/tees/{teeId}   tee sets with men's/women's ratings, tagged official or community;
 //                                    only official users can replace a rating
 //   courseChecks/{id}                confirm / flag a shared rating
-//   scorecards/{id}                  scorecards of live rounds, private to the player who scored it
+//   scorecards/{id}                  scorecards of live rounds: written by the player who scores it (the owner), read
+//                                    by the owner and everybody holding an entry (next line)
+//   users/{uid}/scorecards/{id}      a player's way in to somebody else's scorecard: an invite from a friend, or made
+//                                    by the player with the card's code
+//   scorecards/{id}/people/{uid}     who joined a scorecard; read by its owner
+//   scorecards/{id}/claimed/{1-3}    which account a player on the card belongs to, so it happens only once
+//   scorecardCodes/{code}            code -> scorecard; readable only by exact code (its owner can list their own)
 //   users/{uid}                      settings,       private to that user
 //   users/{uid}/rounds/{roundId}     rounds,         private to that user
 //   users/{uid}/myCourses/{venueId}  starred venues, private to that user
@@ -288,13 +294,97 @@ service cloud.firestore {
       return (d.turn == old.turn && d.device == old.device) || d.turn == old.turn + 1;
     }
 
+    // Joining. A player's entry in their own area (users/{uid}/scorecards/{cardId}) is what lets them read the card.
+    // The owner makes one for an accepted friend; anybody else makes their own with the card's code. The entry, the
+    // name in `people` and the claim on a player are written together, and each rule checks the others are there.
+    // `player` is the place on the card, 1 to 3, or 0 for somebody who did not play (0 on the card is the owner).
+    function cardPath(cardId) {
+      return /databases/$(database)/documents/scorecards/$(cardId);
+    }
+
+    function entryPath(uid, cardId) {
+      return /databases/$(database)/documents/users/$(uid)/scorecards/$(cardId);
+    }
+
+    function personPath(uid, cardId) {
+      return /databases/$(database)/documents/scorecards/$(cardId)/people/$(uid);
+    }
+
+    function cardOwner(cardId) {
+      return signedIn() && get(cardPath(cardId)).data.ownerUid == request.auth.uid;
+    }
+
+    function codeOpens(code, cardId, ownerUid) {
+      return code.matches('^[A-Z0-9]{8}$')
+        && get(/databases/$(database)/documents/scorecardCodes/$(code)).data.cardId == cardId
+        && get(/databases/$(database)/documents/scorecardCodes/$(code)).data.ownerUid == ownerUid;
+    }
+
+    function claimedBy(cardId, player, uid) {
+      return getAfter(/databases/$(database)/documents/scorecards/$(cardId)/claimed/$(string(player))).data.uid == uid;
+    }
+
+    function validEntry(d) {
+      return d.keys().hasOnly(['ownerUid', 'ownerName', 'courseName', 'date', 'player', 'joined', 'done', 'code'])
+        && validName2(d.ownerName, 1, 40)
+        && validName2(d.courseName, 2, 80)
+        && d.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && d.player in [0, 1, 2, 3]
+        && d.joined is bool
+        && d.get('done', false) is bool;
+    }
+
+    match /scorecardCodes/{code} {
+      allow get: if signedIn();
+      allow list: if signedIn() && resource.data.ownerUid == request.auth.uid;
+      allow create: if code.matches('^[A-Z0-9]{8}$')
+        && request.resource.data.keys().hasOnly(['cardId', 'ownerUid', 'ownerName', 'courseName', 'date', 'players'])
+        && request.resource.data.ownerUid == request.auth.uid
+        && validName2(request.resource.data.cardId, 1, 100)
+        && cardOwner(request.resource.data.cardId)
+        && validName2(request.resource.data.ownerName, 1, 40)
+        && validName2(request.resource.data.courseName, 2, 80)
+        && request.resource.data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && request.resource.data.players is list
+        && request.resource.data.players.size() >= 1 && request.resource.data.players.size() <= 4
+        && request.resource.data.players.join('').size() <= 160;
+      allow delete: if signedIn() && (resource == null || resource.data.ownerUid == request.auth.uid);
+    }
+
     match /scorecards/{cardId} {
-      allow read, delete: if signedIn() && resource.data.ownerUid == request.auth.uid;
+      allow get: if signedIn() && (exists(entryPath(request.auth.uid, cardId)) || resource.data.ownerUid == request.auth.uid);
+      allow list, delete: if signedIn() && resource.data.ownerUid == request.auth.uid;
       allow create: if signedIn() && validScorecard(request.resource.data);
       allow update: if signedIn() && resource.data.ownerUid == request.auth.uid
         && validScorecard(request.resource.data)
         && request.resource.data.startedAt == resource.data.startedAt
         && sameScorer(request.resource.data, resource.data);
+
+      match /people/{who} {
+        allow read: if isOwner(who) || cardOwner(cardId);
+        allow create: if isOwner(who)
+          && request.resource.data.keys().hasOnly(['name', 'player'])
+          && validName2(request.resource.data.name, 1, 40)
+          && getAfter(entryPath(who, cardId)).data.joined == true
+          && getAfter(entryPath(who, cardId)).data.player == request.resource.data.player;
+        allow delete: if (isOwner(who) && !existsAfter(entryPath(who, cardId))) || cardOwner(cardId);
+      }
+
+      // Read by whoever has just opened the code, to see which players are free. Nobody can find a card's id without
+      // its code or an entry. There is no update, so a player who is taken stays taken until the claim is removed.
+      match /claimed/{player} {
+        allow read: if signedIn();
+        allow create: if signedIn()
+          && player in ['1', '2', '3']
+          && request.resource.data.keys().hasOnly(['uid'])
+          && int(player) < get(cardPath(cardId)).data.players.size()
+          && getAfter(entryPath(request.resource.data.uid, cardId)).data.player == int(player)
+          && (request.resource.data.uid == request.auth.uid || cardOwner(cardId));
+        allow delete: if signedIn()
+          && (resource == null
+              || (resource.data.uid == request.auth.uid && !existsAfter(entryPath(request.auth.uid, cardId)))
+              || cardOwner(cardId));
+      }
     }
 
     // ---- HANDI Golf helpers ---------------------------------------------------
@@ -615,6 +705,34 @@ service cloud.firestore {
       match /clubs/{clubId} {
         allow read, delete: if isOwner(uid);
         allow create, update: if isOwner(uid) && validClub(request.resource.data);
+      }
+
+      // Somebody else's scorecard this player was invited to or joined (see "Joining" above).
+      match /scorecards/{cardId} {
+        allow read: if isOwner(uid);
+        // an invite: only from the card's owner, only to an accepted friend, and always as one of the players
+        allow create: if cardOwner(cardId)
+          && areFriends(uid)
+          && validEntry(request.resource.data)
+          && request.resource.data.ownerUid == request.auth.uid
+          && request.resource.data.joined == false
+          && request.resource.data.player > 0
+          && claimedBy(cardId, request.resource.data.player, uid);
+        // joining with the code, while it is turned on
+        allow create: if isOwner(uid)
+          && validEntry(request.resource.data)
+          && request.resource.data.ownerUid != uid
+          && codeOpens(request.resource.data.code, cardId, request.resource.data.ownerUid)
+          && request.resource.data.joined == true
+          && existsAfter(personPath(uid, cardId))
+          && (request.resource.data.player == 0 || claimedBy(cardId, request.resource.data.player, uid));
+        // accepting an invite, and noting that Home need not offer the score any more
+        allow update: if isOwner(uid)
+          && validEntry(request.resource.data)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['joined', 'done'])
+          && request.resource.data.joined == true
+          && existsAfter(personPath(uid, cardId));
+        allow delete: if isOwner(uid) || (signedIn() && resource.data.ownerUid == request.auth.uid);
       }
 
       match /gameRounds/{roundId} {

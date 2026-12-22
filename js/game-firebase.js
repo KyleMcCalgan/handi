@@ -13,8 +13,9 @@
 // The Daily draft (the round in progress) stays in this browser's localStorage:
 // it changes after every shot, and Daily is an honour-system game anyway.
 
-import { getDb } from './firebase.js?v=20261222-14';
-import { normalizePrivacy, nameSearchKey } from './profile.js?v=20261222-14';
+import { getDb } from './firebase.js?v=20261222-17';
+import { newCode, cleanCode } from './codes.js?v=20261222-17';
+import { normalizePrivacy, nameSearchKey } from './profile.js?v=20261222-17';
 import {
   doc,
   getDoc,
@@ -35,18 +36,10 @@ import {
   limit,
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
-const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O/1/I
 const SUBMIT_WAIT_MS = 8000; // a write only resolves once the server confirms it; offline never does
 
 export const pairId = (a, b) => (a < b ? a + '_' + b : b + '_' + a);
 export const cleanName = (s) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, 24);
-export const cleanCode = (s) => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-
-function newCode() {
-  const bytes = new Uint8Array(8);
-  crypto.getRandomValues(bytes);
-  return Array.from(bytes, (b) => CODE_CHARS[b % CODE_CHARS.length]).join('');
-}
 
 // Firestore rejects `undefined`; a JSON round trip also drops anything exotic.
 const plain = (x) => JSON.parse(JSON.stringify(x));

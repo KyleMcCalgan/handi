@@ -96,8 +96,6 @@ Deployed for testing on real phones. No Firestore rules changed.
 
 ### Live round and Scorecards (22 December 2026, step 3 of `live-round-plan.md`)
 
-For the owner only: the other players are typed names, and nobody else can see a card until step 4.
-
 | Area | What exists now |
 | --- | --- |
 | Starting | "Score it live" on Home, Rounds and the first page of Add round. The course picker is shared with Add round (`js/course-picker.js`). |
@@ -118,6 +116,27 @@ For the owner only: the other players are typed names, and nobody else can see a
 - [ ] Turn the phone on a hole: the whole card opens, and turning back returns to the hole. Rotation must be unlocked.
 - [ ] Continue on a second phone: the first one says the round has moved.
 - [ ] Swipe between holes, including near the edges where the phone's own Back gesture starts.
+
+### Joining a scorecard (22 December 2026, step 4 of `live-round-plan.md`)
+
+| Area | What exists now |
+| --- | --- |
+| Friends | Tap a friend when adding players. They are invited at the start, or when signal returns, and their place is held for them. Later: **Invite** beside a player on the scorecard. |
+| Link and code | Made at the start of a round with more than one player. Shown on the first hole, on the whole card and on the scorecard's page. The owner can change it or turn it off. A card from before this step has none until **Turn on** is tapped. |
+| Joining | An invite on Home and Scorecards (with a badge), *Got a code?* on Scorecards, or `#join/<code>`. An address opened while signed out is kept through signing in. Signing up from the link is step 5. |
+| Following | Joined cards are on the Scorecards page and update with every copy the owner's phone sends. |
+| Add to my rounds | On Home and the scorecard once the card is finished. Own score, tees and rating table; asks for the table first if there is none, and warns about a round there that day. The id is `sc-{cardId}`, so doing it twice changes nothing. **Not now** takes it off Home only. |
+| Who can see it | The owner sees who joined and removes people. Deleting a card takes everybody off it; rounds stay. Anyone the owner's phone missed tidies up their own entry (`follow` in `js/join-view.js`). |
+| Check and finish | Every player with an unfinished card can be saved as nine holes or left without a round, and every par that a player's score needs is asked for. |
+| Firestore rules | The "Joining" part. An entry, the name in `people` and the claim on a player are written in one batch, and each rule checks for the others. `validScorecard` did not change. **Publish the rules before the site.** |
+| Checks | `npm test` 186; rules 92, data layer 16, app 79, offline and joining 39. |
+
+**To try on real phones, with two accounts**
+
+- [ ] Start a round with a friend and a typed name. The friend gets the invite, joins, and sees scores after the third hole.
+- [ ] Send the link by WhatsApp to somebody who is not a friend. They sign in, pick their name and see the card.
+- [ ] Finish: both are offered their own score, and adding it changes their handicap and not yours.
+- [ ] Change the code, then try the old link. Remove somebody and check their card goes.
 
 ## Still to do
 
@@ -181,6 +200,7 @@ Everything below was only covered by simulated-browser checks or stub data, not 
 - The course list is re-read in full every 12 hours per device. At about 1,500 courses, switch `loadVenueIndex` in `js/course-data.js` to an incremental refresh (courses carrying `updatedAt`).
 - A friend's trend chart and round pages depend on the owner's browser publishing; changes appear a couple of seconds after the owner changes anything and the friend reloads (shared data is cached for a minute).
 - The Friends page was exercised in a jsdom smoke test with stub data only. The emulator app check stubs the Friends page, so it has no automated check against real Firestore yet.
+- Somebody who is removed can join again if they still have the code. Removing says so; change the code to keep them out.
 - The last version bump (`npm run bump`) changed the `?v=` stamp in every site file, including the game. Run it again before the next deploy.
 
 ### 4. Ideas still on the list (from `ui-rework-plan.md`)

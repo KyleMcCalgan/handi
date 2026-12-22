@@ -9,7 +9,9 @@ export const showApp = () => {
 };
 export const startSocial = () => {};
 export const stopSocial = () => {};
-export const subscribeFriends = () => () => {};
+// Set globalThis.__friends to [{ uid, name, status }] before signing in.
+export const getFriends = () => globalThis.__friends || [];
+export const subscribeFriends = (fn) => (fn(getFriends()), () => {});
 export const updateRounds = (input) => {
   globalThis.__published = input;
 };
@@ -18,6 +20,7 @@ export const resumePublishing = () => {};
 export const subscribeProfile = (fn) => (fn(), () => {});
 export const getProfile = () => ({ name: globalThis.__name || 'Kyle', code: 'ABCD2345' });
 export const getBackend = () => ({
+  addPlayer: async (who) => (globalThis.__asked = who),
   searchPlayers: async (term) => (globalThis.__players || []).filter((p) => p.name.toLowerCase().startsWith(term.toLowerCase())),
 });
 export const initFriends = () => {};

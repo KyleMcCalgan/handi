@@ -1,13 +1,14 @@
 // The Scorecards page (your live rounds, newest first), one scorecard on a page of its own, and the full card, which
 // the live round shows too. app.js passes in what it owns through `initScorecards(host)`:
-//   cards()        your cards (js/scorecards-firebase.js), or null while they load
+//   cards()        your own cards and those you joined (they have an `entry`), or null while they load
+//   joining        invites, the code box, sharing, and what you can do on a card you joined (js/join-view.js)
 //   hasRound(id)   is there a round of yours from this card
 //   status()       'online' | 'offline' | 'syncing'
 //   esc, signed, dateShort
 // Its buttons (data-live-continue, data-live-correct, data-card-delete, data-round-go) are heard by js/app.js.
 
-import { totals, holeNumber, lastHolePlayed, roundIdFor } from './live.js?v=20261222-14';
-import { greensHit } from './hole-stats.js?v=20261222-14';
+import { totals, holeNumber, lastHolePlayed, roundIdFor } from './live.js?v=20261222-17';
+import { greensHit } from './hole-stats.js?v=20261222-17';
 
 const SHOWS = [['strokes', 'Strokes'], ['putts', 'Putts'], ['fairways', 'Fairways']];
 let host = null;
@@ -76,28 +77,31 @@ function listHTML(cards) {
   const e = host.esc;
   if (!cards) return '<div class="panel stack"><p class="hint">Loading your scorecards…</p></div>';
   const start = '<button type="button" class="btn primary" data-live-new>Score it live</button>';
-  if (!cards.length) return `<div class="panel stack welcome"><h2>No scorecards yet</h2><p>Score a round live, for up to four players, and its card is kept here.</p>${start}</div>`;
+  const top = host.joining.invitesHTML() + `<div class="panel jn-code">${host.joining.boxHTML()}</div>`;
+  if (!cards.length) return `${top}<div class="panel stack welcome"><h2>No scorecards yet</h2><p>Score a round live, for up to four players, and its card is kept here.</p>${start}</div>`;
   const rows = cards.map((c) => {
     const pills = [c.status === 'playing' ? `<span class="pill">${e(stateText(c))}</span>` : '', waitingPill(c)].filter(Boolean).join('');
-    return `<button type="button" class="rs-row" data-scorecard="${e(c.id)}"><span><strong>${e(c.courseName)}</strong><span class="hint">${e(host.dateShort(c.date))} · ${c.holes} holes · ${e(c.players.map((x) => x.name).join(', '))}</span>${pills ? `<span class="rr-tags">${pills}</span>` : ''}</span><span aria-hidden="true">›</span></button>`;
+    return `<button type="button" class="rs-row" data-scorecard="${e(c.id)}"><span><strong>${e(c.courseName)}</strong><span class="hint">${e(host.dateShort(c.date))} · ${c.holes} holes · ${e(c.players.map((x) => x.name).join(', '))}${c.entry ? ` · scored by ${e(c.entry.ownerName)}` : ''}</span>${pills ? `<span class="rr-tags">${pills}</span>` : ''}</span><span aria-hidden="true">›</span></button>`;
   });
-  return `<div class="rounds-bar"><div class="hint">${cards.length} ${cards.length === 1 ? 'scorecard' : 'scorecards'}</div>${start}</div><div class="card-list">${rows.join('')}</div>`;
+  return `${top}<div class="rounds-bar"><div class="hint">${cards.length} ${cards.length === 1 ? 'scorecard' : 'scorecards'}</div>${start}</div><div class="card-list">${rows.join('')}</div>`;
 }
 
 function cardHTML(card) {
   const e = host.esc;
   const back = '<div class="rd-bar"><button type="button" class="link-btn back-link" data-view="scorecards">‹ Scorecards</button>';
-  if (!card) return `${back}</div><div class="panel stack welcome"><h2>Scorecard not found</h2><p>It may have been deleted.</p></div>`;
+  if (!card) return `${back}</div><div class="panel stack welcome"><h2>This scorecard is no longer available</h2><p>Whoever scored it may have deleted it, or removed you from it. A round you added from it stays in your rounds.</p></div>`;
+  const { entry } = card;
   const playing = card.status === 'playing';
   const actions = [
     host.hasRound(card.id) ? `<button type="button" class="btn" data-round-go="${e(roundIdFor(card.id))}">My round</button>` : '',
-    playing ? `<button type="button" class="btn primary" data-live-continue="${e(card.id)}">Continue round</button>` : `<button type="button" class="btn" data-live-correct="${e(card.id)}">Correct scores</button>`,
+    entry ? '' : playing ? `<button type="button" class="btn primary" data-live-continue="${e(card.id)}">Continue round</button>` : `<button type="button" class="btn" data-live-correct="${e(card.id)}">Correct scores</button>`,
   ];
-  return `<div class="rd">${back}<div class="rd-actions">${actions.join('')}</div></div>
+  const foot = entry ? `<button type="button" class="btn" data-join="leave" data-card="${e(card.id)}">Remove from my scorecards</button>` : `<button type="button" class="btn danger" data-card-delete="${e(card.id)}">Delete scorecard</button>`;
+  return `<div class="rd">${back}<div class="rd-actions">${actions.join('')}</div></div>${entry ? host.joining.mineHTML(card.id) : ''}
     <section class="panel"><h2 class="rd-course">${e(card.courseName)}</h2>
-      <div class="hint">${e([host.dateShort(card.date), card.holes === 9 ? (card.first === 10 ? 'back nine' : '9 holes') : '18 holes', stateText(card)].filter(Boolean).join(' · '))}</div>${waitingPill(card)}
+      <div class="hint">${e([host.dateShort(card.date), card.holes === 9 ? (card.first === 10 ? 'back nine' : '9 holes') : '18 holes', stateText(card), entry ? `Scored by ${entry.ownerName}` : ''].filter(Boolean).join(' · '))}</div>${waitingPill(card)}
       ${showSwitch(card, show)}${cardTable(card, { ...host, chosen: card.extras ? show : 'strokes' })}</section>
-    <div class="rd-danger"><button type="button" class="btn danger" data-card-delete="${e(card.id)}">Delete scorecard</button></div></div>`;
+    ${entry ? '' : `<section class="panel">${host.joining.share(card.id)}</section>`}${entry && !entry.joined ? '' : `<div class="rd-danger">${foot}</div>`}</div>`;
 }
 
 export function initScorecards(callbacks) {
@@ -120,5 +124,17 @@ export function showScorecards(id = '') {
 export function renderScorecards() {
   if (!host) return;
   const cards = host.cards();
-  document.getElementById('scorecardsBody').innerHTML = openId && cards ? cardHTML(cards.find((c) => c.id === openId)) : listHTML(cards);
+  const body = document.getElementById('scorecardsBody');
+  // a code being typed stays, with the keyboard
+  const typed = document.getElementById('jnCode');
+  const keep = typed && body.contains(typed) ? { value: typed.value, focus: document.activeElement === typed } : null;
+  const theirs = openId && host.joining.card(openId);
+  if (theirs && !theirs.card) body.innerHTML = '<div class="panel stack"><p class="hint">Loading the scorecard…</p></div>';
+  else if (openId && cards) body.innerHTML = cardHTML(cards.find((c) => c.id === openId) || (theirs && { ...theirs.card, entry: theirs.entry }));
+  else body.innerHTML = listHTML(cards);
+  const again = keep && body.querySelector('#jnCode');
+  if (again) {
+    again.value = keep.value;
+    if (keep.focus) again.focus({ preventScroll: true });
+  }
 }

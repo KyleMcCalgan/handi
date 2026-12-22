@@ -2,15 +2,15 @@
 
 Four checks that run against the Firebase Firestore **emulator**, so they exercise the real `firestore.rules`
 and the real app code. They are not part of `npm test` (which needs no setup); run them whenever you change
-`firestore.rules`, `js/course-data.js`, `js/round-sheet.js`, the live round (`js/live*.js`, `js/scorecards-*.js`), `js/course-library.js`, `js/admin.js` or the round and
+`firestore.rules`, `js/course-data.js`, `js/round-sheet.js`, the live round (`js/live*.js`, `js/scorecards-*.js`, `js/join*.js`), `js/course-library.js`, `js/admin.js` or the round and
 course parts of `js/app.js`. Run the offline check when you change `sw.js`, `js/offline.js`, `js/firebase.js` or how the app starts.
 
 | Check | What it proves |
 | --- | --- |
 | `tools/course-rules-check.mjs` | The security rules: who can create what, that nobody can forge `official` or a role, that only official users can replace a shared rating, that rounds, settings and checks are validated. |
 | `tools/integration/data-check.mjs` | `js/course-data.js` against the emulator as different users: round + course saved in one batch, search, replace with history, confirm/flag, roles, merge, imports. |
-| `tools/integration/app-check.mjs` | The real `js/app.js` and `index.html` in a simulated browser (jsdom), driven like a person: Add Round, the Courses page, Settings, first run, admin, backup import, live rounds and scorecards. Only sign-in and the Play/Friends pages are stubbed. |
-| `tools/integration/offline-check.mjs` | The real site in an installed browser (Edge, or `BROWSER=chrome`) at phone and desktop widths: opens with its rounds with the network cut, keeps an offline edit and sends it later, scores a live round with no signal and hands one over to a second phone, and updates without touching the open page. Needs `playwright-core` and the Auth emulator. |
+| `tools/integration/app-check.mjs` | The real `js/app.js` and `index.html` in a simulated browser (jsdom), driven like a person: Add Round, the Courses page, Settings, first run, admin, backup import, live rounds, scorecards and joining them as different players. Only sign-in and the Play/Friends pages are stubbed. |
+| `tools/integration/offline-check.mjs` | The real site in an installed browser (Edge, or `BROWSER=chrome`) at phone and desktop widths: opens with its rounds with the network cut, keeps an offline edit and sends it later, scores a live round with no signal and hands one over to a second phone, joins a card as a friend and from a link with three real accounts, and updates without touching the open page. Needs `playwright-core` and the Auth emulator. |
 
 ## Run
 
@@ -31,7 +31,7 @@ For the offline check, also `npm install --no-save playwright-core`, add `"auth"
 npx firebase emulators:exec --config firebase.emulator.json --only firestore,auth --project demo-handi "node tools/integration/offline-check.mjs"
 ```
 
-`SCREEN=phone` or `SCREEN=desktop` runs only that half of the offline check.
+`SCREEN=phone` or `SCREEN=desktop` runs only that half of the offline check, and `PART=joining` or `PART=offline` only the joining checks or the others.
 
 To run checks at the same time, give each its own config file with different ports for `firestore` (`port` and `websocketPort`), `auth`, `hub` and `logging`.
 

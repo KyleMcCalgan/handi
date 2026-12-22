@@ -2,6 +2,7 @@
 // live site, with Firebase pointed at the emulators. See README.md in this folder.
 //   BROWSER=msedge|chrome   which installed browser to use (default msedge)
 //   SCREEN=phone|desktop    only one of the two, so they can run side by side (each with its own ports)
+//   PART=offline|joining    only the checks of joining a scorecard, or all the others
 //   SHOTS=folder            saves screenshots at phone and desktop widths
 import { createServer } from 'node:http';
 import { readFileSync, existsSync, mkdirSync } from 'node:fs';
@@ -79,6 +80,7 @@ const sitePort = server.address().port;
 let passed = 0;
 const failures = [];
 async function t(name, fn) {
+  if (process.env.PART && !/signing in and saving|no script errors/.test(name) && /: joining/.test(name) !== (process.env.PART === 'joining')) return;
   try {
     const note = await fn();
     passed++;
@@ -205,7 +207,8 @@ for (const [screen, options] of Object.entries(SCREENS)) {
   });
 
   // Nothing may be wider than the screen: a phone then shows the whole page zoomed out, with the sides cut off.
-  const fits = async (what) => {
+  const fits = async (what, page_ = page) => {
+    const page = page_;
     for (const width of screen === 'phone' ? [320, 360, 412] : [1280]) {
       await page.setViewportSize({ width, height: 780 });
       await page.waitForTimeout(60);
@@ -454,6 +457,190 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     await page.waitForFunction(() => !document.getElementById('authSubmit').disabled, null, { timeout: 30000 });
     await page.click('#authSubmit');
     await appShown(page);
+  });
+
+  /* Joining: the page signed in above scores, Ann is a friend, Guy has never met them. */
+  const at = async (path) => {
+    let data;
+    await env.withSecurityRulesDisabled(async (c) => (data = (await getDoc(doc(c.firestore(), path))).data()));
+    return data;
+  };
+  const list = async (path) => {
+    let docs;
+    await env.withSecurityRulesDisabled(async (c) => (docs = (await getDocs(collection(c.firestore(), path))).docs.map((d) => ({ id: d.id, ...d.data() }))));
+    return docs;
+  };
+  const wait = async (fn, what) => {
+    for (let i = 0; i < 100; i++, await new Promise((r) => setTimeout(r, 200))) {
+      const found = await fn();
+      if (found) return found;
+    }
+    throw new Error('timed out waiting for ' + what);
+  };
+  const text = (p, sel, re, timeout = 20000) => p.waitForFunction(([s, r]) => new RegExp(r).test(document.querySelector(s)?.textContent.replace(/\s+/g, ' ')), [sel, re.source], { timeout });
+  const person = async (name) => {
+    const mail = `${name.toLowerCase()}-${screen}-${Date.now()}@example.com`;
+    const id = await signUp(mail);
+    const code = (name + screen + 'ABCDEFGH').toUpperCase().slice(0, 8);
+    await env.withSecurityRulesDisabled(async (c) => {
+      const db = c.firestore();
+      await setDoc(doc(db, 'users', id, 'game/profile'), { name, code });
+      await setDoc(doc(db, 'friendCodes', code), { uid: id, name });
+    });
+    const mine = await browser.newContext(options);
+    const p = await mine.newPage();
+    watch(p);
+    return { id, name, context: mine, page: p, open: async (hash = '') => {
+      await p.goto(url + hash);
+      await p.fill('#authEmail', mail);
+      await p.fill('#authPassword', 'secret1');
+      await p.click('#authSubmit');
+      await p.waitForSelector('.shell:not([hidden])', { timeout: 30000 });
+    } };
+  };
+  let ann, guy, joinedId;
+
+  await t(`${screen}: joining: a friend picked with no signal is invited when it returns, and the code works then`, async () => {
+    [ann, guy] = await Promise.all([person('Ann'), person('Guy')]);
+    const pair = [uid, ann.id].sort();
+    await env.withSecurityRulesDisabled(async (c) => setDoc(doc(c.firestore(), 'friendships', pair.join('_')), { users: pair, requestedBy: uid, status: 'accepted', names: { [ann.id]: 'Ann', [uid]: 'Kyle' } }));
+    await context.setOffline(false);
+    const had = new Set((await list('scorecards')).map((c) => c.id));
+    await page.evaluate(() => (location.hash = '#live'));
+    await page.click('#livePage [data-pick-mine]');
+    await page.waitForSelector('#livePage input[name=lvTee]:checked');
+    await page.waitForSelector(`#livePage [data-live-friend="${ann.id}"]`);
+    await context.setOffline(true);
+    await page.click(`#livePage [data-live-friend="${ann.id}"]`);
+    await page.click('#livePage [data-live-add]');
+    await page.fill('[data-live-name="1"]', 'Bartholomew-James');
+    await fits('choosing friends');
+    await page.evaluate(() => window.scrollTo(0, 9999));
+    await shot(page, screen + '-join-start');
+    await page.click('#livePage [data-live-start]');
+    await page.waitForSelector('#livePage .jn-banner');
+    await fits('the first hole');
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await shot(page, screen + '-join-hole');
+    await page.click('#livePage [data-live-card]');
+    await text(page, '#livePage .jn-ticket', /Works once this phone has signal/);
+    await context.setOffline(false);
+    joinedId = (await wait(async () => (await list('scorecards')).find((c) => !had.has(c.id)), 'the card')).id;
+    await wait(() => at(`users/${ann.id}/scorecards/${joinedId}`), 'the invite');
+    await text(page, '#livePage .jn-share', /Join with this code.*Ann ?Invited/);
+    await fits('sharing');
+    await page.locator('.jn-share').scrollIntoViewIfNeeded();
+    await shot(page, screen + '-join-share');
+  });
+
+  await t(`${screen}: joining: a friend joins with no signal, and somebody new joins from the link after signing in`, async () => {
+    const code = (await page.textContent('#livePage .jn-ticket b')).replace(' ', '');
+    await Promise.all([
+      (async () => {
+        await ann.open();
+        await text(ann.page, '#liveHome', /added you to a scorecard.*you are Ann/);
+        await fits('an invite', ann.page);
+        await shot(ann.page, screen + '-join-invite');
+        await ann.context.setOffline(true);
+        await ann.page.click('#liveHome [data-join=accept]');
+        await text(ann.page, '#scorecardsBody', /You are Ann/);
+        await ann.context.setOffline(false);
+        await wait(async () => (await at(`scorecards/${joinedId}/people/${ann.id}`))?.name === 'Ann', 'Ann to join');
+      })(),
+      (async () => {
+        await guy.open('#join/' + code);
+        await guy.page.waitForSelector('.jn-tile', { timeout: 30000 });
+        assert.deepEqual(await guy.page.$$eval('.jn-tile strong', (x) => x.map((n) => n.textContent)), ['Bartholomew-James', 'I did not play']);
+        await guy.page.click('.jn-tile');
+        await fits('the Join page', guy.page);
+        await shot(guy.page, screen + '-join-page');
+        await guy.page.click('#joinPage [data-join=go]');
+        await text(guy.page, '#scorecardsBody', /You are Bartholomew-James/);
+      })(),
+    ]);
+    await text(page, '#livePage .jn-share', /2 of 2 joined/);
+    await fits('a card that was joined', guy.page);
+    await shot(guy.page, screen + '-join-card');
+  });
+
+  await t(`${screen}: joining: both follow the round, and are offered their score when it is finished`, async () => {
+    const tap = (sel) => page.click('#livePage ' + sel);
+    const at_ = await page.evaluate(() => document.querySelector('.card-tall [data-live-hole="0"] button') && getComputedStyle(document.querySelector('.card-tall')).display !== 'none');
+    await tap(`${at_ ? '.card-tall' : '.card-wide'} [data-live-hole="0"] button`);
+    for (let i = 0; i < 18; i++) {
+      for (let p = 0; p < 3; p++) for (let n = 0; n < 1 + (p === 1 && i < 4); n++) await tap(`[data-live-strokes="${p}"][data-by="1"]`);
+      if (i === 5) await text(ann.page, '#scorecardsBody', /after hole 3/);
+      if (i < 17) await tap('[data-live-step="1"]');
+    }
+    await context.setOffline(true);
+    await tap('[data-live-finish]');
+    await tap('[data-live-done]');
+    await context.setOffline(false);
+    await Promise.all([ann, guy].map((x) => x.page.waitForSelector('#scorecardsBody [data-join=add]', { timeout: 30000 })));
+    await fits('the offer on a card', guy.page);
+    await shot(guy.page, screen + '-join-table');
+    await page.waitForSelector('#scorecardsBody .jn-share .joined');
+    await fits('the owner\'s card');
+    await page.locator('#scorecardsBody .jn-share').scrollIntoViewIfNeeded();
+    await shot(page, screen + '-join-owner');
+  });
+
+  await t(`${screen}: joining: a score added twice with no signal, and again after a restart, is one round`, async () => {
+    await guy.page.click('[data-join-set][value=men]');
+    await guy.page.click('#scorecardsBody [data-join=add]:not([disabled])');
+    await wait(() => at(`users/${guy.id}/rounds/sc-${joinedId}`), 'the round of the new player');
+    await ann.page.evaluate(() => (location.hash = '#home'));
+    await ann.page.waitForSelector('#liveHome [data-join=add]');
+    await fits('the offer on Home', ann.page);
+    await shot(ann.page, screen + '-join-offer');
+    await ann.page.evaluate(() => document.querySelector('.sidebar [data-view=scorecards]').click());
+    await fits('the scorecards', ann.page);
+    await shot(ann.page, screen + '-join-list');
+    await ann.page.click('#scorecardsBody [data-scorecard]');
+    await ann.page.click('[data-join-set][value=women]');
+    await ann.page.waitForSelector('#scorecardsBody [data-join=add]:not([disabled])');
+    await ann.context.setOffline(true);
+    await ann.page.evaluate(() => { const b = document.querySelector('#scorecardsBody [data-join=add]'); b.click(); b.click(); });
+    await ann.page.waitForSelector('#scorecardsBody [data-round-go]', { timeout: 20000 });
+    assert.match(await ann.page.textContent('#toast'), /offline/i);
+    await ann.page.reload();
+    await text(ann.page, '#scorecardsBody', /Your score is in your rounds/, 15000).catch(async (e) => { throw new Error(e.message + ' shown: ' + (await ann.page.evaluate(() => location.hash + ' ' + document.body.innerText.slice(0, 600))).replace(/\s+/g, ' ')); });
+    assert.equal(await ann.page.isVisible('#scorecardsBody [data-join=add]'), false);
+    await ann.context.setOffline(false);
+    const round = await wait(() => at(`users/${ann.id}/rounds/sc-${joinedId}`), 'the round');
+    assert.deepEqual([round.score, round.ratingSet], [76, 'women']);
+    assert.equal((await list(`users/${ann.id}/rounds`)).length, 1);
+  });
+
+  await t(`${screen}: joining: the page says it needs signal, and that a code is wrong`, async () => {
+    await guy.context.setOffline(true);
+    await guy.page.evaluate(() => (location.hash = '#join/ABCD9999'));
+    await text(guy.page, '#joinPage', /Joining needs signal/);
+    await guy.context.setOffline(false);
+    await wait(async () => { await guy.page.click('[data-join=retry]').catch(() => {}); return /does not open/.test(await guy.page.textContent('#joinPage')); }, 'the answer');
+    await fits('a wrong code', guy.page);
+  });
+
+  await t(`${screen}: joining: an account that is deleted leaves the cards it joined, and takes its own cards along`, async () => {
+    const wipe = (p) => p.evaluate(async () => (await import(document.querySelector('script[src*="app.js"]').src.replace('app.js', 'firebase.js'))).deleteAccount());
+    await wipe(guy.page);
+    assert.equal(await at(`scorecards/${joinedId}/people/${guy.id}`), undefined);
+    assert.equal(await at(`scorecards/${joinedId}/claimed/2`), undefined);
+    assert.equal((await at(`scorecards/${joinedId}`)).players[2].name, 'Bartholomew-James');
+    // Ann scores a card of her own, which Kyle is on
+    const codes = (await list('scorecardCodes')).length;
+    await env.withSecurityRulesDisabled(async (c) => {
+      const db = c.firestore();
+      await setDoc(doc(db, 'scorecards/hers' + screen), { ...(await at(`scorecards/${joinedId}`)), ownerUid: ann.id });
+      await setDoc(doc(db, 'scorecardCodes/HERS' + screen.slice(0, 4).toUpperCase()), { cardId: 'hers' + screen, ownerUid: ann.id });
+      await setDoc(doc(db, `users/${uid}/scorecards/hers${screen}`), { ownerUid: ann.id, ownerName: 'Ann', courseName: 'Royal Durban', date: '2026-12-22', player: 1, joined: true });
+      await setDoc(doc(db, `scorecards/hers${screen}/people/${uid}`), { name: 'Kyle', player: 1 });
+      await setDoc(doc(db, `scorecards/hers${screen}/claimed/1`), { uid });
+    });
+    await wipe(ann.page);
+    for (const path of [`scorecards/hers${screen}`, `users/${uid}/scorecards/hers${screen}`, `scorecards/hers${screen}/people/${uid}`, `scorecards/hers${screen}/claimed/1`, `users/${ann.id}/scorecards/${joinedId}`, `scorecards/${joinedId}/people/${ann.id}`]) assert.equal(await at(path), undefined, path);
+    assert.equal((await list('scorecardCodes')).length, codes);
+    await Promise.all([ann.context.close(), guy.context.close()]);
   });
 
   await t(`${screen}: no script errors`, async () => assert.deepEqual(errors, []));

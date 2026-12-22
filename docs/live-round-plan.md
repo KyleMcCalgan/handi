@@ -1,6 +1,6 @@
 # Live round and shared scorecards: draft plan
 
-Status: **steps 1 to 3 built** (22 December 2026; see `status-and-next-steps.md`). Next: step 4, joining.
+Status: **steps 1 to 4 built** (22 December 2026; see `status-and-next-steps.md`). Next: step 5, the picture and sign-up from the link.
 
 One person, the **owner**, creates a scorecard and scores the round on their phone for up to four players. Everyone who
 joins sees the same full scorecard on a new Scorecards page and can add their own score to their rounds.
@@ -194,7 +194,7 @@ that **the page itself cannot open without signal**.
 | `scorecards/{id}` | Owner, course, date, pars, stroke indexes, `playing` or `finished`, last hole, and up to four players with name, tees, strokes, putts and fairways | Owner writes; anyone holding an entry below reads |
 | `users/{uid}/scorecards/{id}` | Your access to a card: owner, course, date, which player you are (or none), and whether you have joined | Created by the owner for a friend invite, or by you with the code. The owner can remove it |
 | `scorecards/{id}/people/{uid}` | Name of somebody who joined, and which player they are | Added in the same step as joining; the owner reads it and removes people |
-| `scorecards/{id}/claimed/{player}` | Who has claimed a player, so it can happen only once | Added in the same step; removed by the owner to free it |
+| `scorecards/{id}/claimed/{player}` | Who has claimed a player, so it can happen only once | Added in the same step, or by the owner with an invite, so a friend's place is held until they answer; removed by the owner to free it |
 | `scorecardCodes/{code}` | Which card a code opens, with its course, date and player names | Owner creates and removes it; looked up by exact code, never listed |
 | `users/{uid}/rounds/{id}` | New optional fields: `putts`, `fairways`, `scorecardId` | Only that player, as now |
 

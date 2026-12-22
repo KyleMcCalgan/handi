@@ -13,10 +13,10 @@
 // The app passes in `host`: context() -> { uid, who }, toast(text), fire(promise, what),
 // searchPlayers(term), openTee(venueId, teeId).
 
-import * as cd from './course-data.js?v=20261222-14';
-import { confirmDialog, withUndo } from './dialog.js?v=20261222-14';
-import { SET_LABEL, RATING_SETS, cleanName, docId, sourceLabel, sourceClass, validateLibraryRows, validProfile, validPar, RATING_ERROR, cardFor } from './courses.js?v=20261222-14';
-import { scorecardFields, readScorecard } from './scorecard.js?v=20261222-14';
+import * as cd from './course-data.js?v=20261222-17';
+import { confirmDialog, withUndo } from './dialog.js?v=20261222-17';
+import { SET_LABEL, RATING_SETS, cleanName, docId, sourceLabel, sourceClass, validateLibraryRows, validProfile, validPar, RATING_ERROR, cardFor } from './courses.js?v=20261222-17';
+import { scorecardFields, readScorecard } from './scorecard.js?v=20261222-17';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);

@@ -17,9 +17,9 @@
 //   goSettings()       open Settings (to change the rating table)
 //   fire(promise, what), toast(text)
 
-import * as cd from './course-data.js?v=20261222-14';
-import { confirmDialog } from './dialog.js?v=20261222-14';
-import { scoreRecord } from './stats.js?v=20261222-14';
+import * as cd from './course-data.js?v=20261222-17';
+import { confirmDialog } from './dialog.js?v=20261222-17';
+import { scoreRecord } from './stats.js?v=20261222-17';
 import {
   RATING_SETS,
   SET_LABEL,
@@ -42,8 +42,8 @@ import {
   shotsText,
   cardFor,
   canEditCard,
-} from './courses.js?v=20261222-14';
-import { scorecardTable, scorecardFields, readScorecard } from './scorecard.js?v=20261222-14';
+} from './courses.js?v=20261222-17';
+import { scorecardTable, scorecardFields, readScorecard } from './scorecard.js?v=20261222-17';
 
 const PAGE_SIZE = 20;
 const COLLAPSED_KEY = 'handi.library.collapsed';

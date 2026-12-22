@@ -13,7 +13,7 @@
 // Like every Firestore write, a batch resolves only when the server confirms it, so screens should not wait
 // on it; the `cache*` helpers below put the result in the cache straight away.
 
-import { getDb } from './firebase.js?v=20261222-14';
+import { getDb } from './firebase.js?v=20261222-17';
 import {
   doc,
   collection,
@@ -32,9 +32,9 @@ import {
   serverTimestamp,
   deleteField,
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
-import { validHoleScores } from './prince.js?v=20261222-14';
-import { validPutts, validFairways } from './hole-stats.js?v=20261222-14';
-import { cleanName, docId, nameTokens, checkId, myRatingKey, RATING_SETS, prepareVenue, searchPrepared } from './courses.js?v=20261222-14';
+import { validHoleScores } from './prince.js?v=20261222-17';
+import { validPutts, validFairways } from './hole-stats.js?v=20261222-17';
+import { cleanName, docId, nameTokens, checkId, myRatingKey, effectiveRating, RATING_SETS, prepareVenue, searchPrepared } from './courses.js?v=20261222-17';
 
 const db = () => getDb();
 
@@ -69,6 +69,15 @@ export function getVenue(id) {
 
 export const getTees = (venueId) => teeLists.get(getVenue(venueId)?.id) || [];
 export const getTee = (venueId, teeId) => getTees(venueId).find((t) => t.id === teeId) || null;
+
+/** What a round on these tees is scored with: { set, rating, slope, source } from the player's own table and values, or null. */
+export function ratingOn(courseId, teeId, { ratingSet, myRatings }) {
+  const tee = getTee(courseId, teeId);
+  if (!ratingSet || !tee || tee.holes === 9) return null;
+  const venueId = getVenue(courseId)?.id || courseId;
+  const found = effectiveRating(tee, ratingSet, myRatings.get(myRatingKey(venueId, teeId, ratingSet)));
+  return found && { set: ratingSet, rating: found.rating, slope: found.slope, source: found.source };
+}
 
 async function fetchVenue(id) {
   if (venues.has(id)) return venues.get(id);

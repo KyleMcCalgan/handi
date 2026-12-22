@@ -3245,13 +3245,13 @@ label.rs-label {
     font-weight: 500;
     line-height: 1;
   }
-  .bottomnav .friends-badge {
+  .bottomnav .more-badge {
     position: absolute;
     top: 3px;
     right: 8px;
     margin: 0;
   }
-  .bottomnav .friends-badge[hidden] {
+  .bottomnav .more-badge[hidden] {
     display: none;
   }
 
@@ -5157,6 +5157,222 @@ body.on-play .offline-bar {
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 4px 14px;
+}
+
+/* ---- Joining a scorecard (js/join-view.js) ---- */
+.live-home-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.live-home,
+.jn-mine {
+  overflow-wrap: anywhere;
+}
+.live-home + .live-home {
+  margin-top: 12px;
+}
+.jn-invite {
+  margin-bottom: 14px;
+  border-color: #b9d8c2;
+  background: linear-gradient(140deg, #f3faf4, #e4f1e7);
+}
+.jn-invite p.hint {
+  margin-top: 6px;
+}
+.jn-mine {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.jn-mine p {
+  margin: 0;
+}
+.jn-code {
+  margin-bottom: 14px;
+  padding: 14px 16px;
+}
+.jn-enter label {
+  display: block;
+  margin-bottom: 6px;
+  font-weight: 700;
+}
+.jn-enter > div:not(.rs-error) {
+  display: flex;
+  gap: 8px;
+}
+.jn-enter input {
+  flex: 1 1 0;
+  width: 0;
+  min-width: 0;
+  max-width: 300px;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+.jn-enter input::placeholder {
+  color: #a3b0a7;
+  font-weight: 500;
+}
+.jn-enter .btn {
+  min-height: 44px;
+}
+.jn-share h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 12px;
+  margin: 0 0 10px;
+  font-size: 17px;
+}
+.jn-share h3 span {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+.live-card .jn-share {
+  margin-top: 22px;
+}
+.jn-ticket,
+.jn-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: linear-gradient(140deg, #123e2d, #2b7955);
+  color: #fff;
+}
+.jn-ticket > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.jn-ticket span {
+  color: #cfe5d5;
+  font-size: 13px;
+}
+.jn-ticket b {
+  font-size: 27px;
+  letter-spacing: 2px;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+.jn-ticket .btn {
+  min-height: 44px;
+  border-color: transparent;
+}
+.jn-ticket.off {
+  border: 1px dashed #c3d0c6;
+  background: #f7faf7;
+  color: var(--text);
+}
+.jn-ticket.off span {
+  color: var(--muted);
+}
+.jn-ticket.off .btn {
+  border-color: var(--border);
+}
+.jn-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin: 8px 2px 0;
+}
+.jn-share .lv-group {
+  margin-top: 14px;
+}
+.jn-banner {
+  padding: 8px 8px 8px 14px;
+  border-radius: 14px;
+  background: var(--mint);
+  color: var(--green);
+  font-size: 14px;
+}
+.jn-banner span {
+  flex: 1 1 150px;
+}
+.jn-banner b {
+  letter-spacing: 1px;
+  white-space: nowrap;
+}
+.jn-banner button,
+.jn-pill {
+  flex: none;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid #cfdcd2;
+  border-radius: 20px;
+  background: #fff;
+  color: var(--green);
+  font-weight: 700;
+}
+.jn-who {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  line-height: 1.3;
+}
+.lv-group .jn-who span {
+  color: var(--muted);
+  font-size: 13px;
+}
+.lv-group .jn-who .joined {
+  color: var(--green2);
+  font-weight: 700;
+}
+.lv-group .jn-friends {
+  background: #f7faf7;
+}
+.jn-friends .lv-known {
+  margin: 0;
+}
+.lv-avatar.px {
+  background: #e8ece9;
+  color: #56665c;
+}
+.jn-page {
+  display: grid;
+  gap: 16px;
+  max-width: 560px;
+}
+.jn-page .lv-part {
+  margin-top: 0;
+}
+.jn-page .hint {
+  margin: 0;
+}
+.jn-held {
+  margin: 0;
+  font-size: 17px;
+}
+.jn-tiles {
+  display: grid;
+  gap: 8px;
+}
+.jn-tile {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  min-height: 62px;
+}
+.jn-tile strong {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: 17px;
+}
+.jn-tile span:last-child {
+  display: grid;
+  min-width: 0;
+}
+.jn-go {
+  min-height: 50px;
+  font-size: 16px;
 }
 .lv-under .link-btn {
   min-height: 40px;

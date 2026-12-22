@@ -4,13 +4,15 @@
 //   chooseRatingSet(set)
 //   start({ course, tee, libraryCard, courseHoles, holes, first, extras, players })
 //   playedWith()   names from your earlier scorecards, latest first
+//   friends()      [{ uid, name, status }], see js/social.js; one who is picked is invited (`friend` on the player)
 //   cancel()
 
-import * as cd from './course-data.js?v=20261222-14';
-import { cleanName, docId, teeKey, myRatingKey, cardFor, effectiveRating, courseHandicap, shotsText } from './courses.js?v=20261222-14';
-import { createCourseSearch, courseListHTML, playedTees } from './course-picker.js?v=20261222-14';
-import { MAX_PLAYERS } from './live.js?v=20261222-14';
-import { isInstalled } from './offline.js?v=20261222-14';
+import * as cd from './course-data.js?v=20261222-17';
+import { cleanName, docId, teeKey, myRatingKey, cardFor, effectiveRating, courseHandicap, shotsText } from './courses.js?v=20261222-17';
+import { createCourseSearch, courseListHTML, playedTees } from './course-picker.js?v=20261222-17';
+import { MAX_PLAYERS } from './live.js?v=20261222-17';
+import { friendsFirst } from './joining.js?v=20261222-17';
+import { isInstalled } from './offline.js?v=20261222-17';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -24,7 +26,7 @@ const TEE_COLOURS = { white: '#fff', yellow: '#f2c230', gold: '#c99a2e', red: '#
 const teeDot = (name) => `<i class="lv-dot" style="background:${TEE_COLOURS[String(name || '').toLowerCase().split(/[^a-z]+/).find((w) => TEE_COLOURS[w])] || '#93a399'}"></i>`;
 
 export function createLiveStart(root, host) {
-  const fresh = () => ({ venue: null, isNew: false, tees: [], loading: false, teeId: '', teeName: '', holes: 18, first: 1, extras: true, others: [], error: '' });
+  const fresh = () => ({ venue: null, isNew: false, tees: [], loading: false, teeId: '', teeName: '', holes: 18, first: 1, extras: true, others: [], allFriends: false, error: '' });
   let s = fresh();
   const $ = (id) => document.getElementById(id);
   const search = createCourseSearch({ context: host.context, changed: showResults });
@@ -87,15 +89,23 @@ export function createLiveStart(root, host) {
       return `<span class="lv-pick">${teeDot(at?.name)}<select data-live-tee="${i}" aria-label="Tees for player ${i + 2}">${at ? '' : '<option value="">Tees</option>'}${s.tees.map((t) => `<option value="${esc(t.id)}"${at === t ? ' selected' : ''}>${esc(t.name)}</option>`).join('')}</select></span>`;
     };
     const rows = s.others.map(
-      (x, i) => `<li>${avatar(x.name, i + 1)}<input id="lvName${i}" data-live-name="${i}" maxlength="24" autocomplete="off" autocapitalize="words" enterkeyhint="done" value="${esc(x.name)}" placeholder="Player ${i + 2}" aria-label="Name of player ${i + 2}">${tees(x, i)}<button type="button" class="lv-drop" data-live-drop="${i}" aria-label="Remove player ${i + 2}">×</button></li>`,
+      (x, i) => `<li>${avatar(x.name, i + 1)}${x.friend ? `<div class="jn-who"><strong>${esc(x.name)}</strong><span>Invited at the start</span></div>` : `<input id="lvName${i}" data-live-name="${i}" maxlength="24" autocomplete="off" autocapitalize="words" enterkeyhint="done" value="${esc(x.name)}" placeholder="Player ${i + 2}" aria-label="Name of player ${i + 2}">`}${tees(x, i)}<button type="button" class="lv-drop" data-live-drop="${i}" aria-label="Remove player ${i + 2}">×</button></li>`,
     );
     const room = s.others.length < MAX_PLAYERS - 1;
     const taken = new Set([who, ...s.others.map((x) => x.name)].map((x) => x.trim().toLowerCase()));
-    const known = room ? host.playedWith().filter((x) => !taken.has(x.toLowerCase())).slice(0, 6) : [];
+    const lately = host.playedWith();
+    const everyFriend = friendsFirst(host.friends(), lately);
+    const friends = everyFriend.filter((f) => !s.others.some((x) => x.friend === f.uid));
+    const some = s.allFriends ? friends : friends.slice(0, 6);
+    const names = new Set(everyFriend.map((f) => f.name.toLowerCase()));
+    const known = lately.filter((x) => !taken.has(x.toLowerCase()) && !names.has(x.toLowerCase())).slice(0, 6);
+    const chips = (title, list) => (room && list.length ? `<div class="lv-known"><span>${title}</span>${list.join('')}</div>` : '');
     return `<section class="lv-part"><h4>Players <span>${s.others.length + 1} of ${MAX_PLAYERS}</span></h4>
       <ul class="lv-group"><li>${avatar(who, 0)}<strong>${esc(who)}</strong><span class="lv-you">You</span></li>${rows.join('')}
       ${room ? '<li class="lv-add"><button type="button" data-live-add><span class="lv-avatar" aria-hidden="true">+</span>Add a player</button></li>' : ''}</ul>
-      ${known.length ? `<div class="lv-known"><span>Played with before</span>${known.map((x) => `<button type="button" data-live-known="${esc(x)}">+ ${esc(x)}</button>`).join('')}</div>` : ''}</section>`;
+      ${chips('Friends', [...some.map((f) => `<button type="button" data-live-friend="${esc(f.uid)}">+ ${esc(f.name)}</button>`), ...(friends.length > some.length ? ['<button type="button" data-live-friends>All friends</button>'] : [])])}
+      ${chips('Played with before', known.map((x) => `<button type="button" data-live-known="${esc(x)}">+ ${esc(x)}</button>`))}
+      <p class="hint">Anybody else can join with the code you get at the start.</p></section>`;
   }
 
   const extrasHTML = () =>
@@ -143,6 +153,14 @@ export function createLiveStart(root, host) {
     render();
   }
 
+  /** Adds a player who was picked, in the first empty place if there is one. */
+  function put(player) {
+    const blank = s.others.find((x) => !x.name.trim());
+    if (blank) Object.assign(blank, player);
+    else s.others.push({ teeId: '', ...player });
+    render();
+  }
+
   function fail(message) {
     s.error = message;
     render();
@@ -161,7 +179,7 @@ export function createLiveStart(root, host) {
     const tee = picked ? { teeId: picked.id, teeName: picked.name } : { teeId: docId(typed), teeName: typed };
     const others = s.others.filter((x) => x.name.trim()).map((x) => {
       const own = s.tees.find((t) => t.id === x.teeId);
-      return { name: cleanName(x.name).slice(0, 24), ...(own ? { teeId: own.id, teeName: own.name } : tee) };
+      return { name: cleanName(x.name).slice(0, 24), ...(x.friend ? { friend: x.friend } : {}), ...(own ? { teeId: own.id, teeName: own.name } : tee) };
     });
     host.start({
       course: { id: s.isNew ? docId(name) : s.venue.id, name },
@@ -197,9 +215,12 @@ export function createLiveStart(root, host) {
       s.extras = Boolean(el.dataset.liveExtras);
       render();
     } else if ((el = t.closest('[data-live-known]'))) {
-      const blank = s.others.find((x) => !x.name.trim());
-      if (blank) blank.name = el.dataset.liveKnown;
-      else s.others.push({ name: el.dataset.liveKnown, teeId: '' });
+      put({ name: el.dataset.liveKnown });
+    } else if ((el = t.closest('[data-live-friend]'))) {
+      const friend = host.friends().find((f) => f.uid === el.dataset.liveFriend);
+      if (friend) put({ name: friend.name, friend: friend.uid });
+    } else if (t.closest('[data-live-friends]')) {
+      s.allFriends = true;
       render();
     } else if (t.closest('[data-live-add]')) {
       s.others.push({ name: '', teeId: '' });

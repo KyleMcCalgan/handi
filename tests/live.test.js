@@ -68,7 +68,7 @@ test('totals, missing holes and when to send a copy', () => {
 test('a full card becomes a round against par, with putts and fairways', () => {
   let c = score(card(), 0, 0, 18);
   c = lv.tapFairway(lv.tapFairway(lv.stepPutts(c, 0, 0, 1), 0, 0, 'centre'), 0, 2, 'left');
-  const round = lv.ownerRound('abc', c, { ratingSet: 'men', rating: { rating: 71.2, slope: 128, source: 'official' } });
+  const round = lv.playerRound('abc', c, 0, { ratingSet: 'men', rating: { rating: 71.2, slope: 128, source: 'official' } });
   assert.equal(round.id, 'sc-abc');
   assert.equal(round.scorecardId, 'abc');
   assert.deepEqual([round.holes, round.score, round.par, round.qualifying, round.rating], [18, 90, 72, true, 71.2]);
@@ -81,10 +81,10 @@ test('a full card becomes a round against par, with putts and fairways', () => {
 test('a card with holes missing saves a finished nine, or no round', () => {
   const nine = score(card(), 0, 0, 9);
   assert.deepEqual(lv.saveChoices(nine, 0), ['front', 'none']);
-  const round = lv.ownerRound('a', nine, { ratingSet: 'men', rating: { rating: 71, slope: 120, source: 'mine' } });
+  const round = lv.playerRound('a', nine, 0, { ratingSet: 'men', rating: { rating: 71, slope: 120, source: 'mine' } });
   assert.deepEqual([round.holes, round.score, round.par, round.qualifying], [9, 45, 36, false]);
   assert.ok(!('rating' in round) && !('holeScores' in round));
-  assert.equal(lv.ownerRound('a', lv.setSave(nine, 0, 'none'), { ratingSet: 'men' }), null);
+  assert.equal(lv.playerRound('a', lv.setSave(nine, 0, 'none'), 0, { ratingSet: 'men' }), null);
   assert.deepEqual(lv.saveChoices(score(card(), 0, 9, 18), 0), ['back', 'none']);
   assert.deepEqual(lv.saveChoices(score(card(), 0, 0, 12), 0), ['front', 'none']);
   assert.deepEqual(lv.saveChoices(score(card(), 0, 1, 8), 0), ['none']);
@@ -103,7 +103,7 @@ test('a round waits for the pars it needs', () => {
 
 test('a correction changes the score and leaves notes, qualifying and rating', () => {
   const c = score(card(), 0, 0, 18);
-  const saved = { ...lv.ownerRound('a', c, { ratingSet: 'men', rating: { rating: 71, slope: 120, source: 'mine' } }), notes: 'Windy', qualifying: false };
+  const saved = { ...lv.playerRound('a', c, 0, { ratingSet: 'men', rating: { rating: 71, slope: 120, source: 'mine' } }), notes: 'Windy', qualifying: false };
   const round = lv.correctedRound(saved, lv.stepStrokes(c, 0, 4, 1));
   assert.deepEqual([round.score, round.notes, round.qualifying, round.rating, round.scorecardId], [91, 'Windy', false, 71, 'a']);
   assert.equal(round.holeScores[4], 2);

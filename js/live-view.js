@@ -12,17 +12,18 @@
 //   chooseRatingSet(set), savedRound(id), status(), openHit(), changed()
 //   go(sub, history)          '' | hole number | 'card' | 'finish'
 //   leave(), openCard(id, history)
+//   begun(id, card, friends), share(id, kind), friends()   joining (js/join-view.js)
 
-import * as cd from './course-data.js?v=20261222-14';
-import * as sc from './scorecards-firebase.js?v=20261222-14';
-import * as lv from './live.js?v=20261222-14';
-import { describeError } from './firebase.js?v=20261222-14';
-import { cardFor, effectiveRating, myRatingKey } from './courses.js?v=20261222-14';
-import { readKept, keep, deviceId } from './live-store.js?v=20261222-14';
-import { createLiveStart, avatar } from './live-start.js?v=20261222-14';
-import { cardTable, showSwitch } from './scorecards-view.js?v=20261222-14';
-import { showToast, confirmDialog, alertDialog, withUndo } from './dialog.js?v=20261222-14';
-import { savedText } from './connection.js?v=20261222-14';
+import * as cd from './course-data.js?v=20261222-17';
+import * as sc from './scorecards-firebase.js?v=20261222-17';
+import * as lv from './live.js?v=20261222-17';
+import { describeError } from './firebase.js?v=20261222-17';
+import { cardFor } from './courses.js?v=20261222-17';
+import { readKept, keep, deviceId } from './live-store.js?v=20261222-17';
+import { createLiveStart, avatar } from './live-start.js?v=20261222-17';
+import { cardTable, showSwitch } from './scorecards-view.js?v=20261222-17';
+import { showToast, confirmDialog, alertDialog, withUndo } from './dialog.js?v=20261222-17';
+import { savedText } from './connection.js?v=20261222-17';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -44,6 +45,7 @@ export function createLive(root, host) {
   let outbox = []; // [{ id, card, round, place, library, tries }]
   let cards = null; // from the database, newest first; null until they load
   let fromServer = false; // is that list what the server has now
+  const deleted = new Set(); // cards on their way out
   let moved = null; // { id, courseName, status }: another phone took this round over
   const sent = new Set(); // outbox entries sent since the app opened
   const busy = new Set(); // outbox entries whose course is being saved
@@ -65,6 +67,7 @@ export function createLive(root, host) {
     },
     start: begin,
     playedWith,
+    friends: host.friends,
     cancel: host.leave,
   });
 
@@ -181,14 +184,7 @@ export function createLive(root, host) {
   /* -------------------------------------------------- start and carry on */
 
   /** The rating the owner's round is scored with, from their tees and their own values, or null. */
-  function ratingFor({ courseId, players: [me] }) {
-    const { ratingSet, myRatings } = host.context();
-    const tee = cd.getTee(courseId, me.teeId);
-    if (!ratingSet || !tee || tee.holes === 9) return null;
-    const venueId = cd.getVenue(courseId)?.id || courseId;
-    const found = effectiveRating(tee, ratingSet, myRatings.get(myRatingKey(venueId, me.teeId, ratingSet)));
-    return found && { set: ratingSet, rating: found.rating, slope: found.slope, source: found.source };
-  }
+  const ratingFor = ({ courseId, players: [me] }) => cd.ratingOn(courseId, me.teeId, host.context());
 
   function begin(form) {
     const now = new Date();
@@ -197,6 +193,7 @@ export function createLive(root, host) {
     moved = null;
     live = { id: sc.newCardId(), card, copied: 0, rating: ratingFor(card) };
     copy();
+    host.begun(live.id, card, form.players.map((x, player) => ({ player, uid: x.friend })).filter((x) => x.uid));
     start.reset();
     host.changed();
     host.go(lv.holeNumber(card, 0), 'replace');
@@ -242,7 +239,7 @@ export function createLive(root, host) {
     const round = host.savedRound(lv.roundIdFor(id));
     const ok = await confirmDialog({
       title: playing ? 'Discard this round?' : 'Delete this scorecard?',
-      message: playing ? 'Every score on it is lost.' : round ? 'The scores of everybody on it are lost. Your own round stays in Rounds.' : 'The scores of everybody on it are lost.',
+      message: playing ? 'Every score on it is lost.' : round ? 'Nobody on it can open it any more. Rounds that were added from it stay.' : 'Nobody on it can open it any more. Rounds that were added from it stay.',
       confirmLabel: playing ? 'Discard round' : 'Delete scorecard',
       cancelLabel: 'Keep it',
       danger: true,
@@ -253,8 +250,11 @@ export function createLive(root, host) {
       storeLive();
     }
     outbox.filter((x) => x.id === id).forEach(dropEntry);
-    sc.deleteCard(id).catch((e) => {
+    deleted.add(id);
+    sc.deleteCard(uid, id).catch((e) => {
       console.error(e);
+      deleted.delete(id);
+      host.changed();
       alertDialog('Could not delete the scorecard', describeError(e));
     });
     showToast(savedText(playing ? 'Round discarded' : 'Scorecard deleted', host.status()));
@@ -287,13 +287,13 @@ export function createLive(root, host) {
     const { ratingSet } = host.context();
     const saved = fix && host.savedRound(lv.roundIdFor(id));
     if (!ratingSet) return fail("Choose Men's or Women's ratings in Settings first.");
-    if (lv.parsNeeded(open, 0).length) return fail('Enter the missing pars first. Your score against par needs them.');
+    if (open.players.some((_, p) => lv.parsNeeded(open, p).length)) return fail('Enter the missing pars first. The scores against par need them.');
     if (saved && !lv.scoreFields(open, 0)) return fail('This score is in your rounds, so it needs every hole.');
 
     let card = { ...open, status: 'finished' };
     card.players.forEach((_, p) => (card = lv.setSave(card, p, lv.saveKind(card, p))));
     const kept = live?.rating?.set === ratingSet ? live.rating : null;
-    const fresh = lv.ownerRound(id, card, { ratingSet, rating: ratingFor(card) || (fix ? null : kept) });
+    const fresh = lv.playerRound(id, card, 0, { ratingSet, rating: ratingFor(card) || (fix ? null : kept) });
     // A correction updates the saved round. One that was deleted stays deleted, unless there never was one.
     const round = !fix || fix.before.players[0].save === 'none' ? fresh : !saved ? null : saved.holes === 9 && fresh.holes === 18 ? { ...fresh, notes: saved.notes } : lv.correctedRound(saved, card);
 
@@ -364,7 +364,7 @@ export function createLive(root, host) {
       `<header class="lv-hero"><div class="lv-top"><span>${fix ? 'Correcting · ' : ''}${esc(card.courseName)}</span><button type="button" data-live-close aria-label="${fix ? 'Close without saving' : 'Close. The round is kept'}">×</button></div>
         <div class="lv-hole"><button type="button" data-live-step="-1" aria-label="Previous hole"${i ? '' : ' disabled'}>‹</button><div><h3>Hole ${n}</h3><span>${facts}</span></div><button type="button" data-live-step="1" aria-label="Next hole"${last ? ' disabled' : ''}>›</button></div>
         <div class="lv-strip" aria-hidden="true">${strip}</div></header>`,
-      `<div class="flow-step ${direction}">${before.length ? `<p class="lv-missing">Score missing on ${listed(before)}</p>` : ''}${typedHTML(card, i)}<div class="lv-players">${card.players.map((x, p) => playerHTML(card, x, p, i)).join('')}</div>
+      `<div class="flow-step ${direction}">${before.length ? `<p class="lv-missing">Score missing on ${listed(before)}</p>` : ''}${!fix && i === 0 && lv.holesPlayed(card) < 2 ? host.share(at().id, 'banner') : ''}${typedHTML(card, i)}<div class="lv-players">${card.players.map((x, p) => playerHTML(card, x, p, i)).join('')}</div>
       <div class="lv-under"><button type="button" class="link-btn" data-live-hit>What do I hit?</button>${any ? '<button type="button" class="link-btn" data-live-clear>Clear this hole</button>' : ''}</div></div>`,
       `<button type="button" class="btn" data-live-card>Scorecard</button>${last ? '<button type="button" class="btn primary" data-live-finish>Check and finish</button>' : `<button type="button" class="btn primary" data-live-step="1">Hole ${n + 1} ›</button>`}`,
     );
@@ -376,7 +376,7 @@ export function createLive(root, host) {
     page(
       'live-card',
       head(card.courseName, fix ? 'Correcting the scorecard. Tap a hole to change it' : 'Tap a hole to go to it'),
-      `${showSwitch(card, show)}${cardTable(card, { esc, signed, chosen: card.extras ? show : 'strokes', tap: true })}`,
+      `${showSwitch(card, show)}${cardTable(card, { esc, signed, chosen: card.extras ? show : 'strokes', tap: true })}${fix ? '' : host.share(live.id)}`,
       `<button type="button" class="btn" data-live-go="${lv.holeNumber(card, card.hole)}">Hole ${lv.holeNumber(card, card.hole)}</button><button type="button" class="btn primary" data-live-finish>${fix ? 'Check and save' : 'Check and finish'}</button>`,
     );
   }
@@ -391,11 +391,10 @@ export function createLive(root, host) {
       const t = lv.totals(card, p);
       const choices = lv.saveChoices(card, p);
       const kind = lv.saveKind(card, p);
-      // the others get this choice once they can join the card and add their own score
-      const pick = !p && choices.length > 1
-        ? `<div class="rs-choices">${choices.map((c) => `<label class="rs-choice"><input type="radio" name="lvSave" value="${c}" data-live-save="0"${c === kind ? ' checked' : ''}> ${SAVES[c]}</label>`).join('')}</div>`
+      const pick = choices.length > 1
+        ? `<div class="rs-choices">${choices.map((c) => `<label class="rs-choice"><input type="radio" name="lvSave${p}" value="${c}" data-live-save="${p}"${c === kind ? ' checked' : ''}> ${p && c === 'none' ? 'No round to add' : SAVES[c]}</label>`).join('')}</div>`
         : !p && kind === 'none' ? '<p class="hint">Without a full nine or eighteen, nothing is added to your rounds. The scorecard is still kept.</p>' : '';
-      const pars = p ? [] : lv.parsNeeded(card, 0).map((i) => lv.holeNumber(card, i));
+      const pars = lv.parsNeeded(card, p).map((i) => lv.holeNumber(card, i));
       return `<div class="rv-card lv-check"><div class="lv-check-top">${avatar(x.name, p)}<strong>${esc(x.name)}</strong><b>${t.holes ? t.strokes : '–'}</b></div>
         ${missing.length ? `<p class="lv-missing">No score on ${listed(missing.map((i) => lv.holeNumber(card, i)))}</p>` : ''}
         ${pars.length ? `<p class="lv-missing">Par missing on ${listed(pars)}</p>` : ''}${pick}
@@ -611,7 +610,7 @@ export function createLive(root, host) {
     const ids = new Set(local.map((c) => c.id));
     // a card that is already in the database keeps its own "waiting" mark
     const mark = (c) => ({ ...c, waiting: cards.find((x) => x.id === c.id)?.waiting ?? c.waiting });
-    return [...local.map(mark), ...cards.filter((c) => !ids.has(c.id))].sort((a, b) => b.date.localeCompare(a.date) || b.startedAt - a.startedAt);
+    return [...local.map(mark), ...cards.filter((c) => !ids.has(c.id))].filter((c) => !deleted.has(c.id)).sort((a, b) => b.date.localeCompare(a.date) || b.startedAt - a.startedAt);
   }
 
   /** The panel on Home: the round in progress here, on another phone, or taken over. */
@@ -623,7 +622,7 @@ export function createLive(root, host) {
     }
     if (moved) return panel('This round moved to another phone', `${esc(moved.courseName)} · ${moved.status === 'finished' ? 'finished there' : 'being scored there now'}`, `<button type="button" class="btn" data-scorecard="${esc(moved.id)}">View scorecard</button>`);
     const waitingHere = new Set(outbox.map((x) => x.id));
-    const other = cards?.find((c) => c.status === 'playing' && !waitingHere.has(c.id));
+    const other = cards?.find((c) => c.status === 'playing' && !waitingHere.has(c.id) && !deleted.has(c.id));
     if (!other) return '';
     const after = lv.lastHolePlayed(other);
     return panel('Continue your round', `${esc(other.courseName)} ${after ? ` · copied up to hole ${after}` : ''}`, `<button type="button" class="btn primary" data-live-continue="${esc(other.id)}">Continue here</button>`);
@@ -655,6 +654,7 @@ export function createLive(root, host) {
       outbox = [];
       loaded = fromServer = false;
       sent.clear();
+      deleted.clear();
       sub = null;
       start.reset();
     },

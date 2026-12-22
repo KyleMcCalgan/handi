@@ -445,6 +445,170 @@ await check('a round can point at its scorecard', async () => {
   await no(setDoc(doc(as('u2'), 'users/u1/rounds/sc-s1'), round({ scorecardId: 's1' })));
 });
 
+/* ---- joining a scorecard: u1 owns it, u2 is a friend, u3 a stranger with the code, u4 a stranger without ---- */
+const CODE = 'ABCD2345';
+const about = { ownerUid: 'u1', ownerName: 'U1', courseName: 'Royal Durban', date: '2026-12-22' };
+const entryOf = (db, uid) => doc(db, 'users', uid, 'scorecards', 's1');
+const personOf = (db, uid) => doc(db, 'scorecards/s1/people', uid);
+const claimOf = (db, player) => doc(db, 'scorecards/s1/claimed', String(player));
+const codeOf = (db, code = CODE) => doc(db, 'scorecardCodes', code);
+const codeData = { cardId: 's1', ...about, players: ['U1', 'Dave', 'Sam'] };
+/** One batch of writes by `uid`; each is [ref(db), data], or [ref(db)] to delete. */
+const together = (uid, make) => {
+  const db = as(uid);
+  const batch = writeBatch(db);
+  for (const [ref, data] of make(db)) data ? batch.set(ref, data) : batch.delete(ref);
+  return batch.commit();
+};
+const invite = (by, to, player, extra = {}) =>
+  together(by, (db) => [[entryOf(db, to), { ...about, player, joined: false, ...extra }], [claimOf(db, player), { uid: to }]]);
+const accept = (uid, player) => {
+  const db = as(uid);
+  const batch = writeBatch(db);
+  batch.update(entryOf(db, uid), { joined: true });
+  batch.set(personOf(db, uid), { name: 'Friend', player });
+  return batch.commit();
+};
+const join = (uid, player, { code = CODE, extra = {}, person = { name: 'Guest', player }, claim = { uid } } = {}) =>
+  together(uid, (db) => [
+    [entryOf(db, uid), { ...about, player, joined: true, code, ...extra }],
+    ...(person ? [[personOf(db, uid), person]] : []),
+    ...(player && claim ? [[claimOf(db, player), claim]] : []),
+  ]);
+const leave = (by, uid, player) => together(by, (db) => [[entryOf(db, uid)], [personOf(db, uid)], ...(player ? [[claimOf(db, player)]] : [])]);
+const readsCard = (uid) => getDoc(doc(as(uid), 'scorecards/s1'));
+const three = { players: [livePlayer('U1', { uid: 'u1' }), livePlayer('Dave'), livePlayer('Sam')], ...scores(3) };
+
+async function joining({ code = true } = {}) {
+  await reset();
+  await seed(async (db) => {
+    const friends = (a, b, status) => setDoc(doc(db, 'friendships', a + '_' + b), { users: [a, b], requestedBy: a, status, names: {} });
+    await friends('u1', 'u2', 'accepted');
+    await friends('u1', 'u4', 'pending');
+  });
+  await ok(setDoc(liveRef('u1'), live('u1', three)));
+  if (code) await ok(setDoc(codeOf(as('u1')), codeData));
+}
+
+await joining({ code: false });
+await check('only the owner of a card can give it a code, and nobody can list or change codes', async () => {
+  await no(setDoc(codeOf(as('u2')), { ...codeData, ownerUid: 'u2' }));
+  await no(setDoc(codeOf(as('u2')), codeData));
+  await no(setDoc(codeOf(as('u1'), 'short'), codeData));
+  await no(setDoc(codeOf(as('u1')), { ...codeData, cardId: 'missing' }));
+  await no(setDoc(codeOf(as('u1')), { ...codeData, players: ['x'.repeat(200)] }));
+  await ok(setDoc(codeOf(as('u1')), codeData));
+  await no(setDoc(codeOf(as('u1')), codeData));
+  await ok(getDoc(codeOf(as('u3'))));
+  await no(getDoc(codeOf(env.unauthenticatedContext().firestore())));
+  await no(getDocs(collection(as('u3'), 'scorecardCodes')));
+  await no(getDocs(query(collection(as('u3'), 'scorecardCodes'), where('ownerUid', '==', 'u1'))));
+  await ok(getDocs(query(collection(as('u1'), 'scorecardCodes'), where('ownerUid', '==', 'u1'))));
+  await no(deleteDoc(codeOf(as('u3'))));
+  await ok(deleteDoc(codeOf(as('u1'))));
+});
+
+await joining();
+await check('the owner can invite an accepted friend as one player, and nobody else', async () => {
+  await no(invite('u1', 'u3', 1));
+  await no(invite('u1', 'u4', 1)); // asked to be a friend, not accepted
+  await no(invite('u2', 'u1', 1));
+  await no(invite('u1', 'u2', 1, { joined: true }));
+  await no(invite('u1', 'u2', 1, { extra: 1 }));
+  await no(invite('u1', 'u2', 3)); // there is no fourth player on this card
+  await no(together('u1', (db) => [[entryOf(db, 'u2'), { ...about, player: 1, joined: false }]])); // without holding the place
+  await no(readsCard('u2'));
+  await ok(invite('u1', 'u2', 1));
+  await ok(readsCard('u2'));
+  await ok(getDocs(collection(as('u2'), 'users/u2/scorecards')));
+  await no(getDocs(collection(as('u1'), 'users/u2/scorecards')));
+});
+await check('a friend accepts as the player they were given, and cannot change anything else', async () => {
+  const mine = (data) => updateDoc(entryOf(as('u2'), 'u2'), data);
+  await no(mine({ joined: true })); // the owner would not see them
+  await no(accept('u2', 2));
+  await no(accept('u1', 1));
+  await ok(accept('u2', 1));
+  await no(mine({ player: 2 }));
+  await no(mine({ ownerUid: 'u2' }));
+  await ok(mine({ done: true }));
+  await no(setDoc(liveRef('u2'), live('u1', { ...three, turn: 2 })));
+  await no(deleteDoc(liveRef('u2')));
+});
+await check('a stranger with the code can see which players are free, join as one, and read the card', async () => {
+  await no(readsCard('u3'));
+  await ok(getDocs(collection(as('u3'), 'scorecards/s1/claimed')));
+  await no(join('u3', 2, { person: null }));
+  await no(join('u3', 2, { claim: null }));
+  await no(join('u3', 2, { person: { name: 'Guest', player: 0 } }));
+  await no(join('u3', 2, { code: 'WRONG234' }));
+  await no(join('u3', 2, { extra: { ownerUid: 'u4' } }));
+  await no(join('u3', 3));
+  await no(join('u3', 2, { claim: { uid: 'u4' } }));
+  await ok(join('u3', 2));
+  await ok(readsCard('u3'));
+  await no(getDocs(collection(as('u3'), 'scorecards'))); // still only this one
+});
+await check('a player can be claimed once only', async () => {
+  await no(join('u4', 1));
+  await no(join('u4', 2));
+  await no(setDoc(claimOf(as('u4'), 1), { uid: 'u4' }));
+  await no(setDoc(claimOf(as('u1'), 2), { uid: 'u2' }));
+  await no(join('u3', 2)); // joining twice
+});
+await check('somebody who did not play can look, and takes nobody\'s place', async () => {
+  await ok(join('u4', 0));
+  await ok(readsCard('u4'));
+  await no(setDoc(claimOf(as('u4'), 1), { uid: 'u4' }));
+});
+await check('only the owner sees who joined, and only the owner removes others', async () => {
+  await ok(getDocs(collection(as('u1'), 'scorecards/s1/people')));
+  await no(getDocs(collection(as('u3'), 'scorecards/s1/people')));
+  await ok(getDoc(personOf(as('u3'), 'u3')));
+  await no(leave('u3', 'u2', 1));
+  await no(deleteDoc(claimOf(as('u3'), 1)));
+  await no(deleteDoc(claimOf(as('u3'), 2))); // still on the card as that player
+  await no(deleteDoc(personOf(as('u3'), 'u3')));
+});
+await check('somebody who was removed cannot read the card, and their player is free again', async () => {
+  await ok(leave('u1', 'u3', 2));
+  await no(readsCard('u3'));
+  await no(setDoc(personOf(as('u3'), 'u3'), { name: 'Guest', player: 2 }));
+  await ok(leave('u4', 'u4', 0)); // leaving by yourself
+  await no(readsCard('u4'));
+  await ok(join('u4', 2));
+});
+await check('a changed or switched-off code lets nobody new in, and those who joined stay', async () => {
+  await ok(together('u1', (db) => [[codeOf(db)], [codeOf(db, 'NEWC2345'), codeData]]));
+  await no(join('u3', 0));
+  await ok(join('u3', 0, { code: 'NEWC2345' }));
+  await ok(leave('u3', 'u3', 0));
+  await ok(deleteDoc(codeOf(as('u1'), 'NEWC2345')));
+  await no(join('u3', 0, { code: 'NEWC2345' }));
+  await ok(readsCard('u4'));
+});
+await check('a friend who says no thanks frees their place', async () => {
+  await joining();
+  await ok(invite('u1', 'u2', 1));
+  await ok(leave('u2', 'u2', 1));
+  await ok(join('u3', 1));
+});
+await check('deleting a card takes everybody off it in one step, and leaves their rounds', async () => {
+  await ok(invite('u1', 'u2', 2));
+  await ok(setDoc(doc(as('u3'), 'users/u3/rounds/sc-s1'), round({ scorecardId: 's1' })));
+  await ok(together('u1', (db) => [[doc(db, 'scorecards/s1')], [codeOf(db)], ...['u2', 'u3'].flatMap((u) => [[entryOf(db, u)], [personOf(db, u)]]), [claimOf(db, 1)], [claimOf(db, 2)]]));
+  await ok(getDoc(doc(as('u3'), 'users/u3/rounds/sc-s1')));
+  await no(readsCard('u3'));
+  await no(setDoc(codeOf(as('u1')), codeData));
+});
+await check('an entry left behind by a deleted card can be tidied up by its player', async () => {
+  await joining();
+  await ok(join('u3', 1));
+  await ok(deleteDoc(liveRef('u1')));
+  await ok(readsCard('u3')); // there is nothing there, which is how the app finds out
+  await ok(leave('u3', 'u3', 1));
+});
+
 await env.cleanup();
 console.log(`\n${passed} rules checks passed, ${failures.length} failed.`);
 if (failures.length) {
