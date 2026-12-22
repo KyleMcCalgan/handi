@@ -76,12 +76,13 @@ const HELP = {
     text:
       'The club and swing in your book that carries closest to the distance, with the next closest below it.\n\n' +
       'Wind and height use rules of thumb. Into the wind adds about 6% for every 10 km/h, and a wind behind you takes off half as much. An uphill target plays longer by its height, a downhill one shorter.\n\n' +
-      'It does not know about the lie, the temperature or how far the ball rolls.',
+      'It matches on carry, and does not know about the lie or the temperature.',
   }),
   yardages: () => ({
     title: 'My clubs',
     text:
       'How far the ball carries in the air with each club, at half, three-quarter and full swing. Use your normal shot, not your best one.\n\n' +
+      'Total is where a full swing stops after the roll. Not sure of a number? Calculate carry averages a few shots, leaving out mishits, and saves only the answer.\n\n' +
       'Clubs are listed longest first. Leave out any swing you do not use, and add a note for anything worth remembering.',
   }),
   gaps: () => ({

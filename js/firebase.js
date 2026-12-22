@@ -256,9 +256,10 @@ export function saveSettings(uid, settings) {
 /** Writes the clubs that changed and removes the ones taken out, in one go. Distances are in metres. */
 export function saveClubs(uid, { set = [], remove = [] }) {
   const batch = writeBatch(db);
-  for (const { id, name, notes, half, threeQuarter, full } of set) {
+  for (const { id, name, notes, miss, half, threeQuarter, full, total } of set) {
     const data = { name, notes };
-    for (const [key, value] of Object.entries({ half, threeQuarter, full })) if (value !== null) data[key] = value;
+    if (miss) data.miss = miss;
+    for (const [key, value] of Object.entries({ half, threeQuarter, full, total })) if (value !== null) data[key] = value;
     batch.set(doc(db, 'users', uid, 'clubs', id), data);
   }
   remove.forEach((id) => batch.delete(doc(db, 'users', uid, 'clubs', id)));

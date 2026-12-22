@@ -112,7 +112,8 @@
         <div class="top">
           <h1 id="pageTitle">Home</h1>
           <div class="actions" id="pageActions">
-            <button class="btn" type="button" id="estimateTop">What if?</button
+            <button class="btn" type="button" id="hitTop" hidden>What do I hit?</button
+            ><button class="btn" type="button" id="estimateTop">What if?</button
             ><button class="btn primary" type="button" id="addTop">Add round</button>
           </div>
         </div>
@@ -205,15 +206,10 @@
           <div class="panel welcome" id="ybIntro" hidden></div>
           <div class="panel stack" id="ybFinder" hidden>
             <div class="panel-head"><div class="panel-title"><h2>What do I hit?</h2><button class="info-trigger" type="button" data-help="whatToHit" aria-expanded="false" aria-label="About what to hit">i</button></div></div>
-            <div class="est-fields">
-              <label class="formfield"><span id="ybTargetLabel">Distance to target</span><input type="number" class="field" id="ybTarget" inputmode="numeric" min="1" max="700" /></label>
-              <label class="formfield"><span>Wind</span><select class="field" id="ybWind"></select></label>
-              <label class="formfield"><span>Height</span><select class="field" id="ybRise"></select></label>
-            </div>
-            <div class="est-out" id="ybResult" aria-live="polite"></div>
+            <div id="ybFinderBody"></div>
           </div>
           <div class="panel stack" id="ybClubs" hidden>
-            <div class="panel-head"><div class="panel-title"><h2>My clubs</h2><button class="info-trigger" type="button" data-help="yardages" aria-expanded="false" aria-label="About your clubs">i</button></div><div class="row-actions"><button type="button" class="btn small" id="ybPrint">Print</button><button type="button" class="btn small" id="ybEdit">Edit clubs</button></div></div>
+            <div class="panel-head"><div class="panel-title"><h2>My clubs</h2><button class="info-trigger" type="button" data-help="yardages" aria-expanded="false" aria-label="About your clubs">i</button></div><div class="row-actions"><button type="button" class="btn small" id="ybCalc">Calculate carry</button><button type="button" class="btn small" id="ybPrint">Print</button><button type="button" class="btn small" id="ybEdit">Edit clubs</button></div></div>
             <div id="ybClubsBody"></div>
           </div>
           <div class="panel stack" id="ybGaps" hidden>
@@ -659,7 +655,8 @@
               <div class="guide-content">
                 <p>
                   The <strong>Yardage book</strong> page holds how far you carry each club with a 50%, 75% and full
-                  swing, in metres or yards. Enter the distance to your target there to see the closest club and swing.
+                  swing, in metres or yards. Enter the distance to your target there, or use <strong>What do I hit?</strong> on Home, to see the closest
+                  club and swing. <strong>Calculate carry</strong> works out a distance from a few shots.
                 </p>
                 <p>
                   Wind and height are allowed for with rules of thumb, so treat them as a guide. Your distances are not
@@ -719,6 +716,41 @@
         <div id="modalEstimator"></div>
         <div class="modal-footer" style="justify-content: flex-end">
           <button class="btn" type="button" data-close="estimateOverlay">Close</button>
+        </div>
+      </div>
+    </div>
+    <div class="modal-backdrop" id="hitOverlay">
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="hitTitle">
+        <div class="modal-header">
+          <h2 id="hitTitle">What do I hit?</h2>
+          <button class="iconbtn" type="button" data-close="hitOverlay" aria-label="Close">×</button>
+        </div>
+        <div id="modalFinder"></div>
+        <div class="modal-footer" style="justify-content: flex-end">
+          <button class="btn" type="button" data-close="hitOverlay">Close</button>
+        </div>
+      </div>
+    </div>
+    <div class="modal-backdrop" id="calcOverlay">
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="calcTitle">
+        <div class="modal-header">
+          <h2 id="calcTitle">Calculate carry</h2>
+          <button class="iconbtn" type="button" data-close="calcOverlay" aria-label="Close">×</button>
+        </div>
+        <div class="est-fields">
+          <label class="formfield"><span>Club</span><select class="field" id="calcClub"></select></label>
+          <label class="formfield"><span>Swing</span><select class="field" id="calcSwing"></select></label>
+        </div>
+        <form id="calcForm" class="yb-calc" novalidate>
+          <label class="formfield"><span id="calcShotLabel">Carry of one shot</span><input type="number" class="field" id="calcShot" inputmode="numeric" min="1" max="400" step="1" /></label>
+          <button class="btn" type="submit">Add shot</button>
+        </form>
+        <div class="chips" id="calcShots"></div>
+        <div class="est-out" id="calcResult" aria-live="polite"></div>
+        <div class="set-msg error" id="calcMsg" role="alert"></div>
+        <div class="modal-footer" style="justify-content: flex-end">
+          <button class="btn" type="button" data-close="calcOverlay">Cancel</button>
+          <button class="btn primary" type="button" id="calcSave" disabled>Save to club</button>
         </div>
       </div>
     </div>

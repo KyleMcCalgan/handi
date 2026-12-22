@@ -290,7 +290,9 @@ await check('a yardage book club has a name, notes and up to three sensible dist
   const club = { name: '7 iron', notes: '' };
   const ref = (uid) => doc(as(uid), 'users/u1/clubs/c1');
   await ok(setDoc(ref('u1'), club));
-  await ok(setDoc(ref('u1'), { ...club, notes: 'Ball back', half: 80, threeQuarter: 109.73, full: 137.16 }));
+  await ok(setDoc(ref('u1'), { ...club, notes: 'Ball back', half: 80, threeQuarter: 109.73, full: 137.16, total: 150, miss: 'shortRight' }));
+  await no(setDoc(ref('u1'), { ...club, miss: 'sideways' }));
+  await no(setDoc(ref('u1'), { ...club, total: 401 }));
   await no(setDoc(ref('u1'), { name: '7 iron' }));
   await no(setDoc(ref('u1'), { ...club, name: '' }));
   await no(setDoc(ref('u1'), { ...club, name: 'x'.repeat(25) }));

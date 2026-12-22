@@ -1019,6 +1019,7 @@ await t('a scorecard file adds hole scores to a round already there, and the cou
 const myClubs = async () => (await getDocs(collection(globalThis.__db, 'users/u1/clubs'))).docs.map((d) => ({ id: d.id, ...d.data() }));
 const ybRow = (name) => qa('[data-yb-row]').find((r) => q('[data-yb-field=name]', r).value === name);
 const ybFill = (name, values) => Object.entries(values).forEach(([key, v]) => type(q(`[data-yb-field=${key}]`, ybRow(name)), v));
+const finder = (sel) => q(sel, $('ybFinderBody'));
 const ybSubmit = () => $('ybForm').dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
 
 await t('yardage book: start from a standard set, fill in distances, and save the whole bag at once', async () => {
@@ -1026,14 +1027,16 @@ await t('yardage book: start from a standard set, fill in distances, and save th
   assert.equal(window.location.hash, '#yardage');
   assert.equal(text($('pageTitle')), 'Yardage book');
   assert.match(text($('ybIntro')), /Set up your yardage book/);
-  assert.ok($('ybClubs').hidden && $('ybFinder').hidden && $('ybGaps').hidden);
+  assert.ok($('ybClubs').hidden && $('ybGaps').hidden);
+  assert.equal($('ybFinder').hidden, false, 'What do I hit? shows before there are distances');
+  assert.match(text(finder('.est-out')), /Add distances to your clubs first/);
   snap('yardage-empty');
   click(q('[data-yb-start=set]'));
   assert.equal(qa('[data-yb-row]').length, 13);
   assert.ok(!q('[data-yb-add="7 iron"]'), 'a club in the list is not offered again');
   click(q('[data-yb-remove]', ybRow('5 wood')));
   assert.ok(q('[data-yb-add="5 wood"]'), 'a removed club can be added back');
-  ybFill('Driver', { full: '210' });
+  ybFill('Driver', { full: '210', total: '230', miss: 'right' });
   ybFill('7 iron', { half: '80', threeQuarter: '115', full: '140', notes: 'Ball <b>back</b>' });
   ybFill('8 iron', { full: '137' });
   ybFill('Pitching wedge', { half: '60', threeQuarter: '85', full: '50' });
@@ -1051,25 +1054,65 @@ await t('yardage book: start from a standard set, fill in distances, and save th
 });
 
 await t('yardage book: the closest club for a distance, with wind and height, and the gaps', async () => {
-  type($('ybTarget'), '112');
-  assert.match(text(q('#ybResult .projection')), /Full swing ?Pitching wedge ?110 m · 2 m short/);
-  assert.match(text($('ybResult')), /7 iron ?75% swing · 3 m past/);
-  select($('ybWind'), 'into2');
-  $('ybWind').dispatchEvent(new window.Event('input', { bubbles: true }));
-  assert.match(text(q('#ybResult .projection')), /7 iron ?115 m.*Plays like 125 m/);
-  type($('ybTarget'), '300');
-  assert.match(text($('ybResult')), /further than your longest shot/);
+  type(finder('.cf-target'), '112');
+  assert.match(text(q('#ybFinderBody .projection')), /Full swing ?Pitching wedge ?110 m · 2 m short/);
+  assert.match(text(finder('.est-out')), /7 iron ?75% swing · 3 m past/);
+  select(finder('.cf-wind'), 'into2');
+  finder('.cf-wind').dispatchEvent(new window.Event('input', { bubbles: true }));
+  assert.match(text(q('#ybFinderBody .projection')), /7 iron ?115 m.*Plays like 125 m/);
+  type(finder('.cf-target'), '300');
+  assert.match(text(finder('.est-out')), /further than your longest shot/);
   assert.match(text($('ybGapsBody')), /Driver to 7 iron.*Big gap ?70 m/);
   assert.match(text($('ybGapsBody')), /7 iron to 8 iron.*Very close ?3 m/);
-  $('ybWind').value = 'none';
-  type($('ybTarget'), '112');
+  finder('.cf-wind').value = 'none';
+  type(finder('.cf-target'), '112');
   snap('yardage');
+});
+
+await t('What do I hit? opens from Home as a pop-up, with the usual miss and the roll', async () => {
+  click(q('.sidebar [data-view=dashboard]'));
+  assert.equal($('hitTop').hidden, false);
+  snap('home');
+  click($('hitTop'));
+  assert.ok($('hitOverlay').classList.contains('show'));
+  type(q('.cf-target', $('modalFinder')), '208');
+  assert.match(text($('modalFinder')), /Driver ?210 m · 2 m past ?Runs out to about 230 m\. Your usual miss is right\./);
+  snap('hit');
+  click(q('#hitOverlay [data-close]'));
+  click(q('.sidebar [data-view=rounds]'));
+  assert.ok($('hitTop').hidden, 'only on Home');
+  click(q('.sidebar [data-view=yardage]'));
+});
+
+await t('Calculate carry averages a few shots, leaves out a mishit, and saves only the answer', async () => {
+  click($('ybCalc'));
+  assert.ok($('calcOverlay').classList.contains('show'));
+  select($('calcClub'), (await myClubs()).find((c) => c.name === '9 iron').id);
+  const shot = (n) => {
+    type($('calcShot'), n);
+    $('calcForm').dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+  };
+  shot('abc');
+  assert.match(text($('calcMsg')), /whole number/);
+  ['124', '126'].forEach(shot);
+  assert.ok($('calcSave').disabled);
+  assert.match(text($('calcResult')), /Add 1 more/);
+  ['60', '125', '125'].forEach(shot);
+  assert.match(text($('calcResult')), /9 iron, full swing ?125 m ?124 m to 126 m.*average of 4 shots\. 1 mishit is left out/);
+  snap('calc');
+  click($('calcSave'));
+  await until(async () => (await myClubs()).find((c) => c.name === '9 iron').full === 125, 'the carry');
+  assert.deepEqual(Object.keys((await myClubs()).find((c) => c.name === '9 iron')).sort(), ['full', 'id', 'name', 'notes']);
+  assert.ok(!$('calcOverlay').classList.contains('show'));
+  click($('ybCalc'));
+  assert.equal(text($('calcShots')), '', 'the next calculation starts empty');
+  click(q('#calcOverlay [data-close]'));
 });
 
 await t('yardage book: yards and metres switch without changing what is saved, and the choice is kept', async () => {
   click(q('[data-yb-unit=yd]'));
   await until(async () => (await getDoc(doc(globalThis.__db, 'users/u1'))).data().distanceUnit === 'yd', 'the unit');
-  assert.equal($('ybTarget').value, '122', 'the distance being asked about is converted');
+  assert.equal(finder('.cf-target').value, '122', 'the distance being asked about is converted');
   assert.match(text(q('.yb-table tbody')), /230/);
   click($('ybEdit'));
   assert.equal(q('[data-yb-field=full]', ybRow('7 iron')).value, '153');
@@ -1110,6 +1153,12 @@ await t('yardage book: the next player does not see the last one\'s clubs', asyn
   click(q('.sidebar [data-view=yardage]'));
   await until(() => /Set up your yardage book/.test(text($('ybIntro'))), 'an empty book');
   assert.equal(text($('ybClubsBody')), '');
+  click(q('.sidebar [data-view=dashboard]'));
+  click($('hitTop'));
+  assert.equal(q('.cf-target', $('modalFinder')).value, '');
+  click(q('[data-cf-book]'));
+  assert.ok(!$('hitOverlay').classList.contains('show'));
+  assert.equal(window.location.hash, '#yardage');
 });
 
 await env.cleanup();

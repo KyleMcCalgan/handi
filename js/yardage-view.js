@@ -1,5 +1,5 @@
-// The Yardage book page: your clubs with how far each carries at 50%, 75% and a full swing, "What do I hit?" for a
-// distance, and the gaps between clubs.
+// The Yardage book page: your clubs with how far each carries at 50%, 75% and a full swing, "What do I hit?"
+// (js/club-finder.js, also behind the button on Home), Calculate carry, and the gaps between clubs.
 //
 // The sums are in js/yardage.js. app.js passes in what it owns through `renderYardage(ctx)`:
 //   clubs     the player's clubs (distances in metres), or null while they load
@@ -9,27 +9,30 @@
 // and through `initYardage(host)`:
 //   save({ set, remove })   write the clubs that changed
 //   setUnit(unit)
+//   open(id), close(id)     show and hide a pop-up
+//   openBook()              go to this page, from the pop-up on Home
 //
 // Clubs are edited as one form, so a whole bag can be filled in and saved at once. What is typed lives in `draft`
 // until Save, and data arriving from another device never redraws the form underneath it.
 
 import {
-  SWINGS, CLUB_NAMES, STARTER_SET, MAX_CLUBS, RULES_CLUBS, MAX_NAME, MAX_NOTES, MAX_DISTANCE, WINDS, fromMetres,
-  toMetres, sortClubs, readClubs, clubChanges, fullGaps, playsLike, shotsFor,
+  SWINGS, DISTANCES, MISSES, CLUB_NAMES, STARTER_SET, MAX_CLUBS, RULES_CLUBS, MAX_NAME, MAX_NOTES, MAX_DISTANCE,
+  MIN_SHOTS, MAX_SHOTS, fromMetres, toMetres, sortClubs, readClubs, clubChanges, fullGaps, carryFrom, withCarry,
 } from './yardage.js?v=20261222-2';
+import { createClubFinder } from './club-finder.js?v=20261222-2';
 
 const $ = (id) => document.getElementById(id);
 const UNIT_NAMES = { m: 'Metres', yd: 'Yards' };
-const RISES = [20, 10, 5, 0, -5, -10, -20];
 const newId = () => 'c-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
 
 let ctx = null;
 let host = null;
-let draft = null; // { unit, rows: [{ id, name, notes, half, threeQuarter, full }] } while editing
-let finderUnit = ''; // the unit the finder's boxes were last filled for
+let draft = null; // { unit, rows: [{ id, name, notes, miss, half, threeQuarter, full, total }] } while editing
+let finders = []; // this page's and the pop-up's
+const calc = { shots: [] }; // the shots in Calculate carry, in metres; only the answer is saved
 
 const dist = (metres) => `${fromMetres(metres, ctx.unit)} ${ctx.unit}`;
-const has = (club) => SWINGS.some(({ key }) => club[key] !== null);
+const under = (club) => [club.miss && `Usual miss: ${MISSES[club.miss].toLowerCase()}`, club.notes].filter(Boolean).join(' · ');
 
 const box = (title, value, hint = '') =>
   `<div class="statbox"><div class="n">${value}</div><div class="l">${title}</div>${hint ? `<div class="l sub">${hint}</div>` : ''}</div>`;
@@ -40,11 +43,11 @@ function tableHTML(clubs) {
   const e = ctx.esc;
   const cell = (v) => `<td class="num">${v === null ? '<span class="muted">—</span>' : fromMetres(v, ctx.unit)}</td>`;
   return `<div class="tablewrap"><table class="table yb-table">
-    <thead><tr><th scope="col">Club</th>${SWINGS.map((s) => `<th scope="col">${s.label}</th>`).join('')}</tr></thead>
+    <thead><tr><th scope="col">Club</th>${SWINGS.map((s) => `<th scope="col">${s.label}</th>`).join('')}<th scope="col">Total</th></tr></thead>
     <tbody>${clubs
-      .map((c) => `<tr><th scope="row"><strong>${e(c.name)}</strong>${c.notes ? `<span class="hint">${e(c.notes)}</span>` : ''}</th>${SWINGS.map((s) => cell(c[s.key])).join('')}</tr>`)
+      .map((c) => `<tr><th scope="row"><strong>${e(c.name)}</strong>${under(c) ? `<span class="hint">${e(under(c))}</span>` : ''}</th>${DISTANCES.map((key) => cell(c[key])).join('')}</tr>`)
       .join('')}</tbody></table></div>
-    <p class="hint yb-foot">Carry in ${UNIT_NAMES[ctx.unit].toLowerCase()}.${clubs.length > RULES_CLUBS ? ` The Rules of Golf allow ${RULES_CLUBS} clubs and a putter in a round, and you have ${clubs.length} here.` : ''}</p>`;
+    <p class="hint yb-foot">Carry in ${UNIT_NAMES[ctx.unit].toLowerCase()}. Total is a full swing with the roll.${clubs.length > RULES_CLUBS ? ` The Rules of Golf allow ${RULES_CLUBS} clubs and a putter in a round, and you have ${clubs.length} here.` : ''}</p>`;
 }
 
 function rowHTML(r) {
@@ -53,7 +56,8 @@ function rowHTML(r) {
   const who = e(r.name || 'New club');
   return `<div class="yb-row" data-yb-row="${id}">
       <div class="formfield yb-name"><label for="yb-name-${id}">Club</label><input id="yb-name-${id}" data-yb-field="name" maxlength="${MAX_NAME}" autocomplete="off" value="${e(r.name)}"></div>
-      ${SWINGS.map((s) => `<div class="formfield"><label for="yb-${s.key}-${id}">${s.label}</label><input id="yb-${s.key}-${id}" data-yb-field="${s.key}" type="number" inputmode="numeric" min="1" max="${MAX_DISTANCE}" step="1" value="${e(r[s.key])}" aria-label="${who}, ${s.name.toLowerCase()}"></div>`).join('')}
+      ${[...SWINGS, { key: 'total', label: 'Total', name: 'Total with roll' }].map((s) => `<div class="formfield"><label for="yb-${s.key}-${id}">${s.label}</label><input id="yb-${s.key}-${id}" data-yb-field="${s.key}" type="number" inputmode="numeric" min="1" max="${MAX_DISTANCE}" step="1" value="${e(r[s.key])}" aria-label="${who}, ${s.name.toLowerCase()}"></div>`).join('')}
+      <div class="formfield yb-miss"><label for="yb-miss-${id}">Usual miss</label><select id="yb-miss-${id}" data-yb-field="miss"><option value="">None</option>${Object.entries(MISSES).map(([key, label]) => `<option value="${key}"${key === r.miss ? ' selected' : ''}>${label}</option>`).join('')}</select></div>
       <div class="formfield yb-notes"><label for="yb-notes-${id}">Note</label><input id="yb-notes-${id}" data-yb-field="notes" maxlength="${MAX_NOTES}" autocomplete="off" placeholder="Optional" value="${e(r.notes)}"></div>
       <button type="button" class="iconbtn" data-yb-remove="${id}" aria-label="Remove ${who}">×</button>
     </div>`;
@@ -64,7 +68,7 @@ function renderForm() {
   const used = new Set(draft.rows.map((r) => r.name.trim().toLowerCase()));
   const full = draft.rows.length >= MAX_CLUBS;
   $('ybClubsBody').innerHTML = `<form id="ybForm" novalidate>
-      <p class="hint">Carry in ${UNIT_NAMES[draft.unit].toLowerCase()}. Leave a box empty if you do not use that swing.</p>
+      <p class="hint">Carry in ${UNIT_NAMES[draft.unit].toLowerCase()}. Total is where a full swing stops after the roll. Leave empty anything you do not use or know.</p>
       <div class="yb-rows">${draft.rows.map(rowHTML).join('') || '<div class="empty">No clubs. Add one below.</div>'}</div>
       <div class="section-label">Add a club</div>
       ${full ? `<p class="hint">That is the most a yardage book holds.</p>` : `<div class="chips">${CLUB_NAMES.filter((n) => !used.has(n.toLowerCase()))
@@ -76,18 +80,18 @@ function renderForm() {
 }
 
 function renderClubs(clubs) {
-  $('ybEdit').hidden = $('ybPrint').hidden = Boolean(draft);
+  $('ybEdit').hidden = $('ybPrint').hidden = $('ybCalc').hidden = Boolean(draft);
   if (!draft) $('ybClubsBody').innerHTML = tableHTML(clubs);
 }
 
-const blankRow = (name) => ({ id: newId(), name, notes: '', half: '', threeQuarter: '', full: '' });
+const blankRow = (name) => ({ id: newId(), name, notes: '', miss: '', half: '', threeQuarter: '', full: '', total: '' });
 
 function startEditing(names = []) {
   const text = (v) => (v === null ? '' : String(fromMetres(v, ctx.unit)));
   draft = {
     unit: ctx.unit,
     rows: [
-      ...sortClubs(ctx.clubs || []).map((c) => ({ id: c.id, name: c.name, notes: c.notes, half: text(c.half), threeQuarter: text(c.threeQuarter), full: text(c.full) })),
+      ...sortClubs(ctx.clubs || []).map((c) => ({ id: c.id, name: c.name, notes: c.notes, miss: c.miss, half: text(c.half), threeQuarter: text(c.threeQuarter), full: text(c.full), total: text(c.total) })),
       ...names.map(blankRow),
     ],
   };
@@ -121,46 +125,60 @@ function saveClubs() {
   if (changes.set.length || changes.remove.length) host.save(changes);
 }
 
-/* --------------------------------------------------------- what do I hit? */
+/* ------------------------------------------------------- calculate carry */
 
-function fillFinder() {
-  if (finderUnit === ctx.unit) return;
-  const target = $('ybTarget');
-  const typed = Number(target.value);
-  if (finderUnit && target.value && Number.isFinite(typed)) target.value = String(fromMetres(toMetres(typed, finderUnit), ctx.unit));
-  finderUnit = ctx.unit;
-  $('ybTargetLabel').textContent = `Distance to target (${ctx.unit})`;
-  const rise = $('ybRise').value || '0';
-  $('ybRise').innerHTML = RISES.map((n) => `<option value="${n}">${n ? `${Math.abs(n)} ${ctx.unit} ${n > 0 ? 'uphill' : 'downhill'}` : 'Level'}</option>`).join('');
-  $('ybRise').value = rise;
-}
-
-function away(diff) {
-  const n = Math.abs(fromMetres(diff, ctx.unit));
-  return n ? `${n} ${ctx.unit} ${diff < 0 ? 'short' : 'past'}` : 'On the number';
-}
-
-function renderResult() {
+function renderCalc() {
   const e = ctx.esc;
-  const out = $('ybResult');
-  const n = Number($('ybTarget').value);
-  if (!$('ybTarget').value.trim()) return (out.innerHTML = '<p class="hint">Enter the distance to your target.</p>');
-  if (!Number.isFinite(n) || n < 1 || n > 700) return (out.innerHTML = '<p class="hint">Enter a distance from 1 to 700.</p>');
-  const metres = toMetres(n, ctx.unit);
-  const plays = playsLike(metres, { wind: $('ybWind').value, rise: toMetres(Number($('ybRise').value), ctx.unit) });
-  const shots = shotsFor(ctx.clubs || [], plays);
-  const [best, ...others] = shots;
-  if (!best) return (out.innerHTML = '<p class="hint">Add distances to your clubs first.</p>');
-  const adjusted = fromMetres(plays, ctx.unit) === n ? '' : `Plays like ${dist(plays)}. `;
-  const longestShot = Math.max(...shots.map((s) => s.carry));
-  const shortestShot = Math.min(...shots.map((s) => s.carry));
-  const reach = plays > longestShot + 5 ? 'That is further than your longest shot.' : plays < shortestShot - 5 ? 'That is shorter than your shortest swing.' : '';
-  out.innerHTML = `<div class="projection"><div class="projection-label">${best.swing.name}</div><div class="big">${e(best.club.name)}</div><div class="callout">${dist(best.carry)} · ${away(best.diff)}</div>
-      <p>${adjusted}${reach}${best.club.notes ? `${adjusted || reach ? '<br>' : ''}${e(best.club.notes)}` : ''}</p></div>
-    ${others.length ? `<div class="section-label">Next closest</div>${others
-      .slice(0, 3)
-      .map((s) => `<div class="score-row"><div class="sr-main"><strong>${e(s.club.name)}</strong><span class="hint">${s.swing.name} · ${away(s.diff)}</span></div><b class="sr-value">${dist(s.carry)}</b></div>`)
-      .join('')}` : ''}`;
+  const result = carryFrom(calc.shots);
+  $('calcShots').innerHTML = calc.shots
+    .map((m, i) => `<button type="button" class="chip${result && !result.used[i] ? ' yb-mishit' : ''}" data-calc-remove="${i}" aria-label="Remove ${dist(m)}${result && !result.used[i] ? ', left out' : ''}">${fromMetres(m, ctx.unit)} ×</button>`)
+    .join('');
+  $('calcSave').disabled = !result;
+  const left = MIN_SHOTS - calc.shots.length;
+  if (!result) return ($('calcResult').innerHTML = `<p class="hint">Add ${calc.shots.length ? `${left} more` : `at least ${MIN_SHOTS} shots`}.</p>`);
+  const out = result.used.filter((u) => !u).length;
+  $('calcResult').innerHTML = `<div class="projection"><div class="projection-label">${e($('calcClub').selectedOptions[0].textContent)}, ${SWINGS.find((s) => s.key === $('calcSwing').value).name.toLowerCase()}</div>
+    <div class="big">${dist(result.carry)}</div><div class="callout">${dist(result.low)} to ${dist(result.high)}</div>
+    <p>The average of ${calc.shots.length - out} shots.${out ? ` ${out} ${out === 1 ? 'mishit is' : 'mishits are'} left out.` : ''}</p></div>`;
+}
+
+function openCalc() {
+  const e = ctx.esc;
+  calc.shots = [];
+  $('calcClub').innerHTML = sortClubs(ctx.clubs || []).map((c) => `<option value="${e(c.id)}">${e(c.name)}</option>`).join('');
+  $('calcSwing').value = 'full';
+  $('calcShotLabel').textContent = `Carry of one shot (${ctx.unit})`;
+  $('calcShot').value = '';
+  $('calcMsg').textContent = '';
+  renderCalc();
+  host.open('calcOverlay');
+  $('calcShot').focus();
+}
+
+function addShot() {
+  const n = Number($('calcShot').value);
+  const ok = $('calcShot').value.trim() && Number.isInteger(n) && n >= 1 && n <= MAX_DISTANCE;
+  const full = calc.shots.length >= MAX_SHOTS;
+  $('calcMsg').textContent = full ? `That is the most shots it can take: ${MAX_SHOTS}.` : ok ? '' : `Enter a whole number from 1 to ${MAX_DISTANCE}.`;
+  if (full || !ok) return;
+  calc.shots.push(toMetres(n, ctx.unit));
+  $('calcShot').value = '';
+  $('calcShot').focus();
+  renderCalc();
+}
+
+function saveCarry() {
+  const result = carryFrom(calc.shots);
+  const old = (ctx.clubs || []).find((c) => c.id === $('calcClub').value);
+  if (!result) return;
+  if (!old) return ($('calcMsg').textContent = 'That club is no longer in your yardage book.');
+  const metres = toMetres(fromMetres(result.carry, ctx.unit), ctx.unit);
+  const { club, error } = withCarry(old, $('calcSwing').value, metres);
+  if (error) return ($('calcMsg').textContent = error);
+  ctx = { ...ctx, clubs: ctx.clubs.map((c) => (c.id === club.id ? club : c)) };
+  host.close('calcOverlay');
+  render();
+  host.save({ set: [club], remove: [] });
 }
 
 /* ------------------------------------------------------------------ gaps */
@@ -192,7 +210,9 @@ function render() {
     .join('')}</div>`;
   $('ybIntro').hidden = !none;
   $('ybClubs').hidden = none;
-  $('ybFinder').hidden = $('ybGaps').hidden = Boolean(draft) || !clubs.some(has);
+  $('ybFinder').hidden = Boolean(draft) || !ctx.clubs;
+  $('ybGaps').hidden = Boolean(draft) || none;
+  finders.forEach((finder) => finder.refresh());
   if (none) {
     $('ybIntro').innerHTML = ctx.failed
       ? '<h2>Could not load your clubs</h2><p>Check your connection and reload the page. The rest of the app still works.</p>'
@@ -204,8 +224,6 @@ function render() {
   }
   renderClubs(clubs);
   if (draft) return;
-  fillFinder();
-  renderResult();
   renderGaps(clubs);
 }
 
@@ -218,11 +236,9 @@ export function renderYardage(context) {
 export function resetYardage() {
   ctx = null;
   draft = null;
-  finderUnit = '';
-  $('ybTarget').value = '';
-  $('ybWind').value = 'none';
-  $('ybRise').innerHTML = '';
-  ['ybIntro', 'ybResult', 'ybClubsBody', 'ybGapsBody'].forEach((id) => ($(id).innerHTML = ''));
+  calc.shots = [];
+  finders.forEach((finder) => finder.reset());
+  ['ybIntro', 'ybClubsBody', 'ybGapsBody', 'calcClub', 'calcShots', 'calcResult'].forEach((id) => ($(id).innerHTML = ''));
 }
 
 // Prints only the table of clubs (see "Yardage book" in css/styles.css), to keep in the bag.
@@ -234,7 +250,29 @@ function printCard() {
 
 export function initYardage(callbacks) {
   host = callbacks;
-  $('ybWind').innerHTML = WINDS.map((w) => `<option value="${w.key}">${w.label}</option>`).join('');
+  const source = { clubs: () => ctx?.clubs || null, unit: () => ctx?.unit || 'm' };
+  finders = [
+    createClubFinder($('ybFinderBody'), source),
+    createClubFinder($('modalFinder'), { ...source, openBook: () => host.openBook() }),
+  ];
+  $('calcSwing').innerHTML = SWINGS.map((s) => `<option value="${s.key}">${s.name}</option>`).join('');
+  ['calcClub', 'calcSwing'].forEach((id) =>
+    $(id).addEventListener('change', () => {
+      $('calcMsg').textContent = '';
+      renderCalc();
+    }),
+  );
+  $('calcForm').addEventListener('submit', (evt) => {
+    evt.preventDefault();
+    addShot();
+  });
+  $('calcSave').addEventListener('click', saveCarry);
+  $('calcShots').addEventListener('click', (evt) => {
+    const el = evt.target.closest('[data-calc-remove]');
+    if (!el) return;
+    calc.shots.splice(Number(el.dataset.calcRemove), 1);
+    renderCalc();
+  });
   $('yardage').addEventListener('click', (evt) => {
     if (!ctx) return;
     const hit = (selector) => evt.target.closest(selector);
@@ -243,6 +281,7 @@ export function initYardage(callbacks) {
       if (el.dataset.ybUnit !== ctx.unit) host.setUnit(el.dataset.ybUnit);
     } else if ((el = hit('[data-yb-start]'))) startEditing(el.dataset.ybStart === 'set' ? STARTER_SET : []);
     else if (hit('#ybEdit')) startEditing();
+    else if (hit('#ybCalc')) openCalc();
     else if (hit('#ybPrint')) printCard();
     else if (hit('[data-yb-cancel]')) stopEditing();
     else if ((el = hit('[data-yb-add]'))) addRow(el.dataset.ybAdd);
@@ -258,7 +297,7 @@ export function initYardage(callbacks) {
       const row = draft.rows.find((r) => r.id === evt.target.closest('[data-yb-row]').dataset.ybRow);
       // a number box reports half-typed text such as "1e" as empty: keep it wrong, so Save says so
       row[field] = evt.target.validity?.badInput ? 'x' : evt.target.value;
-    } else if (evt.target.closest('#ybFinder')) renderResult();
+    }
   });
   $('yardage').addEventListener('submit', (evt) => {
     evt.preventDefault();

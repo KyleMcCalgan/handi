@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  toMetres, fromMetres, validUnit, normalizeClub, sortClubs, readClubs, clubChanges, fullGaps, playsLike, shotsFor,
+  toMetres, fromMetres, validUnit, normalizeClub, sortClubs, readClubs, clubChanges, fullGaps, playsLike, shotsFor, carryFrom, withCarry,
   CLUB_NAMES, STARTER_SET, RULES_CLUBS, MAX_DISTANCE,
 } from '../js/yardage.js';
 
-const club = (id, name, half, threeQuarter, full, notes = '') => ({ id, name, notes, half, threeQuarter, full });
+const club = (id, name, half, threeQuarter, full, notes = '', extra = {}) => ({ id, name, notes, miss: '', half, threeQuarter, full, total: null, ...extra });
 const BAG = [club('pw', 'Pitching wedge', 60, 85, 110), club('d', 'Driver', null, null, 210), club('7', '7 iron', 80, 115, 140), club('8', '8 iron', null, null, 137)];
 
 test('every whole yard survives being kept in metres', () => {
@@ -51,6 +51,35 @@ test('the editor names the club that needs fixing', () => {
   for (const full of ['0', '-5', '12.5', 'abc', '401']) assert.match(read({ full }).error, /whole numbers/);
   assert.match(read({ half: '90', full: '80' }).error, /full swing is shorter than the 50% swing/);
   assert.equal(read({ half: '80', threeQuarter: '80' }).error, undefined);
+});
+
+test('total distance and usual miss are kept, checked and counted as changes', () => {
+  const row = { id: 'd', name: 'Driver', full: '210', total: '230', miss: 'shortRight' };
+  const { clubs } = readClubs([row], 'm');
+  assert.deepEqual(clubs, [club('d', 'Driver', null, null, 210, '', { total: 230, miss: 'shortRight' })]);
+  assert.match(readClubs([{ ...row, total: '200' }], 'm').error, /total distance is shorter/);
+  assert.equal(readClubs([{ ...row, miss: 'toString' }], 'm').clubs[0].miss, '');
+  assert.equal(normalizeClub({ ...clubs[0], miss: 'constructor' }).miss, '');
+  assert.deepEqual(normalizeClub(clubs[0]), clubs[0]);
+  assert.equal(clubChanges(clubs, [{ ...clubs[0], miss: '' }]).set.length, 1);
+  assert.equal(clubChanges(clubs, [{ ...clubs[0], total: 231 }]).set.length, 1);
+});
+
+test('the usual carry is the average, without the mishits', () => {
+  assert.equal(carryFrom([140, 138]), null);
+  assert.deepEqual(carryFrom([140, 138, 142]), { carry: 140, low: 138, high: 142, used: [true, true, true] });
+  assert.deepEqual(carryFrom([140, 138, 60, 142, 140]), { carry: 140, low: 138, high: 142, used: [true, true, false, true, true] });
+  assert.ok(carryFrom([140, 60, 141, 142]).used.every(Boolean), 'four shots are too few to call one a mishit');
+  assert.ok(carryFrom([50, 80, 110, 150, 200]).used.every(Boolean), 'scattered shots all count');
+});
+
+test('a calculated carry must fit with the club\'s other distances', () => {
+  const seven = club('7', '7 iron', 80, 115, 140, '', { total: 150 });
+  assert.equal(withCarry(seven, 'full', 145).club.full, 145);
+  assert.match(withCarry(seven, 'full', 100).error, /7 iron: the full swing is shorter/);
+  assert.match(withCarry(seven, 'full', 160).error, /total distance is shorter/);
+  assert.match(withCarry(seven, 'half', 120).error, /75% swing is shorter/);
+  assert.equal(seven.full, 140);
 });
 
 test('only what changed is written', () => {

@@ -946,7 +946,7 @@ const TITLES = {
 const NAV_OF = { roundDetail: 'rounds', roundFlow: 'rounds' };
 // Which header buttons make sense on a page.
 const PAGE_ACTIONS = {
-  dashboard: ['estimateTop', 'addTop'],
+  dashboard: ['hitTop', 'estimateTop', 'addTop'],
   rounds: ['estimateTop', 'addTop'],
   courses: ['addTop'],
   insights: ['estimateTop', 'addTop'],
@@ -1020,7 +1020,7 @@ function switchView(v, { history: record = 'push', param = null } = {}) {
   $('moreToggle').classList.toggle('active', !['dashboard', 'rounds', 'courses'].includes(navView));
   showBottomNav();
   const actions = PAGE_ACTIONS[v] || [];
-  ['estimateTop', 'addTop'].forEach((id) => ($(id).hidden = !actions.includes(id)));
+  ['hitTop', 'estimateTop', 'addTop'].forEach((id) => ($(id).hidden = !actions.includes(id)));
   $('pageActions').hidden = !actions.length;
   $('pageTitle').textContent = TITLES[v];
   if (v === 'play' && session) showPlay(session.user, {
@@ -1158,6 +1158,7 @@ $('customSelectionToggle').addEventListener('change', (evt) => {
 });
 $('calcSummary').onclick = () => switchView('settings');
 $('addTop').onclick = () => startAddRound();
+$('hitTop').onclick = () => open('hitOverlay');
 $('estimateTop').onclick = () => {
   estimators[1]?.refresh();
   open('estimateOverlay');
@@ -1334,6 +1335,12 @@ function boot() {
       showToast('Yardage book saved');
     },
     setUnit: setDistanceUnit,
+    open,
+    close,
+    openBook: () => {
+      close('hitOverlay');
+      switchView('yardage');
+    },
   });
   buildEstimators();
   initMobile({ addRound: () => startAddRound(), onUnfold: renderCharts });

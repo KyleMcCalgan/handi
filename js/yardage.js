@@ -1,7 +1,7 @@
 // The yardage book's sums: clubs, units, gaps and "what do I hit?". Pure, unit-tested; js/yardage-view.js draws it.
 //
-// A club is { id, name, notes, half, threeQuarter, full }: how far it carries with a 50%, 75% and full swing. Any of
-// the three can be missing. Distances are kept in metres, whatever unit they were typed in, so switching between
+// A club is { id, name, notes, miss, half, threeQuarter, full, total }: how far it carries with a 50%, 75% and full
+// swing, where a full swing finishes after the roll (`total`), and the usual miss. Any of them can be missing. Distances are kept in metres, whatever unit they were typed in, so switching between
 // metres and yards never changes what was saved.
 
 export const SWINGS = [
@@ -9,6 +9,13 @@ export const SWINGS = [
   { key: 'threeQuarter', label: '75%', name: '75% swing' },
   { key: 'full', label: 'Full', name: 'Full swing' },
 ];
+
+export const DISTANCES = [...SWINGS.map((s) => s.key), 'total'];
+
+export const MISSES = {
+  short: 'Short', long: 'Long', left: 'Left', right: 'Right',
+  shortLeft: 'Short left', shortRight: 'Short right', longLeft: 'Long left', longRight: 'Long right',
+};
 
 // In the order they sit in the bag, longest first. Also the order for clubs that have no distances yet.
 export const CLUB_NAMES = [
@@ -47,8 +54,8 @@ export function normalizeClub(raw) {
   const id = String(raw?.id ?? '').replace(/\//g, '_').slice(0, 100);
   const name = cleanText(raw?.name).slice(0, MAX_NAME);
   if (!id || !name) return null;
-  const club = { id, name, notes: cleanText(raw.notes).slice(0, MAX_NOTES) };
-  for (const { key } of SWINGS) club[key] = isNum(raw[key]) && raw[key] > 0 && raw[key] <= MAX_DISTANCE ? raw[key] : null;
+  const club = { id, name, notes: cleanText(raw.notes).slice(0, MAX_NOTES), miss: Object.hasOwn(MISSES, raw.miss) ? raw.miss : '' };
+  for (const key of DISTANCES) club[key] = isNum(raw[key]) && raw[key] > 0 && raw[key] <= MAX_DISTANCE ? raw[key] : null;
   return club;
 }
 
@@ -62,8 +69,19 @@ const usualPlace = (club) => {
 export const sortClubs = (clubs) =>
   [...clubs].sort((a, b) => longest(b) - longest(a) || usualPlace(a) - usualPlace(b) || a.name.localeCompare(b.name));
 
+/** What is wrong with a club's distances when a bigger swing goes less far, or '' when they are in order. */
+function orderError(d) {
+  let shorter = null;
+  for (const { key, name } of SWINGS) {
+    if (!isNum(d[key])) continue;
+    if (shorter && d[key] < d[shorter.key]) return `the ${name.toLowerCase()} is shorter than the ${shorter.name.toLowerCase()}.`;
+    shorter = { key, name };
+  }
+  return isNum(d.total) && isNum(d.full) && d.total < d.full ? 'the total distance is shorter than the full swing carry.' : '';
+}
+
 /**
- * Checks what was typed into the editor. rows: [{ id, name, notes, half, threeQuarter, full }] with the distances as
+ * Checks what was typed into the editor. rows: [{ id, name, notes, miss, half, threeQuarter, full, total }] with the distances as
  * text in `unit`. Returns { clubs } in metres, or { error, row } naming the first row to fix.
  * `saved` holds the clubs as they were: a distance that still reads the same keeps its saved value.
  */
@@ -76,19 +94,20 @@ export function readClubs(rows, unit, saved = []) {
     if (!name) return { row, error: 'Give every club a name, or remove it.' };
     if (seen.has(name.toLowerCase())) return { row, error: `${name} is in the list twice. Give each club its own name.` };
     seen.add(name.toLowerCase());
-    const club = { id: r.id, name: name.slice(0, MAX_NAME), notes: cleanText(r.notes).slice(0, MAX_NOTES) };
-    let shorter = null;
-    for (const { key, name: swing } of SWINGS) {
+    const club = { id: r.id, name: name.slice(0, MAX_NAME), notes: cleanText(r.notes).slice(0, MAX_NOTES), miss: Object.hasOwn(MISSES, r.miss) ? r.miss : '' };
+    const typed = {};
+    for (const key of DISTANCES) {
       const text = String(r[key] ?? '').trim();
       club[key] = null;
       if (!text) continue;
       const n = Number(text);
       if (!Number.isInteger(n) || n < 1 || n > MAX_DISTANCE) return { row, error: `${name}: enter distances as whole numbers from 1 to ${MAX_DISTANCE}.` };
-      if (shorter && n < shorter.n) return { row, error: `${name}: the ${swing.toLowerCase()} is shorter than the ${shorter.swing.toLowerCase()}.` };
-      shorter = { n, swing };
+      typed[key] = n;
       const old = before.get(r.id)?.[key];
       club[key] = isNum(old) && fromMetres(old, unit) === n ? old : toMetres(n, unit);
     }
+    const wrong = orderError(typed);
+    if (wrong) return { row, error: `${name}: ${wrong}` };
     clubs.push(club);
   }
   return { clubs };
@@ -98,11 +117,37 @@ export function readClubs(rows, unit, saved = []) {
 export function clubChanges(before, after) {
   const old = new Map(before.map((c) => [c.id, c]));
   const kept = new Set(after.map((c) => c.id));
-  const same = (a, b) => ['name', 'notes', ...SWINGS.map((s) => s.key)].every((k) => a[k] === b[k]);
+  const same = (a, b) => ['name', 'notes', 'miss', ...DISTANCES].every((k) => a[k] === b[k]);
   return {
     set: after.filter((c) => !old.has(c.id) || !same(old.get(c.id), c)),
     remove: before.filter((c) => !kept.has(c.id)).map((c) => c.id),
   };
+}
+
+/* ------------------------------------------------------- calculate carry */
+
+export const MIN_SHOTS = 3;
+export const MAX_SHOTS = 30;
+const MISHIT = 0.15; // this far from the middle shot is a mishit, once there are enough shots to tell
+const ENOUGH_TO_TELL = 5;
+
+/** The usual carry from a few shots: { carry, low, high, used: [bool per shot] }, or null when there are too few. */
+export function carryFrom(shots) {
+  if (shots.length < MIN_SHOTS) return null;
+  const sorted = [...shots].sort((a, b) => a - b);
+  const mid = sorted.length / 2;
+  const median = sorted.length % 2 ? sorted[Math.floor(mid)] : (sorted[mid - 1] + sorted[mid]) / 2;
+  let used = shots.map((s) => shots.length < ENOUGH_TO_TELL || Math.abs(s - median) <= median * MISHIT);
+  if (used.filter(Boolean).length < MIN_SHOTS) used = shots.map(() => true); // too scattered to call any of them a mishit
+  const kept = shots.filter((_, i) => used[i]);
+  return { carry: kept.reduce((a, b) => a + b, 0) / kept.length, low: Math.min(...kept), high: Math.max(...kept), used };
+}
+
+/** The club with one carry replaced: { club }, or { error } when it would not fit with its other distances. */
+export function withCarry(club, key, metres) {
+  const next = { ...club, [key]: metres };
+  const wrong = orderError(next);
+  return wrong ? { error: `${club.name}: ${wrong}` } : { club: next };
 }
 
 /* ------------------------------------------------------------------ gaps */

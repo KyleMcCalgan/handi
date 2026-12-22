@@ -198,19 +198,22 @@ service cloud.firestore {
         && data.notes.size() <= 500;
     }
 
-    // One club in the yardage book: how far it carries, in metres, with a 50%, 75% and full swing. Each is optional.
+    // One club in the yardage book: how far it carries, in metres, with a 50%, 75% and full swing, where a
+    // full swing finishes (total), and the usual miss. Each is optional.
     function validDistance(data, key) {
       return !(key in data) || (data[key] is number && data[key] > 0 && data[key] <= 400);
     }
 
     function validClub(data) {
-      return data.keys().hasOnly(['name', 'notes', 'half', 'threeQuarter', 'full'])
+      return data.keys().hasOnly(['name', 'notes', 'miss', 'half', 'threeQuarter', 'full', 'total'])
         && data.keys().hasAll(['name', 'notes'])
         && validName2(data.name, 1, 24)
         && validName2(data.notes, 0, 120)
         && validDistance(data, 'half')
         && validDistance(data, 'threeQuarter')
-        && validDistance(data, 'full');
+        && validDistance(data, 'full')
+        && validDistance(data, 'total')
+        && (!('miss' in data) || data.miss in ['short', 'long', 'left', 'right', 'shortLeft', 'shortRight', 'longLeft', 'longRight']);
     }
 
     // ---- HANDI Golf helpers ---------------------------------------------------

@@ -37,20 +37,21 @@ Last updated 15 December 2026, after commit `9516baf` (pushed to `main`, GitHub 
 
 Known limits: 9-hole rounds cannot take part; hole pars are not stored, only strokes against par; hole scores are not shown on the round's own page or to friends yet.
 
-### Course scorecards (22 December 2026, not yet deployed)
+### Course scorecards (22 December 2026)
 
 `courses/{venueId}.card` holds `{ pars, strokeIndex?, addedBy, addedByName, addedAt }`. See `js/scorecard.js`, `js/scorecard-import.js`, `validCard` in `firestore.rules`. Checks: `npm test` 133, rules 73, data layer 16, app 50. Publish the rules before pushing the site.
 
-### Yardage book (22 December 2026, not yet deployed)
+### Yardage book (22 December 2026)
 
 | Area | What exists now |
 | --- | --- |
 | Page | `#yardage`, in the menu under Courses (under More on a phone). `js/yardage.js` (pure, `tests/yardage.test.js`) and `js/yardage-view.js`. |
-| Clubs | Name, note, and carry at 50%, 75% and full, each optional. The whole bag is one form; "Start with a standard set" fills in 13 names. |
-| What do I hit? | The closest club and swing to a distance, then the next three. Wind and height are rules of thumb (`WINDS` and `playsLike`). |
+| Clubs | Name, note, usual miss, carry at 50%, 75% and full, and total with the roll, each optional. The whole bag is one form; "Start with a standard set" fills in 13 names. |
+| What do I hit? | The closest club and swing to a distance, then the next three. `js/club-finder.js` draws it on the page and in the pop-up behind the button on Home. Wind and height are rules of thumb (`WINDS` and `playsLike`). |
+| Calculate carry | Averages 3 to 30 typed shots. From 5 shots, any more than 15% from the middle one is left out as a mishit. Only the answer is saved, on purpose: there is no shot log. |
 | Gaps | Between neighbouring full swings: over 20 m is marked as a big gap, under 5 m as very close. |
 | Data | `users/{uid}/clubs/{clubId}`, always in metres; `distanceUnit` (`m` or `yd`, metres until chosen) in the settings. In the JSON backup, removed with the account, not shared with friends. |
-| Firestore rules | `validClub`, and `distanceUnit` in `validSettings`. **Publish the rules before pushing the site.** If they are missing, only this page reports a problem. |
+| Firestore rules | `validClub`, and `distanceUnit` in `validSettings`. The first version is live; `miss` and `total` were added after it, so **publish the rules before pushing them**. |
 
 ## Still to do
 

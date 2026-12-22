@@ -41,9 +41,10 @@ export function saveSettings(uid, settings) {
 }
 export function saveClubs(uid, { set = [], remove = [] }) {
   const batch = writeBatch(getDb());
-  for (const { id, name, notes, half, threeQuarter, full } of set) {
+  for (const { id, name, notes, miss, half, threeQuarter, full, total } of set) {
     const data = { name, notes };
-    for (const [key, value] of Object.entries({ half, threeQuarter, full })) if (value !== null) data[key] = value;
+    if (miss) data.miss = miss;
+    for (const [key, value] of Object.entries({ half, threeQuarter, full, total })) if (value !== null) data[key] = value;
     batch.set(doc(getDb(), 'users', uid, 'clubs', id), data);
   }
   remove.forEach((id) => batch.delete(doc(getDb(), 'users', uid, 'clubs', id)));

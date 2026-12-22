@@ -4492,7 +4492,7 @@ body.on-flow .bottomnav {
 }
 .yb-table thead th:not(:first-child),
 .yb-table td {
-  width: 19%;
+  width: 16%;
   text-align: right;
 }
 .yb-table tbody th {
@@ -4523,7 +4523,7 @@ body.on-flow .bottomnav {
 }
 .yb-row {
   display: grid;
-  grid-template-columns: minmax(130px, 1.4fr) repeat(3, minmax(64px, 0.6fr)) minmax(130px, 2fr) auto;
+  grid-template-columns: minmax(120px, 1.4fr) repeat(4, minmax(62px, 0.6fr)) minmax(116px, 0.9fr) minmax(110px, 1.6fr) auto;
   align-items: end;
   gap: 10px;
   padding: 12px 0;
@@ -4536,7 +4536,7 @@ body.on-flow .bottomnav {
   margin-top: 16px;
 }
 /* wide enough for columns: the first row's labels head them all, the rest are for screen readers */
-@media (min-width: 701px) {
+@media (min-width: 1151px) {
   .yb-row:not(:first-child) label {
     position: absolute;
     width: 1px;
@@ -4545,12 +4545,31 @@ body.on-flow .bottomnav {
     clip-path: inset(50%);
   }
 }
+.yb-calc {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  margin: 12px 0;
+}
+.yb-calc .formfield {
+  flex: 1;
+}
+.yb-calc .btn {
+  min-height: 44px;
+}
+.chip.yb-mishit {
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+#ybIntro {
+  margin-bottom: 18px;
+}
 #ybIntro .set-actions .btn {
   margin-top: 8px;
 }
-@media (max-width: 700px) {
+@media (max-width: 1150px) {
   .yb-row {
-    grid-template-columns: repeat(3, minmax(0, 1fr)) 44px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 8px;
   }
   .yb-row .yb-name {
@@ -4559,11 +4578,15 @@ body.on-flow .bottomnav {
   .yb-row .iconbtn {
     grid-column: 4;
     grid-row: 1;
+    justify-self: end;
     margin-bottom: 0;
   }
+  .yb-row .yb-miss,
   .yb-row .yb-notes {
-    grid-column: 1 / -1;
+    grid-column: span 2;
   }
+}
+@media (max-width: 700px) {
   .yb-table th,
   .yb-table td {
     padding: 11px 6px;
