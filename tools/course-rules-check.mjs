@@ -311,6 +311,29 @@ await check('a friend reads the rounds only while the level is full; a stranger 
 });
 await check('the owner can remove the shared rounds', () => ok(deleteDoc(doc(as('u1'), 'sharedRounds/u1'))));
 
+/* ---- scorecards: par and stroke index per hole ---- */
+const pars = Array(18).fill(4);
+const si = Array.from({ length: 18 }, (_, i) => i + 1);
+const card = (uid, extra = {}) => ({ card: { pars, addedBy: uid, addedByName: 'Someone', addedAt: serverTimestamp(), ...extra } });
+const venueDoc = 'courses/royaldurban';
+
+await reset();
+await seedVenue();
+await check('a card cannot carry a bad par, a repeated stroke or a false author', async () => {
+  await no(updateDoc(doc(as('u2'), venueDoc), card('u2', { pars: [...pars.slice(1), 9] })));
+  await no(updateDoc(doc(as('u2'), venueDoc), card('u2', { pars: [4, 4] })));
+  await no(updateDoc(doc(as('u2'), venueDoc), card('u2', { strokeIndex: [1, ...si.slice(0, 17)] })));
+  await no(updateDoc(doc(as('u2'), venueDoc), card('someone-else')));
+  await no(updateDoc(doc(as('u2'), venueDoc), { ...card('u2'), source: 'official' }));
+});
+await check('anyone can add a missing card, then the missing stroke, but not change the pars', async () => {
+  await ok(updateDoc(doc(as('u2'), venueDoc), card('u2')));
+  await no(updateDoc(doc(as('u3'), venueDoc), card('u3', { pars: Array(18).fill(5), strokeIndex: si })));
+  await ok(updateDoc(doc(as('u3'), venueDoc), card('u3', { strokeIndex: si })));
+  await no(updateDoc(doc(as('u3'), venueDoc), card('u3', { strokeIndex: [...si].reverse() })));
+});
+await check('an official user can replace a card', () => ok(updateDoc(doc(as('adder1'), venueDoc), card('adder1', { pars: Array(18).fill(5), strokeIndex: si }))));
+
 await env.cleanup();
 console.log(`\n${passed} rules checks passed, ${failures.length} failed.`);
 if (failures.length) {

@@ -37,6 +37,10 @@ Last updated 15 December 2026, after commit `9516baf` (pushed to `main`, GitHub 
 
 Known limits: 9-hole rounds cannot take part; hole pars are not stored, only strokes against par; hole scores are not shown on the round's own page or to friends yet.
 
+### Course scorecards (22 December 2026, not yet deployed)
+
+`courses/{venueId}.card` holds `{ pars, strokeIndex?, addedBy, addedByName, addedAt }`. See `js/scorecard.js`, `js/scorecard-import.js`, `validCard` in `firestore.rules`. Checks: `npm test` 133, rules 73, data layer 16, app 50. Publish the rules before pushing the site.
+
 ## Still to do
 
 ### 1. Josh's handicap against 18Birdies

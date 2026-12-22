@@ -13,9 +13,10 @@
 // The app passes in `host`: context() -> { uid, who }, toast(text), fire(promise, what),
 // searchPlayers(term), openTee(venueId, teeId).
 
-import * as cd from './course-data.js?v=20261220-2';
-import { confirmDialog, withUndo } from './dialog.js?v=20261220-2';
-import { SET_LABEL, RATING_SETS, cleanName, docId, sourceLabel, sourceClass, validateLibraryRows, validProfile, validPar, RATING_ERROR } from './courses.js?v=20261220-2';
+import * as cd from './course-data.js?v=20261222-1';
+import { confirmDialog, withUndo } from './dialog.js?v=20261222-1';
+import { SET_LABEL, RATING_SETS, cleanName, docId, sourceLabel, sourceClass, validateLibraryRows, validProfile, validPar, RATING_ERROR, cardFor } from './courses.js?v=20261222-1';
+import { scorecardFields, readScorecard } from './scorecard.js?v=20261222-1';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -257,6 +258,13 @@ export function createAdmin(root, host) {
           <div class="hint">Renaming keeps the same id, so saved rounds and links still work. Saved rounds keep the name they were saved with.</div>
           <div class="row-actions left"><button type="submit" class="btn primary small">Save course</button>${hasAi ? '<button type="button" class="btn small" data-approve>Approve all AI-found values</button>' : ''}</div>
         </form>
+        <form class="ad-block sc-form" data-card-form novalidate>
+          <h3 class="set-sub">Scorecard</h3>
+          <div class="hint">Par and stroke index of each hole, shared by every tee set. Stroke can be left empty.</div>
+          ${scorecardFields(cardFor(v))}
+          <div class="set-msg error" data-card-error role="alert"></div>
+          <div class="row-actions left"><button type="submit" class="btn primary small">Save scorecard</button></div>
+        </form>
         <div class="ad-block"><h3 class="set-sub">Tee sets</h3>
           ${st.teesLoading ? '<div class="hint">Loading tee sets…</div>' : st.tees.length ? st.tees.map(teeCard).join('') : '<div class="hint">No tee sets yet.</div>'}
         </div>
@@ -338,6 +346,22 @@ export function createAdmin(root, host) {
     cd.cacheVenue(st.venue);
     st.all = await cd.allVenues().catch(() => st.all);
     note('Course saved.');
+    render({ force: true });
+  }
+
+  async function saveScorecard(form) {
+    const c = ctx();
+    const box = form.querySelector('[data-card-error]');
+    const read = readScorecard(form);
+    if (read.error) return (box.textContent = read.error);
+    box.textContent = 'Saving…';
+    try {
+      await cd.saveCard(c.uid, c.who, st.venue.id, read.card);
+    } catch (e) {
+      return (box.textContent = e.message || 'Could not save the scorecard.');
+    }
+    st.venue = { ...st.venue, card: read.card };
+    note('Scorecard saved.');
     render({ force: true });
   }
 
@@ -639,6 +663,7 @@ export function createAdmin(root, host) {
     if (f.matches('[data-people-form]')) searchPeople(root.querySelector('#adPeople').value);
     else if (f.matches('[data-merge-search]')) searchMerge(root.querySelector('#adMerge').value);
     else if (f.matches('[data-venue-form]')) saveVenue(f);
+    else if (f.matches('[data-card-form]')) saveScorecard(f);
     else if (f.matches('[data-tee-form]')) saveTee(f);
     else if (f.matches('[data-new-tee]')) addTee(f);
   });

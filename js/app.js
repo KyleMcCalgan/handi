@@ -1,5 +1,5 @@
-import * as fb from './firebase.js?v=20261220-2';
-import * as cd from './course-data.js?v=20261220-2';
+import * as fb from './firebase.js?v=20261222-1';
+import * as cd from './course-data.js?v=20261222-1';
 import {
   teeKey,
   myRatingKey,
@@ -13,28 +13,31 @@ import {
   shotsText,
   sourceLabel,
   sourceClass,
-} from './courses.js?v=20261220-2';
-import { createRoundSheet } from './round-sheet.js?v=20261220-2';
-import { createLibrary } from './course-library.js?v=20261220-2';
-import { createAdmin } from './admin.js?v=20261220-2';
-import { showPlay, hidePlay, resetPlay } from './play.js?v=20261220-2';
-import { initAuth, showAuth, showApp } from './auth-ui.js?v=20261220-2';
-import { startSocial, stopSocial, subscribeFriends, updateRounds, pausePublishing, resumePublishing, getProfile, getBackend, subscribeProfile } from './social.js?v=20261220-2';
-import { initFriends, setFriends, showFriends, resetFriends, renderFriends } from './friends.js?v=20261220-2';
-import { initSettings, renderSettings, resetSettings } from './settings.js?v=20261220-2';
-import { renderStats, initStats } from './insights.js?v=20261220-2';
-import { createEstimator } from './estimator.js?v=20261220-2';
-import { roundList, roundGroups } from './round-list.js?v=20261220-2';
-import { roundDetailHTML } from './round-detail.js?v=20261220-2';
-import * as hc from './handicap.js?v=20261220-2';
-import { lineChart } from './charts.js?v=20261220-2';
-import { initPopover } from './popover.js?v=20261220-2';
-import { helpFor } from './help.js?v=20261220-2';
-import { modeSwitch } from './mode-switch.js?v=20261220-2';
-import { validHoleScores, holesMatchScore } from './prince.js?v=20261220-2';
-import { initPrince, renderPrince } from './prince-view.js?v=20261220-2';
-import { initMobile, showBottomNav } from './mobile.js?v=20261220-2';
-import { showToast, confirmDialog, alertDialog, withUndo } from './dialog.js?v=20261220-2';
+  cardFor,
+} from './courses.js?v=20261222-1';
+import { createRoundSheet } from './round-sheet.js?v=20261222-1';
+import { createLibrary } from './course-library.js?v=20261222-1';
+import { createAdmin } from './admin.js?v=20261222-1';
+import { showPlay, hidePlay, resetPlay } from './play.js?v=20261222-1';
+import { initAuth, showAuth, showApp } from './auth-ui.js?v=20261222-1';
+import { startSocial, stopSocial, subscribeFriends, updateRounds, pausePublishing, resumePublishing, getProfile, getBackend, subscribeProfile } from './social.js?v=20261222-1';
+import { initFriends, setFriends, showFriends, resetFriends, renderFriends } from './friends.js?v=20261222-1';
+import { initSettings, renderSettings, resetSettings } from './settings.js?v=20261222-1';
+import { renderStats, initStats } from './insights.js?v=20261222-1';
+import { createEstimator } from './estimator.js?v=20261222-1';
+import { roundList, roundGroups } from './round-list.js?v=20261222-1';
+import { roundDetailHTML } from './round-detail.js?v=20261222-1';
+import * as hc from './handicap.js?v=20261222-1';
+import { lineChart } from './charts.js?v=20261222-1';
+import { initPopover } from './popover.js?v=20261222-1';
+import { helpFor } from './help.js?v=20261222-1';
+import { modeSwitch } from './mode-switch.js?v=20261222-1';
+import { validHoleScores, holesMatchScore } from './prince.js?v=20261222-1';
+import { scorecardTable } from './scorecard.js?v=20261222-1';
+import { isScorecardFile, planScorecards } from './scorecard-import.js?v=20261222-1';
+import { initPrince, renderPrince } from './prince-view.js?v=20261222-1';
+import { initMobile, showBottomNav } from './mobile.js?v=20261222-1';
+import { showToast, confirmDialog, alertDialog, withUndo } from './dialog.js?v=20261222-1';
 
 let rounds = []; // derived: this user's rounds
 let settings = {
@@ -777,6 +780,7 @@ function roundInfo(r) {
     after,
     here,
     shots,
+    holesTable: r.holeScores ? scorecardTable(cardFor(cd.getVenue(r.courseId)), { vsPar: r.holeScores, total: r.score }) : '',
     older: i > 0 ? all[i - 1].id : '',
     newer: i >= 0 && i < all.length - 1 ? all[i + 1].id : '',
     esc: escapeHTML,
@@ -1210,7 +1214,9 @@ $('signOutNav').onclick = () => {
 // Reads a backup file and works out what importing it would do, without changing anything.
 // `commit()` then performs the import.
 async function prepareImport(file) {
-  const plan = await buildImportPlan(validateBackup(JSON.parse(await file.text())));
+  const data = JSON.parse(await file.text());
+  if (isScorecardFile(data)) return prepareScorecards(file.name, data);
+  const plan = await buildImportPlan(validateBackup(data));
   if (!plan.rounds) throw Error('No rounds with a course name were found in that file.');
   const have = new Set(rawRounds.map((r) => r.id));
   const all = plan.groups.flatMap((g) => g.rounds);
@@ -1228,6 +1234,22 @@ async function prepareImport(file) {
     commit: async () => {
       await cd.writeImport(session.uid, getProfile()?.name || 'Golfer', plan);
       await fb.saveSettings(session.uid, plan.settings);
+    },
+  };
+}
+
+// A scorecard file only adds hole-by-hole detail to rounds you already have.
+function prepareScorecards(fileName, data) {
+  const plan = planScorecards(data, rounds);
+  if (!plan.updates.length) throw Error(plan.problems.join(' ') || 'No rounds in that file.');
+  const lines = plan.updates.map((u) => `${dateShort(u.date)} · ${u.course}${u.par === u.oldPar ? '' : ` (par changes from ${u.oldPar} to ${u.par})`}`);
+  const summary = { kind: 'scorecards', rounds: plan.updates.length, lines, problems: plan.problems, note: '' };
+  return {
+    file: fileName,
+    summary,
+    commit: async () => {
+      const failed = await cd.writeScorecards(session.uid, getProfile()?.name || 'Golfer', plan);
+      if (failed.length) summary.note = ` Hole scores are saved, but par and stroke could not be saved for: ${failed.join(', ')}.`;
     },
   };
 }

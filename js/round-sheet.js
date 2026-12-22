@@ -16,7 +16,7 @@
 //   navigate(step)     moves to a step's address (the app then calls show(step))
 //   cancel()           leave without saving;  done(roundId, edited)  leave after saving
 
-import * as cd from './course-data.js?v=20261220-2';
+import * as cd from './course-data.js?v=20261222-1';
 import {
   SET_LABEL,
   TEE_NAMES,
@@ -37,9 +37,10 @@ import {
   myRatingKey,
   courseHandicap,
   shotsText,
-} from './courses.js?v=20261220-2';
-import { modeSwitch } from './mode-switch.js?v=20261220-2';
-import { HOLE_COUNT, LOWEST_HOLE, HIGHEST_HOLE, validHoleScores } from './prince.js?v=20261220-2';
+  cardFor,
+} from './courses.js?v=20261222-1';
+import { modeSwitch } from './mode-switch.js?v=20261222-1';
+import { HOLE_COUNT, LOWEST_HOLE, HIGHEST_HOLE, validHoleScores } from './prince.js?v=20261222-1';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -327,7 +328,9 @@ export function createRoundSheet(host) {
   /** Each hole's score against par, for the Prince of Wales score. Optional, 18-hole rounds only. */
   function holeEntry() {
     if (s.holes === 9) return '';
-    const cells = s.holeScores.map((v, i) => `<div class="hole-cell"><label for="rsHole${i}">${i + 1}</label>
+    const card = s.venue ? cardFor(cd.getVenue(s.venue.id) || s.venue) : null;
+    const info = (i) => (card && card.pars.length === HOLE_COUNT ? ` <span class="hole-info">par ${card.pars[i]}${card.strokeIndex ? ' · stroke ' + card.strokeIndex[i] : ''}</span>` : '');
+    const cells = s.holeScores.map((v, i) => `<div class="hole-cell"><label for="rsHole${i}">${i + 1}${info(i)}</label>
         <div class="hole-step"><button type="button" tabindex="-1" data-hole-step="${i}" data-by="-1" aria-label="Hole ${i + 1} one fewer">−</button>
         <input type="number" class="hole-in" id="rsHole${i}" min="${LOWEST_HOLE}" max="${HIGHEST_HOLE}" step="1" value="${esc(v)}" aria-label="Hole ${i + 1} against par" placeholder="–">
         <button type="button" tabindex="-1" data-hole-step="${i}" data-by="1" aria-label="Hole ${i + 1} one more">+</button></div></div>`).join('');

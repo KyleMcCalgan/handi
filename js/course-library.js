@@ -17,8 +17,8 @@
 //   goSettings()       open Settings (to change the rating table)
 //   fire(promise, what), toast(text)
 
-import * as cd from './course-data.js?v=20261220-2';
-import { confirmDialog } from './dialog.js?v=20261220-2';
+import * as cd from './course-data.js?v=20261222-1';
+import { confirmDialog } from './dialog.js?v=20261222-1';
 import {
   RATING_SETS,
   SET_LABEL,
@@ -39,7 +39,10 @@ import {
   myRatingKey,
   courseHandicap,
   shotsText,
-} from './courses.js?v=20261220-2';
+  cardFor,
+  canEditCard,
+} from './courses.js?v=20261222-1';
+import { scorecardTable, scorecardFields, readScorecard } from './scorecard.js?v=20261222-1';
 
 const PAGE_SIZE = 20;
 const COLLAPSED_KEY = 'handi.library.collapsed';
@@ -77,6 +80,8 @@ export function createLibrary(root, host) {
     panels: new Map(), // venueId -> { mode: 'edit' | 'details', teeId, set }
     details: new Map(), // "venue__tee" -> { loading, checks, history }
     adding: null, // venue id, or '__new'
+    cards: new Set(), // courses whose scorecard is showing
+    cardEdit: null, // venue id whose scorecard is being edited
     flash: '',
   };
   const browse = { items: [], page: 0, cursors: [null], hasNext: false, loading: false, error: '', loadedFor: '' };
@@ -276,6 +281,7 @@ export function createLibrary(root, host) {
     if (open) {
       body = tees.length ? tees.map((t) => teeRow(v, t, panel && panel.teeId === t.id)).join('') : '<div class="hint lib-empty">No tee sets added yet.</div>';
       if (panel) body += renderPanel(v, tees, panel);
+      body += cardSection(v);
       body += ui.adding === v.id ? teeForm(v) : `<button type="button" class="link-btn" data-add-tee="${esc(v.id)}">＋ Add a tee set</button>`;
     }
     const modeBtn = (mode, label) => `<button type="button" class="btn small${panel && panel.mode === mode ? ' on' : ''}" data-panel-open="${mode}" data-venue="${esc(v.id)}" aria-pressed="${Boolean(panel && panel.mode === mode)}">${label}</button>`;
@@ -290,6 +296,43 @@ export function createLibrary(root, host) {
           ${canApprove(v, tees) ? `<button type="button" class="btn small" data-approve-venue="${esc(v.id)}">Approve all as official</button>` : ''}
           <button type="button" class="btn small primary" data-add-round="${esc(v.id)}">Add round</button>
         </div></header>${body ? `<div class="venue-body">${body}</div>` : ''}</article>`;
+  }
+
+  /** Par and stroke per hole: a link until opened, then the table and (if allowed) the form. */
+  function cardSection(v) {
+    const card = cardFor(cd.getVenue(v.id) || v);
+    const editable = canEditCard(ctx().role, card);
+    if (ui.cardEdit === v.id && editable) {
+      const lockPars = Boolean(card) && !isOfficialRole(ctx().role);
+      return `<form class="sc-form" data-card-form data-venue="${esc(v.id)}" novalidate>
+        <div class="hint">Par and stroke index of each hole, as printed on the scorecard. Stroke can be left empty. Everyone sees this.</div>
+        ${scorecardFields(card, { lockPars })}
+        <div class="set-msg error" data-card-error role="alert"></div>
+        <div class="row-actions left"><button type="submit" class="btn primary small">Save scorecard</button><button type="button" class="btn small" data-card-cancel>Cancel</button></div></form>`;
+    }
+    if (!card) return `<button type="button" class="link-btn" data-card-edit="${esc(v.id)}">＋ Add par and stroke for each hole</button> `;
+    if (!ui.cards.has(v.id)) return `<button type="button" class="link-btn" data-card-show="${esc(v.id)}">Show scorecard</button> `;
+    const edit = editable ? `<button type="button" class="link-btn" data-card-edit="${esc(v.id)}">${card.strokeIndex ? 'Edit scorecard' : 'Add stroke'}</button>` : '';
+    return `<div class="sc-block">${scorecardTable(card)}<div class="row-actions left"><button type="button" class="link-btn" data-card-show="${esc(v.id)}">Hide scorecard</button> ${edit}</div></div>`;
+  }
+
+  async function saveScorecard(form) {
+    const c = ctx();
+    const venueId = form.dataset.venue;
+    const box = form.querySelector('[data-card-error]');
+    const read = readScorecard(form);
+    if (read.error) return (box.textContent = read.error);
+    box.textContent = 'Saving…';
+    try {
+      await cd.saveCard(c.uid, c.who, venueId, read.card);
+    } catch (e) {
+      console.warn('could not save the scorecard', e);
+      return (box.textContent = 'Could not save the scorecard.');
+    }
+    ui.cardEdit = null;
+    ui.cards.add(venueId);
+    host.toast('Scorecard saved');
+    render({ force: true });
   }
 
   function setLine(v, t, set) {
@@ -791,6 +834,21 @@ export function createLibrary(root, host) {
     } else if ((el = t.closest('[data-withdraw]'))) {
       const d = t.closest('[data-tee]');
       withdraw(d.dataset.venue, d.dataset.tee, el.dataset.withdraw);
+    } else if ((el = t.closest('[data-card-show]'))) {
+      const id = el.dataset.cardShow;
+      if (ui.cards.has(id)) ui.cards.delete(id);
+      else ui.cards.add(id);
+      render({ force: true });
+    } else if ((el = t.closest('[data-card-edit]'))) {
+      const id = el.dataset.cardEdit;
+      // read the course first, so a card someone else added is not typed over
+      cd.loadVenue(id).then(() => {
+        ui.cardEdit = id;
+        render({ force: true });
+      });
+    } else if (t.closest('[data-card-cancel]')) {
+      ui.cardEdit = null;
+      render({ force: true });
     } else if ((el = t.closest('[data-add-tee]'))) {
       ui.adding = el.dataset.addTee;
       render({ force: true });
@@ -836,6 +894,7 @@ export function createLibrary(root, host) {
     const f = evt.target;
     if (f.matches('[data-tee-form]')) addTee(f);
     else if (f.matches('[data-venue-form]')) addVenue(f);
+    else if (f.matches('[data-card-form]')) saveScorecard(f);
   }
 
   root.addEventListener('click', onClick);
@@ -871,6 +930,8 @@ export function createLibrary(root, host) {
       ui.adding = null;
       ui.details.clear();
       ui.open.clear();
+      ui.cards.clear();
+      ui.cardEdit = null;
       Object.assign(browse, { items: [], page: 0, cursors: [null], hasNext: false, loading: false, error: '', loadedFor: '' });
       root.innerHTML = '';
     },

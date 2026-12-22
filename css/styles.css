@@ -4413,3 +4413,75 @@ body.on-flow .bottomnav {
 .pow-note {
   margin: 10px 0 0;
 }
+
+/* ---- course scorecards (js/scorecard.js) ---- */
+.hole-info {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.scorecard {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.sc-scroll {
+  overflow-x: auto;
+}
+.sc-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  min-width: 330px;
+  font-size: 13px;
+  text-align: center;
+}
+.sc-table th {
+  width: 54px;
+  text-align: left;
+  font-size: 11px;
+  color: var(--muted);
+}
+.sc-table th,
+.sc-table td {
+  padding: 5px 2px;
+  border-bottom: 1px solid var(--border);
+}
+.sc-holes td {
+  color: var(--muted);
+  font-weight: 800;
+}
+.sc-score td,
+.sc-sum {
+  font-weight: 800;
+}
+.sc-form .hole-grid {
+  margin: 10px 0;
+}
+.sc-cell {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 4px 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+}
+.sc-cell legend {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--muted);
+}
+.sc-cell label {
+  flex: 1;
+  min-width: 0;
+  font-size: 11px;
+}
+.sc-cell input {
+  width: 100%;
+  min-width: 0;
+  padding: 6px 2px;
+  text-align: center;
+}
+.sc-block {
+  margin-top: 8px;
+}

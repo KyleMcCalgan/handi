@@ -974,6 +974,47 @@ await t('rounds with no hole scores are listed under the tab, and open for editi
   assert.equal(window.location.hash, '#analysis/prince', 'leaving returns to the Prince of Wales tab');
 });
 
+await t('par and stroke are added to a course on the Courses page and shown to everyone', async () => {
+  click(q('.sidebar [data-view=courses]'));
+  const mineTab = await until(() => q('#courseLibrary [data-tab=mine]'), 'the Courses page');
+  click(mineTab);
+  const chev = await until(() => q('#courseLibrary [data-toggle=royaldurbangolfclub]'), 'the course card');
+  if (chev.getAttribute('aria-expanded') === 'false') click(chev);
+  const add = await until(() => q('[data-card-edit=royaldurbangolfclub]'), 'the link to add a scorecard: ' + text($('courseLibrary')).slice(0, 600));
+  click(add);
+  const form = await until(() => q('[data-card-form]'), 'the scorecard form');
+  for (let i = 0; i < 18; i++) {
+    form.elements['par' + i].value = '4';
+    form.elements['si' + i].value = String(i + 1);
+  }
+  form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+  await until(() => q('.sc-table'), 'the saved scorecard');
+  const card = (await getDoc(doc(globalThis.__db, 'courses/royaldurbangolfclub'))).data().card;
+  assert.deepEqual([card.pars[0], card.strokeIndex[17], card.addedBy], [4, 18, 'u1']);
+});
+
+await t('a scorecard file adds hole scores to a round already there, and the course pars where missing', async () => {
+  const file = {
+    format: 'handi-scorecards',
+    courses: [{ course: 'Maccauvlei', pars: Array(18).fill(4) }],
+    rounds: [{ date: '2027-02-01', course: 'Maccauvlei', scores: Array(18).fill(5) }],
+  };
+  await seed((db) => setDoc(doc(db, 'users/u1/rounds/sc1'), { date: '2027-02-01', courseId: 'maccauvlei', teeId: 'white', courseName: 'Maccauvlei', teeName: 'White', holes: 18, ratingSet: 'men', score: 90, par: 71, qualifying: true, notes: 'keep me' }));
+  await until(() => qa('#historyTable .round-row[data-round=sc1]').length, 'the seeded round');
+  const prepared = await globalThis.__settingsHost.prepareImport({ name: 'cards.json', text: async () => JSON.stringify(file) });
+  assert.equal(prepared.summary.kind, 'scorecards');
+  assert.match(prepared.summary.lines[0], /par changes from 71 to 72/);
+  await prepared.commit();
+  assert.equal(prepared.summary.note, '');
+  const r = await saved('sc1');
+  assert.deepEqual([r.holeScores, r.par, r.score, r.notes], [Array(18).fill(1), 72, 90, 'keep me']);
+  const card = (await getDoc(doc(globalThis.__db, 'courses/maccauvlei'))).data().card;
+  assert.deepEqual(card.pars, Array(18).fill(4));
+  click(q('.sidebar [data-view=rounds]'));
+  click(q('#historyTable .round-row[data-round=sc1]'));
+  await until(() => q('#roundDetailBody .sc-table'), 'the hole by hole table');
+});
+
 await env.cleanup();
 console.log(`\n${passed} app checks passed, ${failures.length} failed.`);
 if (failures.length) {

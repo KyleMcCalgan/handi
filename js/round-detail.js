@@ -11,6 +11,7 @@
 //   after      { value, delta } the handicap after this round, or null
 //   here       { times, average, best, rank } at this course and tees (18-hole rounds), or null
 //   shots      text such as "14 shots", or ''
+//   holesTable HTML of the hole-by-hole table (see js/scorecard.js), or ''
 //   older, newer   ids of the neighbouring rounds, or ''
 //   backLabel, readOnly, esc, signed, dateShort
 
@@ -81,6 +82,7 @@ export function roundDetailHTML(d) {
       ${status}
     </section>
     <div class="cards cards3">${cards.join('')}</div>
+    ${d.holesTable ? `<div class="panel stack"><div class="panel-head"><div><h2>Hole by hole</h2></div></div>${d.holesTable}</div>` : ''}
     ${here}${notes}${nav}
     ${d.readOnly ? '' : `<div class="rd-danger"><button type="button" class="btn danger" data-delete-round="${e(r.id)}">Delete round</button></div>`}
   </div>`;

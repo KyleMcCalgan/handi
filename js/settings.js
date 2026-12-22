@@ -9,8 +9,8 @@
 //   afterDeleteFailed()   undo that if deleting did not go through
 //   toast(text)
 
-import * as fb from './firebase.js?v=20261220-2';
-import { subscribeProfile, getProfile, renameSelf } from './social.js?v=20261220-2';
+import * as fb from './firebase.js?v=20261222-1';
+import { subscribeProfile, getProfile, renameSelf } from './social.js?v=20261222-1';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) =>
@@ -99,6 +99,17 @@ function renderImportPreview() {
     return;
   }
   const { file, summary: s } = pendingImport;
+  if (s.kind === 'scorecards') {
+    box.innerHTML = `
+    <div class="import-title">Add hole scores from <strong>${esc(file)}</strong></div>
+    <ul>${s.lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>
+    ${s.problems.length ? `<div class="hint">Left out:</div><ul>${s.problems.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>` : ''}
+    <div class="hint">Only hole scores and par change on these rounds. Courses without a scorecard get the pars too.</div>
+    ${importButtons()}`;
+    box.hidden = false;
+    wireImportButtons();
+    return;
+  }
   const rounds = `${s.rounds} ${s.rounds === 1 ? 'round' : 'rounds'}` +
     (s.overwritten ? ` (${s.newRounds} new, ${s.overwritten} will replace rounds you already have)` : ' (all new)');
   const courses = `${s.courses} ${s.courses === 1 ? 'course' : 'courses'}` +
@@ -112,11 +123,17 @@ function renderImportPreview() {
       <li>Your handicap calculation settings will be set to the ones in the file</li>
     </ul>
     <div class="hint">Nothing of yours is deleted. Rounds with the same ID are replaced.</div>
-    <div class="set-actions">
+    ${importButtons()}`;
+  box.hidden = false;
+  wireImportButtons();
+}
+
+const importButtons = () => `<div class="set-actions">
       <button class="btn primary" type="button" id="importConfirm">Import</button>
       <button class="btn" type="button" id="importCancel">Cancel</button>
     </div>`;
-  box.hidden = false;
+
+function wireImportButtons() {
   $('importConfirm').onclick = onConfirmImport;
   $('importCancel').onclick = () => {
     pendingImport = null;
@@ -149,8 +166,10 @@ async function onConfirmImport() {
     await pending.commit();
     pendingImport = null;
     renderImportPreview();
-    say('dataMsg', `Imported ${pending.summary.rounds} ${pending.summary.rounds === 1 ? 'round' : 'rounds'}.`, 'ok');
-    host.toast('Backup imported');
+    const count = `${pending.summary.rounds} ${pending.summary.rounds === 1 ? 'round' : 'rounds'}`;
+    const cards = pending.summary.kind === 'scorecards';
+    say('dataMsg', cards ? `Added hole scores to ${count}.${pending.summary.note}` : `Imported ${count}.`, 'ok');
+    host.toast(cards ? 'Hole scores added' : 'Backup imported');
   } catch (error) {
     console.error(error);
     busy($('importConfirm'), false);

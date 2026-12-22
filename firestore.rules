@@ -3,7 +3,8 @@ rules_version = '2';
 // Publish this file in: Firebase console → Firestore Database → Rules → Publish.
 //
 //   roles/{uid}                      'admin' (set by hand in the console) or 'adder' (granted by an admin)
-//   courses/{venueId}                shared course library: any signed-in user can read and add venues
+//   courses/{venueId}                shared course library: any signed-in user can read and add venues, and
+//                                    add a missing scorecard (par and stroke index per hole)
 //   courses/{venueId}/tees/{teeId}   tee sets with men's/women's ratings, tagged official or community;
 //                                    only official users can replace a rating
 //   courseChecks/{id}                confirm / flag a shared rating
@@ -92,6 +93,29 @@ service cloud.firestore {
 
     function validName2(name, min, max) {
       return name is string && name.size() >= min && name.size() <= max;
+    }
+
+    // A course's scorecard: each hole's par, and optionally its stroke index (each number used once).
+    function validCard(c) {
+      return c is map
+        && c.keys().hasOnly(['pars', 'strokeIndex', 'addedBy', 'addedByName', 'addedAt'])
+        && c.keys().hasAll(['pars', 'addedBy', 'addedByName', 'addedAt'])
+        && c.pars is list && c.pars.size() in [9, 18] && c.pars.hasOnly([3, 4, 5, 6])
+        && (!('strokeIndex' in c)
+            || (c.strokeIndex is list && c.strokeIndex.size() == c.pars.size()
+                && c.strokeIndex.hasOnly([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18])
+                && c.strokeIndex.toSet().size() == c.strokeIndex.size()))
+        && c.addedBy == request.auth.uid && c.addedAt == request.time
+        && validName2(c.addedByName, 0, 40);
+    }
+
+    // Anyone may add a missing card, or the stroke indexes it lacks (leaving the pars); official users may change it.
+    function cardWriteOk(newData, oldData) {
+      return newData.diff(oldData).affectedKeys().hasOnly(['card'])
+        && validCard(newData.card)
+        && (oldData.get('card', null) == null
+            || isOfficial()
+            || (!('strokeIndex' in oldData.card) && 'strokeIndex' in newData.card && newData.card.pars == oldData.card.pars));
     }
 
     // One shared rating for one tee set and one rating set (men's or women's).
@@ -373,9 +397,12 @@ service cloud.firestore {
         && request.resource.data.createdBy == request.auth.uid
         && request.resource.data.createdAt == request.time;
 
+      allow update: if signedIn() && cardWriteOk(request.resource.data, resource.data);
+
+      // An admin may also copy a card across unchanged (a merge), so it is not re-stamped here.
       allow update: if isAdmin()
         && request.resource.data.diff(resource.data).affectedKeys()
-             .hasOnly(['name', 'nameLower', 'nameTokens', 'town', 'country', 'source', 'mergedInto'])
+             .hasOnly(['name', 'nameLower', 'nameTokens', 'town', 'country', 'source', 'mergedInto', 'card'])
         && validName2(request.resource.data.name, 2, 80)
         && validName2(request.resource.data.nameLower, 2, 80)
         && request.resource.data.nameTokens is list
