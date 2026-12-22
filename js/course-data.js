@@ -13,7 +13,7 @@
 // Like every Firestore write, a batch resolves only when the server confirms it, so screens should not wait
 // on it; the `cache*` helpers below put the result in the cache straight away.
 
-import { getDb } from './firebase.js?v=20261222-7';
+import { getDb } from './firebase.js?v=20261222-11';
 import {
   doc,
   collection,
@@ -32,9 +32,9 @@ import {
   serverTimestamp,
   deleteField,
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
-import { validHoleScores } from './prince.js?v=20261222-7';
-import { validPutts, validFairways } from './hole-stats.js?v=20261222-7';
-import { cleanName, docId, nameTokens, checkId, myRatingKey, RATING_SETS, prepareVenue, searchPrepared } from './courses.js?v=20261222-7';
+import { validHoleScores } from './prince.js?v=20261222-11';
+import { validPutts, validFairways } from './hole-stats.js?v=20261222-11';
+import { cleanName, docId, nameTokens, checkId, myRatingKey, RATING_SETS, prepareVenue, searchPrepared } from './courses.js?v=20261222-11';
 
 const db = () => getDb();
 
@@ -297,7 +297,8 @@ function historyData(set, previous, uid, who) {
   return h;
 }
 
-const roundData = (r) => {
+/** The document of one round. */
+export const roundData = (r) => {
   const d = {
     date: r.date,
     courseId: r.courseId,
@@ -319,6 +320,7 @@ const roundData = (r) => {
     d.slope = r.slope;
     d.ratingSource = r.ratingSource;
   }
+  if (r.scorecardId) d.scorecardId = r.scorecardId;
   return d;
 };
 

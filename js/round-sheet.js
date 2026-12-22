@@ -17,13 +17,12 @@
 //   navigate(step)     moves to a step's address (the app then calls show(step))
 //   cancel()           leave without saving;  done(roundId, edited)  leave after saving
 
-import * as cd from './course-data.js?v=20261222-7';
+import * as cd from './course-data.js?v=20261222-11';
 import {
   SET_LABEL,
   TEE_NAMES,
   cleanName,
   docId,
-  looseMatch,
   differential,
   validProfile,
   validPar,
@@ -36,13 +35,12 @@ import {
   isOfficialRole,
   teeKey,
   myRatingKey,
-  courseHandicap,
-  shotsText,
   cardFor,
-} from './courses.js?v=20261222-7';
-import { modeSwitch } from './mode-switch.js?v=20261222-7';
-import { MOST_PUTTS, FAIRWAYS, validPutts, validFairways, hasFairway, puttsProblem } from './hole-stats.js?v=20261222-7';
-import { HOLE_COUNT, LOWEST_HOLE, HIGHEST_HOLE, validHoleScores } from './prince.js?v=20261222-7';
+} from './courses.js?v=20261222-11';
+import { createCourseSearch, courseListHTML, teeListHTML, playedTees } from './course-picker.js?v=20261222-11';
+import { modeSwitch } from './mode-switch.js?v=20261222-11';
+import { MOST_PUTTS, FAIRWAYS, validPutts, validFairways, hasFairway, puttsProblem } from './hole-stats.js?v=20261222-11';
+import { HOLE_COUNT, LOWEST_HOLE, HIGHEST_HOLE, validHoleScores } from './prince.js?v=20261222-11';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -52,8 +50,6 @@ const tag = (source) => `<span class="tag ${sourceClass(source)}">${esc(sourceLa
 export function createRoundSheet(host) {
   const $ = (id) => document.getElementById(id);
   let s = null; // the sheet's state while it is open
-  let searchTimer = 0;
-  let searchSeq = 0;
 
   const ctx = () => host.context();
   const curSet = () => s.ratingSet || ctx().ratingSet || '';
@@ -63,8 +59,10 @@ export function createRoundSheet(host) {
 
   function open({ round = null, venueId = '', teeId = '', openHoles = false } = {}) {
     const c = ctx();
+    search.reset();
     s = {
       editId: round ? round.id : '',
+      scorecardId: round ? round.scorecardId || '' : '',
       orig: round ? { courseId: round.courseId, teeId: round.teeId, set: round.ratingSet } : null,
       date: round ? round.date : new Date().toLocaleDateString('en-CA'),
       ratingSet: '',
@@ -73,9 +71,6 @@ export function createRoundSheet(host) {
       tees: [],
       teeId: '',
       newTee: null,
-      query: '',
-      results: [],
-      searching: false,
       score: round ? String(round.score) : '',
       par: round ? String(round.par) : '',
       parUnlocked: false,
@@ -191,49 +186,8 @@ export function createRoundSheet(host) {
 
   /* ------------------------------------------------------------ search */
 
-  function myTees() {
-    const seen = new Map();
-    // Newest first, but a full round describes a tee better than a 9-hole one (par, rating).
-    [...ctx().rounds]
-      .sort((a, b) => (b.holes === 18) - (a.holes === 18) || b.date.localeCompare(a.date))
-      .forEach((r) => {
-        const k = teeKey(r.courseId, r.teeId);
-        if (!seen.has(k)) seen.set(k, r);
-      });
-    return [...seen.values()];
-  }
-
-  function scheduleSearch() {
-    clearTimeout(searchTimer);
-    searchTimer = setTimeout(runSearch, 250);
-  }
-
-  async function runSearch() {
-    const q = s.query;
-    const seq = ++searchSeq;
-    if (cleanName(q).length < 3) {
-      s.results = [];
-      s.searching = false;
-      renderResults();
-      return;
-    }
-    s.searching = true;
-    renderResults();
-    try {
-      const mine = new Set(myTees().map((r) => r.courseId));
-      const found = await cd.searchVenues(q, { mine, uid: ctx().uid });
-      if (!s || seq !== searchSeq) return;
-      s.results = found;
-      s.searchError = '';
-    } catch (error) {
-      console.warn('course search failed', error);
-      if (!s || seq !== searchSeq) return;
-      s.results = [];
-      s.searchError = 'Search is unavailable right now. Check your connection.';
-    }
-    s.searching = false;
-    renderResults();
-  }
+  // The search box and its lists are shared with a live round (js/course-picker.js).
+  const search = createCourseSearch({ context: ctx, changed: () => s && renderResults() });
 
   /* ------------------------------------------------------------- render */
 
@@ -276,6 +230,7 @@ export function createRoundSheet(host) {
     const at = STEPS.indexOf(s.step);
     $('roundTitle').textContent = add ? 'Add a round' : 'Edit round';
     $('flowStepName').textContent = add ? STEP_NAMES[s.step] : '';
+    $('flowLive').hidden = !add || s.step !== 'course';
     $('flowDots').hidden = !add;
     $('flowDots').innerHTML = add
       ? STEPS.map((name, i) => {
@@ -580,41 +535,14 @@ export function createRoundSheet(host) {
         <button type="button" class="btn small" data-change-course>Change</button></div></section>`;
     }
     return `<section class="rs-step"><label class="rs-label rs-hidden" for="rsQuery">Search courses</label>
-      <input id="rsQuery" class="field" type="search" autocomplete="off" placeholder="Search courses…" value="${esc(s.query)}" aria-controls="rsResults">
+      <input id="rsQuery" class="field" type="search" autocomplete="off" placeholder="Search courses…" value="${esc(search.state.query)}" aria-controls="rsResults">
       <div id="rsResults" class="rs-list" aria-live="polite"></div></section>`;
   }
 
   function renderResults() {
     const box = $('rsResults');
     if (!box || s.venue || s.newVenue) return;
-    const q = s.query;
-    const mine = myTees().filter((r) => looseMatch(r.course + ' ' + r.tee, q));
-    const out = [];
-    if (mine.length) {
-      out.push('<div class="rs-sub">My courses</div>');
-      mine.slice(0, 8).forEach((r) => {
-        const sameSet = r.ratingSet === curSet() && Number.isFinite(r.rating);
-        const info = sameSet ? `par ${r.par} · ${r.rating} / ${r.slope}` : `par ${r.par}`;
-        out.push(`<button type="button" class="rs-row" data-pick-mine="${esc(teeKey(r.courseId, r.teeId))}"><span><strong>${esc(r.course)}</strong> · ${esc(r.tee)}<span class="hint">${esc(info)}</span></span><span aria-hidden="true">›</span></button>`);
-      });
-    }
-    const shownIds = new Set(mine.map((r) => r.courseId));
-    const results = s.results.filter((v) => !shownIds.has(v.id));
-    if (cleanName(q).length >= 3) {
-      out.push('<div class="rs-sub">Shared library</div>');
-      if (s.searching) out.push('<div class="rs-note">Searching…</div>');
-      else if (s.searchError) out.push(`<div class="rs-note">${esc(s.searchError)}</div>`);
-      else if (!results.length) out.push('<div class="rs-note">No matching course in the library yet.</div>');
-      results.slice(0, 12).forEach((v) => {
-        const meta = [v.town, v.country].filter(Boolean).join(', ');
-        out.push(`<button type="button" class="rs-row" data-pick-venue="${esc(v.id)}"><span><strong>${esc(v.name)}</strong> ${tag(v.source)}<span class="hint">${esc(meta || 'Choose tees')}</span></span><span aria-hidden="true">›</span></button>`);
-      });
-      out.push(`<button type="button" class="rs-row rs-new" data-new-venue><span><strong>＋ Add “${esc(cleanName(q))}” as a new course</strong><span class="hint">Only if it is not in the list above.</span></span></button>`);
-    } else if (!mine.length) {
-      out.push('<div class="rs-note">Type at least 3 letters to search the shared library, or add a new course.</div>');
-      out.push('<button type="button" class="rs-row rs-new" data-new-venue><span><strong>＋ Add a new course</strong></span></button>');
-    }
-    box.innerHTML = out.join('');
+    box.innerHTML = courseListHTML({ rounds: ctx().rounds, set: curSet(), search: search.state });
   }
 
   function renderSourcePick(what) {
@@ -629,23 +557,7 @@ export function createRoundSheet(host) {
     let html = '<section class="rs-step"><div class="rs-label">Which tees did you play?</div>';
     if (s.venue && !s.newVenue) {
       if (!s.tees.length && !s.newTee) html += '<div class="rs-note">No tee sets have been added to this course yet.</div>';
-      html += '<div class="rs-tees">';
-      s.tees.forEach((t) => {
-        const b = set ? blockFor(t, set) : null;
-        const mineV = set ? myRatingFor(s.venue.id, t.id) : null;
-        const text = b
-          ? `par ${b.par || '–'} · ${b.rating} / ${b.slope}`
-          : mineV
-            ? `your values ${mineV.rating} / ${mineV.slope}`
-            : set
-              ? `no ${setName()} rating yet`
-              : '';
-        const eff = set ? effectiveRating(t, set, mineV) : null;
-        const shots = eff && t.holes === 18 ? courseHandicap(ctx().handicap, eff.rating, eff.slope, eff.par) : null;
-        html += `<label class="rs-tee"><input type="radio" name="rsTee" value="${esc(t.id)}"${!s.newTee && s.teeId === t.id ? ' checked' : ''}>
-          <span><strong>${esc(t.name)}</strong> <span class="hint">${t.holes} holes · ${esc(text)}${shots === null ? '' : ' · ' + esc(shotsText(shots))}</span></span>${b ? tag(b.source) : ''}</label>`;
-      });
-      html += '</div>';
+      html += teeListHTML({ tees: s.tees, set, myRating: (teeId) => myRatingFor(s.venue.id, teeId), handicap: ctx().handicap, selected: s.newTee ? '' : s.teeId, name: 'rsTee' });
     }
     if (s.newTee) {
       const nt = s.newTee;
@@ -751,7 +663,7 @@ export function createRoundSheet(host) {
     const t = evt.target;
     let el;
     if ((el = t.closest('[data-pick-mine]'))) {
-      const r = myTees().find((x) => teeKey(x.courseId, x.teeId) === el.dataset.pickMine);
+      const r = playedTees(ctx().rounds).find((x) => teeKey(x.courseId, x.teeId) === el.dataset.pickMine);
       if (!r) return;
       s.venue = cd.getVenue(r.courseId) || { id: r.courseId, name: r.course };
       s.teeId = r.teeId;
@@ -762,7 +674,7 @@ export function createRoundSheet(host) {
       if (s.mode === 'add') go('score');
     } else if ((el = t.closest('[data-pick-venue]'))) pickVenue(el.dataset.pickVenue);
     else if (t.closest('[data-new-venue]')) {
-      s.newVenue = { name: cleanName(s.query), town: '', country: '' };
+      s.newVenue = { name: cleanName(search.state.query), town: '', country: '' };
       s.venue = null;
       s.tees = [];
       s.teeId = '';
@@ -859,9 +771,7 @@ export function createRoundSheet(host) {
     const t = evt.target;
     const id = t.id;
     if (id === 'rsQuery') {
-      s.query = t.value;
-      renderResults();
-      scheduleSearch();
+      search.type(t.value);
       return;
     }
     const map = { rsDate: 'date', rsScore: 'score', rsPar: 'par', rsNotes: 'notes' };
@@ -991,6 +901,7 @@ export function createRoundSheet(host) {
         notes: s.notes.trim().slice(0, 500),
       };
       if (holeScores) round.holeScores = holeScores;
+      if (s.scorecardId) round.scorecardId = s.scorecardId;
       Object.assign(round, sides);
       if (snap) {
         round.rating = snap.rating;
@@ -1064,7 +975,7 @@ export function createRoundSheet(host) {
 
   function reset() {
     s = null;
-    clearTimeout(searchTimer);
+    search.reset();
   }
 
   /** Redraws an open sheet after the mode or rating table changes. */

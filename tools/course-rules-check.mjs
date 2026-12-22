@@ -375,6 +375,76 @@ await check('anyone can add a missing card, then the missing stroke, but not cha
 });
 await check('an official user can replace a card', () => ok(updateDoc(doc(as('adder1'), venueDoc), card('adder1', { pars: Array(18).fill(5), strokeIndex: si }))));
 
+/* ------------------------------------------------ scorecards of live rounds */
+const none = (n = 18) => Array(n).fill(null);
+const livePlayer = (name, extra = {}) => ({ name, teeId: 'white', teeName: 'White', ...extra });
+const scores = (players, n = 18) => ({ strokes: none(n * players), putts: none(n * players), fairways: none(n * players) });
+const live = (uid, extra = {}) => ({
+  ownerUid: uid, courseId: 'royaldurban', courseName: 'Royal Durban', date: '2026-12-22', startedAt: 1, status: 'playing', holes: 18, first: 1,
+  pars: Array(18).fill(4), strokeIndex: none(), typed: '', extras: true, hole: 0, turn: 1, device: 'phoneA',
+  players: [livePlayer('U1', { uid }), livePlayer('Dave')], ...scores(2), updatedAt: serverTimestamp(), ...extra,
+});
+const liveRef = (uid, id = 's1') => doc(as(uid), 'scorecards', id);
+await reset();
+await check('a player keeps their own scorecards, and nobody else can see, change or delete them', async () => {
+  await ok(setDoc(liveRef('u1'), live('u1')));
+  await ok(getDocs(query(collection(as('u1'), 'scorecards'), where('ownerUid', '==', 'u1'))));
+  await no(getDocs(query(collection(as('u2'), 'scorecards'), where('ownerUid', '==', 'u1'))));
+  await no(getDocs(collection(as('u1'), 'scorecards')));
+  await no(getDoc(liveRef('u2')));
+  await no(getDoc(doc(env.unauthenticatedContext().firestore(), 'scorecards/s1')));
+  await no(setDoc(liveRef('u2'), live('u2', { turn: 2 })));
+  await no(setDoc(liveRef('u2', 's2'), live('u1')));
+  await no(deleteDoc(liveRef('u2')));
+});
+await check('a phone that was taken over cannot write to the card again', async () => {
+  await ok(setDoc(liveRef('u1'), live('u1', { hole: 3 })));
+  await no(setDoc(liveRef('u1'), live('u1', { device: 'phoneB' })));
+  await no(setDoc(liveRef('u1'), live('u1', { device: 'phoneB', turn: 3 })));
+  await ok(setDoc(liveRef('u1'), live('u1', { device: 'phoneB', turn: 2 })));
+  await no(setDoc(liveRef('u1'), live('u1', { status: 'finished' })));
+  await no(setDoc(liveRef('u1'), live('u1', { device: 'phoneB', turn: 2, startedAt: 5 })));
+  await ok(setDoc(liveRef('u1'), live('u1', { device: 'phoneB', turn: 2, status: 'finished' })));
+});
+await check('a scorecard holds one to four players with sensible scores and nothing else', async () => {
+  const bad = (extra) => no(setDoc(liveRef('u1', 'bad'), live('u1', extra)));
+  const me = livePlayer('U1', { uid: 'u1' });
+  const scored = (key, v) => ({ [key]: [v, ...none(35)] });
+  const full = (players) => ({ strokes: Array(18 * players).fill(15), putts: Array(18 * players).fill(12), fairways: Array(18 * players).fill('right') });
+  // the largest card, sent with the owner's round: it has to stay within the steps the rules may take
+  const four = live('u1', { players: [{ ...me, save: 'full' }, ...['B', 'C', 'D'].map((n) => livePlayer(n, { save: 'back' }))], ...full(4), strokeIndex: Array(18).fill(18), typed: 'stroke' });
+  for (const status of ['playing', 'finished']) {
+    const batch = writeBatch(as('u1'));
+    batch.set(doc(batch._firestore, 'scorecards/four'), { ...four, status });
+    batch.set(doc(batch._firestore, 'users/u1/rounds/sc-four'), round({ scorecardId: 'four', holeScores: Array(18).fill(1), putts: Array(18).fill(2), fairways: Array(18).fill('left') }));
+    await ok(batch.commit());
+  }
+  await ok(setDoc(liveRef('u1', 'nine'), live('u1', { holes: 9, first: 10, pars: none(9), strokeIndex: none(9), typed: 'card', players: [me], ...scores(1, 9) })));
+  await bad({ players: [], ...scores(0) });
+  await bad({ players: [me, ...Array(4).fill(livePlayer('X'))], ...scores(5) });
+  await bad(scores(1));
+  await bad(scores(3));
+  await bad({ players: [livePlayer('U1', { uid: 'u2' }), livePlayer('Dave')] });
+  await bad({ players: [livePlayer('U1'), livePlayer('Dave')] });
+  await bad({ players: [me, livePlayer('Dave', { uid: 'u2' })] });
+  await bad({ players: [me, livePlayer('')] });
+  await bad(scored('strokes', 0));
+  await bad(scored('strokes', 16));
+  await bad(scored('putts', 13));
+  await bad(scored('fairways', 'middle'));
+  await bad({ pars: Array(18).fill(7) });
+  await bad({ strokeIndex: Array(18).fill(19) });
+  await bad({ first: 10 });
+  await bad({ hole: 18 });
+  await bad({ extra: 1 });
+  await bad({ updatedAt: Timestamp.fromMillis(1) });
+});
+await check('a round can point at its scorecard', async () => {
+  await ok(setDoc(doc(as('u1'), 'users/u1/rounds/sc-s1'), round({ scorecardId: 's1' })));
+  await no(setDoc(doc(as('u1'), 'users/u1/rounds/sc-s1'), round({ scorecardId: 5 })));
+  await no(setDoc(doc(as('u2'), 'users/u1/rounds/sc-s1'), round({ scorecardId: 's1' })));
+});
+
 await env.cleanup();
 console.log(`\n${passed} rules checks passed, ${failures.length} failed.`);
 if (failures.length) {

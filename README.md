@@ -10,6 +10,7 @@ A personal handicap tracker that runs entirely in the browser. It is a static si
 - Friends: find players by display name or add by code, accept or decline requests. On the Friends page, **What friends can see** has three levels: **None** (your name only), **Mixed** (handicap, rounds played, best round, last five rounds, Handi Golf stats) and **Full** (all of that plus every round with its tees, score, differential and rating, a course-by-course view and a handicap trend, each round on a page of its own). Round notes are never shared. Display names are searchable by signed-in players; existing players appear after they next sign in.
 - Rounds: grouped by month as separate cards, with search and filters behind a Filter button; tap one to open its own page (what it counted as, the rating that scored it, how it compares at that course, the handicap after it) with Edit and Delete there. Adding a round is a short run of pages with dots showing where you are (course and tees, score, check and save), each with its own address; editing is one page. Deleting asks in the app's own dialog and offers Undo for a few seconds. Mark rounds as qualifying or not. Each round records the course, the tee set you played, 9 or 18 holes, and the rating it was scored with (9-hole rounds are recorded but not counted yet).
 - **Putts and fairways** (optional): next to the hole-by-hole scores on Add round and Edit round, record putts and where each tee shot finished (left, centre or right) on 18-hole rounds. The round's page shows the totals and greens in regulation, worked out from the strokes and putts. Private to you, and part of the JSON backup.
+- **Score it live**: score a round hole by hole for up to four players (typed names), with putts and fairways if you want them. Every tap is saved on the phone, a copy goes to your account after every three holes, and another phone can carry on from it. Turn the phone on its side for the whole card. If the course has no scorecard, enter each hole's par (and optionally its stroke index) as you reach it, and save it for everybody at the end. Finishing adds your score to your rounds and works without signal. Cards are kept on the **Scorecards** page, where correcting one updates your round. Private to you for now; see `docs/live-round-plan.md` for sharing.
 - Handicap estimate in two modes: over par, or course differential `(score − Course Rating) × 113 / Slope Rating`.
 - WHS score-count schedule, or a custom "best X of latest Y" window.
 - Home shows the handicap, what changed with the last round, the trend and recent rounds.
@@ -45,7 +46,8 @@ The scorecard is shared with everyone invited to that round; shot-by-shot progre
 | `courses/{venueId}/tees/{teeId}/history/{id}` | What a rating used to be before an official user replaced it | Any signed-in user |
 | `courseChecks/{id}`                | "This rating is right" / "looks wrong"                            | Any signed-in user      |
 | `users/{uid}`                      | Your settings                                                     | Only you                |
-| `users/{uid}/rounds/{roundId}`     | Your rounds: course, tee set, holes, the rating used, and (optional) `holeScores`: 18 whole numbers, each hole against par; `putts` and `fairways` (`left`, `centre` or `right`): 18 entries, null where not recorded | Only you |
+| `users/{uid}/rounds/{roundId}`     | Your rounds: course, tee set, holes, the rating used, and (optional) `holeScores`: 18 whole numbers, each hole against par; `putts` and `fairways` (`left`, `centre` or `right`): 18 entries, null where not recorded; `scorecardId` when it came from a live round | Only you |
+| `scorecards/{id}`                  | A live round's card: course, pars, players and every score (its shape is in `js/live.js`) | Only the player who scored it |
 | `users/{uid}/myCourses/{venueId}`  | Courses you have starred                                          | Only you                |
 | `users/{uid}/myRatings/{id}`       | Your own rating and slope for a tee set (overrides the shared one) | Only you               |
 | `users/{uid}/clubs/{clubId}`      | Your yardage book: a club's name, note, usual `miss`, `half`, `threeQuarter` and `full` carry, and `total`, in metres | Only you |
@@ -170,6 +172,13 @@ Importing adds courses to the shared catalogue when they are new, reuses ones th
 │   ├── courses.js        Course library logic (ids, search, source tags, rating resolution)
 │   ├── course-data.js    Course library reads and writes
 │   ├── round-sheet.js    The Add / Edit round sheet
+│   ├── course-picker.js Choosing a course and tees, for Add round and a live round
+│   ├── live.js          A live round: totals, changes to a card, turning it into a round (pure)
+│   ├── live-store.js    The live round's copy on the phone
+│   ├── live-start.js    Starting a live round
+│   ├── live-view.js     Scoring, checking, finishing and correcting it
+│   ├── scorecards-firebase.js Firestore for scorecards
+│   ├── scorecards-view.js The Scorecards page and the full card
 │   ├── course-library.js The Courses page
 │   ├── admin.js          The Course admin page
 │   ├── firebase-config.js  Your Firebase project settings (the one file to edit)

@@ -1,7 +1,7 @@
 // Polygon geometry with exact operations only. A polygon is an array of
 // [x, y] points, implicitly closed. Polygons are never mutated after creation.
 
-import { GEN } from './constants.js?v=20261222-7';
+import { GEN } from './constants.js?v=20261222-11';
 
 const boxes = new WeakMap();
 

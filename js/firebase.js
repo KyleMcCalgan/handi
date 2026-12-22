@@ -10,9 +10,10 @@
  *   users/{uid}/myCourses/{venueId}    venues the user has starred
  *   users/{uid}/myRatings/{id}         the user's own rating/slope for a tee set, overriding the shared one
  *   users/{uid}/clubs/{clubId}         the user's yardage book: one club and its distances, in metres
+ *   scorecards/{id}                    scorecards of live rounds: see js/live.js and js/scorecards-firebase.js
  *   courses/...  roles/...             the shared library and roles: see js/course-data.js and js/courses.js
  */
-import { firebaseConfig } from './firebase-config.js?v=20261222-7';
+import { firebaseConfig } from './firebase-config.js?v=20261222-11';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import {
   getAuth,
@@ -203,6 +204,8 @@ export async function deleteAccount() {
   }
   const checks = await getDocs(query(collection(db, 'courseChecks'), where('uid', '==', uid)));
   checks.docs.forEach((d) => refs.push(d.ref));
+  const scorecards = await getDocs(query(collection(db, 'scorecards'), where('ownerUid', '==', uid)));
+  scorecards.docs.forEach((d) => refs.push(d.ref));
   const friendships = await getDocs(query(collection(db, 'friendships'), where('users', 'array-contains', uid)));
   friendships.docs.forEach((d) => refs.push(d.ref));
   // Remove this player's round data before their invitation, which grants

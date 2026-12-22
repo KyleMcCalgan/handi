@@ -3284,6 +3284,11 @@ label.rs-label {
   .top .actions #addTop {
     display: none;
   }
+  /* Home has three buttons, which go on a line of their own */
+  .top:has(#hitTop:not([hidden])):has(#liveTop:not([hidden])) {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
   .calc-bar {
     margin: 0 0 14px;
   }
@@ -4622,6 +4627,305 @@ body.on-play .offline-bar {
 .pill.wait {
   background: #fdf0d9;
   color: #8a5f1d;
+}
+
+/* ---- Live round (js/live-start.js, js/live-view.js) and Scorecards (js/scorecards-view.js) ---- */
+.live-home {
+  display: grid;
+  gap: 12px;
+}
+.pill.wait {
+  display: block;
+  width: fit-content;
+}
+.rr-tags .pill.wait {
+  display: inline-block;
+}
+#scorecardsBody .panel > .pill.wait {
+  margin-top: 8px;
+}
+.live-home h2,
+.live-home p {
+  margin: 0;
+}
+.live-home-actions .btn {
+  min-height: 42px;
+}
+.lv-you,
+.lv-other {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.lv-you {
+  font-weight: 700;
+}
+.lv-other input,
+.lv-other select {
+  flex: 1;
+  min-width: 0;
+  padding: 11px;
+  border: 1px solid #dce6dd;
+  border-radius: 9px;
+  background: #fff;
+  font-size: 16px;
+}
+.lv-other .iconbtn {
+  flex: none;
+}
+.live.flow {
+  touch-action: pan-y;
+}
+.lv-hole {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+  text-align: center;
+}
+.lv-hole h3 {
+  margin: 0;
+  font-size: 26px;
+  line-height: 1.15;
+}
+.lv-hole span {
+  color: #44574c;
+  font-weight: 650;
+}
+.lv-hole .iconbtn {
+  width: 48px;
+  height: 48px;
+  font-size: 26px;
+}
+.lv-typed {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 18px;
+}
+.lv-typed .formfield input {
+  width: 160px;
+}
+.lv-player {
+  display: grid;
+  gap: 10px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+.lv-main,
+.lv-extras {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.lv-main,
+.lv-check-top {
+  justify-content: space-between;
+}
+.lv-name {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.lv-name strong {
+  overflow: hidden;
+  font-size: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lv-step {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+.lv-step button {
+  width: 48px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid #cfdcd2;
+  border-radius: 10px;
+  background: #fff;
+  color: var(--green);
+  font-size: 22px;
+  font-weight: 700;
+  touch-action: manipulation;
+}
+.lv-step button:active,
+.lv-sides button:active {
+  background: var(--mint);
+}
+.lv-step output {
+  min-width: 44px;
+  font-size: 24px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.lv-step output.none {
+  color: var(--muted);
+}
+.lv-extras .lv-step button {
+  width: 40px;
+  height: 40px;
+}
+.lv-extras .lv-step output {
+  min-width: 30px;
+  font-size: 17px;
+}
+.lv-sides {
+  margin-left: auto;
+}
+.lv-sides button {
+  min-width: 42px;
+  min-height: 40px;
+  padding: 0;
+  touch-action: manipulation;
+}
+.lv-under {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 14px;
+  margin-top: 12px;
+}
+.lv-missing {
+  margin: 0;
+  color: #8a5f1d;
+  font-weight: 650;
+}
+.lv-checks {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.lv-check {
+  display: grid;
+  gap: 8px;
+  padding: 12px 16px;
+}
+.lv-check-top {
+  display: flex;
+  align-items: baseline;
+  font-size: 16px;
+}
+.lv-check-top b {
+  font-size: 22px;
+}
+.lv-check p {
+  margin: 0;
+}
+.danger-link {
+  color: #a1493a;
+}
+.card-list {
+  display: grid;
+  gap: 8px;
+}
+.card-list .rs-row {
+  background: #fff;
+}
+.card-show {
+  display: flex;
+  margin: 12px 0;
+}
+.full-card .sc-table th {
+  width: 74px;
+  overflow: hidden;
+  padding-right: 4px;
+  color: var(--text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.full-card .sc-table td {
+  font-variant-numeric: tabular-nums;
+}
+.full-card .sc-table .sc-sum {
+  background: #f2f7f2;
+  color: var(--text);
+  font-size: 13px;
+}
+.full-card .sc-sum {
+  width: 40px;
+}
+.full-card .sc-index {
+  color: var(--muted);
+  font-size: 12px;
+}
+.full-card td[data-live-hole] {
+  cursor: pointer;
+}
+.full-card td button {
+  width: 100%;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--green);
+  font-weight: 800;
+}
+.card-wide {
+  display: none;
+}
+.card-sums {
+  display: grid;
+  gap: 4px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.card-sums li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+}
+.card-sums .hint {
+  flex: 1;
+}
+@media (min-width: 640px) {
+  .card-wide {
+    display: block;
+  }
+  .card-tall {
+    display: none;
+  }
+  .live-card.flow {
+    max-width: 1000px;
+  }
+  .live-home {
+    grid-template-columns: 1fr auto;
+    align-items: center;
+  }
+}
+@media (max-width: 700px) {
+  .live .flow-actions .btn {
+    padding: 11px 10px;
+  }
+}
+/* A phone on its side: nothing but the card */
+@media (orientation: landscape) and (max-height: 520px) {
+  body.on-card .sidebar,
+  body.on-card .offline-bar {
+    display: none;
+  }
+  body.on-card .main {
+    width: 100%;
+    padding: 8px max(14px, env(safe-area-inset-right)) 4px max(14px, env(safe-area-inset-left));
+  }
+  .live-card .flow-head {
+    padding-bottom: 6px;
+  }
+  .live-card .flow-body {
+    padding: 6px 0;
+  }
+  .live-card .card-show {
+    margin: 0 0 6px;
+  }
+  .live-card .flow-foot {
+    position: static;
+    padding: 4px 0;
+  }
 }
 
 @media print {

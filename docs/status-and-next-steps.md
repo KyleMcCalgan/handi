@@ -94,11 +94,31 @@ Deployed for testing on real phones. No Firestore rules changed.
 - The course list in Add round could not be swiped on Android: styles left from when it was a pop-up (`overscroll-behavior: contain`) held the swipe. Removed; the offline check now swipes it.
 - Checks: `npm test` 169; rules 76, data layer 16, app 60, offline 23.
 
+### Live round and Scorecards (22 December 2026, step 3 of `live-round-plan.md`)
+
+For the owner only: the other players are typed names, and nobody else can see a card until step 4.
+
+| Area | What exists now |
+| --- | --- |
+| Starting | "Score it live" on Home, Rounds and the first page of Add round. The course picker is shared with Add round (`js/course-picker.js`). |
+| Playing | One screen per hole, the whole card, and Check and finish (`js/live-view.js`, sums in `js/live.js`). Swipe between holes; a phone on its side shows all 18. |
+| No scorecard | Par is entered on the way round and the stroke index is optional. Check offers to save the card to the library, without stroke indexes unless all are there. |
+| Keeping it safe | Every tap in IndexedDB (`js/live-store.js`); a copy to `scorecards/{id}` at the start, every three holes and at the end. A finished card also stays on the phone until the server has it. |
+| Another phone | Carrying on adds one to the card's `turn`. The rules then refuse the first phone, which says the round has moved. Holes it had not sent are left out. |
+| Finishing | The card and the owner's round (`sc-{cardId}`, with `scorecardId`) are written together or not at all. A new course or tee set is added afterwards. |
+| Corrections | On the Scorecards page. The owner's round follows, keeping notes, qualifying and rating. A deleted round stays deleted. |
+| Firestore rules | `validScorecard`, and `scorecardId` on a round. **Publish the rules before the site.** The largest card uses 700 to 800 of the 1,000 steps a write may take, so step 4 has to add checks sparingly. |
+| Checks | `npm test` 179; rules 80, data layer 16, app 70, offline 27. |
+
+**To try on real phones**
+
+- [ ] Score a few holes, close the app fully, open it: Home offers to continue on the same hole.
+- [ ] Flight mode from the first tee to Finish, then signal back: the round and the card appear on another device.
+- [ ] Turn the phone on a hole: the whole card opens, and turning back returns to the hole. Rotation must be unlocked.
+- [ ] Continue on a second phone: the first one says the round has moved.
+- [ ] Swipe between holes, including near the edges where the phone's own Back gesture starts.
+
 ## Still to do
-
-### 0. For the live round (step 3)
-
-- [ ] When a course has no scorecard, let the owner enter each hole's par and stroke index on reaching it, and offer to save the card to the library once every hole is filled in.
 
 ### 1. Josh's handicap against 18Birdies
 
@@ -174,7 +194,7 @@ In the order agreed earlier:
 ## How to run the checks
 
 ```sh
-npm test                       # 169 unit tests, no setup
+npm test                       # 179 unit tests, no setup
 
 # emulator checks (need Java; firebase-tools, jsdom and the firebase SDK are already in node_modules)
 printf '{ "firestore": { "rules": "firestore.rules" }, "emulators": { "firestore": { "port": 8080 }, "ui": { "enabled": false } } }' > firebase.emulator.json

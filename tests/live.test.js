@@ -1,0 +1,141 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import * as lv from '../js/live.js';
+
+const PARS = [4, 5, 3, 4, 4, 4, 3, 5, 4, 4, 4, 3, 5, 4, 4, 3, 4, 5]; // 72
+const INDEX = [7, 3, 17, 1, 11, 9, 15, 5, 13, 8, 2, 18, 6, 12, 4, 16, 10, 14];
+const card = (extra = {}) =>
+  lv.newCard({
+    ownerUid: 'u1', course: { id: 'c', name: 'Course' }, libraryCard: { pars: PARS, strokeIndex: INDEX }, date: '2026-12-22', startedAt: 1, device: 'd',
+    players: [{ name: 'Una', teeId: 'white', teeName: 'White' }, { name: 'Dave', teeId: 'red', teeName: 'Red' }], ...extra,
+  });
+/** Scores holes from..to-1 for a player at `over` par. */
+const score = (c, p, from, to, over = 1) => {
+  for (let i = from; i < to; i++) {
+    c = lv.stepStrokes(c, p, i, 1);
+    for (let n = 0; n < over; n++) c = lv.stepStrokes(c, p, i, 1);
+  }
+  return c;
+};
+
+test('a new card takes the holes being played from the course', () => {
+  assert.equal(card().typed, '');
+  assert.deepEqual(card().pars, PARS);
+  const back = card({ holes: 9, first: 10 });
+  assert.deepEqual(back.pars, PARS.slice(9));
+  assert.deepEqual(back.strokeIndex, INDEX.slice(9));
+  assert.equal(lv.holeNumber(back, 0), 10);
+  const twice = card({ libraryCard: { pars: PARS.slice(0, 9), strokeIndex: null } });
+  assert.deepEqual(twice.pars, [...PARS.slice(0, 9), ...PARS.slice(0, 9)]);
+  assert.equal(card({ libraryCard: { pars: PARS, strokeIndex: null } }).typed, 'stroke');
+  assert.equal(card({ libraryCard: null }).typed, 'card');
+  assert.equal(card({ players: Array(6).fill({ name: 'X', teeId: 'w', teeName: 'W' }) }).players.length, 4);
+  assert.ok(!JSON.stringify(card()).includes('undefined') && !('uid' in card().players[1]));
+});
+
+test('the first tap is par, and putts stay within the strokes', () => {
+  let c = lv.stepStrokes(card(), 0, 0, -1);
+  assert.equal(c.players[0].strokes[0], 4);
+  assert.equal(c.players[1].strokes[0], null);
+  c = lv.stepPutts(c, 0, 0, 1);
+  assert.equal(c.players[0].putts[0], 2);
+  for (let i = 0; i < 5; i++) c = lv.stepStrokes(c, 0, 0, -1);
+  assert.deepEqual([c.players[0].strokes[0], c.players[0].putts[0]], [1, 1]);
+  for (let i = 0; i < 20; i++) c = lv.stepStrokes(c, 0, 0, 1);
+  assert.equal(c.players[0].strokes[0], lv.MOST_STROKES);
+  assert.equal(lv.stepStrokes(card({ libraryCard: null }), 0, 0, 1).players[0].strokes[0], 4);
+  c = lv.tapFairway(c, 0, 0, 'left');
+  assert.equal(c.players[0].fairways[0], 'left');
+  assert.equal(lv.tapFairway(c, 0, 0, 'left').players[0].fairways[0], null);
+  c = lv.clearHole(c, 0, 0);
+  assert.deepEqual([c.players[0].strokes[0], c.players[0].putts[0], c.players[0].fairways[0]], [null, null, null]);
+});
+
+test('totals, missing holes and when to send a copy', () => {
+  let c = score(card(), 0, 0, 3);
+  assert.deepEqual(lv.totals(c, 0), { holes: 3, strokes: 15, toPar: 3, putts: 0, fairways: 0 });
+  assert.equal(lv.totals(c, 1).toPar, null);
+  assert.equal(lv.missingHoles(c, 0).length, 15);
+  assert.equal(lv.copyDue(c, 0), true);
+  assert.equal(lv.copyDue(c, 1), false);
+  assert.equal(lv.lastHolePlayed(c), 3);
+});
+
+test('a full card becomes a round against par, with putts and fairways', () => {
+  let c = score(card(), 0, 0, 18);
+  c = lv.tapFairway(lv.tapFairway(lv.stepPutts(c, 0, 0, 1), 0, 0, 'centre'), 0, 2, 'left');
+  const round = lv.ownerRound('abc', c, { ratingSet: 'men', rating: { rating: 71.2, slope: 128, source: 'official' } });
+  assert.equal(round.id, 'sc-abc');
+  assert.equal(round.scorecardId, 'abc');
+  assert.deepEqual([round.holes, round.score, round.par, round.qualifying, round.rating], [18, 90, 72, true, 71.2]);
+  assert.deepEqual(round.holeScores, Array(18).fill(1));
+  assert.equal(round.putts[0], 2);
+  assert.equal(round.fairways[0], 'centre');
+  assert.equal(round.fairways[2], null, 'a par 3 has no fairway');
+});
+
+test('a card with holes missing saves a finished nine, or no round', () => {
+  const nine = score(card(), 0, 0, 9);
+  assert.deepEqual(lv.saveChoices(nine, 0), ['front', 'none']);
+  const round = lv.ownerRound('a', nine, { ratingSet: 'men', rating: { rating: 71, slope: 120, source: 'mine' } });
+  assert.deepEqual([round.holes, round.score, round.par, round.qualifying], [9, 45, 36, false]);
+  assert.ok(!('rating' in round) && !('holeScores' in round));
+  assert.equal(lv.ownerRound('a', lv.setSave(nine, 0, 'none'), { ratingSet: 'men' }), null);
+  assert.deepEqual(lv.saveChoices(score(card(), 0, 9, 18), 0), ['back', 'none']);
+  assert.deepEqual(lv.saveChoices(score(card(), 0, 0, 12), 0), ['front', 'none']);
+  assert.deepEqual(lv.saveChoices(score(card(), 0, 1, 8), 0), ['none']);
+  const chosen = lv.setSave(nine, 0, 'front');
+  assert.equal(lv.saveKind(score(chosen, 0, 9, 18), 0), 'full', 'an old choice gives way once every hole is in');
+});
+
+test('a round waits for the pars it needs', () => {
+  let c = score(card({ libraryCard: null }), 0, 0, 18, 0);
+  assert.equal(lv.parsNeeded(c, 0).length, 18);
+  assert.equal(lv.scoreFields(c, 0), null);
+  PARS.forEach((par, i) => (c = lv.setPar(c, i, par)));
+  assert.deepEqual(lv.parsNeeded(c, 0), []);
+  assert.equal(lv.scoreFields(c, 0).score, 72);
+});
+
+test('a correction changes the score and leaves notes, qualifying and rating', () => {
+  const c = score(card(), 0, 0, 18);
+  const saved = { ...lv.ownerRound('a', c, { ratingSet: 'men', rating: { rating: 71, slope: 120, source: 'mine' } }), notes: 'Windy', qualifying: false };
+  const round = lv.correctedRound(saved, lv.stepStrokes(c, 0, 4, 1));
+  assert.deepEqual([round.score, round.notes, round.qualifying, round.rating, round.scorecardId], [91, 'Windy', false, 71, 'a']);
+  assert.equal(round.holeScores[4], 2);
+  assert.equal(lv.correctedRound(saved, lv.clearHole(c, 0, 17)).holes, 9);
+});
+
+test('a card typed on the way round goes to the library, with or without stroke indexes', () => {
+  let c = card({ libraryCard: null });
+  PARS.slice(0, 17).forEach((par, i) => (c = lv.setPar(c, i, par)));
+  assert.equal(lv.cardForLibrary(c), null, 'one par is missing');
+  c = lv.setPar(c, 17, 5);
+  assert.deepEqual(lv.cardForLibrary(c), { pars: PARS });
+  c = lv.setStrokeIndex(c, 0, 7);
+  assert.deepEqual(lv.cardForLibrary(c), { pars: PARS }, 'some indexes are not enough to share');
+  assert.equal(lv.strokeIndexClash(c, 3, 7), 1);
+  assert.equal(lv.strokeIndexClash(c, 0, 7), 0);
+  INDEX.forEach((v, i) => (c = lv.setStrokeIndex(c, i, v)));
+  assert.deepEqual(lv.cardForLibrary(c), { pars: PARS, strokeIndex: INDEX });
+  assert.equal(lv.cardForLibrary(card()), null, 'nothing was typed');
+  assert.equal(lv.cardForLibrary({ ...c, holes: 9 }), null, 'half a course');
+  assert.equal(lv.cardForLibrary(card({ libraryCard: { pars: PARS, strokeIndex: null } })), null);
+});
+
+test('a card comes back from the database as it was sent', () => {
+  let c = lv.setSave(lv.tapFairway(lv.stepPutts(score(card(), 1, 2, 5), 1, 3, 1), 0, 0, 'left'), 1, 'none');
+  const sent = lv.toDocument(c);
+  assert.equal(sent.strokes.length, 36);
+  assert.deepEqual(Object.keys(sent.players[1]), ['name', 'teeId', 'teeName', 'save']);
+  assert.deepEqual(lv.readCard(sent), c);
+});
+
+test('a damaged card is refused or filled in', () => {
+  assert.equal(lv.readCard(null), null);
+  assert.equal(lv.readCard({ holes: 18, players: [] }), null);
+  const c = lv.readCard({ ...card(), pars: [4], hole: 99, players: [{ name: 'Una' }] });
+  assert.equal(c.pars.length, 18);
+  assert.equal(c.hole, 17);
+  assert.equal(c.players[0].strokes.length, 18);
+});

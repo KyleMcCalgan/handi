@@ -1242,6 +1242,217 @@ await t('yardage book: the next player does not see the last one\'s clubs', asyn
   assert.equal(window.location.hash, '#yardage');
 });
 
+/* ------------------------------------------------- live rounds, scorecards */
+const L = $('livePage');
+const cardsOf = async (uid) => {
+  let list;
+  await seed(async (db) => (list = (await getDocs(collection(db, 'scorecards'))).docs.map((d) => ({ id: d.id, ...d.data() })).filter((c) => c.ownerUid === uid)));
+  return list;
+};
+const roundOf = async (cardId) => (await getDoc(doc(globalThis.__db, 'users/u1/rounds/sc-' + cardId))).data();
+const tap = (sel) => click(q(sel, L));
+const holeTitle = () => text(q('.lv-hole h3', L));
+let cardId = '';
+
+await t('live: starting a round on a course with no scorecard, with a typed player', async () => {
+  globalThis.__fireUser(null);
+  await signIn('u1', 'Una');
+  click(q('.sidebar [data-view=dashboard]'));
+  assert.equal($('liveHome').innerHTML, '');
+  click($('liveTop'));
+  assert.equal(window.location.hash, '#live');
+  type($('lvQuery'), 'ai found');
+  click(await until(() => q('[data-pick-mine^=aifoundclub]', L), 'the course'));
+  await until(() => q('input[name=lvTee]', L), 'the tees');
+  assert.match(text(L), /no scorecard yet/);
+  tap('[data-live-add]');
+  type(q('[data-live-name="0"]', L), 'Dave <b>');
+  snap('live-start');
+  tap('[data-live-start]');
+  assert.equal(holeTitle(), 'Hole 1', text(q('.rs-error', L)));
+  assert.equal(window.location.hash, '#live/1');
+  const [card] = await until(async () => { const c = await cardsOf('u1'); return c.length && c; }, 'the first copy');
+  cardId = card.id;
+  assert.deepEqual(card.players.map((p) => p.name), ['Una', 'Dave <b>']);
+  assert.equal(card.typed, 'card');
+  assert.ok(!q('.lv-name b', L), 'names are shown as text');
+});
+
+await t('live: par and an optional stroke index are typed, and the first tap on a score is par', async () => {
+  tap('[data-live-par="5"]');
+  type($('lvIndex'), '19');
+  assert.match(text($('lvIndexError')), /1 to 18/);
+  type($('lvIndex'), '7');
+  assert.ok($('lvIndexError').hidden);
+  tap('[data-live-strokes="0"][data-by="1"]');
+  assert.equal(text(q('.lv-main output', L)), '5');
+  tap('[data-live-strokes="0"][data-by="1"]');
+  tap('[data-live-putts="0"][data-by="1"]');
+  tap('[data-live-side="left"][data-player="0"]');
+  assert.match(text(q('.lv-player', L)), /\+1/);
+  snap('live-hole');
+  tap('[data-live-step="1"]');
+  assert.equal(holeTitle(), 'Hole 2');
+  assert.match(text(q('.lv-missing', L)), /Score missing on 1/, 'Dave has no score');
+  type($('lvIndex'), '7');
+  assert.match(text($('lvIndexError')), /Hole 1 already has stroke index 7/);
+});
+
+await t('live: a copy is sent after three holes, and signing in again comes back to the same hole', async () => {
+  for (const hole of [2, 3, 4]) {
+    assert.equal(holeTitle(), 'Hole ' + hole);
+    tap('[data-live-par="4"]');
+    tap('[data-live-strokes="0"][data-by="1"]');
+    if (hole < 4) tap('[data-live-step="1"]');
+  }
+  await until(async () => (await cardsOf('u1'))[0].strokes[2] === 4, 'the copy');
+  assert.equal((await cardsOf('u1'))[0].strokes[3], null, 'hole 4 is only on the phone');
+  globalThis.__fireUser(null);
+  await signIn('u1', 'Una');
+  click(q('.sidebar [data-view=dashboard]'));
+  await until(() => /Round in progress.*after hole 4/.test(text($('liveHome'))), 'the panel on Home');
+  snap('live-home');
+  click(q('#liveHome [data-live-continue]'));
+  assert.equal(holeTitle(), 'Hole 4');
+  assert.equal(text(q('.lv-main output', L)), '4');
+});
+
+await t('live: the whole card, from which a hole opens, and clearing a hole can be undone', async () => {
+  tap('[data-live-card]');
+  assert.equal(window.location.hash, '#live/card');
+  tap('[data-card-shows=putts]');
+  assert.equal(text(qa('.card-tall .sc-score td', L)[0]), '2');
+  tap('[data-card-shows=strokes]');
+  snap('live-card');
+  tap('.card-wide [data-live-hole="1"] button');
+  assert.equal(holeTitle(), 'Hole 2');
+  tap('[data-live-clear]');
+  assert.equal(text(q('.lv-main output', L)), '–');
+  click(q('#toast button'));
+  assert.equal(text(q('.lv-main output', L)), '4');
+});
+
+await t('live: another phone takes the round over, and this one is told and stops', async () => {
+  await seed(async (db) => {
+    const [card] = await cardsOf('u1');
+    const { id, ...data } = card;
+    await setDoc(doc(db, 'scorecards', id), { ...data, turn: 2, device: 'other-phone' });
+  });
+  await until(() => /moved to another phone/.test(text(L)), 'being told');
+  assert.equal(window.location.hash, '#live');
+  snap('live-moved');
+  tap('[data-live-continue]');
+  click(await until(() => q('.dlg [data-dlg=ok]'), 'the question'));
+  await until(() => holeTitle(), 'the hole');
+  await until(async () => (await cardsOf('u1'))[0].turn === 3, 'taking it back');
+});
+
+await t('live: finishing needs every par, then adds the round, the scorecard page and the course\'s scorecard', async () => {
+  for (let i = 0; i < 18; i++) {
+    tap('[data-live-card]');
+    tap(`.card-wide [data-live-hole="${i}"] button`);
+    if (i > 0 && i < 17) tap('[data-live-par="4"]');
+    for (const p of [0, 1]) if (text(qa('.lv-main output', L)[p]) === '–') tap(`[data-live-strokes="${p}"][data-by="1"]`);
+  }
+  tap('[data-live-finish]');
+  assert.match(text(L), /Par missing on 18/);
+  assert.ok(!q('[data-live-library]', L));
+  tap('[data-live-done]');
+  assert.match(text(q('.rs-error', L)), /missing pars/);
+  tap('.lv-check [data-live-go="18"]');
+  tap('[data-live-par="4"]');
+  tap('[data-live-finish]');
+  assert.ok(q('[data-live-library]', L).checked);
+  snap('live-finish');
+  tap('[data-live-done]');
+  assert.equal(window.location.hash, '#scorecards/' + cardId);
+  const round = await until(() => roundOf(cardId), 'the round');
+  assert.deepEqual([round.score, round.par, round.qualifying, round.scorecardId, round.rating, round.ratingSource], [74, 73, true, cardId, 70.3, 'official']);
+  assert.equal(round.putts[0], 2);
+  await until(async () => (await cardsOf('u1'))[0].status === 'finished', 'the finished card');
+  await until(async () => (await getDoc(doc(globalThis.__db, 'courses/aifoundclub'))).data().card, 'the scorecard in the library');
+  const shared = (await getDoc(doc(globalThis.__db, 'courses/aifoundclub'))).data().card;
+  assert.deepEqual([shared.pars[0], shared.pars.length, 'strokeIndex' in shared], [5, 18, false]);
+  snap('scorecard');
+});
+
+await t('live: the round and the scorecard link to each other, also after the round is edited', async () => {
+  click(await until(() => q('#scorecardsBody [data-round-go]'), 'My round'));
+  assert.equal(window.location.hash, '#rounds/sc-' + cardId);
+  click(q('#roundDetailBody [data-edit]'));
+  type($('rsNotes'), 'Windy');
+  $('roundForm').dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+  await until(async () => (await roundOf(cardId)).notes === 'Windy', 'the edit');
+  assert.equal((await roundOf(cardId)).scorecardId, cardId);
+  click(q('#roundDetailBody [data-scorecard]'));
+  assert.equal(window.location.hash, '#scorecards/' + cardId);
+});
+
+await t('live: correcting a card updates the owner\'s round and keeps its notes', async () => {
+  click(q('#scorecardsBody [data-live-correct]'));
+  tap('.card-wide [data-live-hole="4"] button');
+  tap('[data-live-strokes="0"][data-by="1"]');
+  tap('[data-live-close]');
+  click(await until(() => q('.dlg [data-dlg=cancel]'), 'the warning about leaving'));
+  tap('[data-live-card]');
+  tap('[data-live-finish]');
+  assert.match(text(L), /Your round is updated too/);
+  tap('[data-live-done]');
+  await until(async () => (await roundOf(cardId)).score === 75, 'the correction');
+  const round = await roundOf(cardId);
+  assert.deepEqual([round.notes, round.rating, round.holeScores[4]], ['Windy', 70.3, 1]);
+});
+
+await t('live: a deleted round stays deleted when the card is corrected, and a card can be deleted', async () => {
+  await deleteDoc(doc(globalThis.__db, 'users/u1/rounds/sc-' + cardId));
+  await until(() => !q('#scorecardsBody [data-round-go]'), 'the link to go');
+  click(q('#scorecardsBody [data-live-correct]'));
+  tap('[data-live-finish]');
+  assert.match(text(L), /stays out of your rounds/);
+  tap('[data-live-done]');
+  await until(async () => (await cardsOf('u1'))[0].turn === 5, 'the card');
+  assert.equal(await roundOf(cardId), undefined);
+  click(q('#scorecardsBody [data-card-delete]'));
+  click(await until(() => q('.dlg [data-dlg=ok]'), 'the question'));
+  await until(async () => (await cardsOf('u1')).length === 0, 'the card to go');
+  assert.match(text($('scorecardsBody')), /No scorecards yet/);
+});
+
+await t('live: nine holes at a new course adds the course, and a discarded round leaves nothing', async () => {
+  click(q('#scorecardsBody [data-live-new]'));
+  type($('lvQuery'), 'Brand New Links');
+  click(await until(() => q('[data-new-venue]', L), 'adding a course'));
+  tap('[data-live-holes="9"]');
+  tap('[data-live-first="10"]');
+  tap('[data-live-start]');
+  assert.equal(holeTitle(), 'Hole 10');
+  for (let i = 0; i < 9; i++) {
+    tap('[data-live-par="4"]');
+    tap('[data-live-strokes="0"][data-by="1"]');
+    if (i < 8) tap('[data-live-step="1"]');
+  }
+  tap('[data-live-finish]');
+  assert.ok(!q('[data-live-library]', L), 'half a course is not offered to the library');
+  tap('[data-live-done]');
+  await until(async () => (await getDoc(doc(globalThis.__db, 'courses/brandnewlinks/tees/white'))).exists(), 'the course');
+  const [card] = await cardsOf('u1');
+  const round = await roundOf(card.id);
+  assert.deepEqual([round.holes, round.score, round.qualifying], [9, 36, false]);
+  click(q('.sidebar [data-view=rounds]'));
+  click($('addTop'));
+  assert.equal($('flowLive').hidden, false);
+  click($('flowLive'));
+  click(await until(() => q('[data-pick-mine]', L), 'a course'));
+  await until(() => q('input[name=lvTee]:checked', L), 'its tees');
+  tap('[data-live-start]');
+  tap('[data-live-card]');
+  tap('[data-live-finish]');
+  tap('[data-live-discard]');
+  click(await until(() => q('.dlg [data-dlg=ok]'), 'the question'));
+  await until(async () => (await cardsOf('u1')).length === 1, 'the discarded card to go');
+  assert.equal(window.location.hash, '#scorecards');
+});
+
 await env.cleanup();
 console.log(`\n${passed} app checks passed, ${failures.length} failed.`);
 if (failures.length) {

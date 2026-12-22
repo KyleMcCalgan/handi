@@ -8,6 +8,7 @@ rules_version = '2';
 //   courses/{venueId}/tees/{teeId}   tee sets with men's/women's ratings, tagged official or community;
 //                                    only official users can replace a rating
 //   courseChecks/{id}                confirm / flag a shared rating
+//   scorecards/{id}                  scorecards of live rounds, private to the player who scored it
 //   users/{uid}                      settings,       private to that user
 //   users/{uid}/rounds/{roundId}     rounds,         private to that user
 //   users/{uid}/myCourses/{venueId}  starred venues, private to that user
@@ -180,7 +181,7 @@ service cloud.firestore {
     function validRound(data) {
       return data.keys().hasOnly(['date', 'courseId', 'teeId', 'courseName', 'teeName', 'holes', 'ratingSet',
                                   'rating', 'slope', 'ratingSource', 'score', 'par', 'qualifying', 'notes', 'holeScores',
-                                  'putts', 'fairways'])
+                                  'putts', 'fairways', 'scorecardId'])
         && data.keys().hasAll(['date', 'courseId', 'teeId', 'courseName', 'teeName', 'holes', 'ratingSet',
                                'score', 'par', 'qualifying', 'notes'])
         && data.courseName is string && data.courseName.size() >= 2 && data.courseName.size() <= 80
@@ -190,6 +191,7 @@ service cloud.firestore {
         && (!('holeScores' in data) || (data.holes == 18 && validHoleScores(data.holeScores)))
         && (!('putts' in data) || (data.holes == 18 && validPutts(data.putts)))
         && (!('fairways' in data) || (data.holes == 18 && validFairways(data.fairways)))
+        && (!('scorecardId' in data) || validName2(data.scorecardId, 1, 100))
         && data.ratingSet in ['men', 'women']
         && (('rating' in data) == ('slope' in data))
         && (('rating' in data) == ('ratingSource' in data))
@@ -227,6 +229,72 @@ service cloud.firestore {
         && validDistance(data, 'full')
         && validDistance(data, 'total')
         && (!('miss' in data) || data.miss in ['short', 'long', 'left', 'right', 'shortLeft', 'shortRight', 'longLeft', 'longRight']);
+    }
+
+    // ---- Scorecards of live rounds --------------------------------------------
+    // One document per round (its shape is in js/live.js), written by the owner's phone. `turn` and `device` say
+    // which phone is scoring: only that one can write, until another takes over by adding one to `turn`.
+    // The rules may take 1,000 steps for a write, and a full card of four players has to fit well within that. So the
+    // strokes, putts and fairways are one list each for all players, and there is no separate check for a missing
+    // field or for text that is not text: reading it the way the lines below do refuses the write.
+    function validLivePlayer(p) {
+      return p.keys().hasOnly(['name', 'uid', 'teeId', 'teeName', 'save'])
+        && p.name.matches('^.{1,40}$')
+        && p.teeId.matches('^.{1,200}$')
+        && p.teeName.matches('^.{1,30}$')
+        && p.get('save', 'none') in ['full', 'front', 'back', 'none'];
+    }
+
+    // Only the owner's own line carries an account.
+    function validOtherPlayer(players, i) {
+      return players.size() <= i || (validLivePlayer(players[i]) && !('uid' in players[i]));
+    }
+
+    function validScorecard(d) {
+      return d.keys().hasOnly(['ownerUid', 'courseId', 'courseName', 'date', 'startedAt', 'status', 'holes', 'first', 'pars',
+                               'strokeIndex', 'typed', 'extras', 'hole', 'turn', 'device', 'players', 'strokes', 'putts',
+                               'fairways', 'updatedAt'])
+        && d.ownerUid == request.auth.uid
+        && d.updatedAt == request.time
+        && validName2(d.courseId, 1, 200)
+        && validName2(d.courseName, 2, 80)
+        && d.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && d.startedAt is int
+        && d.status in ['playing', 'finished']
+        && d.holes in [9, 18]
+        && (d.first == 1 || (d.first == 10 && d.holes == 9))
+        && d.pars.size() == d.holes && d.pars.hasOnly([null, 3, 4, 5, 6])
+        && d.strokeIndex.size() == d.holes
+        && d.strokeIndex.hasOnly([null, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18])
+        && d.typed in ['card', 'stroke', '']
+        && d.extras is bool
+        && d.hole is int && d.hole >= 0 && d.hole < d.holes
+        && d.turn is int && d.turn >= 1
+        && validName2(d.device, 1, 40)
+        && d.players is list && d.players.size() >= 1 && d.players.size() <= 4
+        && d.strokes is list && d.strokes.size() == d.holes * d.players.size()
+        && d.strokes.hasOnly([null, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15])
+        && d.putts is list && d.putts.size() == d.strokes.size()
+        && d.putts.hasOnly([null, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])
+        && d.fairways is list && d.fairways.size() == d.strokes.size()
+        && d.fairways.hasOnly([null, 'left', 'centre', 'right'])
+        && validLivePlayer(d.players[0]) && d.players[0].uid == request.auth.uid
+        && validOtherPlayer(d.players, 1)
+        && validOtherPlayer(d.players, 2)
+        && validOtherPlayer(d.players, 3);
+    }
+
+    function sameScorer(d, old) {
+      return (d.turn == old.turn && d.device == old.device) || d.turn == old.turn + 1;
+    }
+
+    match /scorecards/{cardId} {
+      allow read, delete: if signedIn() && resource.data.ownerUid == request.auth.uid;
+      allow create: if signedIn() && validScorecard(request.resource.data);
+      allow update: if signedIn() && resource.data.ownerUid == request.auth.uid
+        && validScorecard(request.resource.data)
+        && request.resource.data.startedAt == resource.data.startedAt
+        && sameScorer(request.resource.data, resource.data);
     }
 
     // ---- HANDI Golf helpers ---------------------------------------------------

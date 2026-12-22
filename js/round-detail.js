@@ -14,6 +14,7 @@
 //   holesTable HTML of the hole-by-hole table (see js/scorecard.js), or ''
 //   holeStats  roundHoleStats() of the round (js/hole-stats.js): putts, fairways and greens, or null
 //   waiting    saved on this device but not sent yet
+//   scorecard  id of the live scorecard it came from, or ''
 //   older, newer   ids of the neighbouring rounds, or ''
 //   backLabel, readOnly, esc, signed, dateShort
 
@@ -79,7 +80,7 @@ export function roundDetailHTML(d) {
     : '';
   const actions = d.readOnly
     ? ''
-    : `<div class="rd-actions">${rateButton}<button type="button" class="btn" data-edit="${e(r.id)}">Edit round</button></div>`;
+    : `<div class="rd-actions">${rateButton}${d.scorecard ? `<button type="button" class="btn" data-scorecard="${e(d.scorecard)}">View scorecard</button>` : ''}<button type="button" class="btn" data-edit="${e(r.id)}">Edit round</button></div>`;
   const status = d.status
     ? `<div class="rd-status ${e(d.status.tone || 'plain')}"><strong>${e(d.status.title)}</strong><span>${e(d.status.text || '')}</span></div>`
     : '';

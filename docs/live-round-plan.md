@@ -1,6 +1,6 @@
 # Live round and shared scorecards: draft plan
 
-Status: **draft 5, nothing built yet** (22 December 2026).
+Status: **steps 1 to 3 built** (22 December 2026; see `status-and-next-steps.md`). Next: step 4, joining.
 
 One person, the **owner**, creates a scorecard and scores the round on their phone for up to four players. Everyone who
 joins sees the same full scorecard on a new Scorecards page and can add their own score to their rounds.
@@ -40,6 +40,9 @@ by link, code or picture never makes anyone friends.
 2. **Who is playing:** up to three more. Pick a friend, or type a name, and choose their tees (the owner's by default). A typed
    name can be anybody: they join later with the link, code or picture, or never.
 3. **What to record:** strokes always; "Putts and fairways" is one switch, on by default.
+
+If the course has no scorecard, the owner enters each hole's par on reaching it, and its stroke index if they know it. When
+every hole has a par, Check offers to save the scorecard to the shared library. A round of nine at an 18-hole course cannot.
 
 Pars, stroke indexes and tee names are copied into the round, so nothing is looked up later. Friends are invited straight
 away, or when signal returns. The card's link and code are shown here and stay on the scorecard, so somebody can join on
@@ -198,6 +201,8 @@ that **the page itself cannot open without signal**.
 - Giving access through an entry in the player's own area is how invited Handi Golf rounds already work.
 - Strokes, putts and fairways are one entry per hole. In a round, strokes are kept against par (`holeScores`), as now.
 - **Greens in regulation come free:** strokes minus putts, compared with par minus two.
+- In the document, strokes, putts and fairways are one list each for all players, player after player. A list inside every
+  player took the security rules past the 1,000 steps they may use for a four-player card.
 - 9-hole rounds save only the total to your rounds, as now. The scorecard keeps every hole.
 - Putts and fairways can also be typed on Add and Edit round, show on the round's page, and go in the JSON backup.
 

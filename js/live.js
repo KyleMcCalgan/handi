@@ -1,0 +1,231 @@
+// A live round: the sums and the changes to a scorecard. Pure, no DOM and no Firebase (tests/live.test.js).
+//
+// A scorecard ("card") is what the phone keeps while playing, and one document, scorecards/{id} (see toDocument):
+//   ownerUid, courseId, courseName, date, startedAt (ms), status 'playing' | 'finished'
+//   holes 18 | 9, first 1 | 10    how many holes, and the number of the first one
+//   pars, strokeIndex             one entry per hole, null where nobody has entered it yet
+//   typed                         what the owner fills in on the way round because the course has no scorecard:
+//                                 'card' (par and stroke index), 'stroke' (stroke index only) or ''
+//   extras                        record putts and fairways too
+//   hole                          the hole on screen, counted from 0
+//   turn, device                  who is scoring: carrying on with another phone adds one to `turn` (see firestore.rules)
+//   players                       1 to 4, the owner first: { name, uid? (owner), teeId, teeName, strokes, putts,
+//                                 fairways, save? }. `save` is set at the end: 'full' | 'front' | 'back' | 'none'
+// Every function returns a new card and leaves the one it was given alone.
+
+import { validHoleScores } from './prince.js?v=20261222-11';
+import { MOST_PUTTS, validPutts, validFairways } from './hole-stats.js?v=20261222-11';
+import { validHolePars, validStrokeIndex } from './courses.js?v=20261222-11';
+
+export const MAX_PLAYERS = 4;
+export const MOST_STROKES = 15;
+export const COPY_EVERY = 3; // holes between copies to the database
+
+const empty = (n) => Array(n).fill(null);
+const sum = (a) => a.reduce((s, v) => s + (v ?? 0), 0);
+const range = (n) => Array.from({ length: n }, (_, i) => i);
+const clamp = (v, low, high) => Math.min(high, Math.max(low, v));
+const put = (list, i, value) => list.map((v, at) => (at === i ? value : v));
+
+/** The course's pars and stroke indexes for the holes being played. A nine-hole card is played twice for 18. */
+function holesFrom(libraryCard, holes, first) {
+  if (!libraryCard) return { pars: empty(holes), strokeIndex: empty(holes), typed: 'card' };
+  const { pars, strokeIndex } = libraryCard;
+  const twice = holes === 18 && pars.length === 9;
+  const from = holes === 9 && first === 10 && pars.length === 18 ? 9 : 0;
+  const strokes = strokeIndex && !twice ? strokeIndex.slice(from, from + holes) : empty(holes);
+  return { pars: (twice ? [...pars, ...pars] : pars).slice(from, from + holes), strokeIndex: strokes, typed: strokes[0] === null ? 'stroke' : '' };
+}
+
+export function newCard({ ownerUid, course, libraryCard = null, date, startedAt, holes = 18, first = 1, extras = true, players, device }) {
+  const start = holes === 9 && first === 10 ? 10 : 1;
+  return {
+    ownerUid, courseId: course.id, courseName: course.name, date, startedAt, status: 'playing',
+    holes, first: start, ...holesFrom(libraryCard, holes, start), extras, hole: 0, turn: 1, device,
+    players: players.slice(0, MAX_PLAYERS).map((p, i) => ({
+      name: p.name, ...(i === 0 ? { uid: ownerUid } : {}), teeId: p.teeId, teeName: p.teeName,
+      strokes: empty(holes), putts: empty(holes), fairways: empty(holes),
+    })),
+  };
+}
+
+export const holeNumber = (card, i) => card.first + i;
+
+/* -------------------------------------------------------------- changes */
+
+const withPlayer = (card, p, change) => ({ ...card, players: card.players.map((x, i) => (i === p ? { ...x, ...change(x) } : x)) });
+
+/** The first tap on + or − fills in par (4 when it is not known yet); putts never stay above the strokes. */
+export function stepStrokes(card, p, i, by) {
+  return withPlayer(card, p, (x) => {
+    const strokes = x.strokes[i] === null ? (card.pars[i] ?? 4) : clamp(x.strokes[i] + by, 1, MOST_STROKES);
+    return { strokes: put(x.strokes, i, strokes), putts: put(x.putts, i, x.putts[i] === null ? null : Math.min(x.putts[i], strokes)) };
+  });
+}
+
+/** The first tap fills in 2. */
+export function stepPutts(card, p, i, by) {
+  return withPlayer(card, p, (x) => {
+    const most = Math.min(MOST_PUTTS, x.strokes[i] ?? MOST_PUTTS);
+    return { putts: put(x.putts, i, x.putts[i] === null ? Math.min(2, most) : clamp(x.putts[i] + by, 0, most)) };
+  });
+}
+
+export const tapFairway = (card, p, i, side) =>
+  withPlayer(card, p, (x) => ({ fairways: put(x.fairways, i, x.fairways[i] === side ? null : side) }));
+
+/** Takes one player's hole back to nothing entered. */
+export const clearHole = (card, p, i) =>
+  withPlayer(card, p, (x) => ({ strokes: put(x.strokes, i, null), putts: put(x.putts, i, null), fairways: put(x.fairways, i, null) }));
+
+export const setPar = (card, i, par) => ({ ...card, pars: put(card.pars, i, par) });
+
+/** The number of another hole that already has this stroke index, or 0. */
+export function strokeIndexClash(card, i, value) {
+  const at = card.strokeIndex.findIndex((v, h) => h !== i && v === value);
+  return value !== null && at >= 0 ? holeNumber(card, at) : 0;
+}
+export const setStrokeIndex = (card, i, value) => ({ ...card, strokeIndex: put(card.strokeIndex, i, value) });
+
+/* ----------------------------------------------------------------- sums */
+
+/** One player over some holes: strokes, against par (only holes with both), putts, and holes with a score. */
+export function totals(card, p, holes = range(card.holes)) {
+  const x = card.players[p];
+  const scored = holes.filter((i) => x.strokes[i] !== null);
+  const rated = scored.filter((i) => card.pars[i] !== null);
+  const drives = holes.filter((i) => x.fairways[i] !== null && card.pars[i] !== 3);
+  return {
+    holes: scored.length,
+    strokes: sum(scored.map((i) => x.strokes[i])),
+    toPar: rated.length ? sum(rated.map((i) => x.strokes[i] - card.pars[i])) : null,
+    putts: sum(holes.map((i) => x.putts[i])),
+    fairways: drives.filter((i) => x.fairways[i] === 'centre').length,
+  };
+}
+
+export const missingHoles = (card, p) => range(card.holes).filter((i) => card.players[p].strokes[i] === null);
+export const missingPars = (card) => range(card.holes).filter((i) => card.pars[i] === null);
+
+/** Holes where at least one player has a score: how far the round has got, whatever hole it started on. */
+export const holesPlayed = (card) => range(card.holes).filter((i) => card.players.some((x) => x.strokes[i] !== null)).length;
+export const lastHolePlayed = (card) => {
+  const played = range(card.holes).filter((i) => card.players.some((x) => x.strokes[i] !== null));
+  return played.length ? holeNumber(card, played[played.length - 1]) : 0;
+};
+
+/** Is it time to send a copy? `copied` is holesPlayed() at the last one. */
+export const copyDue = (card, copied) => holesPlayed(card) - copied >= COPY_EVERY;
+
+/* ------------------------------------------------------- into a round */
+
+/** What can be saved for a player, best first: the full card, a finished nine, or no round. */
+export function saveChoices(card, p) {
+  const missing = missingHoles(card, p);
+  if (!missing.length) return ['full'];
+  if (card.holes === 9) return ['none'];
+  return [...(missing.every((i) => i >= 9) ? ['front'] : []), ...(missing.every((i) => i < 9) ? ['back'] : []), 'none'];
+}
+
+/** The choice stands while it is still possible; otherwise the best one. */
+export const saveKind = (card, p) => {
+  const choices = saveChoices(card, p);
+  return choices.includes(card.players[p].save) ? card.players[p].save : choices[0];
+};
+export const setSave = (card, p, save) => withPlayer(card, p, () => ({ save }));
+
+const holesFor = (card, kind) => (kind === 'front' ? range(9) : kind === 'back' ? range(9).map((i) => i + 9) : kind === 'full' ? range(card.holes) : []);
+
+/** The holes that still need a par before this player's round can be worked out, as indexes. */
+export const parsNeeded = (card, p) => holesFor(card, saveKind(card, p)).filter((i) => card.pars[i] === null);
+
+/**
+ * The score part of a player's round: { holes, score, par, holeScores?, putts?, fairways? }, or null for no round.
+ * Nine holes save only the total. A round keeps each hole against par.
+ */
+export function scoreFields(card, p) {
+  const at = holesFor(card, saveKind(card, p));
+  const x = card.players[p];
+  if (!at.length || at.some((i) => x.strokes[i] === null || card.pars[i] === null)) return null;
+  const fields = { holes: at.length, score: sum(at.map((i) => x.strokes[i])), par: sum(at.map((i) => card.pars[i])) };
+  if (at.length !== 18) return fields;
+  const holeScores = at.map((i) => x.strokes[i] - card.pars[i]);
+  if (validHoleScores(holeScores)) fields.holeScores = holeScores;
+  const fairways = x.fairways.map((v, i) => (card.pars[i] === 3 ? null : v));
+  if (validPutts(x.putts)) fields.putts = x.putts;
+  if (validFairways(fairways)) fields.fairways = fairways;
+  return fields;
+}
+
+export const roundIdFor = (cardId) => 'sc-' + cardId;
+
+/** The owner's round, ready to save, or null. `rating` is { rating, slope, source } or null. */
+export function ownerRound(cardId, card, { ratingSet, rating = null }) {
+  const fields = scoreFields(card, 0);
+  if (!fields) return null;
+  const { teeId, teeName } = card.players[0];
+  const round = {
+    id: roundIdFor(cardId), date: card.date, courseId: card.courseId, courseName: card.courseName, teeId, teeName,
+    ratingSet, qualifying: fields.holes === 18, notes: '', scorecardId: cardId, ...fields,
+  };
+  if (rating && fields.holes === 18) Object.assign(round, { rating: rating.rating, slope: rating.slope, ratingSource: rating.source });
+  return round;
+}
+
+/** A saved round after its card was corrected: the score changes; notes, the qualifying choice and the rating stay. */
+export function correctedRound(saved, card) {
+  const fields = scoreFields(card, 0);
+  if (!fields) return null;
+  const { holeScores, putts, fairways, ...rest } = saved;
+  const round = { ...rest, ...fields };
+  if (fields.holes === 9) {
+    round.qualifying = false;
+    for (const key of ['rating', 'slope', 'ratingSource']) delete round[key];
+  }
+  return round;
+}
+
+/**
+ * What this round can add to the course's shared scorecard: { pars, strokeIndex? }, or null. It must cover the whole
+ * course (`courseHoles` is 9 for a nine-hole course), because a half card could not be completed by others.
+ */
+export function cardForLibrary(card, courseHoles = 18) {
+  if (!card.typed || card.holes !== courseHoles || !validHolePars(card.pars)) return null;
+  const strokeIndex = validStrokeIndex(card.strokeIndex, card.holes) ? card.strokeIndex : null;
+  if (card.typed === 'stroke' && !strokeIndex) return null;
+  return { pars: card.pars, ...(strokeIndex ? { strokeIndex } : {}) };
+}
+
+/* -------------------------------------------------- from the database */
+
+/**
+ * A card as the database keeps it: the strokes, putts and fairways are one list each, player after player, which the
+ * security rules can check far more cheaply than a list inside every player (they may only take so many steps).
+ */
+export function toDocument(card) {
+  const all = (key) => card.players.flatMap((p) => p[key]);
+  return {
+    ...card,
+    players: card.players.map(({ strokes, putts, fairways, ...who }) => who),
+    strokes: all('strokes'), putts: all('putts'), fairways: all('fairways'),
+  };
+}
+
+const listOr = (a, n) => (Array.isArray(a) && a.length === n ? a : empty(n));
+
+/** The card in a document, with anything missing filled in, or null when it is not one. */
+export function readCard(d) {
+  if (!d || ![9, 18].includes(d.holes) || !Array.isArray(d.players) || !d.players.length) return null;
+  const n = d.holes;
+  const { strokes, putts, fairways, ...rest } = d;
+  const part = (list, p) => listOr(Array.isArray(list) ? list.slice(p * n, (p + 1) * n) : null, n);
+  return {
+    ...rest,
+    first: d.first === 10 ? 10 : 1,
+    pars: listOr(d.pars, n),
+    strokeIndex: listOr(d.strokeIndex, n),
+    typed: d.typed || '',
+    hole: clamp(Number(d.hole) || 0, 0, n - 1),
+    players: d.players.map((x, p) => ({ ...x, strokes: part(strokes, p), putts: part(putts, p), fairways: part(fairways, p) })),
+  };
+}

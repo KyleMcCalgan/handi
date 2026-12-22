@@ -8,7 +8,7 @@ import { readFileSync, existsSync, mkdirSync } from 'node:fs';
 import { join, extname } from 'node:path';
 import assert from 'node:assert/strict';
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { doc, getDoc, getDocs, setDoc, collection } from 'firebase/firestore';
 import { chromium } from 'playwright-core';
 import { ROOT } from '../bump-version.mjs';
 
@@ -31,10 +31,14 @@ const signUp = async (email) => {
 };
 const email = `offline-${Date.now()}@example.com`;
 const uid = await signUp(email);
+const PARS = [4, 5, 3, 4, 4, 4, 3, 5, 4, 4, 4, 3, 5, 4, 4, 3, 4, 5];
 await env.withSecurityRulesDisabled(async (c) => {
   const db = c.firestore();
   const by = { source: 'official', createdBy: 'admin1', createdAt: new Date() };
-  await setDoc(doc(db, 'courses/royaldurban'), { name: 'Royal Durban', nameLower: 'royal durban', nameTokens: [], ...by });
+  await setDoc(doc(db, 'courses/royaldurban'), {
+    name: 'Royal Durban', nameLower: 'royal durban', nameTokens: [], ...by,
+    card: { pars: PARS, strokeIndex: PARS.map((_, i) => i + 1), addedBy: 'admin1', addedByName: 'A', addedAt: new Date() },
+  });
   await setDoc(doc(db, 'courses/royaldurban/tees/white'), { name: 'White', holes: 18, ...by });
   await setDoc(doc(db, 'users', uid), { useCourseRatings: false, useCustomSelection: false, customBestCount: 8, customWindowCount: 20, ratingSet: 'men' });
   for (const [i, score] of [92, 90, 88, 95, 86].entries()) {
@@ -196,6 +200,152 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     await shot(page, screen + '-back-online');
     assert.equal(await page.isVisible('#offlineBar'), false);
     assert.doesNotMatch(await page.textContent('.rd-hero'), /Waiting to sync/);
+    await context.setOffline(true);
+  });
+
+  await t(`${screen}: a live round scored with no network survives a restart, and is sent when it returns`, async () => {
+    const cards = async () => {
+      let list;
+      await env.withSecurityRulesDisabled(async (c) => (list = (await getDocs(collection(c.firestore(), 'scorecards'))).docs.map((d) => ({ id: d.id, ...d.data() }))));
+      return list;
+    };
+    const until = async (fn, what) => {
+      for (let i = 0; i < 100; i++, await page.waitForTimeout(200)) if (await fn()) return;
+      throw new Error('timed out waiting for ' + what);
+    };
+    const tap = (sel) => page.click('#livePage ' + sel);
+    const had = (await cards()).length;
+    await startAgain();
+    await appShown(page);
+    await page.evaluate(() => (location.hash = '#live'));
+    await page.click('#livePage [data-pick-mine]');
+    await page.waitForSelector('#livePage input[name=lvTee]:checked');
+    for (const [i, name] of ['Josh', 'Dave', 'Samantha-Jane'].entries()) {
+      await tap('[data-live-add]');
+      await page.fill(`[data-live-name="${i}"]`, name);
+    }
+    await shot(page, screen + '-live-start');
+    await tap('[data-live-start]');
+    for (let i = 0; i < 9; i++) {
+      for (let p = 0; p < 4; p++) for (let n = 0; n <= (i + p) % 3; n++) await tap(`[data-live-strokes="${p}"][data-by="1"]`);
+      await tap('[data-live-putts="0"][data-by="1"]');
+      if (i !== 2 && i !== 6) await tap('[data-live-side="centre"][data-player="0"]');
+      if (i === 6) await shot(page, screen + '-live-hole');
+      if (i < 8) await tap('[data-live-step="1"]');
+    }
+    await startAgain();
+    await page.waitForFunction(() => /after hole 9/.test(document.getElementById('liveHome').textContent), null, { timeout: 30000 });
+    await shot(page, screen + '-live-home');
+    await page.click('#liveHome [data-live-continue]');
+    await page.waitForFunction(() => /Hole 9/.test(document.querySelector('.lv-hole').textContent));
+
+    if (options.hasTouch) {
+      const touch = await context.newCDPSession(page);
+      const swipe = async (from, to) => {
+        await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: from, y: 420 }] });
+        for (let s = 1; s <= 5; s++) await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: from + ((to - from) * s) / 5, y: 422 }] });
+        await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      };
+      await swipe(320, 80);
+      await page.waitForFunction(() => /Hole 10/.test(document.querySelector('.lv-hole').textContent), null, { timeout: 3000 });
+      await swipe(80, 320);
+      await page.waitForFunction(() => /Hole 9/.test(document.querySelector('.lv-hole').textContent), null, { timeout: 3000 });
+      await tap('[data-live-card]');
+      await shot(page, screen + '-live-card');
+      await tap('.card-tall [data-live-hole="8"] button');
+      await page.setViewportSize({ width: 844, height: 390 });
+      await page.waitForSelector('#livePage .card-wide', { state: 'visible', timeout: 3000 });
+      await shot(page, screen + '-live-landscape');
+      const wide = await page.evaluate(() => document.querySelector('.card-wide .sc-scroll').scrollWidth - document.querySelector('.card-wide .sc-scroll').clientWidth);
+      assert.ok(wide <= 0, 'all 18 holes fit across: ' + wide);
+      await page.setViewportSize(options.viewport);
+      await page.waitForSelector('#livePage .lv-hole', { timeout: 3000 });
+    }
+    for (let i = 9; i < 18; i++) {
+      await tap('[data-live-step="1"]');
+      await tap('[data-live-strokes="0"][data-by="1"]');
+    }
+    await tap('[data-live-finish]');
+    await shot(page, screen + '-live-finish');
+    await tap('[data-live-done]');
+    assert.match(await page.textContent('#toast'), /Round finished offline\. It will sync/);
+    await page.waitForSelector('#scorecardsBody .pill.wait');
+    await shot(page, screen + '-scorecard');
+    assert.equal((await cards()).length, had, 'nothing has been sent');
+    await startAgain('#scorecards');
+    await page.waitForSelector('#scorecardsBody [data-scorecard] .pill.wait', { timeout: 30000 });
+    await shot(page, screen + '-scorecards');
+    await context.setOffline(false);
+    let card;
+    await until(async () => (card = (await cards()).find((c) => c.status === 'finished')), 'the finished card');
+    assert.equal(card.players[3].name, 'Samantha-Jane');
+    assert.equal((await cards()).length, had + 1);
+    await env.withSecurityRulesDisabled(async (c) => {
+      const round = (await getDoc(doc(c.firestore(), 'users', uid, 'rounds', 'sc-' + card.id))).data();
+      assert.equal(round.score, card.strokes.slice(0, 18).reduce((a, b) => a + b, 0));
+      assert.equal(round.par, 72);
+    });
+    await page.waitForFunction(() => !document.querySelector('#scorecardsBody .pill.wait'));
+  });
+
+  await t(`${screen}: a second phone carries on, and the first, back from no signal, stops without overwriting`, async () => {
+    const start = async (p) => {
+      await p.evaluate(() => (location.hash = '#live'));
+      await p.click('#livePage [data-pick-mine]');
+      await p.waitForSelector('#livePage input[name=lvTee]:checked');
+      await p.click('#livePage [data-live-start]');
+    };
+    const score = async (p, holes) => {
+      for (let i = 0; i < holes; i++) {
+        await p.click('#livePage [data-live-strokes="0"][data-by="1"]');
+        await p.click('#livePage [data-live-step="1"]');
+      }
+    };
+    await startAgain();
+    await appShown(page);
+    await start(page);
+    await score(page, 3);
+    const other = await browser.newContext(options);
+    const second = await other.newPage();
+    watch(second);
+    await second.goto(url);
+    await second.fill('#authEmail', email);
+    await second.fill('#authPassword', 'secret1');
+    await second.click('#authSubmit');
+    await appShown(second);
+    await second.waitForFunction(() => /up to hole 3/.test(document.getElementById('liveHome').textContent), null, { timeout: 15000 });
+    await context.setOffline(true);
+    await score(page, 3);
+    await second.click('#liveHome [data-live-continue]');
+    await second.click('.dlg [data-dlg=ok]');
+    await second.waitForSelector('#livePage .lv-hole');
+    await second.click('#livePage [data-live-strokes="0"][data-by="1"]');
+    await second.click('#livePage [data-live-card]');
+    await second.waitForTimeout(1000);
+    const finished = screen === 'desktop'; // one screen finishes the round with no signal, the other is still playing
+    if (finished) {
+      await page.click('#livePage [data-live-card]');
+      await page.click('#livePage [data-live-finish]');
+      await page.click('#livePage [data-live-done]');
+    }
+    await context.setOffline(false);
+    if (finished) {
+      await page.waitForFunction(() => /was not sent/.test(document.querySelector('.dlg')?.textContent), null, { timeout: 60000 });
+      await page.click('.dlg [data-dlg=ok]');
+      assert.match(await page.textContent('#scorecardsBody'), /In progress/, 'the card of the other phone is shown');
+    } else await page.waitForFunction(() => /moved to another phone/.test(document.getElementById('livePage').textContent), null, { timeout: 60000 });
+    await shot(page, screen + '-live-moved');
+    await env.withSecurityRulesDisabled(async (c) => {
+      const playing = (await getDocs(collection(c.firestore(), 'scorecards'))).docs.map((d) => d.data()).filter((d) => d.status === 'playing');
+      assert.deepEqual([playing.length, playing[0].turn, playing[0].strokes[5]], [1, 2, null]);
+    });
+    await second.click('#livePage [data-live-finish]');
+    await second.click('#livePage [data-live-discard]');
+    await second.click('.dlg [data-dlg=ok]');
+    await second.waitForFunction(() => document.querySelector('#scorecards.active'));
+    await second.waitForTimeout(800);
+    await other.close();
+    if (!finished) await page.click('#livePage [data-live-close]');
     await context.setOffline(true);
   });
 

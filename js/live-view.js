@@ -1,0 +1,670 @@
+// The live round: starting it (js/live-start.js), one screen per hole, the whole card, and Check and finish. The same
+// screens correct a finished card. The sums are in js/live.js.
+//
+// Where the round is kept:
+//   on this phone   every tap (js/live-store.js), under live:{uid}
+//   database        a copy when it starts, every three holes and at the end (js/scorecards-firebase.js)
+//   send:{uid}      finished cards the server has not confirmed yet, with what else is to be done then
+// Another phone can take the round over. The card it saves has a higher `turn`, which is how this phone finds out.
+//
+// `host` is what the app provides:
+//   context()                 see courseContext() in js/app.js
+//   chooseRatingSet(set), savedRound(id), status(), openHit(), changed()
+//   go(sub, history)          '' | hole number | 'card' | 'finish'
+//   leave(), openCard(id, history)
+
+import * as cd from './course-data.js?v=20261222-11';
+import * as sc from './scorecards-firebase.js?v=20261222-11';
+import * as lv from './live.js?v=20261222-11';
+import { describeError } from './firebase.js?v=20261222-11';
+import { cardFor, effectiveRating, myRatingKey } from './courses.js?v=20261222-11';
+import { readKept, keep, deviceId } from './live-store.js?v=20261222-11';
+import { createLiveStart } from './live-start.js?v=20261222-11';
+import { cardTable, showSwitch } from './scorecards-view.js?v=20261222-11';
+import { showToast, confirmDialog, alertDialog, withUndo } from './dialog.js?v=20261222-11';
+import { savedText } from './connection.js?v=20261222-11';
+
+const esc = (s) =>
+  String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const signed = (n) => (n > 0 ? '+' + n : String(n));
+const listed = (holes) => holes.map((n) => `<button type="button" class="link-btn" data-live-go="${n}">${n}</button>`).join(', ');
+const bare = ({ id, waiting, updatedAt, ...card }) => card;
+/** Has another phone carried on from this card? */
+const ahead = (theirs, mine) => theirs.turn > mine.turn || (theirs.turn === mine.turn && theirs.device !== mine.device);
+
+const TURNED = '(orientation: landscape) and (max-height: 520px)'; // a phone on its side
+const SWIPE = 60;
+
+export function createLive(root, host) {
+  let uid = '';
+  let loaded = false;
+  let stopWatch = null;
+  let live = null; // { id, card, copied, rating, at }: the round being scored on this phone
+  let fix = null; // { id, card, before }: a finished card being corrected
+  let outbox = []; // [{ id, card, round, place, library, tries }]
+  let cards = null; // from the database, newest first; null until they load
+  let fromServer = false; // is that list what the server has now
+  let moved = null; // { id, courseName, status }: another phone took this round over
+  const sent = new Set(); // outbox entries sent since the app opened
+  const busy = new Set(); // outbox entries whose course is being saved
+  let sub = null; // the screen shown: '' | hole number | 'card' | 'finish'; null when the page is not open
+  let show = 'strokes';
+  let direction = ''; // which way the next hole slides in
+  let turnedOpen = false; // the card was opened by turning the phone
+  let toLibrary = true;
+  let error = '';
+  let storageWarned = false;
+  const turned = window.matchMedia?.(TURNED) || null;
+
+  const at = () => fix || live;
+  const start = createLiveStart(root, {
+    context: host.context,
+    chooseRatingSet: (set) => {
+      host.chooseRatingSet(set);
+      render();
+    },
+    start: begin,
+    cancel: host.leave,
+  });
+
+  /* ------------------------------------------------------------- keeping */
+
+  function store(key, value) {
+    keep(`${key}:${uid}`, value).catch((e) => {
+      console.error(e);
+      if (storageWarned) return;
+      storageWarned = true;
+      alertDialog('This phone is not saving the round', 'Its storage is full or blocked. Keep Handi open, and stay online if you can.');
+    });
+  }
+  const storeLive = () => {
+    if (live) live.at = Date.now();
+    store('live', live);
+  };
+  const storeOutbox = () => store('send', outbox.length ? outbox : null);
+
+  function change(card) {
+    at().card = card;
+    if (!fix) storeLive();
+  }
+
+  /** Sends the round so far. Without a connection it waits on the phone; a refusal shows up in the watcher below. */
+  function copy() {
+    live.copied = lv.holesPlayed(live.card);
+    storeLive();
+    sc.sendCard(live.id, live.card).catch((e) => console.warn('the copy of the round was refused', e));
+  }
+
+  /* ------------------------------------------------------------ the server */
+
+  function onCards(list, { fromCache }) {
+    cards = list;
+    fromServer = !fromCache;
+    compare();
+    host.changed();
+  }
+
+  /** What this phone holds against what the server has. */
+  function compare() {
+    if (!loaded || !fromServer) return;
+    outbox.slice().forEach(check);
+    const theirs = live && cards.find((c) => c.id === live.id);
+    if (!theirs || theirs.waiting || !ahead(theirs, live.card)) return;
+    moved = { id: theirs.id, courseName: theirs.courseName, status: theirs.status };
+    live = null;
+    storeLive();
+    if (sub !== null && !fix) host.go('', 'replace');
+  }
+
+  // One finished card against what the server has: confirmed, overtaken by another phone, or still to be sent.
+  function check(entry) {
+    const theirs = cards.find((c) => c.id === entry.id);
+    if (theirs?.waiting) return;
+    if (theirs && ahead(theirs, entry.card)) {
+      dropEntry(entry);
+      alertDialog('Your scorecard was not sent', `${entry.card.courseName} was carried on from another phone, so that phone's card is the one kept.`);
+    } else if (theirs && theirs.status === 'finished' && theirs.turn === entry.card.turn) finishCourse(entry);
+    else send(entry);
+  }
+
+  function dropEntry(entry) {
+    outbox = outbox.filter((x) => x !== entry);
+    storeOutbox();
+  }
+
+  function send(entry) {
+    if (sent.has(entry.id)) return;
+    sent.add(entry.id);
+    sc.sendFinished(uid, entry.id, entry.card, entry.round).catch((e) => {
+      console.error(e);
+      // leave the watcher time to say that another phone has the round
+      setTimeout(() => outbox.includes(entry) && alertDialog('Could not save the scorecard', describeError(e) + ' It is still on this phone, and is tried again the next time Handi opens.'), 1500);
+    });
+  }
+
+  /** After the card is safe: adds a course, tees or a scorecard that the shared library was missing. */
+  async function finishCourse(entry) {
+    if (busy.has(entry.id)) return;
+    busy.add(entry.id);
+    const mine = uid;
+    const { who } = host.context();
+    const { card, tee, library } = entry;
+    try {
+      if (tee || library) {
+        const venue = await cd.loadVenue(card.courseId);
+        const venueId = venue ? venue.id : card.courseId;
+        if (!venue) {
+          const added = { id: venueId, name: card.courseName, source: 'community' };
+          await cd.createVenue(uid, who, { venue: added, tee: tee && { ...tee, source: 'community' } });
+          cd.cacheVenue({ ...added, createdBy: uid, createdAt: Date.now() });
+          if (tee) cd.cacheTee(venueId, { ...tee, source: 'community', createdBy: uid });
+        } else if (tee && !(await cd.loadTees(venueId)).some((t) => t.id === tee.id)) {
+          await cd.addTee(uid, who, venueId, { ...tee, source: 'community' });
+          cd.cacheTee(venueId, { ...tee, source: 'community', createdBy: uid });
+        }
+        const have = cardFor(venue);
+        if (library && (!have || (!have.strokeIndex && library.strokeIndex))) await cd.saveCard(uid, who, venueId, { ...library, pars: have ? have.pars : library.pars });
+      }
+      if (uid === mine) dropEntry(entry);
+    } catch (e) {
+      console.warn('could not add the course to the library', e);
+      if (uid !== mine) return;
+      entry.tries = (entry.tries || 0) + 1;
+      if (entry.tries >= 3) dropEntry(entry); // the round itself is saved
+      else storeOutbox();
+    } finally {
+      busy.delete(entry.id);
+    }
+  }
+
+  /* -------------------------------------------------- start and carry on */
+
+  /** The rating the owner's round is scored with, from their tees and their own values, or null. */
+  function ratingFor({ courseId, players: [me] }) {
+    const { ratingSet, myRatings } = host.context();
+    const tee = cd.getTee(courseId, me.teeId);
+    if (!ratingSet || !tee || tee.holes === 9) return null;
+    const venueId = cd.getVenue(courseId)?.id || courseId;
+    const found = effectiveRating(tee, ratingSet, myRatings.get(myRatingKey(venueId, me.teeId, ratingSet)));
+    return found && { set: ratingSet, rating: found.rating, slope: found.slope, source: found.source };
+  }
+
+  function begin(form) {
+    const now = new Date();
+    const card = lv.newCard({ ...form, ownerUid: uid, date: now.toLocaleDateString('en-CA'), startedAt: now.getTime(), device: deviceId() });
+    navigator.storage?.persist?.().catch?.(() => {});
+    moved = null;
+    live = { id: sc.newCardId(), card, copied: 0, rating: ratingFor(card) };
+    copy();
+    start.reset();
+    host.changed();
+    host.go(lv.holeNumber(card, 0), 'replace');
+  }
+
+  /** Opens the round on this phone, or takes over one that another phone was scoring. */
+  async function carryOn(id) {
+    fix = null;
+    if (live?.id === id || (live && !id)) return host.go(lv.holeNumber(live.card, live.card.hole));
+    const theirs = cards?.find((c) => c.id === id);
+    if (!theirs) return;
+    if (live) return alertDialog('You already have a round in progress', `Finish or discard ${live.card.courseName} first.`);
+    const after = lv.lastHolePlayed(theirs);
+    const ok = await confirmDialog({
+      title: 'Continue on this phone?',
+      message: `You carry on from the last copy${after ? `, after hole ${after}` : ''}. The phone that was scoring stops, and holes it has not sent are left out.`,
+      confirmLabel: 'Continue here',
+      cancelLabel: 'Not now',
+    });
+    if (!ok) return;
+    moved = null;
+    live = { id, card: { ...bare(theirs), turn: theirs.turn + 1, device: deviceId() }, copied: 0, rating: null };
+    copy();
+    cd.loadTees(live.card.courseId).catch(() => {}); // for the rating at the end
+    host.changed();
+    host.go(lv.holeNumber(live.card, live.card.hole));
+  }
+
+  function correct(id) {
+    const theirs = all()?.find((c) => c.id === id);
+    if (!theirs) return;
+    const before = bare(theirs);
+    fix = { id, before, card: { ...before, hole: 0, turn: before.turn + 1, device: deviceId() } };
+    cd.loadTees(before.courseId).catch(() => {});
+    host.go('card');
+  }
+
+  async function discard(id) {
+    const here = live?.id === id;
+    const card = here ? live.card : all()?.find((c) => c.id === id);
+    if (!card) return;
+    const playing = card.status === 'playing';
+    const round = host.savedRound(lv.roundIdFor(id));
+    const ok = await confirmDialog({
+      title: playing ? 'Discard this round?' : 'Delete this scorecard?',
+      message: playing ? 'Every score on it is lost.' : round ? 'The scores of everybody on it are lost. Your own round stays in Rounds.' : 'The scores of everybody on it are lost.',
+      confirmLabel: playing ? 'Discard round' : 'Delete scorecard',
+      cancelLabel: 'Keep it',
+      danger: true,
+    });
+    if (!ok) return;
+    if (here) {
+      live = null;
+      storeLive();
+    }
+    outbox.filter((x) => x.id === id).forEach(dropEntry);
+    sc.deleteCard(id).catch((e) => {
+      console.error(e);
+      alertDialog('Could not delete the scorecard', describeError(e));
+    });
+    showToast(savedText(playing ? 'Round discarded' : 'Scorecard deleted', host.status()));
+    host.changed();
+    host.openCard('', 'replace');
+  }
+
+  /* -------------------------------------------------------------- finish */
+
+  /** What this card can add to the course's shared scorecard, or null. */
+  function libraryCard(card) {
+    const mine = lv.cardForLibrary(card, cd.getTee(card.courseId, card.players[0].teeId)?.holes === 9 ? 9 : 18);
+    const have = cardFor(cd.getVenue(card.courseId));
+    return mine && (!have || (!have.strokeIndex && mine.strokeIndex)) ? mine : null;
+  }
+
+  function fail(message) {
+    error = message;
+    render();
+    root.querySelector('.rs-error')?.scrollIntoView({ block: 'nearest' });
+  }
+
+  function finish() {
+    const { id, card: open } = at();
+    const { ratingSet } = host.context();
+    const saved = fix && host.savedRound(lv.roundIdFor(id));
+    if (!ratingSet) return fail("Choose Men's or Women's ratings in Settings first.");
+    if (lv.parsNeeded(open, 0).length) return fail('Enter the missing pars first. Your score against par needs them.');
+    if (saved && !lv.scoreFields(open, 0)) return fail('This score is in your rounds, so it needs every hole.');
+
+    let card = { ...open, status: 'finished' };
+    card.players.forEach((_, p) => (card = lv.setSave(card, p, lv.saveKind(card, p))));
+    const kept = live?.rating?.set === ratingSet ? live.rating : null;
+    const fresh = lv.ownerRound(id, card, { ratingSet, rating: ratingFor(card) || (fix ? null : kept) });
+    // A correction updates the saved round. One that was deleted stays deleted, unless there never was one.
+    const round = !fix || fix.before.players[0].save === 'none' ? fresh : !saved ? null : saved.holes === 9 && fresh.holes === 18 ? { ...fresh, notes: saved.notes } : lv.correctedRound(saved, card);
+
+    const { teeId, teeName } = card.players[0];
+    const entry = {
+      id,
+      card,
+      round,
+      tee: cd.getTee(card.courseId, teeId) ? null : { id: teeId, name: teeName, holes: 18 },
+      library: toLibrary ? libraryCard(card) : null,
+    };
+    outbox = [...outbox.filter((x) => x.id !== id), entry];
+    storeOutbox();
+    sent.delete(id);
+    send(entry);
+    showToast(savedText(fix ? 'Scorecard corrected' : 'Round finished', host.status()), { ms: host.status() === 'offline' ? 5000 : 2600 });
+    if (fix) fix = null;
+    else {
+      live = null;
+      storeLive();
+    }
+    host.changed();
+    host.openCard(id, 'replace');
+  }
+
+  /* ------------------------------------------------------------- screens */
+
+  const head = (title, small) => `<header class="flow-head"><div class="flow-title"><h2>${esc(title)}</h2><span class="hint">${small}</span></div>
+    <button class="iconbtn" type="button" data-live-close aria-label="${fix ? 'Close without saving' : 'Close. The round is kept'}">×</button></header>`;
+  const page = (cls, top, body, foot) => {
+    root.innerHTML = `<div class="flow live ${cls}">${top}<div class="flow-body">${body}${error ? `<div class="rs-error" role="alert">${esc(error)}</div>` : ''}</div><footer class="flow-foot"><div class="flow-actions">${foot}</div></footer></div>`;
+  };
+  const stepper = (what, p, value, name) => `<div class="lv-step" role="group" aria-label="${esc(name)}">
+    <button type="button" data-live-${what}="${p}" data-by="-1" aria-label="One less">−</button><output class="${value === null ? 'none' : ''}">${value === null ? '–' : value}</output><button type="button" data-live-${what}="${p}" data-by="1" aria-label="One more">+</button></div>`;
+
+  function playerHTML(card, x, p, i) {
+    const t = lv.totals(card, p);
+    const sides = [['left', 'L'], ['centre', 'C'], ['right', 'R']].map(([side, name]) => `<button type="button" class="${x.fairways[i] === side ? 'on' : ''}" aria-pressed="${x.fairways[i] === side}" data-live-side="${side}" data-player="${p}" aria-label="Fairway ${side}">${name}</button>`);
+    const extras = card.extras
+      ? `<div class="lv-extras"><span class="hint">Putts</span>${stepper('putts', p, x.putts[i], `Putts, ${x.name}`)}${card.pars[i] === 3 ? '' : `<div class="rs-seg lv-sides" role="group" aria-label="Fairway, ${esc(x.name)}">${sides.join('')}</div>`}</div>`
+      : '';
+    return `<div class="lv-player"><div class="lv-main"><div class="lv-name"><strong>${esc(x.name)}</strong><span class="hint">${t.toPar === null ? '' : t.toPar === 0 ? 'level' : signed(t.toPar)}</span></div>${stepper('strokes', p, x.strokes[i], `Strokes, ${x.name}`)}</div>${extras}</div>`;
+  }
+
+  // The course has no scorecard: par, and the stroke index if it is known, are filled in on the way round.
+  function typedHTML(card, i) {
+    if (!card.typed) return '';
+    const pars = card.typed === 'card' ? `<div class="formfield"><label>Par</label><div class="rs-seg" role="group" aria-label="Par">${[3, 4, 5, 6].map((v) => `<button type="button" class="${card.pars[i] === v ? 'on' : ''}" aria-pressed="${card.pars[i] === v}" data-live-par="${v}">${v}</button>`).join('')}</div></div>` : '';
+    return `<div class="lv-typed">${pars}<div class="formfield"><label for="lvIndex">Stroke index (optional)</label><input id="lvIndex" type="number" inputmode="numeric" min="1" max="18" value="${card.strokeIndex[i] ?? ''}"></div></div><div class="rs-error" id="lvIndexError" role="alert" hidden></div>`;
+  }
+
+  function holePage(i) {
+    const { card } = at();
+    const n = lv.holeNumber(card, i);
+    const facts = [card.pars[i] ? `Par ${card.pars[i]}` : 'Par not entered', card.strokeIndex[i] ? `SI ${card.strokeIndex[i]}` : ''].filter(Boolean).join(' · ');
+    const before = Array.from({ length: i }, (_, h) => h).filter((h) => card.players.some((x) => x.strokes[h] === null)).map((h) => lv.holeNumber(card, h));
+    const last = i === card.holes - 1;
+    page(
+      'live-hole',
+      head(card.courseName, fix ? 'Correcting the scorecard' : 'Saved on this phone as you go'),
+      `<div class="lv-hole"><button type="button" class="iconbtn" data-live-step="-1" aria-label="Previous hole"${i ? '' : ' disabled'}>‹</button><div><h3>Hole ${n}</h3><span>${facts}</span></div><button type="button" class="iconbtn" data-live-step="1" aria-label="Next hole"${last ? ' disabled' : ''}>›</button></div>
+      <div class="flow-step ${direction}">${typedHTML(card, i)}<div class="lv-players">${card.players.map((x, p) => playerHTML(card, x, p, i)).join('')}</div>
+      <div class="lv-under">${before.length ? `<span class="lv-missing">Score missing on ${listed(before)}</span>` : '<span></span>'}${card.players.some((x) => x.strokes[i] !== null || x.putts[i] !== null || x.fairways[i] !== null) ? '<button type="button" class="link-btn" data-live-clear>Clear this hole</button>' : ''}</div></div>`,
+      `<button type="button" class="btn" data-live-hit>What do I hit?</button><button type="button" class="btn" data-live-card>Scorecard</button>${last ? '<button type="button" class="btn primary" data-live-finish>Check and finish</button>' : ''}`,
+    );
+    direction = '';
+  }
+
+  function cardPage() {
+    const { card } = at();
+    page(
+      'live-card',
+      head(card.courseName, fix ? 'Correcting the scorecard. Tap a hole to change it' : 'Tap a hole to go to it'),
+      `${showSwitch(card, show)}${cardTable(card, { esc, signed, chosen: card.extras ? show : 'strokes', tap: true })}`,
+      `<button type="button" class="btn" data-live-go="${lv.holeNumber(card, card.hole)}">Hole ${lv.holeNumber(card, card.hole)}</button><button type="button" class="btn primary" data-live-finish>${fix ? 'Check and save' : 'Check and finish'}</button>`,
+    );
+  }
+
+  const SAVES = { front: 'Save the front nine as a 9-hole round', back: 'Save the back nine as a 9-hole round', none: 'Do not add it to my rounds' };
+
+  function finishPage() {
+    const { id, card } = at();
+    const round = fix && host.savedRound(lv.roundIdFor(id));
+    const rows = card.players.map((x, p) => {
+      const missing = lv.missingHoles(card, p);
+      const t = lv.totals(card, p);
+      const choices = lv.saveChoices(card, p);
+      const kind = lv.saveKind(card, p);
+      // the others get this choice once they can join the card and add their own score
+      const pick = !p && choices.length > 1
+        ? `<div class="rs-choices">${choices.map((c) => `<label class="rs-choice"><input type="radio" name="lvSave" value="${c}" data-live-save="0"${c === kind ? ' checked' : ''}> ${SAVES[c]}</label>`).join('')}</div>`
+        : !p && kind === 'none' ? '<p class="hint">Without a full nine or eighteen, nothing is added to your rounds. The scorecard is still kept.</p>' : '';
+      const pars = p ? [] : lv.parsNeeded(card, 0).map((i) => lv.holeNumber(card, i));
+      return `<div class="rv-card lv-check"><div class="lv-check-top"><strong>${esc(x.name)}</strong><b>${t.holes ? t.strokes : '–'}</b></div>
+        ${missing.length ? `<p class="lv-missing">No score on ${listed(missing.map((i) => lv.holeNumber(card, i)))}</p>` : ''}
+        ${pars.length ? `<p class="lv-missing">Par missing on ${listed(pars)}</p>` : ''}${pick}
+        ${p ? '' : lv.saveKind(card, 0) === 'none' ? '' : `<p class="hint">${fix ? (round ? 'Your round is updated too.' : fix.before.players[0].save === 'none' ? 'This is added to your rounds.' : 'You deleted this round, so it stays out of your rounds.') : 'This is added to your rounds.'}</p>`}</div>`;
+    });
+    const shared = libraryCard(card);
+    const share = shared
+      ? `<label class="toggle"><input type="checkbox" data-live-library${toLibrary ? ' checked' : ''}><span><strong>Save the scorecard of ${esc(card.courseName)}</strong><div class="hint">${card.typed === 'stroke' ? 'The stroke indexes' : shared.strokeIndex ? 'The pars and stroke indexes' : 'The pars'} you entered go into the shared library, for everybody who plays here.</div></span></label>`
+      : '';
+    page(
+      'live-finish',
+      head(card.courseName, fix ? 'Check the corrections' : 'Check the scores'),
+      `<div class="lv-checks">${rows.join('')}</div>${share}${fix ? '' : '<div class="rd-danger"><button type="button" class="link-btn danger-link" data-live-discard>Discard this round</button></div>'}`,
+      `<button type="button" class="btn" data-live-card>Scorecard</button><button type="button" class="btn primary" data-live-done>${fix ? 'Save corrections' : 'Finish round'}</button>`,
+    );
+  }
+
+  function render() {
+    document.body.classList.toggle('on-card', sub === 'card'); // on its side, a phone shows only the card
+    if (sub === null) return;
+    if (!loaded) return void (root.innerHTML = '<div class="flow"><p class="hint">Loading your round…</p></div>');
+    if (!at()) {
+      if (sub !== '') return host.openCard('', 'replace'); // an address of a round that is no longer here
+      if (moved) return movedPage();
+      return start.render();
+    }
+    const { card } = at();
+    if (sub === 'card') return cardPage();
+    if (sub === 'finish') return finishPage();
+    const i = Number(sub) - card.first;
+    if (!(i >= 0 && i < card.holes)) return host.go(lv.holeNumber(card, card.hole), 'replace');
+    if (card.hole !== i) change({ ...card, hole: i });
+    holePage(i);
+  }
+
+  function movedPage() {
+    page(
+      '',
+      head(moved.courseName, 'Scored on another phone'),
+      `<div class="panel stack welcome"><h2>This round moved to another phone</h2><p>${moved.status === 'finished' ? 'It was finished there.' : 'It is being scored there now, so this phone has stopped.'}</p></div>`,
+      `<button type="button" class="btn" data-live-view="${esc(moved.id)}">View scorecard</button>${moved.status === 'finished' ? '' : `<button type="button" class="btn primary" data-live-continue="${esc(moved.id)}">Continue here</button>`}`,
+    );
+  }
+
+  /* ---------------------------------------------------------------- taps */
+
+  /** Leaves a hole: sends a copy when enough holes are done. `n` is the number of the hole to go to. */
+  function goTo(n, history = 'replace') {
+    error = '';
+    if (!fix && live && lv.copyDue(live.card, live.copied)) copy();
+    host.go(n, history);
+  }
+
+  function stepHole(by) {
+    const { card } = at();
+    const to = card.hole + by;
+    if (to < 0 || to >= card.holes) return;
+    direction = by > 0 ? 'enter' : 'enter back';
+    goTo(lv.holeNumber(card, to));
+  }
+
+  async function close() {
+    if (fix && JSON.stringify(fix.card.players) + fix.card.pars !== JSON.stringify(fix.before.players) + fix.before.pars) {
+      const ok = await confirmDialog({ title: 'Leave without saving?', message: 'Your corrections are lost.', confirmLabel: 'Leave', cancelLabel: 'Keep correcting', danger: true });
+      if (!ok) return;
+    }
+    if (!fix) return host.leave();
+    const { id } = fix;
+    fix = null;
+    host.openCard(id, 'replace');
+  }
+
+  function clear() {
+    const { id, card } = at();
+    const i = card.hole;
+    const before = card.players;
+    change(card.players.reduce((c, _, p) => lv.clearHole(c, p, i), card));
+    render();
+    withUndo(`Hole ${lv.holeNumber(card, i)} cleared`, () => {
+      if (at()?.id !== id) return;
+      const now = at().card;
+      const back = (key, p) => now.players[p][key].map((v, h) => (h === i ? before[p][key][h] : v));
+      change({ ...now, players: now.players.map((x, p) => ({ ...x, strokes: back('strokes', p), putts: back('putts', p), fairways: back('fairways', p) })) });
+      render();
+    });
+  }
+
+  function onClick(evt) {
+    const hit = (name) => evt.target.closest(`[data-live-${name}]`);
+    let el;
+    if ((el = hit('continue'))) return; // the app hears this one everywhere
+    if (!at()) {
+      if (hit('close')) {
+        moved = null;
+        host.changed();
+        host.leave();
+      } else if ((el = hit('view'))) {
+        moved = null;
+        host.openCard(el.dataset.liveView, 'replace');
+      } else if (!moved) start.onClick(evt.target);
+      return;
+    }
+    const { card } = at();
+    const i = card.hole;
+    const redraw = (next) => {
+      const { liveStrokes, livePutts, liveSide, livePar, by, player } = el.dataset;
+      change(next);
+      render();
+      // the button that was pressed keeps the focus
+      const again = liveStrokes ? `[data-live-strokes="${liveStrokes}"][data-by="${by}"]` : livePutts ? `[data-live-putts="${livePutts}"][data-by="${by}"]` : liveSide ? `[data-live-side="${liveSide}"][data-player="${player}"]` : livePar ? `[data-live-par="${livePar}"]` : '';
+      if (again) root.querySelector(again)?.focus({ preventScroll: true });
+    };
+    if ((el = hit('strokes'))) redraw(lv.stepStrokes(card, Number(el.dataset.liveStrokes), i, Number(el.dataset.by)));
+    else if ((el = hit('putts'))) redraw(lv.stepPutts(card, Number(el.dataset.livePutts), i, Number(el.dataset.by)));
+    else if ((el = hit('side'))) redraw(lv.tapFairway(card, Number(el.dataset.player), i, el.dataset.liveSide));
+    else if ((el = hit('par'))) redraw(lv.setPar(card, i, Number(el.dataset.livePar)));
+    else if ((el = hit('step'))) stepHole(Number(el.dataset.liveStep));
+    else if ((el = hit('hole'))) goTo(lv.holeNumber(card, Number(el.dataset.liveHole)));
+    else if ((el = hit('go'))) goTo(Number(el.dataset.liveGo));
+    else if ((el = evt.target.closest('[data-card-shows]'))) {
+      show = el.dataset.cardShows;
+      render();
+    } else if (hit('card')) {
+      turnedOpen = false;
+      goTo('card', 'push');
+    } else if (hit('finish')) goTo('finish', 'push');
+    else if (hit('done')) finish();
+    else if (hit('clear')) clear();
+    else if (hit('hit')) host.openHit();
+    else if (hit('discard')) discard(live.id);
+    else if (hit('close')) close();
+  }
+
+  function onInput(evt) {
+    const t = evt.target;
+    if (!at()) return start.onInput(t);
+    if (t.id === 'lvIndex') {
+      const { card } = at();
+      const value = t.value === '' ? null : Number(t.value);
+      const clash = lv.strokeIndexClash(card, card.hole, value);
+      const problem = value !== null && !(Number.isInteger(value) && value >= 1 && value <= 18) ? 'A stroke index is a number from 1 to 18.' : clash ? `Hole ${clash} already has stroke index ${value}.` : '';
+      const box = document.getElementById('lvIndexError');
+      box.textContent = problem;
+      box.hidden = !problem;
+      change(lv.setStrokeIndex(card, card.hole, problem ? null : value));
+    }
+  }
+
+  function onChange(evt) {
+    const t = evt.target;
+    if (!at()) return;
+    if (t.dataset.liveSave) {
+      change(lv.setSave(at().card, Number(t.dataset.liveSave), t.value));
+      error = '';
+      render();
+    } else if ('liveLibrary' in t.dataset) toLibrary = t.checked;
+  }
+
+  let touch = null;
+  function onTouchStart(evt) {
+    const [first] = evt.touches;
+    // not from the very edge, where a phone's own Back gesture starts
+    const usable = evt.touches.length === 1 && first.clientX > 24 && first.clientX < window.innerWidth - 24;
+    touch = usable && at() && typeof sub !== 'string' && sub !== null ? { x: first.clientX, y: first.clientY } : null;
+  }
+  function onTouchEnd(evt) {
+    if (!touch) return;
+    const dx = evt.changedTouches[0].clientX - touch.x;
+    const dy = evt.changedTouches[0].clientY - touch.y;
+    touch = null;
+    if (Math.abs(dx) >= SWIPE && Math.abs(dx) > 2 * Math.abs(dy)) stepHole(dx < 0 ? 1 : -1);
+  }
+
+  // Turning the phone on its side opens the whole card, and turning it back returns to the hole.
+  function onTurn() {
+    if (sub === null || !at()) return;
+    if (turned.matches && typeof sub === 'number') {
+      turnedOpen = true;
+      goTo('card');
+    } else if (!turned.matches && sub === 'card' && turnedOpen) {
+      turnedOpen = false;
+      goTo(lv.holeNumber(at().card, at().card.hole));
+    }
+  }
+
+  // Handi open twice on this phone (the app and a browser tab): use the newest taps.
+  async function onVisible() {
+    if (document.visibilityState !== 'visible' || !uid || !loaded || fix) return;
+    const mine = uid;
+    const kept = await readKept('live:' + uid);
+    if (uid !== mine || !kept || !live || kept.id !== live.id || kept.at <= live.at) return;
+    live = kept;
+    render();
+    host.changed();
+  }
+
+  root.addEventListener('click', onClick);
+  root.addEventListener('input', onInput);
+  root.addEventListener('change', onChange);
+  root.addEventListener('touchstart', onTouchStart, { passive: true });
+  root.addEventListener('touchend', onTouchEnd, { passive: true });
+  root.addEventListener('touchcancel', () => (touch = null), { passive: true });
+  turned?.addEventListener?.('change', onTurn);
+  document.addEventListener('visibilitychange', onVisible);
+
+  /* ------------------------------------------------------- for the app */
+
+  /** Your cards, with what this phone knows and the database does not yet. Null while they load. */
+  function all() {
+    if (!loaded || !cards) return null;
+    const local = [...outbox.map((x) => ({ ...x.card, id: x.id, waiting: true })), ...(live ? [{ ...live.card, id: live.id, waiting: false }] : [])];
+    const ids = new Set(local.map((c) => c.id));
+    // a card that is already in the database keeps its own "waiting" mark
+    const mark = (c) => ({ ...c, waiting: cards.find((x) => x.id === c.id)?.waiting ?? c.waiting });
+    return [...local.map(mark), ...cards.filter((c) => !ids.has(c.id))].sort((a, b) => b.date.localeCompare(a.date) || b.startedAt - a.startedAt);
+  }
+
+  /** The panel on Home: the round in progress here, on another phone, or taken over. */
+  function homeHTML() {
+    const panel = (title, text, buttons) => `<div class="panel stack live-home"><div><h2>${title}</h2><p>${text}</p></div><div class="live-home-actions">${buttons}</div></div>`;
+    if (live) {
+      const after = lv.lastHolePlayed(live.card);
+      return panel('Round in progress', `${esc(live.card.courseName)}${after ? ` · after hole ${after}` : ''}`, `<button type="button" class="btn primary" data-live-continue="${esc(live.id)}">Continue round</button>`);
+    }
+    if (moved) return panel('This round moved to another phone', `${esc(moved.courseName)} · ${moved.status === 'finished' ? 'finished there' : 'being scored there now'}`, `<button type="button" class="btn" data-scorecard="${esc(moved.id)}">View scorecard</button>`);
+    const waitingHere = new Set(outbox.map((x) => x.id));
+    const other = cards?.find((c) => c.status === 'playing' && !waitingHere.has(c.id));
+    if (!other) return '';
+    const after = lv.lastHolePlayed(other);
+    return panel('Continue your round', `${esc(other.courseName)} ${after ? ` · copied up to hole ${after}` : ''}`, `<button type="button" class="btn primary" data-live-continue="${esc(other.id)}">Continue here</button>`);
+  }
+
+  return {
+    async start(user) {
+      uid = user;
+      stopWatch = sc.watchCards(uid, onCards, (e) => {
+        console.error(e);
+        cards = cards || [];
+        host.changed();
+      });
+      const [kept, waiting] = await Promise.all([readKept('live:' + user), readKept('send:' + user)]);
+      if (uid !== user) return;
+      if (!live) live = kept;
+      outbox = [...(waiting || []).filter((x) => !outbox.some((y) => y.id === x.id)), ...outbox];
+      if (live && outbox.some((x) => x.id === live.id)) live = null; // finished, but closed before that was noted
+      loaded = true;
+      if (live) cd.loadTees(live.card.courseId).catch(() => {});
+      compare();
+      render();
+      host.changed();
+    },
+    stop() {
+      stopWatch?.();
+      uid = '';
+      live = fix = moved = cards = stopWatch = null;
+      outbox = [];
+      loaded = fromServer = false;
+      sent.clear();
+      sub = null;
+      start.reset();
+    },
+    /** Shows a screen; `part` is the end of the address: '', a hole number, 'card' or 'finish'. */
+    show(part = '') {
+      const next = part === '' || part === 'card' || part === 'finish' ? part : Number(part) || '';
+      if (next !== 'finish' || sub !== 'finish') error = '';
+      sub = next;
+      render();
+    },
+    hide() {
+      sub = null;
+      document.body.classList.remove('on-card');
+    },
+    carryOn,
+    correct,
+    discard,
+    homeHTML,
+    cards: all,
+    playing: () => Boolean(live),
+    /** A round the player deleted must not come back when its card is sent again. */
+    roundDeleted(id) {
+      const entry = outbox.find((x) => x.round?.id === id);
+      if (!entry) return;
+      entry.round = null;
+      storeOutbox();
+    },
+  };
+}
