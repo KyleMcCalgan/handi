@@ -1,7 +1,7 @@
 // The line and bar charts. Each is drawn at the size of its box, so text is never stretched; the app redraws
 // them when the box changes size or first becomes visible.
 
-import { niceTicks } from './stats.js?v=20261220-2';
+import { niceTicks } from './stats.js?v=20261222-3';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);

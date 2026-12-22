@@ -13,7 +13,7 @@
 // Like every Firestore write, a batch resolves only when the server confirms it, so screens should not wait
 // on it; the `cache*` helpers below put the result in the cache straight away.
 
-import { getDb } from './firebase.js?v=20261220-2';
+import { getDb } from './firebase.js?v=20261222-3';
 import {
   doc,
   collection,
@@ -30,8 +30,8 @@ import {
   serverTimestamp,
   deleteField,
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
-import { validHoleScores } from './prince.js?v=20261220-2';
-import { cleanName, docId, nameTokens, checkId, myRatingKey, RATING_SETS, prepareVenue, searchPrepared } from './courses.js?v=20261220-2';
+import { validHoleScores } from './prince.js?v=20261222-3';
+import { cleanName, docId, nameTokens, checkId, myRatingKey, RATING_SETS, prepareVenue, searchPrepared } from './courses.js?v=20261222-3';
 
 const db = () => getDb();
 
@@ -460,6 +460,48 @@ export async function writeImport(uid, who, plan) {
   await flush();
 }
 
+/* --------------------------------------------------------------- scorecard */
+
+/** Writes a venue's par and stroke index per hole (see canEditCard for who may), and caches it straight away. */
+export function saveCard(uid, who, venueId, { pars, strokeIndex }) {
+  const card = { pars, ...(strokeIndex ? { strokeIndex } : {}), addedBy: uid, addedByName: String(who || '').slice(0, 40), addedAt: serverTimestamp() };
+  const batch = writeBatch(db());
+  batch.update(venueRef(venueId), { card });
+  const done = batch.commit();
+  return done.then(() => {
+    const v = venues.get(venueId);
+    if (v) cacheVenue({ ...v, card: { ...card, addedAt: Date.now() } });
+  });
+}
+
+/**
+ * Applies a scorecard file (see js/scorecard-import.js): hole scores on your own rounds first, then the card of
+ * each course that has none. Returns the names of courses whose card could not be saved.
+ */
+export async function writeScorecards(uid, who, { updates, cards }) {
+  for (let i = 0; i < updates.length; i += 400) {
+    const batch = writeBatch(db());
+    updates.slice(i, i + 400).forEach((u) => batch.update(roundRef(uid, u.id), { holeScores: u.holeScores, par: u.par }));
+    await batch.commit();
+  }
+  const failed = [];
+  for (const c of cards) {
+    try {
+      venues.delete(c.courseId);
+      const v = await loadVenue(c.courseId);
+      if (!v) continue;
+      const have = v.card;
+      if (have && (have.strokeIndex || !c.strokeIndex)) continue; // already there
+      await saveCard(uid, who, v.id, { pars: have ? have.pars : c.pars, strokeIndex: c.strokeIndex });
+    } catch (e) {
+      console.warn('could not save the scorecard of', c.course, e);
+      failed.push(c.course);
+    }
+  }
+  notify();
+  return failed;
+}
+
 /* ------------------------------------------------------------------ roles */
 
 /** 'admin', 'adder' or 'none' for this user. A failed read means 'none': the rules decide what is allowed anyway. */
@@ -536,11 +578,14 @@ export async function mergeVenue(fromId, intoId) {
     }
   }
   batch.update(venueRef(fromId), { mergedInto: intoId });
+  if (from.card && !into.card) batch.update(venueRef(intoId), { card: from.card });
   await batch.commit();
   venues.delete(fromId);
   patchIndex({ ...(from || {}), id: fromId, mergedInto: intoId });
   teeLists.delete(fromId);
   teeLists.delete(intoId);
+  venues.delete(intoId);
+  await loadVenue(intoId);
   notify();
 }
 

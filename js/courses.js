@@ -285,6 +285,27 @@ export function courseHandicap(index, rating, slope, par) {
 
 export const shotsText = (shots) => (shots === null ? '' : shots < 0 ? `you give ${-shots}` : `you get ${shots} ${shots === 1 ? 'shot' : 'shots'}`);
 
+/* --------------------------------------------------------------- scorecard */
+// A venue may carry `card`: { pars: [18 or 9], strokeIndex?: [same length], addedBy, addedByName, addedAt },
+// shared by every tee set and every player. The stroke index ("stroke") ranks the holes by difficulty.
+
+export const HOLE_PARS = [3, 4, 5, 6];
+
+export const validHolePars = (a) => Array.isArray(a) && (a.length === 18 || a.length === 9) && a.every((v) => HOLE_PARS.includes(v));
+
+export const validStrokeIndex = (a, holes) =>
+  Array.isArray(a) && a.length === holes && new Set(a).size === holes && a.every((v) => Number.isInteger(v) && v >= 1 && v <= 18);
+
+/** The venue's scorecard, or null if it has none. `strokeIndex` is null when only the pars are known. */
+export function cardFor(venue) {
+  const c = venue && venue.card;
+  if (!c || !validHolePars(c.pars)) return null;
+  return { pars: c.pars, strokeIndex: validStrokeIndex(c.strokeIndex, c.pars.length) ? c.strokeIndex : null };
+}
+
+/** Anyone may add a card, or the stroke indexes it lacks; only official users may change what is there. */
+export const canEditCard = (role, card) => !card || !card.strokeIndex || isOfficialRole(role);
+
 /* ------------------------------------------------------------------- keys */
 
 export const teeKey = (venueId, teeId) => `${venueId}__${teeId}`;

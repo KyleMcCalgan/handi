@@ -3,7 +3,8 @@ rules_version = '2';
 // Publish this file in: Firebase console → Firestore Database → Rules → Publish.
 //
 //   roles/{uid}                      'admin' (set by hand in the console) or 'adder' (granted by an admin)
-//   courses/{venueId}                shared course library: any signed-in user can read and add venues
+//   courses/{venueId}                shared course library: any signed-in user can read and add venues, and
+//                                    add a missing scorecard (par and stroke index per hole)
 //   courses/{venueId}/tees/{teeId}   tee sets with men's/women's ratings, tagged official or community;
 //                                    only official users can replace a rating
 //   courseChecks/{id}                confirm / flag a shared rating
@@ -11,6 +12,7 @@ rules_version = '2';
 //   users/{uid}/rounds/{roundId}     rounds,         private to that user
 //   users/{uid}/myCourses/{venueId}  starred venues, private to that user
 //   users/{uid}/myRatings/{id}       personal rating/slope overrides, private to that user
+//   users/{uid}/clubs/{clubId}       yardage book (a club and how far it goes), private to that user
 //   users/{uid}/game/{docId}         Handi Golf stats, settings, profile and sharing choices, private to that user
 //   sharedStats/{uid}                what a player chooses to show friends (handicap, recent rounds, game
 //                                    stats; level none / mixed / full); written by the owner, readable by the
@@ -50,9 +52,10 @@ service cloud.firestore {
     }
 
     function validSettings(data) {
-      return data.keys().hasOnly(['useCourseRatings', 'useCustomSelection', 'customBestCount', 'customWindowCount', 'ratingSet'])
+      return data.keys().hasOnly(['useCourseRatings', 'useCustomSelection', 'customBestCount', 'customWindowCount', 'ratingSet', 'distanceUnit'])
         && data.keys().hasAll(['useCourseRatings', 'useCustomSelection', 'customBestCount', 'customWindowCount'])
         && (!('ratingSet' in data) || data.ratingSet in ['men', 'women'])
+        && (!('distanceUnit' in data) || data.distanceUnit in ['m', 'yd'])
         && data.useCourseRatings is bool
         && data.useCustomSelection is bool
         && data.customBestCount is int
@@ -92,6 +95,29 @@ service cloud.firestore {
 
     function validName2(name, min, max) {
       return name is string && name.size() >= min && name.size() <= max;
+    }
+
+    // A course's scorecard: each hole's par, and optionally its stroke index (each number used once).
+    function validCard(c) {
+      return c is map
+        && c.keys().hasOnly(['pars', 'strokeIndex', 'addedBy', 'addedByName', 'addedAt'])
+        && c.keys().hasAll(['pars', 'addedBy', 'addedByName', 'addedAt'])
+        && c.pars is list && c.pars.size() in [9, 18] && c.pars.hasOnly([3, 4, 5, 6])
+        && (!('strokeIndex' in c)
+            || (c.strokeIndex is list && c.strokeIndex.size() == c.pars.size()
+                && c.strokeIndex.hasOnly([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18])
+                && c.strokeIndex.toSet().size() == c.strokeIndex.size()))
+        && c.addedBy == request.auth.uid && c.addedAt == request.time
+        && validName2(c.addedByName, 0, 40);
+    }
+
+    // Anyone may add a missing card, or the stroke indexes it lacks (leaving the pars); official users may change it.
+    function cardWriteOk(newData, oldData) {
+      return newData.diff(oldData).affectedKeys().hasOnly(['card'])
+        && validCard(newData.card)
+        && (oldData.get('card', null) == null
+            || isOfficial()
+            || (!('strokeIndex' in oldData.card) && 'strokeIndex' in newData.card && newData.card.pars == oldData.card.pars));
     }
 
     // One shared rating for one tee set and one rating set (men's or women's).
@@ -170,6 +196,21 @@ service cloud.firestore {
         && data.qualifying is bool
         && data.notes is string
         && data.notes.size() <= 500;
+    }
+
+    // One club in the yardage book: how far it carries, in metres, with a 50%, 75% and full swing. Each is optional.
+    function validDistance(data, key) {
+      return !(key in data) || (data[key] is number && data[key] > 0 && data[key] <= 400);
+    }
+
+    function validClub(data) {
+      return data.keys().hasOnly(['name', 'notes', 'half', 'threeQuarter', 'full'])
+        && data.keys().hasAll(['name', 'notes'])
+        && validName2(data.name, 1, 24)
+        && validName2(data.notes, 0, 120)
+        && validDistance(data, 'half')
+        && validDistance(data, 'threeQuarter')
+        && validDistance(data, 'full');
     }
 
     // ---- HANDI Golf helpers ---------------------------------------------------
@@ -373,9 +414,12 @@ service cloud.firestore {
         && request.resource.data.createdBy == request.auth.uid
         && request.resource.data.createdAt == request.time;
 
+      allow update: if signedIn() && cardWriteOk(request.resource.data, resource.data);
+
+      // An admin may also copy a card across unchanged (a merge), so it is not re-stamped here.
       allow update: if isAdmin()
         && request.resource.data.diff(resource.data).affectedKeys()
-             .hasOnly(['name', 'nameLower', 'nameTokens', 'town', 'country', 'source', 'mergedInto'])
+             .hasOnly(['name', 'nameLower', 'nameTokens', 'town', 'country', 'source', 'mergedInto', 'card'])
         && validName2(request.resource.data.name, 2, 80)
         && validName2(request.resource.data.nameLower, 2, 80)
         && request.resource.data.nameTokens is list
@@ -482,6 +526,11 @@ service cloud.firestore {
           && request.resource.data.keys().hasAll(['rating', 'slope'])
           && validRating(request.resource.data.rating)
           && validSlope(request.resource.data.slope);
+      }
+
+      match /clubs/{clubId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid) && validClub(request.resource.data);
       }
 
       match /gameRounds/{roundId} {

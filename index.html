@@ -8,8 +8,8 @@
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%23d6edcc'/%3E%3Cg fill='none' stroke='%2320533c' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M30 82V20'/%3E%3Cpath d='M32 22h40L58 36l14 14H32'/%3E%3Cpath d='M20 82h60'/%3E%3C/g%3E%3C/svg%3E"
     />
-    <link rel="stylesheet" href="css/styles.css?v=20261220-2" />
-    <link rel="stylesheet" href="game/game.css?v=20261220-2" />
+    <link rel="stylesheet" href="css/styles.css?v=20261222-3" />
+    <link rel="stylesheet" href="game/game.css?v=20261222-3" />
   </head>
   <body>
     <div class="auth" id="authScreen">
@@ -88,6 +88,7 @@
             <button class="nav" type="button" data-view="dashboard"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 7.5L8 3l5.5 4.5V13H10V9.5H6V13H2.5z"></path></svg></span>Home</button>
             <button class="nav" type="button" data-view="rounds"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h10M3 8h10M3 12h6"></path></svg></span>Rounds</button>
             <button class="nav" type="button" data-view="courses"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 14V2.5"></path><path d="M3.5 3H12L9.5 5.1 12 7.2H3.5"></path><path d="M2 14h12"></path></svg></span>Courses</button>
+            <button class="nav" type="button" data-view="yardage"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 2H13v12H4.5A1.5 1.5 0 0 1 3 12.5v-9A1.5 1.5 0 0 1 4.5 2z"></path><path d="M3 12.5A1.5 1.5 0 0 1 4.5 11H13M6.5 5h3.5"></path></svg></span>Yardage book</button>
             <button class="nav" type="button" data-view="analysis"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13V8.5M8 13V3.5M13 13V6.5"></path></svg></span>Analysis</button>
             <button class="nav" type="button" data-view="play"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6"></circle><path d="M6.5 5.5v5l4-2.5z"></path></svg></span>Play</button>
             <button class="nav" type="button" data-view="friends"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.5"></circle><path d="M1.8 13c.4-2.4 2.2-3.7 4.2-3.7s3.8 1.3 4.2 3.7"></path><circle cx="11.4" cy="5.2" r="1.9"></circle><path d="M11.6 9c1.6.1 3 1.2 3.3 3.2"></path></svg></span>Friends<span class="nav-badge friends-badge" hidden></span></button>
@@ -193,6 +194,31 @@
           <div class="panel course-lib-panel">
             <div class="panel-head"><div class="panel-title"><h2>Course library</h2><button class="info-trigger" type="button" data-help="library" aria-expanded="false" aria-label="About the course library">i</button></div></div>
             <div id="courseLibrary"></div>
+          </div>
+        </section>
+
+        <section id="yardage" class="view">
+          <div class="calc-bar">
+            <div id="ybUnit"></div>
+            <span class="hint">Only you can see your yardage book.</span>
+          </div>
+          <div class="panel welcome" id="ybIntro" hidden></div>
+          <div class="panel stack" id="ybFinder" hidden>
+            <div class="panel-head"><div class="panel-title"><h2>What do I hit?</h2><button class="info-trigger" type="button" data-help="whatToHit" aria-expanded="false" aria-label="About what to hit">i</button></div></div>
+            <div class="est-fields">
+              <label class="formfield"><span id="ybTargetLabel">Distance to target</span><input type="number" class="field" id="ybTarget" inputmode="numeric" min="1" max="700" /></label>
+              <label class="formfield"><span>Wind</span><select class="field" id="ybWind"></select></label>
+              <label class="formfield"><span>Height</span><select class="field" id="ybRise"></select></label>
+            </div>
+            <div class="est-out" id="ybResult" aria-live="polite"></div>
+          </div>
+          <div class="panel stack" id="ybClubs" hidden>
+            <div class="panel-head"><div class="panel-title"><h2>My clubs</h2><button class="info-trigger" type="button" data-help="yardages" aria-expanded="false" aria-label="About your clubs">i</button></div><div class="row-actions"><button type="button" class="btn small" id="ybPrint">Print</button><button type="button" class="btn small" id="ybEdit">Edit clubs</button></div></div>
+            <div id="ybClubsBody"></div>
+          </div>
+          <div class="panel stack" id="ybGaps" hidden>
+            <div class="panel-head"><div class="panel-title"><h2>Gaps between clubs</h2><button class="info-trigger" type="button" data-help="gaps" aria-expanded="false" aria-label="About the gaps between clubs">i</button></div></div>
+            <div id="ybGapsBody"></div>
           </div>
         </section>
 
@@ -347,7 +373,7 @@
               <div class="panel-head">
                 <div>
                   <h2>Your data</h2>
-                  <p>Download a backup of your rounds and settings, or restore from one.</p>
+                  <p>Download a backup of your rounds, yardage book and settings, or restore from one.</p>
                 </div>
               </div>
               <div class="set-actions">
@@ -400,7 +426,7 @@
                 <div>
                   <h2>Delete account</h2>
                   <p>
-                    Permanently deletes your rounds, starred courses, personal ratings, settings, profile, friendships, shared-round scores and Handi Golf stats.
+                    Permanently deletes your rounds, yardage book, starred courses, personal ratings, settings, profile, friendships, shared-round scores and Handi Golf stats.
                     This cannot be undone. Courses and ratings you added to the shared library stay, because other golfers' rounds
                     use them.
                   </p>
@@ -628,6 +654,21 @@
             </div>
             <div class="panel guide-panel">
               <div class="panel-head">
+                <div><h2>Your yardage book</h2></div>
+              </div>
+              <div class="guide-content">
+                <p>
+                  The <strong>Yardage book</strong> page holds how far you carry each club with a 50%, 75% and full
+                  swing, in metres or yards. Enter the distance to your target there to see the closest club and swing.
+                </p>
+                <p>
+                  Wind and height are allowed for with rules of thumb, so treat them as a guide. Your distances are not
+                  used in your handicap and friends cannot see them.
+                </p>
+              </div>
+            </div>
+            <div class="panel guide-panel">
+              <div class="panel-head">
                 <div><h2>Entering course values and saving data</h2></div>
               </div>
               <div class="guide-content">
@@ -682,6 +723,6 @@
       </div>
     </div>
     <div id="toast" class="toast" role="status"></div>
-    <script type="module" src="js/app.js?v=20261220-2"></script>
+    <script type="module" src="js/app.js?v=20261222-3"></script>
   </body>
 </html>

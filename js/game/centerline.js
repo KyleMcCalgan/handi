@@ -1,9 +1,9 @@
 // Centerline by heading integration (docs/game.md 5.2). Pure.
 // Headings: 0 is +y, positive turns clockwise (toward +x, the player's right).
 
-import { GEN } from './constants.js?v=20261220-2';
-import { dsin, dcos, DEG, clamp, smoothstep } from './math.js?v=20261220-2';
-import { makeNoise } from './rng.js?v=20261220-2';
+import { GEN } from './constants.js?v=20261222-3';
+import { dsin, dcos, DEG, clamp, smoothstep } from './math.js?v=20261222-3';
+import { makeNoise } from './rng.js?v=20261222-3';
 
 export function buildCenterline(rng, par, length, archetype) {
   const C = GEN.centerline;

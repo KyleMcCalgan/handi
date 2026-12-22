@@ -4413,3 +4413,180 @@ body.on-flow .bottomnav {
 .pow-note {
   margin: 10px 0 0;
 }
+
+/* ---- course scorecards (js/scorecard.js) ---- */
+.hole-info {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.scorecard {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.sc-scroll {
+  overflow-x: auto;
+}
+.sc-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  min-width: 330px;
+  font-size: 13px;
+  text-align: center;
+}
+.sc-table th {
+  width: 54px;
+  text-align: left;
+  font-size: 11px;
+  color: var(--muted);
+}
+.sc-table th,
+.sc-table td {
+  padding: 5px 2px;
+  border-bottom: 1px solid var(--border);
+}
+.sc-holes td {
+  color: var(--muted);
+  font-weight: 800;
+}
+.sc-score td,
+.sc-sum {
+  font-weight: 800;
+}
+.sc-form .hole-grid {
+  margin: 10px 0;
+}
+.sc-cell {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 4px 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+}
+.sc-cell legend {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--muted);
+}
+.sc-cell label {
+  flex: 1;
+  min-width: 0;
+  font-size: 11px;
+}
+.sc-cell input {
+  width: 100%;
+  min-width: 0;
+  padding: 6px 2px;
+  text-align: center;
+}
+.sc-block {
+  margin-top: 8px;
+}
+
+/* ---- Yardage book (js/yardage-view.js) ---- */
+.yb-table th {
+  cursor: default;
+}
+.yb-table thead th:not(:first-child),
+.yb-table td {
+  width: 19%;
+  text-align: right;
+}
+.yb-table tbody th {
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: normal;
+}
+.yb-table tbody th:hover {
+  color: var(--text);
+}
+.yb-table tbody th .hint {
+  display: block;
+}
+.yb-table tbody tr:last-child th {
+  border-bottom: 0;
+}
+.yb-table td {
+  font-size: 14px;
+}
+.yb-foot {
+  margin: 10px 0 0;
+}
+.yb-rows {
+  margin-top: 10px;
+}
+.yb-row {
+  display: grid;
+  grid-template-columns: minmax(130px, 1.4fr) repeat(3, minmax(64px, 0.6fr)) minmax(130px, 2fr) auto;
+  align-items: end;
+  gap: 10px;
+  padding: 12px 0;
+  border-bottom: 1px solid #eef2ee;
+}
+.yb-row .iconbtn {
+  margin-bottom: 7px;
+}
+.yb-actions {
+  margin-top: 16px;
+}
+/* wide enough for columns: the first row's labels head them all, the rest are for screen readers */
+@media (min-width: 701px) {
+  .yb-row:not(:first-child) label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+#ybIntro .set-actions .btn {
+  margin-top: 8px;
+}
+@media (max-width: 700px) {
+  .yb-row {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) 44px;
+    gap: 8px;
+  }
+  .yb-row .yb-name {
+    grid-column: 1 / 4;
+  }
+  .yb-row .iconbtn {
+    grid-column: 4;
+    grid-row: 1;
+    margin-bottom: 0;
+  }
+  .yb-row .yb-notes {
+    grid-column: 1 / -1;
+  }
+  .yb-table th,
+  .yb-table td {
+    padding: 11px 6px;
+  }
+}
+@media print {
+  body.print-yardage .sidebar,
+  body.print-yardage .bottomnav,
+  body.print-yardage .toast,
+  body.print-yardage .top,
+  body.print-yardage #yardage > :not(#ybClubs),
+  body.print-yardage #ybClubs button {
+    display: none;
+  }
+  body.print-yardage .main {
+    padding: 0;
+  }
+  body.print-yardage .panel {
+    max-width: 380px;
+    box-shadow: none;
+  }
+  body.print-yardage .yb-table th,
+  body.print-yardage .yb-table td {
+    padding: 5px 8px;
+  }
+}

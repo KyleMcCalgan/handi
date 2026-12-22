@@ -994,6 +994,144 @@ await t('rounds with no hole scores are listed under the tab, and open for editi
   assert.equal(window.location.hash, '#analysis/prince', 'leaving returns to the Prince of Wales tab');
 });
 
+await t('par and stroke are added to a course on the Courses page and shown to everyone', async () => {
+  click(q('.sidebar [data-view=courses]'));
+  const mineTab = await until(() => q('#courseLibrary [data-tab=mine]'), 'the Courses page');
+  click(mineTab);
+  const chev = await until(() => q('#courseLibrary [data-toggle=royaldurbangolfclub]'), 'the course card');
+  if (chev.getAttribute('aria-expanded') === 'false') click(chev);
+  const add = await until(() => q('[data-card-edit=royaldurbangolfclub]'), 'the link to add a scorecard: ' + text($('courseLibrary')).slice(0, 600));
+  click(add);
+  const form = await until(() => q('[data-card-form]'), 'the scorecard form');
+  for (let i = 0; i < 18; i++) {
+    form.elements['par' + i].value = '4';
+    form.elements['si' + i].value = String(i + 1);
+  }
+  form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+  await until(() => q('.sc-table'), 'the saved scorecard');
+  const card = (await getDoc(doc(globalThis.__db, 'courses/royaldurbangolfclub'))).data().card;
+  assert.deepEqual([card.pars[0], card.strokeIndex[17], card.addedBy], [4, 18, 'u1']);
+});
+
+await t('a scorecard file adds hole scores to a round already there, and the course pars where missing', async () => {
+  const file = {
+    format: 'handi-scorecards',
+    courses: [{ course: 'Maccauvlei', pars: Array(18).fill(4) }],
+    rounds: [{ date: '2027-02-01', course: 'Maccauvlei', scores: Array(18).fill(5) }],
+  };
+  await seed((db) => setDoc(doc(db, 'users/u1/rounds/sc1'), { date: '2027-02-01', courseId: 'maccauvlei', teeId: 'white', courseName: 'Maccauvlei', teeName: 'White', holes: 18, ratingSet: 'men', score: 90, par: 71, qualifying: true, notes: 'keep me' }));
+  await until(() => qa('#historyTable .round-row[data-round=sc1]').length, 'the seeded round');
+  const prepared = await globalThis.__settingsHost.prepareImport({ name: 'cards.json', text: async () => JSON.stringify(file) });
+  assert.equal(prepared.summary.kind, 'scorecards');
+  assert.match(prepared.summary.lines[0], /par changes from 71 to 72/);
+  await prepared.commit();
+  assert.equal(prepared.summary.note, '');
+  const r = await saved('sc1');
+  assert.deepEqual([r.holeScores, r.par, r.score, r.notes], [Array(18).fill(1), 72, 90, 'keep me']);
+  const card = (await getDoc(doc(globalThis.__db, 'courses/maccauvlei'))).data().card;
+  assert.deepEqual(card.pars, Array(18).fill(4));
+  click(q('.sidebar [data-view=rounds]'));
+  click(q('#historyTable .round-row[data-round=sc1]'));
+  await until(() => q('#roundDetailBody .sc-table'), 'the hole by hole table');
+});
+
+/* ------------------------------------------------------- yardage book */
+const myClubs = async () => (await getDocs(collection(globalThis.__db, 'users/u1/clubs'))).docs.map((d) => ({ id: d.id, ...d.data() }));
+const ybRow = (name) => qa('[data-yb-row]').find((r) => q('[data-yb-field=name]', r).value === name);
+const ybFill = (name, values) => Object.entries(values).forEach(([key, v]) => type(q(`[data-yb-field=${key}]`, ybRow(name)), v));
+const ybSubmit = () => $('ybForm').dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+
+await t('yardage book: start from a standard set, fill in distances, and save the whole bag at once', async () => {
+  click(q('.sidebar [data-view=yardage]'));
+  assert.equal(window.location.hash, '#yardage');
+  assert.equal(text($('pageTitle')), 'Yardage book');
+  assert.match(text($('ybIntro')), /Set up your yardage book/);
+  assert.ok($('ybClubs').hidden && $('ybFinder').hidden && $('ybGaps').hidden);
+  snap('yardage-empty');
+  click(q('[data-yb-start=set]'));
+  assert.equal(qa('[data-yb-row]').length, 13);
+  assert.ok(!q('[data-yb-add="7 iron"]'), 'a club in the list is not offered again');
+  click(q('[data-yb-remove]', ybRow('5 wood')));
+  assert.ok(q('[data-yb-add="5 wood"]'), 'a removed club can be added back');
+  ybFill('Driver', { full: '210' });
+  ybFill('7 iron', { half: '80', threeQuarter: '115', full: '140', notes: 'Ball <b>back</b>' });
+  ybFill('8 iron', { full: '137' });
+  ybFill('Pitching wedge', { half: '60', threeQuarter: '85', full: '50' });
+  snap('yardage-edit');
+  ybSubmit();
+  assert.match(text($('ybMsg')), /Pitching wedge: the full swing is shorter/);
+  assert.equal((await myClubs()).length, 0, 'nothing is saved while something needs fixing');
+  ybFill('Pitching wedge', { full: '110' });
+  ybSubmit();
+  await until(async () => (await myClubs()).length === 12, 'the clubs to be saved');
+  const seven = (await myClubs()).find((c) => c.name === '7 iron');
+  assert.deepEqual([seven.half, seven.threeQuarter, seven.full, seven.notes], [80, 115, 140, 'Ball <b>back</b>']);
+  assert.deepEqual(qa('.yb-table tbody strong').slice(0, 4).map(text), ['Driver', '7 iron', '8 iron', 'Pitching wedge']);
+  assert.ok(!q('.yb-table b'), 'notes are shown as text');
+});
+
+await t('yardage book: the closest club for a distance, with wind and height, and the gaps', async () => {
+  type($('ybTarget'), '112');
+  assert.match(text(q('#ybResult .projection')), /Full swing ?Pitching wedge ?110 m · 2 m short/);
+  assert.match(text($('ybResult')), /7 iron ?75% swing · 3 m past/);
+  select($('ybWind'), 'into2');
+  $('ybWind').dispatchEvent(new window.Event('input', { bubbles: true }));
+  assert.match(text(q('#ybResult .projection')), /7 iron ?115 m.*Plays like 125 m/);
+  type($('ybTarget'), '300');
+  assert.match(text($('ybResult')), /further than your longest shot/);
+  assert.match(text($('ybGapsBody')), /Driver to 7 iron.*Big gap ?70 m/);
+  assert.match(text($('ybGapsBody')), /7 iron to 8 iron.*Very close ?3 m/);
+  $('ybWind').value = 'none';
+  type($('ybTarget'), '112');
+  snap('yardage');
+});
+
+await t('yardage book: yards and metres switch without changing what is saved, and the choice is kept', async () => {
+  click(q('[data-yb-unit=yd]'));
+  await until(async () => (await getDoc(doc(globalThis.__db, 'users/u1'))).data().distanceUnit === 'yd', 'the unit');
+  assert.equal($('ybTarget').value, '122', 'the distance being asked about is converted');
+  assert.match(text(q('.yb-table tbody')), /230/);
+  click($('ybEdit'));
+  assert.equal(q('[data-yb-field=full]', ybRow('7 iron')).value, '153');
+  ybFill('8 iron', { full: '155' });
+  click(q('[data-yb-remove]', ybRow('Lob wedge')));
+  ybSubmit();
+  await until(async () => (await myClubs()).length === 11, 'the lob wedge to go');
+  const by = Object.fromEntries((await myClubs()).map((c) => [c.name, c.full]));
+  assert.deepEqual([by['7 iron'], by['8 iron']], [140, 141.73]);
+  click(q('#settingsSwitch [data-mode=overPar]'));
+  await until(async () => (await getDoc(doc(globalThis.__db, 'users/u1'))).data().useCourseRatings === false, 'the mode');
+  assert.equal((await getDoc(doc(globalThis.__db, 'users/u1'))).data().distanceUnit, 'yd', 'other settings keep the unit');
+  click(q('#settingsSwitch [data-mode=rating]'));
+});
+
+await t('yardage book: data arriving does not disturb the form, and Cancel changes nothing', async () => {
+  click($('ybEdit'));
+  ybFill('Driver', { full: '250' });
+  await seed((db) => setDoc(doc(db, 'users/u1/clubs/other'), { name: 'Chipper', notes: '', full: 30 }));
+  await sleep(400);
+  assert.equal(q('[data-yb-field=full]', ybRow('Driver')).value, '250');
+  click(q('[data-yb-cancel]'));
+  assert.match(text(q('.yb-table')), /Chipper/);
+  assert.match(text(q('.yb-table tbody tr')), /230/);
+});
+
+await t('yardage book: clubs come in with a backup, even one without rounds', async () => {
+  const file = { format: 'handi-backup', version: 3, rounds: [], settings: base, clubs: [{ id: 'imp', name: '2 iron', notes: '', half: null, threeQuarter: null, full: 180 }, { name: 'no id' }] };
+  const prepared = await globalThis.__settingsHost.prepareImport({ name: 'b.json', text: async () => JSON.stringify(file) });
+  assert.equal(prepared.summary.clubs, 1);
+  await prepared.commit();
+  assert.deepEqual((await myClubs()).find((c) => c.id === 'imp'), { id: 'imp', name: '2 iron', notes: '', full: 180 });
+  assert.equal((await getDoc(doc(globalThis.__db, 'users/u1'))).data().distanceUnit, 'yd', 'an older backup keeps the unit');
+});
+
+await t('yardage book: the next player does not see the last one\'s clubs', async () => {
+  await signIn('u7', 'Sev');
+  click(q('.sidebar [data-view=yardage]'));
+  await until(() => /Set up your yardage book/.test(text($('ybIntro'))), 'an empty book');
+  assert.equal(text($('ybClubsBody')), '');
+});
+
 await env.cleanup();
 console.log(`\n${passed} app checks passed, ${failures.length} failed.`);
 if (failures.length) {

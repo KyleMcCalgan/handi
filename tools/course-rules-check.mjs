@@ -286,6 +286,28 @@ await check('an admin can replace a rating and keep any tag; an adder can only r
   await ok(updateDoc(doc(as('adder1'), 'courses/royaldurban/tees/white'), { men: block('adder1', 'official', { rating: 70 }) }));
 });
 
+await check('a yardage book club has a name, notes and up to three sensible distances, and is private', async () => {
+  const club = { name: '7 iron', notes: '' };
+  const ref = (uid) => doc(as(uid), 'users/u1/clubs/c1');
+  await ok(setDoc(ref('u1'), club));
+  await ok(setDoc(ref('u1'), { ...club, notes: 'Ball back', half: 80, threeQuarter: 109.73, full: 137.16 }));
+  await no(setDoc(ref('u1'), { name: '7 iron' }));
+  await no(setDoc(ref('u1'), { ...club, name: '' }));
+  await no(setDoc(ref('u1'), { ...club, name: 'x'.repeat(25) }));
+  await no(setDoc(ref('u1'), { ...club, notes: 'x'.repeat(121) }));
+  for (const full of [0, -5, 401, '140', null]) await no(setDoc(ref('u1'), { ...club, full }));
+  await no(setDoc(ref('u1'), { ...club, extra: 1 }));
+  await no(setDoc(ref('u2'), club));
+  await no(getDoc(ref('u2')));
+  await no(deleteDoc(ref('u2')));
+  await ok(deleteDoc(ref('u1')));
+});
+await check('settings accept metres or yards, and nothing else', async () => {
+  const base = { useCourseRatings: true, useCustomSelection: false, customBestCount: 8, customWindowCount: 20 };
+  for (const distanceUnit of ['m', 'yd']) await ok(setDoc(doc(as('u1'), 'users/u1'), { ...base, distanceUnit }));
+  await no(setDoc(doc(as('u1'), 'users/u1'), { ...base, distanceUnit: 'feet' }));
+});
+
 const summary = (extra = {}) => ({ name: 'Una', level: 'full', roundsCount: 0, qualifyingCount: 0, updatedAt: serverTimestamp(), ...extra });
 const sharedRound = { i: 'r1', d: '2026-12-01', c: 'Royal Durban', ci: 'royaldurban', t: 'White', ti: 'white', h: 18, s: 85, p: 72, q: true, v: 12.1, n: true, r: 71.2, sl: 128, rs: 'men', ra: 14.2 };
 await check('the sharing level is none, mixed or full, and nothing else', async () => {
@@ -310,6 +332,29 @@ await check('a friend reads the rounds only while the level is full; a stranger 
   await ok(getDoc(doc(as('u1'), 'sharedRounds/u1')));
 });
 await check('the owner can remove the shared rounds', () => ok(deleteDoc(doc(as('u1'), 'sharedRounds/u1'))));
+
+/* ---- scorecards: par and stroke index per hole ---- */
+const pars = Array(18).fill(4);
+const si = Array.from({ length: 18 }, (_, i) => i + 1);
+const card = (uid, extra = {}) => ({ card: { pars, addedBy: uid, addedByName: 'Someone', addedAt: serverTimestamp(), ...extra } });
+const venueDoc = 'courses/royaldurban';
+
+await reset();
+await seedVenue();
+await check('a card cannot carry a bad par, a repeated stroke or a false author', async () => {
+  await no(updateDoc(doc(as('u2'), venueDoc), card('u2', { pars: [...pars.slice(1), 9] })));
+  await no(updateDoc(doc(as('u2'), venueDoc), card('u2', { pars: [4, 4] })));
+  await no(updateDoc(doc(as('u2'), venueDoc), card('u2', { strokeIndex: [1, ...si.slice(0, 17)] })));
+  await no(updateDoc(doc(as('u2'), venueDoc), card('someone-else')));
+  await no(updateDoc(doc(as('u2'), venueDoc), { ...card('u2'), source: 'official' }));
+});
+await check('anyone can add a missing card, then the missing stroke, but not change the pars', async () => {
+  await ok(updateDoc(doc(as('u2'), venueDoc), card('u2')));
+  await no(updateDoc(doc(as('u3'), venueDoc), card('u3', { pars: Array(18).fill(5), strokeIndex: si })));
+  await ok(updateDoc(doc(as('u3'), venueDoc), card('u3', { strokeIndex: si })));
+  await no(updateDoc(doc(as('u3'), venueDoc), card('u3', { strokeIndex: [...si].reverse() })));
+});
+await check('an official user can replace a card', () => ok(updateDoc(doc(as('adder1'), venueDoc), card('adder1', { pars: Array(18).fill(5), strokeIndex: si }))));
 
 await env.cleanup();
 console.log(`\n${passed} rules checks passed, ${failures.length} failed.`);
