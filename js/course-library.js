@@ -15,11 +15,12 @@
 //   context()          { uid, who, role, ratingSet, ratingMode, handicap, rounds, myCourses, myRatings }
 //   addRound({ venueId, teeId })    open the Add Round sheet for a course
 //   goSettings()       open Settings (to change the rating table)
+//   openStats(venueId) open the player's own page for a course (js/course-page.js)
 //   fire(promise, what), toast(text)
 
-import * as cd from './course-data.js?v=20261222-25';
-import { confirmDialog } from './dialog.js?v=20261222-25';
-import { scoreRecord } from './stats.js?v=20261222-25';
+import * as cd from './course-data.js?v=20261223-1';
+import { confirmDialog } from './dialog.js?v=20261223-1';
+import { scoreRecord } from './stats.js?v=20261223-1';
 import {
   RATING_SETS,
   SET_LABEL,
@@ -42,8 +43,9 @@ import {
   shotsText,
   cardFor,
   canEditCard,
-} from './courses.js?v=20261222-25';
-import { scorecardTable, scorecardFields, readScorecard } from './scorecard.js?v=20261222-25';
+} from './courses.js?v=20261223-1';
+import { courseRecord } from './hole-totals.js?v=20261223-1';
+import { scorecardTable, scorecardFields, readScorecard } from './scorecard.js?v=20261223-1';
 
 const PAGE_SIZE = 20;
 const COLLAPSED_KEY = 'handi.library.collapsed';
@@ -296,7 +298,15 @@ export function createLibrary(root, host) {
           ${modeBtn('edit', 'Edit values')}${modeBtn('details', 'Details')}
           ${canApprove(v, tees) ? `<button type="button" class="btn small" data-approve-venue="${esc(v.id)}">Approve all as official</button>` : ''}
           <button type="button" class="btn small primary" data-add-round="${esc(v.id)}">Add round</button>
-        </div></header>${body ? `<div class="venue-body">${body}</div>` : ''}</article>`;
+        </div></header>${statsLine(v)}${body ? `<div class="venue-body">${body}</div>` : ''}</article>`;
+  }
+
+  /** The player's rounds here in one line, with the way to their page for this course. */
+  function statsLine(v) {
+    const rec = courseRecord(ctx().rounds.filter((r) => (cd.getVenue(r.courseId)?.id || r.courseId) === v.id));
+    if (!rec.played) return '';
+    const scores = rec.counted ? ` · average <b>${rec.average.toFixed(1)}</b> · best <b>${rec.best}</b>` : '';
+    return `<div class="venue-stats"><span><b>${rec.played}</b> ${rec.played === 1 ? 'round' : 'rounds'}${scores}</span><button type="button" class="btn small" data-my-stats="${esc(v.id)}">My stats here</button></div>`;
   }
 
   /** Par and stroke per hole: a link until opened, then the table and (if allowed) the form. */
@@ -798,6 +808,7 @@ export function createLibrary(root, host) {
       const id = el.dataset.star;
       host.fire(cd.setStar(ctx().uid, id, !ctx().myCourses.has(id)), 'update your courses');
     } else if ((el = t.closest('[data-add-round]'))) host.addRound({ venueId: el.dataset.addRound, teeId: '' });
+    else if ((el = t.closest('[data-my-stats]'))) host.openStats(el.dataset.myStats);
     else if ((el = t.closest('[data-toggle]'))) toggleCard(el.dataset.toggle);
     else if ((el = t.closest('[data-collapse-all]'))) {
       const collapse = el.dataset.collapseAll === 'collapse';
@@ -928,6 +939,17 @@ export function createLibrary(root, host) {
       saveCollapsed(ui.collapsed);
       render({ force: true });
       root.querySelector('.venue-panel')?.scrollIntoView({ block: 'center' });
+    },
+    /** Opens the scorecard form of a course (from "Add the pars" on the player's page for it). */
+    async editCard(venueId) {
+      ui.tab = 'mine';
+      const v = await cd.loadVenue(venueId);
+      if (!v) return;
+      ui.collapsed.delete(v.id);
+      saveCollapsed(ui.collapsed);
+      ui.cardEdit = v.id;
+      render({ force: true });
+      root.querySelector('[data-card-form]')?.scrollIntoView({ block: 'center' });
     },
     reset() {
       loadedFor = '';

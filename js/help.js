@@ -48,6 +48,13 @@ const HELP = {
     title: 'Score distribution',
     text: 'How often your qualifying rounds land in each range of strokes over par. Select a bar to see those rounds.',
   }),
+  shots: () => ({
+    title: 'Putts, fairways and greens',
+    text:
+      'From the rounds where you recorded them. A hole you left empty is left out, never counted as zero, and each number says what it is based on.\n\n' +
+      'Putts a round uses only rounds with putts on all 18 holes. A green in regulation is reached in par minus two or better, worked out from the score and the putts, so it needs both.\n\n' +
+      'The chart leaves out rounds with fewer than 7 fairways or 9 greens recorded. 9-hole rounds have no hole detail.',
+  }),
   history: () => ({
     title: 'Handicap history',
     text: 'Your estimate now, the lowest and highest it has been, and each round that set a new personal best.',
@@ -58,7 +65,7 @@ const HELP = {
   }),
   byCourse: (s) => ({
     title: 'By course',
-    text: `Your average and best ${value(s)} at each course. Open a course to see each tee set on its own.\n\n9-hole rounds are counted in the number of rounds but not in the averages.`,
+    text: `Your average and best ${value(s)} at each course. Open a course to see each tee set on its own, or for your stats there.\n\n9-hole rounds are counted in the number of rounds but not in the averages.`,
   }),
   when: (s) => ({
     title: 'When you play',

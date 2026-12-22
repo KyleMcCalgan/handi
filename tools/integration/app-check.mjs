@@ -240,7 +240,7 @@ await t('the phone bar: + adds a round, More opens the menu, and a round line op
 
 await t('Analysis sections fold, with the first of each tab open', async () => {
   const panels = qa('#insights .panel');
-  assert.equal(panels.length, 7 + 1); // the seven, and the hidden "no statistics yet"
+  assert.equal(panels.length, 8 + 1); // the eight, and the hidden "no statistics yet"
   panels.shift();
   assert.ok(!panels[0].classList.contains('closed'));
   assert.ok(panels.slice(1).every((p) => p.classList.contains('closed')));
@@ -1723,6 +1723,85 @@ await t('joining: No thanks removes the invite, and a deleted card goes from eve
   goTo('#rounds/sc-' + cardId);
   click(await until(() => q('#roundDetailBody [data-scorecard]'), 'View scorecard'));
   await until(() => /no longer available/.test(text(S)), 'the message');
+});
+
+/* ---------------------------------------- putts and fairways over many rounds */
+await seed(async (db) => {
+  const venue = (name, extra = {}) => ({ name, nameLower: name.toLowerCase(), nameTokens: [], source: 'community', createdBy: 'u9', createdAt: ts, ...extra });
+  const pars = [3, 5, 4, 4, 4, 4, 3, 5, 4, 4, 4, 3, 5, 4, 4, 3, 4, 4];
+  await setDoc(doc(db, 'courses/statslinks'), venue('Stats Links', { card: { pars, addedBy: 'u9', addedByName: 'G', addedAt: ts } }));
+  await setDoc(doc(db, 'courses/statsold'), venue('Stats Old', { mergedInto: 'statslinks' }));
+  await setDoc(doc(db, 'courses/statsother'), venue('Stats Other'));
+  for (const c of ['statslinks', 'statsother']) await setDoc(doc(db, `courses/${c}/tees/white`), { name: 'White', holes: 18, source: 'community', createdBy: 'u9', createdAt: ts });
+  await setDoc(doc(db, 'users/stat1'), { ...base, useCourseRatings: false, ratingSet: 'men' });
+  const holes = (v, first = {}) => Object.assign(Array(18).fill(v), first);
+  const add = (id, day, course, extra) => setDoc(doc(db, 'users/stat1/rounds/' + id), { date: '2026-11-' + day, courseId: course, courseName: course === 'statsother' ? 'Stats Other' : 'Stats Links', teeId: 'white', teeName: 'White', holes: 18, ratingSet: 'men', score: 90, par: 72, qualifying: true, notes: '', ...extra });
+  const full = { holeScores: holes(1, { 0: 3, 1: -1 }), score: 72 + 16 + 2, putts: holes(2, { 0: 3, 1: 1 }), fairways: holes('centre', { 0: null, 2: 'right' }) };
+  await add('s1', '01', 'statslinks', full);
+  await add('s2', '02', 'statslinks', full);
+  await add('s3', '03', 'statsold', full); // the course it was merged from
+  for (const [i, d] of ['04', '05', '06'].entries()) await add('o' + i, d, 'statsother', { putts: holes(2, { 0: 4 }) });
+  await add('n1', '07', 'statslinks', { holes: 9, score: 45, par: 36, qualifying: false });
+  await add('x1', '08', 'statslinks', { qualifying: false, score: 60, putts: holes(1) });
+});
+
+await t('stats: putts, fairways and greens are in Statistics, with what they are based on', async () => {
+  await signIn('stat1', 'Stat');
+  window.location.hash = '#analysis/statistics';
+  await until(() => /putts a round/.test(text($('spBody'))) && !/no scorecard/.test(text($('spBody'))), 'the panel');
+  const body = text($('spBody'));
+  assert.match(body, /37\.0putts a round6 full rounds/, body); // three of 36 and three of 38
+  assert.match(body, /108 holes in 6 rounds/);
+  assert.match(body, /You miss right more often: 0 left, 3 right/);
+  assert.equal(qa('.analysis-tabs button').length, 3, 'no new tab');
+  assert.equal(qa('#spChart .dot').length, 6);
+  click(q('[data-shot-kind=fairways]'));
+  assert.equal(qa('#spChart .dot').length, 3);
+  click(q('#spChart .dot'));
+  assert.match(text($('spPoint')), /13 of 14 fairways/);
+  $('spInclude').checked = true;
+  $('spInclude').dispatchEvent(new window.Event('change', { bubbles: true }));
+  assert.match(text($('spBody')), /126 holes in 7 rounds/);
+});
+
+await t('stats: a merged course is one course, with a page of its own that Back leaves', async () => {
+  const rows = qa('#courseBreakdown .course-row');
+  assert.equal(rows.length, 2, text($('courseBreakdown')));
+  const row = rows.find((r) => /Stats Links/.test(r.textContent));
+  assert.match(text(row), /3 rounds/);
+  click(q('[data-course-tees]', row));
+  click(await until(() => q('[data-course-stats=statslinks]'), 'Your stats here'));
+  const page = $('courseDetailBody');
+  await until(() => /Stats Links/.test(text(page)) && $('courseDetail').classList.contains('active'), 'the page');
+  assert.equal(window.location.hash, '#courses/statslinks');
+  assert.match(text(q('.cp-kpis', page)), /90\.0average\+18\.0 to par ?90best ?5rounds/);
+  assert.match(text(q('.cp-compare', page)), /36\.0a round here37\.0usually/);
+  assert.match(text(q('.cp-compare', page)), /Better here/);
+  assert.match(text(q('.cp-ext.hard', page)), /^Hardest1par 3\+3\.0/);
+  assert.match(text(q('.cp-ext.easy', page)), /^Easiest2par 5−1\.0/);
+  assert.equal(qa('.cp-row[data-cp-hole]', page).length, 18);
+  click(q('.cp-row[data-cp-hole="3"]', page));
+  assert.match(text(q('.cp-detail', page)), /You miss right more often/);
+  q('[data-cp-all]', page).checked = true;
+  q('[data-cp-all]', page).dispatchEvent(new window.Event('change', { bubbles: true }));
+  assert.match(text(q('.cp-kpis', page)), /60best/);
+  window.history.back();
+  await until(() => window.location.hash === '#analysis/statistics', 'Statistics again');
+});
+
+await t('stats: the card on the Courses page leads there, and a course with no scorecard says what is missing', async () => {
+  window.location.hash = '#courses';
+  const card = await until(() => q('.venue[data-venue=statslinks] .venue-stats'), 'the line on the card');
+  assert.match(text(card), /5 rounds · average 90\.0 · best 90/);
+  click(q('[data-my-stats=statsother]'));
+  const page = $('courseDetailBody');
+  await until(() => /Stats Other/.test(text(page)), 'the page');
+  assert.match(text(page), /no scorecard yet/);
+  assert.ok(!q('.cp-ext', page));
+  click(q('[data-cp-pars]', page));
+  await until(() => q('.venue[data-venue=statsother] [data-card-form]'), 'the form for the pars');
+  window.location.hash = '#courses/nosuchcourse';
+  await until(() => /No rounds here/.test(text(page)), 'the empty page');
 });
 
 await env.cleanup();

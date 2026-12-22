@@ -1,5 +1,5 @@
-import * as fb from './firebase.js?v=20261222-25';
-import * as cd from './course-data.js?v=20261222-25';
+import * as fb from './firebase.js?v=20261223-1';
+import * as cd from './course-data.js?v=20261223-1';
 import {
   teeKey,
   myRatingKey,
@@ -14,42 +14,43 @@ import {
   sourceLabel,
   sourceClass,
   cardFor,
-} from './courses.js?v=20261222-25';
-import { createRoundSheet } from './round-sheet.js?v=20261222-25';
-import { createLibrary } from './course-library.js?v=20261222-25';
-import { createAdmin } from './admin.js?v=20261222-25';
-import { showPlay, hidePlay, resetPlay } from './play.js?v=20261222-25';
-import { initAuth, showAuth, showApp, showInvite } from './auth-ui.js?v=20261222-25';
-import { startSocial, stopSocial, subscribeFriends, getFriends, updateRounds, pausePublishing, resumePublishing, getProfile, getBackend, subscribeProfile } from './social.js?v=20261222-25';
-import { initFriends, setFriends, showFriends, resetFriends, renderFriends } from './friends.js?v=20261222-25';
-import { initSettings, renderSettings, resetSettings } from './settings.js?v=20261222-25';
-import { renderStats, initStats } from './insights.js?v=20261222-25';
-import { createEstimator } from './estimator.js?v=20261222-25';
-import { roundList, roundGroups } from './round-list.js?v=20261222-25';
-import { roundDetailHTML } from './round-detail.js?v=20261222-25';
-import * as hc from './handicap.js?v=20261222-25';
-import { scoreRecord } from './stats.js?v=20261222-25';
-import { lineChart } from './charts.js?v=20261222-25';
-import { initPopover } from './popover.js?v=20261222-25';
-import { helpFor } from './help.js?v=20261222-25';
-import { modeSwitch } from './mode-switch.js?v=20261222-25';
-import { validHoleScores, holesMatchScore } from './prince.js?v=20261222-25';
-import { validPutts, validFairways, puttsProblem, roundHoleStats } from './hole-stats.js?v=20261222-25';
-import { createConnection, barText, savedText, backText } from './connection.js?v=20261222-25';
-import { scorecardTable } from './scorecard.js?v=20261222-25';
-import { isScorecardFile, planScorecards } from './scorecard-import.js?v=20261222-25';
-import { initPrince, renderPrince } from './prince-view.js?v=20261222-25';
-import { initYardage, renderYardage, resetYardage } from './yardage-view.js?v=20261222-25';
-import { normalizeClub, validUnit, MAX_CLUBS } from './yardage.js?v=20261222-25';
-import { createLive } from './live-view.js?v=20261222-25';
-import { readCode } from './joining.js?v=20261222-25';
-import { createPlayerPicker } from './player-picker.js?v=20261222-25';
-import { createJoining } from './join-view.js?v=20261222-25';
-import { initScorecards, showScorecards, renderScorecards } from './scorecards-view.js?v=20261222-25';
-import { initMobile, showBottomNav } from './mobile.js?v=20261222-25';
-import { initOffline } from './offline.js?v=20261222-25';
-import { initInstall } from './install-view.js?v=20261222-25';
-import { showToast, confirmDialog, alertDialog, withUndo } from './dialog.js?v=20261222-25';
+} from './courses.js?v=20261223-1';
+import { createRoundSheet } from './round-sheet.js?v=20261223-1';
+import { createLibrary } from './course-library.js?v=20261223-1';
+import { createCoursePage } from './course-page.js?v=20261223-1';
+import { createAdmin } from './admin.js?v=20261223-1';
+import { showPlay, hidePlay, resetPlay } from './play.js?v=20261223-1';
+import { initAuth, showAuth, showApp, showInvite } from './auth-ui.js?v=20261223-1';
+import { startSocial, stopSocial, subscribeFriends, getFriends, updateRounds, pausePublishing, resumePublishing, getProfile, getBackend, subscribeProfile } from './social.js?v=20261223-1';
+import { initFriends, setFriends, showFriends, resetFriends, renderFriends } from './friends.js?v=20261223-1';
+import { initSettings, renderSettings, resetSettings } from './settings.js?v=20261223-1';
+import { renderStats, initStats } from './insights.js?v=20261223-1';
+import { createEstimator } from './estimator.js?v=20261223-1';
+import { roundList, roundGroups } from './round-list.js?v=20261223-1';
+import { roundDetailHTML } from './round-detail.js?v=20261223-1';
+import * as hc from './handicap.js?v=20261223-1';
+import { scoreRecord } from './stats.js?v=20261223-1';
+import { lineChart } from './charts.js?v=20261223-1';
+import { initPopover } from './popover.js?v=20261223-1';
+import { helpFor } from './help.js?v=20261223-1';
+import { modeSwitch } from './mode-switch.js?v=20261223-1';
+import { validHoleScores, holesMatchScore } from './prince.js?v=20261223-1';
+import { validPutts, validFairways, puttsProblem, roundHoleStats } from './hole-stats.js?v=20261223-1';
+import { createConnection, barText, savedText, backText } from './connection.js?v=20261223-1';
+import { scorecardTable } from './scorecard.js?v=20261223-1';
+import { isScorecardFile, planScorecards } from './scorecard-import.js?v=20261223-1';
+import { initPrince, renderPrince } from './prince-view.js?v=20261223-1';
+import { initYardage, renderYardage, resetYardage } from './yardage-view.js?v=20261223-1';
+import { normalizeClub, validUnit, MAX_CLUBS } from './yardage.js?v=20261223-1';
+import { createLive } from './live-view.js?v=20261223-1';
+import { readCode } from './joining.js?v=20261223-1';
+import { createPlayerPicker } from './player-picker.js?v=20261223-1';
+import { createJoining } from './join-view.js?v=20261223-1';
+import { initScorecards, showScorecards, renderScorecards } from './scorecards-view.js?v=20261223-1';
+import { initMobile, showBottomNav } from './mobile.js?v=20261223-1';
+import { initOffline } from './offline.js?v=20261223-1';
+import { initInstall } from './install-view.js?v=20261223-1';
+import { showToast, confirmDialog, alertDialog, withUndo } from './dialog.js?v=20261223-1';
 
 let rounds = []; // derived: this user's rounds
 let settings = {
@@ -63,6 +64,7 @@ let settings = {
 let currentView = 'dashboard';
 let currentHash = '#home';
 let detailId = ''; // the round open on its own page
+let courseId = ''; // the course open on its own page
 let flowFrom = { view: 'rounds', param: null }; // where Add round was opened from, to go back there
 let analysisTab = 'forecast';
 let estimators = []; // the Forecast tab's and the pop-up's
@@ -81,6 +83,7 @@ let loaded = {};
 let libraryKey = ''; // which venues have been preloaded
 let sheet = null; // the Add Round sheet
 let library = null; // the Courses page
+let coursePage = null; // one of your courses on its own page (js/course-page.js)
 let admin = null; // the Admin page
 let live = null; // the live round (js/live-view.js)
 let joining = null; // joining scorecards (js/join-view.js)
@@ -125,6 +128,9 @@ function compareHandicap(a, b, descending = false) {
 // A round points at a venue and a tee set in the shared library (js/course-data.js) and carries a snapshot of
 // their names and of the rating it was scored with, so rounds never depend on the library being loaded.
 const byName = (a, b) => a.name.localeCompare(b.name);
+// A course's id after merges, and the 18 pars on its scorecard (null without one).
+const venueIdOf = (id) => cd.getVenue(id)?.id || id;
+const parsOf = (r) => cardFor(cd.getVenue(r.courseId))?.pars || null;
 // Tee sets the player has played, with the rating that applies to them now (for the "what if" pickers).
 function teeProfiles() {
   const set = settings.ratingSet;
@@ -343,6 +349,7 @@ function stopSession() {
   cd.resetCourseCache();
   sheet?.reset();
   library?.reset();
+  coursePage?.reset();
   admin?.reset();
   settings = normalizeSettings();
   estimators = [];
@@ -859,7 +866,7 @@ function roundInfo(r) {
     after = { value: now, delta: now !== null && before !== null ? now - before : null };
     if (now === null) after = null;
   }
-  const here = r.holes !== 9 && r.courseId && r.teeId ? scoreRecord(all.filter((x) => x.courseId === r.courseId && x.teeId === r.teeId), r) : null;
+  const here = r.holes !== 9 && r.courseId && r.teeId ? scoreRecord(all.filter((x) => venueIdOf(x.courseId) === venueIdOf(r.courseId) && x.teeId === r.teeId), r) : null;
   const mineSource = r.ratingSource === 'mine';
   const ratingLine = r.ratingSet && Number.isFinite(r.rating) ? `${SET_NAMES[r.ratingSet]} ${r.rating} / ${r.slope}` : '';
   const ratingTag = ratingLine
@@ -934,6 +941,9 @@ function renderStatistics() {
     esc: escapeHTML,
     dateShort,
     today: new Date().toLocaleDateString('en-CA'),
+    venueOf: (r) => venueIdOf(r.courseId),
+    parsOf,
+    openCourseStats: (id) => switchView('courseDetail', { param: { id } }),
     openCourse: (courseId, teeId) => {
       switchView('courses');
       library.focusTee(courseId, teeId);
@@ -990,11 +1000,13 @@ function renderAll() {
   renderRoundDetail();
   if (currentView === 'scorecards') renderScorecards();
   if (currentView === 'courses') library?.refresh();
+  if (currentView === 'courseDetail') coursePage.render();
 }
 // ---- Pages and their addresses -----------------------------------------------
 // Each page has its own #address, so the Back button moves between pages instead of leaving the app.
 //   #rounds/<id>          one round        #rounds/<id>/edit     editing it
 //   #add/course|score|review   adding a round, one address per step
+//   #courses/<id>         your rounds and numbers at one course
 //   #live[/<hole>|/card|/finish]   scoring a round live
 //   #scorecards[/<id>]    the scorecards of live rounds, and one of them
 //   #join/<code>          joining somebody else's scorecard
@@ -1013,6 +1025,7 @@ const ROUTES = {
   guide: 'help',
   admin: 'admin',
   roundDetail: 'rounds',
+  courseDetail: 'courses',
   roundFlow: 'add',
   live: 'live',
   scorecards: 'scorecards',
@@ -1032,13 +1045,14 @@ const TITLES = {
   guide: 'Help',
   admin: 'Course admin',
   roundDetail: 'Round',
+  courseDetail: 'Course',
   roundFlow: 'Add round',
   live: 'Score it live',
   scorecards: 'Scorecards',
   join: 'Join a scorecard',
 };
 // The menu item a page belongs under.
-const NAV_OF = { roundDetail: 'rounds', roundFlow: 'rounds', live: 'scorecards', join: 'scorecards' };
+const NAV_OF = { roundDetail: 'rounds', courseDetail: 'courses', roundFlow: 'rounds', live: 'scorecards', join: 'scorecards' };
 // Which header buttons make sense on a page.
 const PAGE_ACTIONS = {
   dashboard: ['hitTop', 'estimateTop', 'liveTop', 'addTop'],
@@ -1051,6 +1065,7 @@ const PAGE_ACTIONS = {
 const FLOW_STEPS = ['course', 'score', 'review'];
 const hashFor = (v, param) => {
   if (v === 'roundDetail') return `rounds/${encodeURIComponent(param?.id || '')}`;
+  if (v === 'courseDetail') return `courses/${encodeURIComponent(param?.id || '')}`;
   if (v === 'roundFlow') return param?.edit ? `rounds/${encodeURIComponent(param.edit)}/edit` : `add/${FLOW_STEPS.includes(param?.step) ? param.step : 'course'}`;
   if (v === 'friends' && param?.friend) return `friends/${encodeURIComponent(param.friend)}${param.round ? '/' + encodeURIComponent(param.round) : ''}`;
   if (v === 'live' && param?.part) return 'live/' + param.part;
@@ -1069,12 +1084,13 @@ const routeFromHash = () => {
     }
   });
   if (a === 'rounds' && b) return c === 'edit' ? { view: 'roundFlow', param: { edit: b } } : { view: 'roundDetail', param: { id: b } };
+  if (a === 'courses' && b) return { view: 'courseDetail', param: { id: b } };
   if (a === 'add') return { view: 'roundFlow', param: { step: b || 'course' } };
   if (a === 'friends' && b) return { view: 'friends', param: { friend: b, round: c || '' } };
   if (a === 'live') return { view: 'live', param: { part: b || '' } };
   if (a === 'scorecards') return { view: 'scorecards', param: { id: b || '' } };
   if (a === 'join') return { view: 'join', param: { code: b || '' } };
-  const view = Object.keys(ROUTES).find((x) => ROUTES[x] === hash && x !== 'roundDetail' && x !== 'roundFlow');
+  const view = Object.keys(ROUTES).find((x) => ROUTES[x] === hash && x !== 'roundDetail' && x !== 'courseDetail' && x !== 'roundFlow');
   return { view: view || 'dashboard', param: null };
 };
 function switchView(v, { history: record = 'push', param = null } = {}) {
@@ -1098,6 +1114,10 @@ function switchView(v, { history: record = 'push', param = null } = {}) {
   if (v === 'roundDetail') {
     detailId = param?.id || detailId;
     param = { id: detailId };
+  }
+  if (v === 'courseDetail') {
+    courseId = param?.id || courseId;
+    param = { id: courseId };
   }
   const section = v === 'forecast' || v === 'insights' || v === 'prince' ? 'analysis' : v;
   if (section === 'analysis') analysisTab = v;
@@ -1138,6 +1158,7 @@ function switchView(v, { history: record = 'push', param = null } = {}) {
   if (v === 'admin') admin?.show();
   if (v === 'roundFlow') sheet.show(param?.edit ? 'course' : param?.step);
   if (v === 'roundDetail') renderRoundDetail();
+  if (v === 'courseDetail') coursePage.show(courseId);
   if (v === 'scorecards') showScorecards(param?.id);
   if (sessionReady) {
     renderCalcBar();
@@ -1159,7 +1180,7 @@ function goToHash(options = {}) {
 // Add round: the pages are only reachable while the sheet holds a round in progress.
 function startAddRound(preset = null) {
   if (!sessionReady) return;
-  flowFrom = currentView === 'roundFlow' ? flowFrom : { view: currentView, param: currentView === 'roundDetail' ? { id: detailId } : null };
+  flowFrom = currentView === 'roundFlow' ? flowFrom : { view: currentView, param: currentView === 'roundDetail' ? { id: detailId } : currentView === 'courseDetail' ? { id: courseId } : null };
   sheet.open({ ...(preset || {}) });
   switchView('roundFlow', { param: { step: 'course' } });
 }
@@ -1448,8 +1469,22 @@ function boot() {
     context: courseContext,
     addRound: (preset) => startAddRound(preset),
     goSettings: () => switchView('settings'),
+    openStats: (id) => switchView('courseDetail', { param: { id } }),
     fire,
     toast: showToast,
+  });
+  coursePage = createCoursePage($('courseDetailBody'), {
+    rounds: ordered,
+    venueOf: venueIdOf,
+    venue: cd.getVenue,
+    parsOf,
+    addRound: (preset) => startAddRound(preset),
+    addPars: (id) => {
+      switchView('courses');
+      library.editCard(id);
+    },
+    esc: escapeHTML,
+    dateShort,
   });
   picker = createPlayerPicker({ open, close });
   live = createLive($('livePage'), {

@@ -154,6 +154,26 @@ Deployed for testing on real phones. No Firestore rules changed.
 - [ ] Open the link on a phone with no account: sign up, pick a name, add the score.
 - [ ] The same with Continue with Google. Google refuses to work inside some chat apps' own browsers; the email form does work there.
 
+### Putting and fairway statistics (22 December 2026)
+
+Built, checked and deployed. No new stored data and no Firestore rules changed.
+
+| Area | What exists now |
+| --- | --- |
+| Statistics | A panel, **Putts, fairways and greens**: putting, off the tee, greens, and a chart of each (every round or a 5-round average). `js/shot-panel.js`. |
+| A course's page | `#courses/<id>`, from **My stats here** on a course card and **Your stats here** under By course: your record, putts, fairways and greens beside your usual ones, hardest and easiest holes, and every hole. Tee sets can be picked. `js/course-page.js`. |
+| The sums | `js/hole-totals.js` (pure, `tests/hole-totals.test.js`). Holes not recorded are left out. Putts a round use only rounds with all 18. |
+| Enough data | Better or worse needs three rounds here and three elsewhere; hardest and easiest need three rounds with hole scores; a usual miss needs three on one side and more than on the other. |
+| Which rounds | Qualifying 18-hole rounds, with a box to include the others. |
+| Merged courses | By course and "At these tees" now match rounds through `cd.getVenue`, so a merged course is one course. The Prince of Wales tab's "At a course" list still goes by the raw id. |
+| Checks | `npm test` 203; app 84; the browser check has a new `PART=stats`. |
+
+**To try on a real phone**
+
+- [ ] Analysis, Statistics: open the panel, change the chart, tap a point and open the round.
+- [ ] Courses, My stats here: tap a hard hole, then change the tee set. Back returns to Courses.
+- [ ] A course with no scorecard: Add the pars opens the form.
+
 ## Still to do
 
 ### 1. Josh's handicap against 18Birdies
@@ -231,7 +251,7 @@ In the order agreed earlier:
 ## How to run the checks
 
 ```sh
-npm test                       # 180 unit tests, no setup
+npm test                       # 203 unit tests, no setup
 
 # emulator checks (need Java; firebase-tools, jsdom and the firebase SDK are already in node_modules)
 printf '{ "firestore": { "rules": "firestore.rules" }, "emulators": { "firestore": { "port": 8080 }, "ui": { "enabled": false } } }' > firebase.emulator.json

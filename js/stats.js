@@ -5,7 +5,7 @@
 // values it already works with: for each round a "value" that is either the
 // score over par or the course differential, depending on the handicap mode.
 // Only data the app really has is used: date, course, score, par, qualifying.
-// Nothing here needs hole-by-hole data.
+// Nothing here needs hole-by-hole data: that is js/hole-totals.js.
 
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 

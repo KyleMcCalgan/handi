@@ -1,7 +1,7 @@
 // The line and bar charts. Each is drawn at the size of its box, so text is never stretched; the app redraws
 // them when the box changes size or first becomes visible.
 
-import { niceTicks } from './stats.js?v=20261222-25';
+import { niceTicks } from './stats.js?v=20261223-1';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -15,9 +15,10 @@ function empty(el, text) {
 
 /**
  * entries: oldest first, each with a `date`. values(entry) -> number; describe(entry, value) -> the text for the
- * tooltip. With `onPoint`, points can be selected (tap, click or Enter).
+ * tooltip. With `onPoint`, points can be selected (tap, click or Enter). `bounds` ([0, 100] for per cent) is as far as
+ * the axis may go.
  */
-export function lineChart(el, entries, { values, describe, onPoint = null, emptyText = 'Not enough data yet', ariaLabel = 'Line chart' } = {}) {
+export function lineChart(el, entries, { values, describe, onPoint = null, bounds = null, emptyText = 'Not enough data yet', ariaLabel = 'Line chart' } = {}) {
   if (!el) return;
   if (!entries.length) return empty(el, emptyText);
   const interactive = typeof onPoint === 'function';
@@ -27,7 +28,7 @@ export function lineChart(el, entries, { values, describe, onPoint = null, empty
   const min = Math.min(...data);
   const max = Math.max(...data);
   const pad = Math.max((max - min) * 0.1, 0.4);
-  const { lo, hi, ticks, decimals } = niceTicks(min - pad, max + pad);
+  const { lo, hi, ticks, decimals } = niceTicks(Math.max(bounds ? bounds[0] : -Infinity, min - pad), Math.min(bounds ? bounds[1] : Infinity, max + pad));
   const x = (i) => p.l + (entries.length === 1 ? 0.5 : i / (entries.length - 1)) * (w - p.l - p.r);
   const y = (v) => p.t + ((hi - v) / (hi - lo)) * (h - p.t - p.b);
   const coords = data.map((v, i) => [x(i), y(v)]);

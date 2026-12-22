@@ -12,8 +12,8 @@
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%23d6edcc'/%3E%3Cg fill='none' stroke='%2320533c' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M30 82V20'/%3E%3Cpath d='M32 22h40L58 36l14 14H32'/%3E%3Cpath d='M20 82h60'/%3E%3C/g%3E%3C/svg%3E"
     />
-    <link rel="stylesheet" href="css/styles.css?v=20261222-25" />
-    <link rel="stylesheet" href="game/game.css?v=20261222-25" />
+    <link rel="stylesheet" href="css/styles.css?v=20261223-1" />
+    <link rel="stylesheet" href="game/game.css?v=20261223-1" />
   </head>
   <body>
     <div class="auth" id="authScreen">
@@ -222,6 +222,10 @@
           </div>
         </section>
 
+        <section id="courseDetail" class="view">
+          <div id="courseDetailBody"></div>
+        </section>
+
         <section id="yardage" class="view">
           <div class="calc-bar">
             <div id="ybUnit"></div>
@@ -285,6 +289,12 @@
   <div class="chart interactive" id="distChart"></div><div id="distributionDetail" class="drilldown" aria-live="polite" hidden></div>
 </div>
             </div>
+            <div class="panel stack" id="shotPanel">
+  <div class="panel-head"><div class="panel-title"><h2>Putts, fairways and greens</h2><button class="info-trigger" type="button" data-help="shots" aria-expanded="false" aria-label="About putts, fairways and greens">i</button></div></div>
+  <label class="toggle breakdown-toggle" id="spToggle" hidden><input id="spInclude" type="checkbox" /><span>Include non-qualifying rounds</span></label>
+  <div id="spBody"></div>
+  <div id="spTrend" hidden><div class="sp-trend-head"><h3>Over time</h3><div class="tabbar" role="group" aria-label="What to show"><button type="button" data-shot-kind="putts" aria-pressed="true">Putts</button><button type="button" data-shot-kind="fairways" aria-pressed="false">Fairways</button><button type="button" data-shot-kind="greens" aria-pressed="false">Greens</button></div><div class="tabbar" role="group" aria-label="Rounds averaged"><button type="button" data-shot-average="0" aria-pressed="true">Each round</button><button type="button" data-shot-average="1" aria-pressed="false">5-round average</button></div></div><p class="hint" id="spTrendHint"></p><div class="chart interactive" id="spChart"></div><div id="spPoint" class="chart-detail" aria-live="polite" hidden></div></div>
+</div>
             <div class="grid">
               <div class="panel">
   <div class="panel-head"><div class="panel-title"><h2>Handicap history</h2><button class="info-trigger" type="button" data-help="history" aria-expanded="false" aria-label="About the handicap history">i</button></div></div>
@@ -705,6 +715,27 @@
             </div>
             <div class="panel guide-panel">
               <div class="panel-head">
+                <div><h2>Putts, fairways and greens</h2></div>
+              </div>
+              <div class="guide-content">
+                <p>
+                  Record putts and where each tee shot finished under <strong>Hole by hole</strong> when you add or edit an
+                  18-hole round, or while you score it live. Your numbers are then in <strong>Analysis</strong>, under
+                  <strong>Statistics</strong>: putting, off the tee, greens in regulation, and how each changes.
+                </p>
+                <p>
+                  On the <strong>Courses</strong> page, <strong>My stats here</strong> compares one course with your usual
+                  numbers and shows your hardest and easiest holes and every hole. A hole you left empty is left out, never
+                  counted as zero, and each number says how many rounds or holes it is based on.
+                </p>
+                <p>
+                  Better or worse, and the hardest and easiest holes, wait for three rounds. Add the course's scorecard if it
+                  has none: without the pars, a tee shot on a par 3 may be counted as a fairway.
+                </p>
+              </div>
+            </div>
+            <div class="panel guide-panel">
+              <div class="panel-head">
                 <div><h2>Entering course values and saving data</h2></div>
               </div>
               <div class="guide-content">
@@ -848,6 +879,6 @@
       </div>
     </div>
     <div id="toast" class="toast" role="status"></div>
-    <script type="module" src="js/app.js?v=20261222-25"></script>
+    <script type="module" src="js/app.js?v=20261223-1"></script>
   </body>
 </html>

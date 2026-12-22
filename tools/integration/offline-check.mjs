@@ -2,7 +2,7 @@
 // live site, with Firebase pointed at the emulators. See README.md in this folder.
 //   BROWSER=msedge|chrome   which installed browser to use (default msedge)
 //   SCREEN=phone|desktop    only one of the two, so they can run side by side (each with its own ports)
-//   PART=offline|joining    only the checks of joining a scorecard, or all the others
+//   PART=offline|joining|stats   only the checks of joining a scorecard, of putts and fairways, or all the others
 //   SHOTS=folder            saves screenshots at phone and desktop widths
 import { createServer } from 'node:http';
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
@@ -80,7 +80,7 @@ const sitePort = server.address().port;
 let passed = 0;
 const failures = [];
 async function t(name, fn) {
-  if (process.env.PART && !/signing in and saving|no script errors/.test(name) && /: joining/.test(name) !== (process.env.PART === 'joining')) return;
+  if (process.env.PART && !/signing in and saving|no script errors/.test(name) && (name.match(/: (joining|stats)/)?.[1] || 'offline') !== process.env.PART) return;
   try {
     const note = await fn();
     passed++;
@@ -715,6 +715,61 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     for (const path of [`scorecards/hers${screen}`, `users/${uid}/scorecards/hers${screen}`, `scorecards/hers${screen}/people/${uid}`, `scorecards/hers${screen}/claimed/1`, `users/${ann.id}/scorecards/${joinedId}`, `scorecards/${joinedId}/people/${ann.id}`]) assert.equal(await at(path), undefined, path);
     assert.equal((await list('scorecardCodes')).length, codes);
     await Promise.all([ann.context.close(), guy.context.close()]);
+  });
+
+  await t(`${screen}: stats: putts and fairways fit in Statistics and on a course's page`, async () => {
+    const pages = async (name) => {
+      if (!process.env.SHOTS) return;
+      mkdirSync(process.env.SHOTS, { recursive: true });
+      for (const width of screen === 'phone' ? [320, 412] : [1280]) {
+        await page.setViewportSize({ width, height: 860 });
+        await page.waitForTimeout(400); // the charts are drawn again after a resize
+        await page.screenshot({ path: join(process.env.SHOTS, `${screen}-${width}-${name}.png`), fullPage: true });
+      }
+      await page.setViewportSize(options.viewport);
+    };
+    const wave = (i, k) => (Math.sin(i * 12.9 + k * 78.2) * 43758.5) % 1; // the same every run
+    await env.withSecurityRulesDisabled(async (c) => {
+      const db = c.firestore();
+      const by = { source: 'community', createdBy: 'u9', createdAt: new Date() };
+      const name = 'Bartholomew Championship Golf Links';
+      await setDoc(doc(db, 'courses/statslinks'), { name, nameLower: name.toLowerCase(), nameTokens: [], ...by, card: { pars: PARS, addedBy: 'u9', addedByName: 'G', addedAt: new Date() } });
+      await setDoc(doc(db, 'courses/statslinks/tees/white'), { name: 'White', holes: 18, ...by });
+      await setDoc(doc(db, 'courses/statslinks/tees/championshipblue'), { name: 'Championship Blue', holes: 18, ...by });
+      for (let k = 0; k < 12; k++) {
+        const here = k % 2 === 0;
+        const holeScores = PARS.map((_, i) => Math.max(-1, Math.round(1 + wave(i, k) * 1.4 + (i % 7 === 3 ? 1 : 0))));
+        const putts = PARS.map((_, i) => (k === 5 && i > 8 ? null : Math.min(holeScores[i] + 3, 2 + Math.round(wave(i + 30, k)))));
+        const fairways = PARS.map((p, i) => (p === 3 ? null : ['left', 'centre', 'centre', 'right', 'right'][Math.floor(Math.abs(wave(i + 60, k)) * 5)]));
+        await setDoc(doc(db, 'users', uid, 'rounds', 'st' + k), {
+          date: `2026-11-${10 + k}`, courseId: here ? 'statslinks' : 'royaldurban', courseName: here ? name : 'Royal Durban', teeId: here && k % 4 ? 'championshipblue' : 'white', teeName: here && k % 4 ? 'Championship Blue' : 'White',
+          holes: 18, ratingSet: 'men', score: 72 + holeScores.reduce((s, v) => s + v, 0), par: 72, qualifying: k !== 4, notes: '', holeScores, putts, fairways,
+        });
+      }
+    });
+    await page.evaluate(() => (location.hash = '#analysis/statistics'));
+    await page.waitForFunction(() => document.querySelector('#spBody .fw-pic'), null, { timeout: 30000 });
+    if (options.hasTouch) await page.tap('#shotPanel .fold-toggle');
+    await page.waitForSelector('#spChart .dot');
+    await fits('Statistics');
+    await pages('statistics');
+    await page.click('[data-shot-kind=greens]');
+    await page.click('[data-shot-average="1"]');
+    await page.waitForSelector('#spChart .line');
+    await fits('the greens chart');
+    await pages('greens');
+    await page.evaluate(() => (location.hash = '#courses'));
+    await page.waitForSelector('[data-my-stats=statslinks]');
+    await fits('the Courses page');
+    await pages('courses');
+    await page.click('[data-my-stats=statslinks]');
+    await page.waitForSelector('.cp-row[data-cp-hole="4"]');
+    await page.click('.cp-row[data-cp-hole="4"]');
+    await page.waitForSelector('.cp-detail .fw-pic');
+    await fits("a course's page");
+    await pages('course');
+    await page.goBack();
+    await page.waitForFunction(() => location.hash === '#courses');
   });
 
   await t(`${screen}: no script errors`, async () => assert.deepEqual(errors, []));

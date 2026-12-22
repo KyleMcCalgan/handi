@@ -1,4 +1,4 @@
-// The Statistics tab of Analysis: seven panels.
+// The Statistics tab of Analysis: eight panels. Putts, fairways and greens is in js/shot-panel.js.
 //
 // The numbers come from js/stats.js (pure, unit-tested). This file only turns them into HTML, using the same
 // "value" as the rest of the app: the score over par, or the course differential in Rating + slope mode.
@@ -9,13 +9,15 @@
 //   valueOf      round -> number | null        ratingMode: which of the two that is
 //   series       [{ date, val }] the handicap after each qualifying round
 //   before       the handicap going into each qualifying round (aligned with `qualifying`) | null
-//   esc, dateShort, today ('YYYY-MM-DD'), editRound(id), openCourse(courseId, teeId)
+//   venueOf      round -> its course's id after merges       parsOf: round -> the course's 18 pars, or null
+//   esc, dateShort, today ('YYYY-MM-DD'), editRound(id), openCourse(courseId, teeId), openCourseStats(courseId)
 
 import {
   summarize, rolling, recentVsPrevious, handicapRange, beatRate, streaks, personalBests, byCategory, monthOf,
   weekdayOf, monthCounts, activity, qualifyingSplit, groupByCourse, MONTHS, WEEKDAYS,
-} from './stats.js?v=20261222-25';
-import { lineChart, barChart } from './charts.js?v=20261222-25';
+} from './stats.js?v=20261223-1';
+import { lineChart, barChart } from './charts.js?v=20261223-1';
+import { renderShots, initShots } from './shot-panel.js?v=20261223-1';
 
 const $ = (id) => document.getElementById(id);
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -118,7 +120,7 @@ function showRound(r) {
 
 function renderSummary() {
   const s = summarize(scored().map((r) => r.value));
-  const courses = new Set(ctx.all.map((r) => r.courseId || r.course).filter(Boolean)).size;
+  const courses = new Set(ctx.all.map((r) => ctx.venueOf(r) || r.course).filter(Boolean)).size;
   $('xSummary').innerHTML = s
     ? box('Average', num(s.mean)) +
       box('Median', num(s.median)) +
@@ -213,7 +215,7 @@ const SORTS = {
 function renderCourses() {
   const include = $('includeExcludedRounds').checked;
   const rounds = include ? ctx.all : ctx.all.filter((r) => r.qualifying);
-  const groups = groupByCourse(rounds, ctx.valueOf).sort(SORTS[$('courseSort').value] || SORTS.played);
+  const groups = groupByCourse(rounds.map((r) => ({ ...r, courseId: ctx.venueOf(r) })), ctx.valueOf).sort(SORTS[$('courseSort').value] || SORTS.played);
   // best and toughest: among courses played at least twice
   const ranked = groups.filter((g) => g.n >= 2 && g.avg !== null).sort(SORTS.average);
   const best = ranked.length > 1 ? ranked[0].key : '';
@@ -231,7 +233,7 @@ function renderCourses() {
             `<span class="cr-name"><span aria-hidden="true">${open ? '▾' : '▸'}</span> ${ctx.esc(g.name)} ${badge}</span><span class="cr-stats">${stats(g)}</span></button>` +
             (open
               ? `<div class="cr-tees">${g.tees.map((t) => `<div class="cr-tee"><span class="cr-name">${ctx.esc(t.name)} tees <span class="hint">last ${ctx.dateShort(t.last)}</span></span><span class="cr-stats">${stats(t)}</span></div>`).join('')}` +
-                (g.courseId ? `<button type="button" class="link-btn" data-open-course="${ctx.esc(g.courseId)}" data-tee="${ctx.esc(g.tees[0].teeId)}">Open in course library</button>` : '') +
+                (g.courseId ? `<div class="cr-links"><button type="button" class="link-btn" data-course-stats="${ctx.esc(g.courseId)}">Your stats here</button><button type="button" class="link-btn" data-open-course="${ctx.esc(g.courseId)}" data-tee="${ctx.esc(g.tees[0].teeId)}">Open in course library</button></div>` : '') +
                 '</div>'
               : '') +
             '</div>'
@@ -287,12 +289,14 @@ export function renderStats(context) {
   renderHistory();
   renderSummary();
   renderDistribution();
+  renderShots(ctx);
   renderHandicap();
   renderCourses();
   renderWhen();
 }
 
 export function initStats() {
+  initShots();
   $('xRollTabs').addEventListener('click', (e) => {
     const b = e.target.closest('[data-roll]');
     if (!b) return;
@@ -314,6 +318,8 @@ export function initStats() {
       if (!openCourses.delete(key)) openCourses.add(key);
       return renderCourses();
     }
+    const stats = e.target.closest('[data-course-stats]');
+    if (stats) return ctx.openCourseStats(stats.dataset.courseStats);
     const open = e.target.closest('[data-open-course]');
     if (open) ctx.openCourse(open.dataset.openCourse, open.dataset.tee);
   });
