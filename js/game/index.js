@@ -1,6 +1,6 @@
 // Handi Golf entry point and integration seam (docs/game.md 9).
 //
-//   import { mount } from './js/game/index.js?v=20261222-2';
+//   import { mount } from './js/game/index.js?v=20261222-4';
 //   const game = mount(container, { mode, storage, daily });
 //   game.unmount();
 //
@@ -20,11 +20,11 @@
 // Without a `daily` adapter only Endless mode is offered. The host page must
 // also load game/game.css.
 
-import { METER } from './constants.js?v=20261222-2';
-import { h, openDialog } from './ui.js?v=20261222-2';
-import { createEndless } from './modes/endless.js?v=20261222-2';
-import { createDaily } from './modes/daily.js?v=20261222-2';
-import { createRounds } from './modes/rounds.js?v=20261222-2';
+import { METER } from './constants.js?v=20261222-4';
+import { h, openDialog } from './ui.js?v=20261222-4';
+import { createEndless } from './modes/endless.js?v=20261222-4';
+import { createDaily } from './modes/daily.js?v=20261222-4';
+import { createRounds } from './modes/rounds.js?v=20261222-4';
 
 function memoryStorage() {
   let lifetime = null, settings = null;

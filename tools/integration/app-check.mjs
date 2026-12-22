@@ -2,7 +2,7 @@ import { register } from 'node:module';
 register('./loader.mjs', import.meta.url);
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
-import { doc, getDoc, setDoc, getDocs, collection, Timestamp } from 'firebase/firestore';
+import { doc, getDoc, setDoc, deleteDoc, getDocs, collection, Timestamp } from 'firebase/firestore';
 import assert from 'node:assert/strict';
 import { installDom, until, sleep, type, click, choose, select } from './dom.mjs';
 
@@ -519,6 +519,26 @@ await t('each course has one Add round, and the edit/details actions live in its
   assert.equal(qa('[data-panel-open=details]', card).length, 1);
   assert.equal(qa('.tee button', card).length, 0, 'tee rows carry no buttons');
   assert.equal(qa('.tee', card).length, 2);
+});
+
+await t('a scramble never becomes a best score, on the course card or on a round page', async () => {
+  // qualifying rounds off White by now: 91 (edited from 92), 90, 88 and the 85 added above; the 9-hole rounds are left out
+  const record = ['Your qualifying rounds: 4 · average 88.5 · best 85'];
+  assert.deepEqual(qa('.tee-record', cardOf('royaldurbangolfclub')).map(text), record);
+  const ref = doc(globalThis.__db, 'users/u1/rounds/scramble');
+  const data = (await getDoc(doc(globalThis.__db, 'users/u1/rounds/a2'))).data();
+  await setDoc(ref, { ...data, date: '2026-10-09', score: 67, qualifying: false, notes: 'Scramble' });
+  try {
+    window.location.hash = '#rounds/scramble';
+    await until(() => /At these tees/.test(text($('roundDetailBody'))) && /67/.test(text(q('.rd-score'))), 'the scramble page');
+    assert.match(text($('roundDetailBody')), /4 ?times played 88\.5 ?average score 85 ?best score — ?this round/);
+    window.location.hash = '#courses';
+    await until(() => cardOf('royaldurbangolfclub'), 'the course card');
+    assert.deepEqual(qa('.tee-record', cardOf('royaldurbangolfclub')).map(text), record);
+  } finally {
+    await deleteDoc(ref);
+    await sleep(300);
+  }
 });
 
 await t('courses collapse and expand, one at a time or all at once, and the choice is remembered', async () => {

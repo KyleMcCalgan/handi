@@ -12,7 +12,7 @@
  *   users/{uid}/clubs/{clubId}         the user's yardage book: one club and its distances, in metres
  *   courses/...  roles/...             the shared library and roles: see js/course-data.js and js/courses.js
  */
-import { firebaseConfig } from './firebase-config.js?v=20261222-2';
+import { firebaseConfig } from './firebase-config.js?v=20261222-4';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import {
   getAuth,

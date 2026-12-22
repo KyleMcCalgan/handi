@@ -1,5 +1,5 @@
-import * as fb from './firebase.js?v=20261222-2';
-import * as cd from './course-data.js?v=20261222-2';
+import * as fb from './firebase.js?v=20261222-4';
+import * as cd from './course-data.js?v=20261222-4';
 import {
   teeKey,
   myRatingKey,
@@ -14,32 +14,33 @@ import {
   sourceLabel,
   sourceClass,
   cardFor,
-} from './courses.js?v=20261222-2';
-import { createRoundSheet } from './round-sheet.js?v=20261222-2';
-import { createLibrary } from './course-library.js?v=20261222-2';
-import { createAdmin } from './admin.js?v=20261222-2';
-import { showPlay, hidePlay, resetPlay } from './play.js?v=20261222-2';
-import { initAuth, showAuth, showApp } from './auth-ui.js?v=20261222-2';
-import { startSocial, stopSocial, subscribeFriends, updateRounds, pausePublishing, resumePublishing, getProfile, getBackend, subscribeProfile } from './social.js?v=20261222-2';
-import { initFriends, setFriends, showFriends, resetFriends, renderFriends } from './friends.js?v=20261222-2';
-import { initSettings, renderSettings, resetSettings } from './settings.js?v=20261222-2';
-import { renderStats, initStats } from './insights.js?v=20261222-2';
-import { createEstimator } from './estimator.js?v=20261222-2';
-import { roundList, roundGroups } from './round-list.js?v=20261222-2';
-import { roundDetailHTML } from './round-detail.js?v=20261222-2';
-import * as hc from './handicap.js?v=20261222-2';
-import { lineChart } from './charts.js?v=20261222-2';
-import { initPopover } from './popover.js?v=20261222-2';
-import { helpFor } from './help.js?v=20261222-2';
-import { modeSwitch } from './mode-switch.js?v=20261222-2';
-import { validHoleScores, holesMatchScore } from './prince.js?v=20261222-2';
-import { scorecardTable } from './scorecard.js?v=20261222-2';
-import { isScorecardFile, planScorecards } from './scorecard-import.js?v=20261222-2';
-import { initPrince, renderPrince } from './prince-view.js?v=20261222-2';
-import { initYardage, renderYardage, resetYardage } from './yardage-view.js?v=20261222-2';
-import { normalizeClub, validUnit, MAX_CLUBS } from './yardage.js?v=20261222-2';
-import { initMobile, showBottomNav } from './mobile.js?v=20261222-2';
-import { showToast, confirmDialog, alertDialog, withUndo } from './dialog.js?v=20261222-2';
+} from './courses.js?v=20261222-4';
+import { createRoundSheet } from './round-sheet.js?v=20261222-4';
+import { createLibrary } from './course-library.js?v=20261222-4';
+import { createAdmin } from './admin.js?v=20261222-4';
+import { showPlay, hidePlay, resetPlay } from './play.js?v=20261222-4';
+import { initAuth, showAuth, showApp } from './auth-ui.js?v=20261222-4';
+import { startSocial, stopSocial, subscribeFriends, updateRounds, pausePublishing, resumePublishing, getProfile, getBackend, subscribeProfile } from './social.js?v=20261222-4';
+import { initFriends, setFriends, showFriends, resetFriends, renderFriends } from './friends.js?v=20261222-4';
+import { initSettings, renderSettings, resetSettings } from './settings.js?v=20261222-4';
+import { renderStats, initStats } from './insights.js?v=20261222-4';
+import { createEstimator } from './estimator.js?v=20261222-4';
+import { roundList, roundGroups } from './round-list.js?v=20261222-4';
+import { roundDetailHTML } from './round-detail.js?v=20261222-4';
+import * as hc from './handicap.js?v=20261222-4';
+import { scoreRecord } from './stats.js?v=20261222-4';
+import { lineChart } from './charts.js?v=20261222-4';
+import { initPopover } from './popover.js?v=20261222-4';
+import { helpFor } from './help.js?v=20261222-4';
+import { modeSwitch } from './mode-switch.js?v=20261222-4';
+import { validHoleScores, holesMatchScore } from './prince.js?v=20261222-4';
+import { scorecardTable } from './scorecard.js?v=20261222-4';
+import { isScorecardFile, planScorecards } from './scorecard-import.js?v=20261222-4';
+import { initPrince, renderPrince } from './prince-view.js?v=20261222-4';
+import { initYardage, renderYardage, resetYardage } from './yardage-view.js?v=20261222-4';
+import { normalizeClub, validUnit, MAX_CLUBS } from './yardage.js?v=20261222-4';
+import { initMobile, showBottomNav } from './mobile.js?v=20261222-4';
+import { showToast, confirmDialog, alertDialog, withUndo } from './dialog.js?v=20261222-4';
 
 let rounds = []; // derived: this user's rounds
 let settings = {
@@ -766,19 +767,7 @@ function roundInfo(r) {
     after = { value: now, delta: now !== null && before !== null ? now - before : null };
     if (now === null) after = null;
   }
-  let here = null;
-  if (r.holes !== 9 && r.courseId && r.teeId) {
-    const same = all.filter((x) => x.courseId === r.courseId && x.teeId === r.teeId && x.holes !== 9);
-    if (same.length) {
-      const scores = same.map((x) => x.score);
-      here = {
-        times: same.length,
-        average: avg(scores),
-        best: Math.min(...scores),
-        rank: 1 + scores.filter((x) => x < r.score).length,
-      };
-    }
-  }
+  const here = r.holes !== 9 && r.courseId && r.teeId ? scoreRecord(all.filter((x) => x.courseId === r.courseId && x.teeId === r.teeId), r) : null;
   const mineSource = r.ratingSource === 'mine';
   const ratingLine = r.ratingSet && Number.isFinite(r.rating) ? `${SET_NAMES[r.ratingSet]} ${r.rating} / ${r.slope}` : '';
   const ratingTag = ratingLine
