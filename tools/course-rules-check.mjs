@@ -325,6 +325,10 @@ await check('settings accept metres or yards, and nothing else', async () => {
   const base = { useCourseRatings: true, useCustomSelection: false, customBestCount: 8, customWindowCount: 20 };
   for (const distanceUnit of ['m', 'yd']) await ok(setDoc(doc(as('u1'), 'users/u1'), { ...base, distanceUnit }));
   await no(setDoc(doc(as('u1'), 'users/u1'), { ...base, distanceUnit: 'feet' }));
+  const goal = { target: 14, from: 16.2 };
+  for (const goals of [{}, { rating: goal }, { rating: goal, overPar: { target: 18.5, from: 20 } }]) await ok(setDoc(doc(as('u1'), 'users/u1'), { ...base, goals }));
+  for (const goals of ['x', { other: goal }, { rating: 14 }, { rating: { target: 14 } }, { rating: { target: 17, from: 16 } }, { rating: { target: -40, from: 16 } }, { rating: { ...goal, x: 1 } }, { rating: { target: '14', from: 16 } }])
+    await no(setDoc(doc(as('u1'), 'users/u1'), { ...base, goals }));
 });
 
 const summary = (extra = {}) => ({ name: 'Una', level: 'full', roundsCount: 0, qualifyingCount: 0, updatedAt: serverTimestamp(), ...extra });

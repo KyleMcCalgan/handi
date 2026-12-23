@@ -12,8 +12,8 @@
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%23d6edcc'/%3E%3Cg fill='none' stroke='%2320533c' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M30 82V20'/%3E%3Cpath d='M32 22h40L58 36l14 14H32'/%3E%3Cpath d='M20 82h60'/%3E%3C/g%3E%3C/svg%3E"
     />
-    <link rel="stylesheet" href="css/styles.css?v=20261223-2" />
-    <link rel="stylesheet" href="game/game.css?v=20261223-2" />
+    <link rel="stylesheet" href="css/styles.css?v=20261223-6" />
+    <link rel="stylesheet" href="game/game.css?v=20261223-6" />
   </head>
   <body>
     <div class="auth" id="authScreen">
@@ -121,8 +121,7 @@
         <div class="top">
           <h1 id="pageTitle">Home</h1>
           <div class="actions" id="pageActions">
-            <button class="btn" type="button" id="hitTop" hidden>What do I hit?</button
-            ><button class="btn" type="button" id="estimateTop">What if?</button
+            <button class="btn" type="button" id="estimateTop">What if?</button
             ><button class="btn" type="button" id="liveTop" hidden>Score it live</button
             ><button class="btn primary" type="button" id="addTop">Add round</button>
           </div>
@@ -137,8 +136,12 @@
 
         <section id="dashboard" class="view active">
           <div id="liveHome"></div>
-          <div id="kpis" class="cards"></div>
-          <div id="sinceLast"></div>
+          <div id="homeWelcome"></div>
+          <div class="hm-top" id="homeTop">
+            <div id="kpis"></div>
+            <div class="hm-tools" id="homeTools" role="group" aria-label="Shortcuts"></div>
+          </div>
+          <div class="hm-stats" id="homeStats"></div>
           <div class="panel stack" id="trendPanel">
             <div class="panel-head"><div class="panel-title"><h2>Handicap trend</h2><button class="info-trigger" type="button" data-help="trend" aria-expanded="false" aria-label="About the handicap trend">i</button></div></div>
             <div class="chart" id="handicapChart"></div>
@@ -843,6 +846,21 @@
         </div>
       </div>
     </div>
+    <div class="modal-backdrop" id="goalOverlay">
+      <form class="modal" id="goalForm" role="dialog" aria-modal="true" aria-labelledby="goalTitle" novalidate>
+        <div class="modal-header">
+          <h2 id="goalTitle">Your goal</h2>
+          <button class="iconbtn" type="button" data-close="goalOverlay" aria-label="Close">×</button>
+        </div>
+        <label class="formfield"><span>Target handicap</span><input type="number" class="field" id="goalInput" inputmode="decimal" step="0.1" aria-describedby="goalNow goalError" /></label>
+        <p class="hint" id="goalNow"></p>
+        <div class="set-msg error" id="goalError" role="alert"></div>
+        <div class="modal-footer" style="justify-content: flex-end">
+          <button class="btn danger" type="button" id="goalRemove" hidden>Remove goal</button>
+          <button class="btn primary" type="submit">Save goal</button>
+        </div>
+      </form>
+    </div>
     <div class="modal-backdrop" id="hitOverlay">
       <div class="modal" role="dialog" aria-modal="true" aria-labelledby="hitTitle">
         <div class="modal-header">
@@ -879,6 +897,6 @@
       </div>
     </div>
     <div id="toast" class="toast" role="status"></div>
-    <script type="module" src="js/app.js?v=20261223-2"></script>
+    <script type="module" src="js/app.js?v=20261223-6"></script>
   </body>
 </html>

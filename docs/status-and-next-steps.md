@@ -189,6 +189,25 @@ Built and checked. No new stored data and no Firestore rules changed.
 - [ ] Open a course far down the list, then Back: the list is where it was.
 - [ ] Open a tee set and type in Rating: the number keyboard shows and nothing jumps.
 
+### Home (23 December 2026)
+
+Built and checked. Adds `goals` to a player's settings: **publish the Firestore rules before pushing the site.**
+
+| Area | What exists now |
+| --- | --- |
+| Handicap card | The Over par / Rating + slope switch is inside it, and each side shows its own handicap. With no rounds yet there is no card, so the switch is above the page. `js/home.js`. |
+| Goal | One per way of calculating, with a progress bar and a dashed line on the trend. `goals.{rating,overPar}` is `{ target, from }`; `from` is the handicap when it was set, and it stays when a goal under way is changed. In the JSON backup. |
+| Shortcuts | Score it live, What do I hit?, What if I shoot? and Daily hole (with the streak). They replace the three buttons beside the title. |
+| Live stats | Score to beat (on the tees played last, opens What if I shoot?), Recent form, Your low and Next to drop off (open Analysis). `js/home-stats.js` (pure, `tests/home-stats.test.js`). |
+| Moved | "Since your last round" is gone: the change is on the card and the newest qualifying round says whether it is in your best scores. The number of qualifying rounds is in the Scoring summary; lowest differential and average over par were already there. |
+| Firestore rules | `validGoals` in `validSettings`. |
+
+**To try on a real phone**
+
+- [ ] Set a goal, switch to Over par and back: each has its own.
+- [ ] Tap Your low: Statistics opens with Handicap history unfolded.
+- [ ] Play the Daily, then go to Home: the tile says it is played.
+
 ## Still to do
 
 ### 1. Josh's handicap against 18Birdies

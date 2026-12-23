@@ -58,11 +58,27 @@ service cloud.firestore {
         || (('rating' in data) && ('slope' in data) && validRating(data.rating) && validSlope(data.slope));
     }
 
+    // One target handicap for each way of calculating; `from` is the handicap when it was set.
+    function validGoal(goal) {
+      return goal is map
+        && goal.keys().hasOnly(['target', 'from']) && goal.keys().hasAll(['target', 'from'])
+        && goal.target is number && goal.target >= -10 && goal.target <= 60
+        && goal.from is number && goal.from > goal.target && goal.from <= 100;
+    }
+
+    function validGoals(goals) {
+      return goals is map
+        && goals.keys().hasOnly(['rating', 'overPar'])
+        && (!('rating' in goals) || validGoal(goals.rating))
+        && (!('overPar' in goals) || validGoal(goals.overPar));
+    }
+
     function validSettings(data) {
-      return data.keys().hasOnly(['useCourseRatings', 'useCustomSelection', 'customBestCount', 'customWindowCount', 'ratingSet', 'distanceUnit'])
+      return data.keys().hasOnly(['useCourseRatings', 'useCustomSelection', 'customBestCount', 'customWindowCount', 'ratingSet', 'distanceUnit', 'goals'])
         && data.keys().hasAll(['useCourseRatings', 'useCustomSelection', 'customBestCount', 'customWindowCount'])
         && (!('ratingSet' in data) || data.ratingSet in ['men', 'women'])
         && (!('distanceUnit' in data) || data.distanceUnit in ['m', 'yd'])
+        && (!('goals' in data) || validGoals(data.goals))
         && data.useCourseRatings is bool
         && data.useCustomSelection is bool
         && data.customBestCount is int

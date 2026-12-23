@@ -14,7 +14,7 @@
  *                                      also describes users/{uid}/scorecards and scorecardCodes
  *   courses/...  roles/...             the shared library and roles: see js/course-data.js and js/courses.js
  */
-import { firebaseConfig } from './firebase-config.js?v=20261223-2';
+import { firebaseConfig } from './firebase-config.js?v=20261223-6';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import {
   getAuth,
@@ -282,6 +282,7 @@ const settingsDoc = (settings) => {
   };
   if (settings.ratingSet === 'men' || settings.ratingSet === 'women') d.ratingSet = settings.ratingSet;
   if (settings.distanceUnit === 'm' || settings.distanceUnit === 'yd') d.distanceUnit = settings.distanceUnit;
+  if (settings.goals && Object.keys(settings.goals).length) d.goals = settings.goals;
   return d;
 };
 

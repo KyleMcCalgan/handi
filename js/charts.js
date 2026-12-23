@@ -1,7 +1,7 @@
 // The line and bar charts. Each is drawn at the size of its box, so text is never stretched; the app redraws
 // them when the box changes size or first becomes visible.
 
-import { niceTicks } from './stats.js?v=20261223-2';
+import { niceTicks } from './stats.js?v=20261223-6';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -16,17 +16,17 @@ function empty(el, text) {
 /**
  * entries: oldest first, each with a `date`. values(entry) -> number; describe(entry, value) -> the text for the
  * tooltip. With `onPoint`, points can be selected (tap, click or Enter). `bounds` ([0, 100] for per cent) is as far as
- * the axis may go.
+ * the axis may go. `mark` ({ value, label }) draws a dashed line across, such as a goal.
  */
-export function lineChart(el, entries, { values, describe, onPoint = null, bounds = null, emptyText = 'Not enough data yet', ariaLabel = 'Line chart' } = {}) {
+export function lineChart(el, entries, { values, describe, onPoint = null, bounds = null, mark = null, emptyText = 'Not enough data yet', ariaLabel = 'Line chart' } = {}) {
   if (!el) return;
   if (!entries.length) return empty(el, emptyText);
   const interactive = typeof onPoint === 'function';
   const { w, h } = size(el);
   const p = { l: 40, r: 12, t: 14, b: 30 };
   const data = entries.map(values);
-  const min = Math.min(...data);
-  const max = Math.max(...data);
+  const min = Math.min(...data, ...(mark ? [mark.value] : []));
+  const max = Math.max(...data, ...(mark ? [mark.value] : []));
   const pad = Math.max((max - min) * 0.1, 0.4);
   const { lo, hi, ticks, decimals } = niceTicks(Math.max(bounds ? bounds[0] : -Infinity, min - pad), Math.min(bounds ? bounds[1] : Infinity, max + pad));
   const x = (i) => p.l + (entries.length === 1 ? 0.5 : i / (entries.length - 1)) * (w - p.l - p.r);
@@ -37,6 +37,9 @@ export function lineChart(el, entries, { values, describe, onPoint = null, bound
   const grid = ticks
     .map((v) => `<line class="gridline" x1="${p.l}" x2="${w - p.r}" y1="${y(v)}" y2="${y(v)}"/><text x="${p.l - 8}" y="${y(v) + 4}" text-anchor="end">${v.toFixed(decimals)}</text>`)
     .join('');
+  const across = mark
+    ? `<line class="markline" x1="${p.l}" x2="${w - p.r}" y1="${y(mark.value)}" y2="${y(mark.value)}"/><text class="marktext" x="${w - p.r}" y="${y(mark.value) - 6}" text-anchor="end">${esc(mark.label)}</text>`
+    : '';
   const labels = [0, Math.floor((entries.length - 1) / 2), entries.length - 1]
     .filter((v, i, a) => a.indexOf(v) === i)
     .map((i) => `<text x="${x(i)}" y="${h - 8}" text-anchor="${entries.length === 1 ? 'middle' : i === 0 ? 'start' : i === entries.length - 1 ? 'end' : 'middle'}">${shortDate(entries[i].date)}</text>`)
@@ -50,7 +53,7 @@ export function lineChart(el, entries, { values, describe, onPoint = null, bound
       return `<circle class="dot" cx="${cx}" cy="${cy}" r="${entries.length < 25 ? 4.5 : 3}" ${attrs}><title>${esc(text)}</title></circle>`;
     })
     .join('');
-  el.innerHTML = `<svg viewBox="0 0 ${w} ${h}" role="${interactive ? 'group' : 'img'}" aria-label="${esc(ariaLabel)}">${grid}<path class="area" d="${area}"/><path class="line" d="${path}"/>${dots}${labels}</svg>`;
+  el.innerHTML = `<svg viewBox="0 0 ${w} ${h}" role="${interactive ? 'group' : 'img'}" aria-label="${esc(ariaLabel)}">${grid}${across}<path class="area" d="${area}"/><path class="line" d="${path}"/>${dots}${labels}</svg>`;
   if (!interactive) return;
 
   const tip = document.createElement('div');

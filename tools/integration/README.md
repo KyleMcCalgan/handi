@@ -31,7 +31,7 @@ For the offline check, also `npm install --no-save playwright-core`, add `"auth"
 npx firebase emulators:exec --config firebase.emulator.json --only firestore,auth --project demo-handi "node tools/integration/offline-check.mjs"
 ```
 
-`SCREEN=phone` or `SCREEN=desktop` runs only that half of the offline check, and `PART=joining`, `PART=stats` or `PART=offline` only the joining checks, the putts and fairways checks, or the others.
+`SCREEN=phone` or `SCREEN=desktop` runs only that half of the offline check, and `PART=joining`, `PART=stats`, `PART=home` or `PART=offline` only the joining checks, the putts and fairways checks, the Home checks, or the others.
 
 To run checks at the same time, give each its own config file with different ports for `firestore` (`port` and `websocketPort`), `auth`, `hub` and `logging`.
 

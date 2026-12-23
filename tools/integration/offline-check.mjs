@@ -2,7 +2,7 @@
 // live site, with Firebase pointed at the emulators. See README.md in this folder.
 //   BROWSER=msedge|chrome   which installed browser to use (default msedge)
 //   SCREEN=phone|desktop    only one of the two, so they can run side by side (each with its own ports)
-//   PART=offline|joining|stats   only the checks of joining a scorecard, of putts and fairways, or all the others
+//   PART=offline|joining|stats|home   only the checks of joining a scorecard, of putts and fairways, of Home, or all the others
 //   SHOTS=folder            saves screenshots at phone and desktop widths
 import { createServer } from 'node:http';
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
@@ -80,7 +80,7 @@ const sitePort = server.address().port;
 let passed = 0;
 const failures = [];
 async function t(name, fn) {
-  if (process.env.PART && !/signing in and saving|no script errors/.test(name) && (name.match(/: (joining|stats)/)?.[1] || 'offline') !== process.env.PART) return;
+  if (process.env.PART && !/signing in and saving|no script errors/.test(name) && (name.match(/: (joining|stats|home)/)?.[1] || 'offline') !== process.env.PART) return;
   try {
     const note = await fn();
     passed++;
@@ -803,6 +803,60 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     await page.waitForTimeout(300);
     assert.equal(await page.evaluate(() => window.scrollY), down, 'the list is where it was');
     await page.setViewportSize(options.viewport);
+  });
+
+  await t(`${screen}: home: the handicap card, shortcuts and live stats fit, and lead to the right place`, async () => {
+    let settings;
+    await env.withSecurityRulesDisabled(async (c) => (settings = (await getDoc(doc(c.firestore(), 'users', uid))).data()));
+    const put = (path, data) => env.withSecurityRulesDisabled((c) => setDoc(doc(c.firestore(), ...path), data));
+    const rated = { rating: 71.2, slope: 128, ratingSource: 'official' };
+    const name = 'Bartholomew Championship Golf Links';
+    for (const [k, score] of [96, 91, 98, 93, 89, 95, 97, 90, 92, 99, 94, 88, 91, 96, 87, 93, 90, 95, 86, 91].entries())
+      await put(['users', uid, 'rounds', 'hm' + k], { date: `2026-12-${String(k + 1).padStart(2, '0')}`, courseId: 'homelinks', courseName: name, teeId: 'championshipblue', teeName: 'Championship Blue', holes: 18, ratingSet: 'men', score, par: 72, qualifying: true, notes: '', ...rated });
+    await put(['users', uid], { ...settings, useCourseRatings: true, goals: { rating: { target: 14, from: 19 } } });
+    await page.evaluate(() => (location.hash = '#home'));
+    await page.waitForSelector('.hm-goal', { timeout: 30000 });
+    await page.waitForFunction(() => /or better/.test(document.getElementById('homeStats').textContent));
+    for (const width of screen === 'phone' ? [320, 360, 412] : [760, 1000, 1280]) {
+      await page.setViewportSize({ width, height: 860 });
+      await page.waitForTimeout(350); // the chart is drawn again after a resize
+      const bad = await page.evaluate(() => {
+        const wide = document.documentElement.scrollWidth - document.documentElement.clientWidth;
+        const cut = [...document.querySelectorAll('#dashboard button:not(.info-trigger), #dashboard .card, #dashboard .foot, #dashboard .v')].filter((x) => x.offsetParent && x.scrollWidth > x.clientWidth + 1).map((x) => x.className + ': ' + x.textContent.trim().slice(0, 40));
+        const pill = document.querySelector('#recentRounds .rr-tags .pill').getBoundingClientRect();
+        const value = document.querySelector('#recentRounds .rr-value').getBoundingClientRect();
+        if (pill.right > value.left && pill.bottom > value.top && pill.top < value.bottom) cut.push('the label covers the differential');
+        return [...(wide > 0 ? ['page ' + wide] : []), ...cut];
+      });
+      if (process.env.SHOTS) {
+        mkdirSync(process.env.SHOTS, { recursive: true });
+        await page.screenshot({ path: join(process.env.SHOTS, `${screen}-${width}-home.png`), fullPage: true });
+      }
+      assert.deepEqual(bad, [], 'at ' + width);
+    }
+    await page.setViewportSize(options.viewport);
+    // the "i" on a card explains it, and the rest of the card opens the page behind it
+    await page.click('#homeStats .hm-stat:nth-child(3) .info-trigger');
+    assert.match(await page.textContent('.popover'), /The lowest your estimate has been/);
+    assert.equal(await page.evaluate(() => location.hash), '#home');
+    await page.keyboard.press('Escape');
+    await page.click('#homeStats .hm-stat:nth-child(3)');
+    await page.waitForFunction(() => location.hash === '#analysis/statistics');
+    const seen = await page.evaluate(() => { const r = document.getElementById('xHandicap').getBoundingClientRect(); return r.height > 0 && r.top >= 0 && r.top < innerHeight; });
+    assert.ok(seen, 'the handicap history is open and on screen');
+    await page.goBack();
+    await page.waitForFunction(() => location.hash === '#home');
+    await page.click('.hm-goal');
+    await page.waitForTimeout(300);
+    await shot(page, screen + '-goal');
+    await page.fill('#goalInput', '15.5');
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => /Goal 15\.5/.test(document.querySelector('.hm-goal').textContent));
+    await page.focus('#kpis [data-mode=overPar]');
+    await page.keyboard.press('Enter');
+    await page.waitForSelector('.hm-set-goal');
+    assert.equal(await page.evaluate(() => document.activeElement.dataset.mode), 'overPar', 'the switch keeps the focus');
+    await shot(page, screen + '-over-par');
   });
 
   await t(`${screen}: no script errors`, async () => assert.deepEqual(errors, []));

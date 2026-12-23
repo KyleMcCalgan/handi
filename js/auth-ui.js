@@ -6,9 +6,9 @@
 //   showApp()                 hides the sign-in screen and shows the app
 //   initAuth()                wires the form once, at start-up
 
-import * as fb from './firebase.js?v=20261223-2';
-import { codeText } from './codes.js?v=20261223-2';
-import { holeArt } from './auth-art.js?v=20261223-2';
+import * as fb from './firebase.js?v=20261223-6';
+import { codeText } from './codes.js?v=20261223-6';
+import { holeArt } from './auth-art.js?v=20261223-6';
 
 const $ = (id) => document.getElementById(id);
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;

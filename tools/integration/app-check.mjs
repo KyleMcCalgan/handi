@@ -118,8 +118,9 @@ await t('a round with no rating says so, and a 9-hole round is recorded but not 
   assert.ok(nine, 'the 9-hole round is listed');
   assert.match(nine.textContent, /not counted/i);
   assert.ok(qa('#historyTable .rr-group-head').length >= 1, 'rounds are grouped by month');
-  const card = qa('#kpis .card').find((c) => /Qualifying rounds/.test(c.textContent));
-  assert.equal(text(q('.v', card)), '4', 'the 9-hole round is not counted, the four 18-hole rounds are: ' + text($('kpis')));
+  const card = qa('#xSummary .statbox').find((c) => /Qualifying rounds/.test(c.textContent));
+  assert.equal(text(q('.n', card)), '4', 'the 9-hole round is not counted, the four 18-hole rounds are: ' + text($('xSummary')));
+  assert.match(text(card), /3 with a rating/, 'the unrated round is counted as qualifying but not scored');
 });
 
 await t('the what-if pickers list the tee sets the player has rated', async () => {
@@ -136,13 +137,54 @@ await t('what friends are sent leaves out 9-hole rounds', async () => {
 
 /* ------------------------------------------------- navigation and pages */
 await t('Home answers what my handicap is, what changed and what is next', async () => {
-  assert.match(text($('sinceLast')), /Since your last qualifying round/, 'the newest round here does not qualify');
-  assert.match(text($('sinceLast')), /counts towards your handicap|not one of the counted scores/);
-  assert.match(text($('sinceLast')), /Next counted score to drop off/);
+  assert.match(text($('homeStats')), /Score to beat.*or better.*Royal Durban Golf Club · White/);
+  assert.match(text($('homeStats')), /Your low.*Next to drop off/);
+  assert.ok($('calcBar').hidden, 'the switch is in the handicap card, not above it');
+  const values = qa('#kpis .seg b').map(text);
+  assert.equal(values.length, 2);
+  assert.ok(values.every((v) => /^\d+\.\d$/.test(v)), 'both ways of calculating show their handicap: ' + values);
+  assert.equal(values[1], text(q('#kpis .hm-now .v')), 'the chosen one is the big number');
   assert.match(text(q('#kpis .card')), /since your last round/);
   assert.ok(qa('#recentRounds .round-row').length >= 4, 'recent rounds are listed');
   assert.match(text(q('#kpis .card')), /includes a −2\.0 early-record adjustment/, text(q('#kpis .card')));
-  assert.match(text($('kpis')), /3 scored/, 'the unrated round is counted as qualifying but not scored');
+});
+
+await t('the shortcuts and live stats on Home open the page behind them', async () => {
+  assert.deepEqual(qa('#homeTools strong').map(text), ['Score it live', 'What do I hit?', 'What if I shoot?', 'Daily hole']);
+  const score = text(q('#homeStats .v')).match(/\d+/)[0];
+  click(q('#homeStats [data-home=beat]'));
+  assert.ok($('estimateOverlay').classList.contains('show'));
+  assert.equal(q('.est-score', $('modalEstimator')).value, score, 'What if I shoot? starts on that score');
+  assert.match(text(q('.est-out', $('modalEstimator'))), /lower than/);
+  click(q('#estimateOverlay [data-close]'));
+  for (const [key, hash] of [['low', '#analysis/statistics'], ['drop', '#analysis'], ['daily', '#play']]) {
+    click(q(`#dashboard [data-home=${key}]`));
+    assert.equal(window.location.hash, hash);
+    click(q('.sidebar [data-view=dashboard]'));
+  }
+});
+
+await t('a goal is checked, saved for the way of calculating in use, and can be removed and put back', async () => {
+  const goals = async () => (await getDoc(doc(globalThis.__db, 'users/u1'))).data().goals;
+  const now = Number(text(q('#kpis .hm-now .v')));
+  click(q('#kpis [data-home=goal]'));
+  type($('goalInput'), String(now + 1));
+  $('goalForm').dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+  assert.match(text($('goalError')), /Choose a number lower than/);
+  type($('goalInput'), '10');
+  $('goalForm').dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+  await until(async () => (await goals())?.rating?.target === 10, 'the goal');
+  assert.deepEqual(await goals(), { rating: { target: 10, from: now } });
+  assert.match(text(q('.hm-goal')), /Goal 10\.0.*to go/);
+  assert.ok(q('#handicapChart .markline'), 'the goal is on the trend');
+  click(q('#kpis [data-mode=overPar]'));
+  assert.ok(q('.hm-set-goal'), 'the other way of calculating has no goal');
+  click(q('#kpis [data-mode=rating]'));
+  click(q('#kpis [data-home=goal]'));
+  click($('goalRemove'));
+  await until(async () => !(await goals()), 'it to go');
+  click(q('#toast .toast-action'));
+  await until(async () => (await goals())?.rating?.target === 10, 'the undo');
 });
 
 await t('a round left out of the estimate is reported once, with a way to fix it', async () => {
@@ -152,14 +194,14 @@ await t('a round left out of the estimate is reported once, with a way to fix it
 });
 
 await t('the mode switch at the top changes the whole app and is saved', async () => {
-  click(q('#calcSwitch [data-mode=overPar]'));
+  click(q('#kpis [data-mode=overPar]'));
   await until(async () => (await getDoc(doc(globalThis.__db, 'users/u1'))).data().useCourseRatings === false, 'the setting');
   assert.equal($('omittedNotice').hidden, true, 'nothing is left out in over par mode');
-  assert.match(text($('kpis')), /Best qualifying round/);
+  assert.equal(q('#kpis .on').dataset.mode, 'overPar');
   assert.equal(q('#settingsSwitch .on').dataset.mode, 'overPar', 'Settings shows the same choice');
   click(q('#settingsSwitch [data-mode=rating]'));
   await until(async () => (await getDoc(doc(globalThis.__db, 'users/u1'))).data().useCourseRatings === true, 'back again');
-  assert.match(text($('kpis')), /Lowest differential/);
+  assert.equal(q('#kpis .on').dataset.mode, 'rating');
 });
 
 await t('every page has its own address, and Back returns to the page before', async () => {
@@ -190,7 +232,7 @@ await t('the account menu holds Settings, Help and Sign out', async () => {
 
 await t('one estimator: the Forecast tab and the pop-up give the same answer', async () => {
   click(q('.sidebar [data-view=dashboard]'));
-  click($('estimateTop'));
+  click(q('#homeTools [data-home=whatIf]'));
   const box = $('modalEstimator');
   type(q('.est-score', box), '85');
   select(q('.est-course', box), 'royaldurbangolfclub__white');
@@ -770,8 +812,11 @@ await t('changing the rating table re-scores earlier rounds where the course has
 await t('a player with no rating table is asked once, in the Add Round sheet', async () => {
   await signIn('u7', 'Seven');
   assert.ok(!$('adminNavGroup') || $('adminNavGroup').hidden);
+  click(q('.sidebar [data-view=dashboard]'));
   assert.equal($('kpis').hidden, true, 'a new player is not shown empty cards');
-  assert.match(text($('sinceLast')), /Add your first round/);
+  assert.match(text($('homeWelcome')), /Add your first round/);
+  assert.equal($('homeStats').hidden, true);
+  assert.equal($('calcBar').hidden, false, 'with no handicap card the switch is above the page');
   assert.equal($('statsEmpty').hidden, false);
   click($('addTop'));
   await until(() => q('input[name=rsSet]'), 'the rating table prompt');
@@ -1202,16 +1247,13 @@ await t('yardage book: the closest club for a distance, with wind and height, an
 
 await t('What do I hit? opens from Home as a pop-up, with the usual miss and the roll', async () => {
   click(q('.sidebar [data-view=dashboard]'));
-  assert.equal($('hitTop').hidden, false);
   snap('home');
-  click($('hitTop'));
+  click(q('#homeTools [data-home=hit]'));
   assert.ok($('hitOverlay').classList.contains('show'));
   type(q('.cf-target', $('modalFinder')), '208');
   assert.match(text($('modalFinder')), /Driver ?210 m · 2 m past ?Runs out to about 230 m\. Your usual miss is right\./);
   snap('hit');
   click(q('#hitOverlay [data-close]'));
-  click(q('.sidebar [data-view=rounds]'));
-  assert.ok($('hitTop').hidden, 'only on Home');
   click(q('.sidebar [data-view=yardage]'));
 });
 
@@ -1285,7 +1327,7 @@ await t('yardage book: the next player does not see the last one\'s clubs', asyn
   await until(() => /Set up your yardage book/.test(text($('ybIntro'))), 'an empty book');
   assert.equal(text($('ybClubsBody')), '');
   click(q('.sidebar [data-view=dashboard]'));
-  click($('hitTop'));
+  click(q('#homeTools [data-home=hit]'));
   assert.equal(q('.cf-target', $('modalFinder')).value, '');
   click(q('[data-cf-book]'));
   assert.ok(!$('hitOverlay').classList.contains('show'));
@@ -1316,7 +1358,7 @@ await t('live: starting a round on a course with no scorecard, with a typed play
   await signIn('u1', 'Una');
   click(q('.sidebar [data-view=dashboard]'));
   assert.equal($('liveHome').innerHTML, '');
-  click($('liveTop'));
+  click(q('#homeTools [data-home=live]'));
   assert.equal(window.location.hash, '#live');
   type($('lvQuery'), 'ai found');
   click(await until(() => q('[data-pick-mine^=aifoundclub]', L), 'the course'));
@@ -1531,7 +1573,7 @@ await t('joining: a friend picked at the start is invited, and the code shows on
     await setDoc(doc(db, 'users/u8/rounds/x1'), { date: new Date().toLocaleDateString('en-CA'), courseId: 'royaldurbangolfclub', teeId: 'white', courseName: 'Royal Durban Golf Club', teeName: 'White', holes: 18, ratingSet: 'women', score: 99, par: 72, qualifying: true, notes: '' });
   });
   await swap('u1', 'Una', [...FRIEND, { id: 'x', uid: 'u5', name: 'Pending', status: 'outgoing' }]);
-  click(q('.sidebar [data-view=dashboard]'));
+  click(q('.sidebar [data-view=rounds]'));
   click($('liveTop'));
   click(await until(() => q('[data-pick-mine^=royaldurban]', L), 'the course'));
   await until(() => q('input[name=lvTee]:checked', L), 'the tees');

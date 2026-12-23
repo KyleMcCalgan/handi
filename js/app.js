@@ -1,5 +1,5 @@
-import * as fb from './firebase.js?v=20261223-2';
-import * as cd from './course-data.js?v=20261223-2';
+import * as fb from './firebase.js?v=20261223-6';
+import * as cd from './course-data.js?v=20261223-6';
 import {
   teeKey,
   myRatingKey,
@@ -14,43 +14,44 @@ import {
   sourceLabel,
   sourceClass,
   cardFor,
-} from './courses.js?v=20261223-2';
-import { createRoundSheet } from './round-sheet.js?v=20261223-2';
-import { createLibrary } from './course-library.js?v=20261223-2';
-import { createCoursePage } from './course-page.js?v=20261223-2';
-import { createAdmin } from './admin.js?v=20261223-2';
-import { showPlay, hidePlay, resetPlay } from './play.js?v=20261223-2';
-import { initAuth, showAuth, showApp, showInvite } from './auth-ui.js?v=20261223-2';
-import { startSocial, stopSocial, subscribeFriends, getFriends, updateRounds, pausePublishing, resumePublishing, getProfile, getBackend, subscribeProfile } from './social.js?v=20261223-2';
-import { initFriends, setFriends, showFriends, resetFriends, renderFriends } from './friends.js?v=20261223-2';
-import { initSettings, renderSettings, resetSettings } from './settings.js?v=20261223-2';
-import { renderStats, initStats } from './insights.js?v=20261223-2';
-import { createEstimator } from './estimator.js?v=20261223-2';
-import { roundList, roundGroups } from './round-list.js?v=20261223-2';
-import { roundDetailHTML } from './round-detail.js?v=20261223-2';
-import * as hc from './handicap.js?v=20261223-2';
-import { scoreRecord } from './stats.js?v=20261223-2';
-import { lineChart } from './charts.js?v=20261223-2';
-import { initPopover } from './popover.js?v=20261223-2';
-import { helpFor } from './help.js?v=20261223-2';
-import { modeSwitch } from './mode-switch.js?v=20261223-2';
-import { validHoleScores, holesMatchScore } from './prince.js?v=20261223-2';
-import { validPutts, validFairways, puttsProblem, roundHoleStats } from './hole-stats.js?v=20261223-2';
-import { createConnection, barText, savedText, backText } from './connection.js?v=20261223-2';
-import { scorecardTable } from './scorecard.js?v=20261223-2';
-import { isScorecardFile, planScorecards } from './scorecard-import.js?v=20261223-2';
-import { initPrince, renderPrince } from './prince-view.js?v=20261223-2';
-import { initYardage, renderYardage, resetYardage } from './yardage-view.js?v=20261223-2';
-import { normalizeClub, validUnit, MAX_CLUBS } from './yardage.js?v=20261223-2';
-import { createLive } from './live-view.js?v=20261223-2';
-import { readCode } from './joining.js?v=20261223-2';
-import { createPlayerPicker } from './player-picker.js?v=20261223-2';
-import { createJoining } from './join-view.js?v=20261223-2';
-import { initScorecards, showScorecards, renderScorecards } from './scorecards-view.js?v=20261223-2';
-import { initMobile, showBottomNav } from './mobile.js?v=20261223-2';
-import { initOffline } from './offline.js?v=20261223-2';
-import { initInstall } from './install-view.js?v=20261223-2';
-import { showToast, confirmDialog, alertDialog, withUndo } from './dialog.js?v=20261223-2';
+} from './courses.js?v=20261223-6';
+import { createRoundSheet } from './round-sheet.js?v=20261223-6';
+import { createLibrary } from './course-library.js?v=20261223-6';
+import { createCoursePage } from './course-page.js?v=20261223-6';
+import { createAdmin } from './admin.js?v=20261223-6';
+import { showPlay, hidePlay, resetPlay } from './play.js?v=20261223-6';
+import { initAuth, showAuth, showApp, showInvite } from './auth-ui.js?v=20261223-6';
+import { startSocial, stopSocial, subscribeFriends, getFriends, updateRounds, pausePublishing, resumePublishing, getProfile, getBackend, subscribeProfile } from './social.js?v=20261223-6';
+import { initFriends, setFriends, showFriends, resetFriends, renderFriends } from './friends.js?v=20261223-6';
+import { initSettings, renderSettings, resetSettings } from './settings.js?v=20261223-6';
+import { renderStats, initStats } from './insights.js?v=20261223-6';
+import { createEstimator } from './estimator.js?v=20261223-6';
+import { roundList, roundGroups } from './round-list.js?v=20261223-6';
+import { roundDetailHTML } from './round-detail.js?v=20261223-6';
+import * as hc from './handicap.js?v=20261223-6';
+import { scoreRecord } from './stats.js?v=20261223-6';
+import { createHome } from './home.js?v=20261223-6';
+import { normalizeGoals, goalMode } from './home-stats.js?v=20261223-6';
+import { initPopover } from './popover.js?v=20261223-6';
+import { helpFor } from './help.js?v=20261223-6';
+import { modeSwitch } from './mode-switch.js?v=20261223-6';
+import { validHoleScores, holesMatchScore } from './prince.js?v=20261223-6';
+import { validPutts, validFairways, puttsProblem, roundHoleStats } from './hole-stats.js?v=20261223-6';
+import { createConnection, barText, savedText, backText } from './connection.js?v=20261223-6';
+import { scorecardTable } from './scorecard.js?v=20261223-6';
+import { isScorecardFile, planScorecards } from './scorecard-import.js?v=20261223-6';
+import { initPrince, renderPrince } from './prince-view.js?v=20261223-6';
+import { initYardage, renderYardage, resetYardage } from './yardage-view.js?v=20261223-6';
+import { normalizeClub, validUnit, MAX_CLUBS } from './yardage.js?v=20261223-6';
+import { createLive } from './live-view.js?v=20261223-6';
+import { readCode } from './joining.js?v=20261223-6';
+import { createPlayerPicker } from './player-picker.js?v=20261223-6';
+import { createJoining } from './join-view.js?v=20261223-6';
+import { initScorecards, showScorecards, renderScorecards } from './scorecards-view.js?v=20261223-6';
+import { initMobile, showBottomNav, showPanel } from './mobile.js?v=20261223-6';
+import { initOffline } from './offline.js?v=20261223-6';
+import { initInstall } from './install-view.js?v=20261223-6';
+import { showToast, confirmDialog, alertDialog, withUndo } from './dialog.js?v=20261223-6';
 
 let rounds = []; // derived: this user's rounds
 let settings = {
@@ -60,6 +61,7 @@ let settings = {
   customWindowCount: 20,
   ratingSet: null, // 'men' | 'women': which published rating table scores this player
   distanceUnit: null, // 'm' | 'yd': how the yardage book shows distances (metres until chosen)
+  goals: {}, // the target handicap for each way of calculating (js/home-stats.js)
 };
 let currentView = 'dashboard';
 let currentHash = '#home';
@@ -82,6 +84,7 @@ let clubs = null; // the yardage book; null until it has loaded
 let clubsFailed = false;
 let loaded = {};
 let libraryKey = ''; // which venues have been preloaded
+let home = null; // the Home page (js/home.js)
 let sheet = null; // the Add Round sheet
 let library = null; // the Courses page
 let coursePage = null; // one of your courses on its own page (js/course-page.js)
@@ -115,7 +118,6 @@ const dateShort = (d) => {
 const fmt = (n) => (Number.isFinite(n) ? n.toFixed(1) : '—');
 const over = hc.overPar;
 const signed = (n) => (n > 0 ? '+' + n : String(n));
-const avg = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
 const handicapValue = (r) => hc.valueOf(r, settings);
 const handicapValueLabel = () => (settings.useCourseRatings ? 'Differential' : 'Over par');
 function compareHandicap(a, b, descending = false) {
@@ -324,6 +326,7 @@ function startSession(user) {
 function stopSession() {
   live?.stop();
   joining?.stop();
+  home?.reset();
   picker?.reset();
   updateBadges();
   resetPlay();
@@ -433,7 +436,7 @@ async function buildImportPlan(backup) {
   const fallbackSet = settings.ratingSet || 'men';
   const plan = {
     groups: [],
-    settings: { ...backup.settings, ratingSet: backup.settings.ratingSet || settings.ratingSet, distanceUnit: backup.settings.distanceUnit || settings.distanceUnit },
+    settings: { ...backup.settings, ratingSet: backup.settings.ratingSet || settings.ratingSet, distanceUnit: backup.settings.distanceUnit || settings.distanceUnit, goals: { ...settings.goals, ...backup.settings.goals } },
     clubs: backup.clubs,
     skipped: 0,
     rounds: 0,
@@ -548,6 +551,7 @@ function normalizeSettings(raw = {}) {
     customWindowCount: windowCount,
     ratingSet: raw?.ratingSet === 'men' || raw?.ratingSet === 'women' ? raw.ratingSet : null,
     distanceUnit: validUnit(raw?.distanceUnit),
+    goals: normalizeGoals(raw?.goals),
   };
 }
 function validateBackup(data) {
@@ -667,11 +671,6 @@ function simulate(n, teeKeyValue = '') {
     invalid: false,
   };
 }
-const helpButton = (key, label) =>
-  `<button class="info-trigger" type="button" data-help="${key}" aria-expanded="false" aria-label="About ${escapeHTML(label)}">i</button>`;
-function metric(k, v, foot, { featured = false, help = '', note = '' } = {}) {
-  return `<div class="card ${featured ? 'highlight' : ''}"><div class="card-head"><div class="k">${escapeHTML(k)}</div>${help ? helpButton(help, k) : ''}</div><div class="v">${v}</div>${note ? `<div class="move">${escapeHTML(note)}</div>` : ''}${foot ? `<div class="foot">${escapeHTML(foot)}</div>` : ''}</div>`;
-}
 // On a phone the menu is a sheet that slides up from the bottom bar's "More".
 function setMobileMenu(open) {
   const sidebar = $('sidebar');
@@ -699,14 +698,15 @@ function rateRoundTee(roundId) {
   if (!r) return;
   openTeePage(r.courseId, r.teeId);
 }
-// The mode switch and the one-line summary beside it, on every page the mode changes.
+const rulesText = () => (settings.useCourseRatings && settings.ratingSet ? `${SET_NAMES[settings.ratingSet]} ratings · ` : '') + hc.shortRule(settings);
+// The mode switch and the one-line summary beside it, on every page the mode changes. Home has them in the handicap
+// card, once there is one.
 function renderCalcBar() {
-  const show = ['dashboard', 'rounds', 'forecast', 'insights'].includes(currentView);
+  const show = ['rounds', 'forecast', 'insights'].includes(currentView) || (currentView === 'dashboard' && !rounds.length);
   $('calcBar').hidden = !show;
   $('calcSwitch').innerHTML = modeSwitch(settings.useCourseRatings);
   $('settingsSwitch').innerHTML = modeSwitch(settings.useCourseRatings);
-  const table = settings.useCourseRatings && settings.ratingSet ? `${SET_NAMES[settings.ratingSet]} ratings · ` : '';
-  $('calcSummary').textContent = table + hc.shortRule(settings);
+  $('calcSummary').textContent = rulesText();
   $('calcSummary').setAttribute('aria-label', `Calculation settings: ${$('calcSummary').textContent}`);
   $('ruleLine').textContent = 'Counting: ' + (settings.useCustomSelection ? `your best ${settings.customBestCount} of the latest ${settings.customWindowCount} qualifying rounds.` : 'the WHS schedule, up to the best 8 of your latest 20 qualifying rounds.');
 }
@@ -738,65 +738,52 @@ function scenarioHTML(n, teeKeyValue = '') {
 }
 // ---- Home ------------------------------------------------------------------
 const listContext = () => ({ ratingMode: settings.useCourseRatings, value: handicapValue, signed, dateShort, esc: escapeHTML, handicap: calc(eligible()).handicap, waiting: connection.isWaiting });
-function renderSinceLast(e) {
-  const box = $('sinceLast');
-  if (!rounds.length) {
-    box.innerHTML = `<div class="panel stack welcome"><h2>Add your first round</h2><p>Your handicap appears after three qualifying rounds.</p><button type="button" class="btn primary" data-add-round-home>Add round</button></div>`;
-    return;
-  }
-  const s = hc.sinceLastRound(e, settings);
-  if (!s) return (box.innerHTML = '');
-  const value = s.value === null ? 'Needs a rating' : `${signed(s.value)} ${settings.useCourseRatings ? 'differential' : 'over par'}`;
-  const tile = (title, big, sub) => `<div class="statbox"><div class="l">${title}</div><div class="n">${big}</div><div class="l sub">${sub}</div></div>`;
-  box.innerHTML = `<div class="panel stack">
-    <div class="panel-head"><div class="panel-title"><h2>Since your last ${s.last.id === ordered().at(-1).id ? '' : 'qualifying '}round</h2>${s.newBest ? '<span class="pill">New personal best</span>' : ''}</div></div>
-    <div class="stats-auto">
-      ${tile(`${escapeHTML(s.last.course || 'Unknown course')}`, `${s.last.score}`, `${dateShort(s.last.date)} · ${value} · ${s.counted ? 'counts towards your handicap' : 'not one of the counted scores'}`)}
-      ${s.nextDrop ? tile('Next counted score to drop off', `${s.nextDrop.left} ${s.nextDrop.left === 1 ? 'round' : 'rounds'}`, `${escapeHTML(s.nextDrop.round.course || 'Unknown course')}, ${dateShort(s.nextDrop.round.date)}`) : ''}
-    </div></div>`;
+function homeData() {
+  const e = eligible();
+  const all = ordered();
+  // the tees played last, for "Score to beat"; without ratings any 18-hole round will do
+  const profile = settings.useCourseRatings ? teeProfiles().find((p) => p.key === defaultProfileKey()) : null;
+  const last = e.at(-1);
+  return {
+    settings,
+    rules: rulesText(),
+    rounds: all,
+    eligible: e,
+    tee: settings.useCourseRatings ? profile : last && { name: last.course || 'your last course', par: last.par },
+    series: hc.handicapSeries(e, settings),
+    before: goingIn(e),
+  };
 }
+// The handicap going into each qualifying round.
+const goingIn = (e) => e.map((_, i) => (i < 1 ? null : calc(e.slice(0, i)).handicap));
 function renderDashboard() {
   renderLiveHome();
-  const e = eligible();
-  const c = calc(e);
-  const latest = hc.sinceLastRound(e, settings);
-  const delta = latest?.delta;
-  const moved = delta === null || delta === undefined ? '' : Math.abs(delta) < 0.05 ? 'No change since your last round' : `${delta < 0 ? '▼' : '▲'} ${fmt(Math.abs(delta))} since your last round`;
-  const mean = avg(e.map(over));
-  const best = e.filter((r) => Number.isFinite(handicapValue(r))).sort((a, b) => handicapValue(a) - handicapValue(b))[0] || null;
-  const scored = e.filter((r) => Number.isFinite(handicapValue(r))).length;
-  const others = rounds.length - e.length;
-  $('kpis').innerHTML =
-    metric(
-      'Estimated handicap',
-      fmt(c.handicap),
-      c.handicap === null
-        ? `${c.recordCount} of the 3 scores needed`
-        : `Best ${c.best.length} of ${c.recordCount}` + (c.adjustment ? `, includes a −${Math.abs(c.adjustment).toFixed(1)} early-record adjustment` : ''),
-      { featured: true, help: 'handicap', note: moved },
-    ) +
-    metric('Qualifying rounds', e.length, (scored < e.length ? `${scored} scored` : 'All scored') + (others ? ` · ${others} not qualifying` : ''), { help: 'qualifying' }) +
-    metric(
-      settings.useCourseRatings ? 'Lowest differential' : 'Best qualifying round',
-      best ? signed(handicapValue(best)) : '—',
-      best ? `${best.course || 'Course unknown'} · ${dateShort(best.date)}` : 'No rated scores yet',
-    ) +
-    metric('Average over par', mean === null ? '—' : signed(Number(mean.toFixed(1))), 'All qualifying rounds');
-  renderSinceLast(e);
-  $('kpis').hidden = !rounds.length;
-  $('trendPanel').hidden = $('recentPanel').hidden = !rounds.length;
-  $('handicapReadout').textContent = '';
-  lineChart($('handicapChart'), hc.handicapSeries(e, settings), {
-    values: (r) => r.val,
-    describe: (r, v) => `${dateShort(r.date)}: handicap ${fmt(v)}`,
-    onPoint: (point, v) => {
-      const r = rounds.find((x) => x.id === point.id);
-      $('handicapReadout').textContent = `${dateShort(point.date)} · handicap ${fmt(v)}` + (r ? ` · after ${r.score}/${r.par} at ${r.course || 'unknown course'}` : '');
-    },
-    ariaLabel: 'Handicap over time',
-    emptyText: 'Appears after three qualifying rounds.',
-  });
-  $('recentRounds').innerHTML = roundList(ordered().reverse().slice(0, 5), listContext(), { notes: false });
+  home.render();
+}
+function openWhatIf(score) {
+  estimators[1]?.refresh();
+  if (Number.isFinite(score)) estimators[1]?.fill(score, defaultProfileKey());
+  open('estimateOverlay');
+}
+function openStatistics(panel) {
+  switchView('insights');
+  if (panel) showPanel($(panel).closest('.panel'));
+}
+function saveGoal(goal) {
+  const mode = goalMode(settings);
+  const had = settings.goals[mode];
+  const goals = { ...settings.goals };
+  if (goal) goals[mode] = goal;
+  else delete goals[mode];
+  const put = (value) => {
+    settings.goals = value;
+    saveSettings();
+    renderDashboard();
+  };
+  const before = settings.goals;
+  put(goals);
+  if (goal) showToast(had ? 'Goal changed' : 'Goal set');
+  else withUndo('Goal removed', () => put(before));
 }
 // ---- Rounds ----------------------------------------------------------------
 function activeFilters() {
@@ -938,7 +925,7 @@ function renderStatistics() {
     valueOf: handicapValue,
     ratingMode: settings.useCourseRatings,
     series: hc.handicapSeries(e, settings),
-    before: e.map((_, i) => (i < 1 ? null : calc(e.slice(0, i)).handicap)),
+    before: goingIn(e),
     esc: escapeHTML,
     dateShort,
     today: new Date().toLocaleDateString('en-CA'),
@@ -1053,7 +1040,7 @@ const TITLES = {
 const NAV_OF = { roundDetail: 'rounds', courseDetail: 'courses', roundFlow: 'rounds', live: 'scorecards', join: 'scorecards' };
 // Which header buttons make sense on a page.
 const PAGE_ACTIONS = {
-  dashboard: ['hitTop', 'estimateTop', 'liveTop', 'addTop'],
+  dashboard: ['addTop'],
   rounds: ['estimateTop', 'liveTop', 'addTop'],
   courses: ['addTop'],
   insights: ['estimateTop', 'addTop'],
@@ -1143,7 +1130,7 @@ function switchView(v, { history: record = 'push', param = null } = {}) {
   $('moreToggle').classList.toggle('active', !['dashboard', 'rounds', 'courses'].includes(navView));
   showBottomNav();
   const actions = PAGE_ACTIONS[v] || [];
-  ['hitTop', 'estimateTop', 'liveTop', 'addTop'].forEach((id) => ($(id).hidden = !actions.includes(id)));
+  ['estimateTop', 'liveTop', 'addTop'].forEach((id) => ($(id).hidden = !actions.includes(id)));
   syncLiveButton();
   $('pageActions').hidden = !actions.length;
   $('pageTitle').textContent = TITLES[v];
@@ -1154,6 +1141,7 @@ function switchView(v, { history: record = 'push', param = null } = {}) {
   else hidePlay();
   if (v === 'friends' && session) showFriends(param);
   if (v === 'settings') renderSettings();
+  if (v === 'dashboard' && session) home.refreshDaily();
   if (v === 'courses') library?.refresh();
   if (v === 'admin') admin?.show();
   if (v === 'roundFlow') sheet.show(param?.edit ? 'course' : param?.step);
@@ -1195,14 +1183,15 @@ function editRound(id, openHoles = false) {
 function scorecardsChanged() {
   if (!sessionReady) return;
   renderLiveHome();
+  home.renderTools();
   syncLiveButton();
   updateBadges();
   if (currentView === 'scorecards') renderScorecards();
 }
-// With a round in progress the button continues it; Home has a panel for that instead.
+// With a round in progress the button continues it.
 function syncLiveButton() {
   $('liveTop').textContent = live.playing() ? 'Continue round' : 'Score it live';
-  $('liveTop').hidden = !PAGE_ACTIONS[currentView]?.includes('liveTop') || (currentView === 'dashboard' && live.playing());
+  $('liveTop').hidden = !PAGE_ACTIONS[currentView]?.includes('liveTop');
 }
 // Score it live: opens the round in progress, or the form that starts one.
 function startLive() {
@@ -1312,11 +1301,7 @@ $('customSelectionToggle').addEventListener('change', (evt) => {
 $('calcSummary').onclick = () => switchView('settings');
 $('addTop').onclick = () => startAddRound();
 $('liveTop').onclick = $('flowLive').onclick = startLive;
-$('hitTop').onclick = () => open('hitOverlay');
-$('estimateTop').onclick = () => {
-  estimators[1]?.refresh();
-  open('estimateOverlay');
-};
+$('estimateTop').onclick = () => openWhatIf();
 $('accountToggle').onclick = () => setAccountMenu($('accountMenu').hidden);
 $('moreToggle').onclick = () => setMobileMenu(!$('sidebar').classList.contains('menu-open'));
 $('menuBackdrop').onclick = () => setMobileMenu(false);
@@ -1453,6 +1438,29 @@ function prepareScorecards(fileName, data) {
 
 // ---- Start ---------------------------------------------------------------------------
 function boot() {
+  home = createHome({
+    data: homeData,
+    listContext,
+    signed,
+    dateShort,
+    esc: escapeHTML,
+    playing: () => Boolean(live?.playing()),
+    daily: async () => {
+      const game = getBackend();
+      return game?.daily ? { daily: (await game.storage.loadLifetime())?.daily || null, today: game.daily.getToday() } : null;
+    },
+    actions: {
+      live: startLive,
+      hit: () => open('hitOverlay'),
+      whatIf: openWhatIf,
+      daily: () => switchView('play'),
+      statistics: openStatistics,
+      forecast: () => switchView('forecast'),
+    },
+    saveGoal,
+    open,
+    close,
+  });
   sheet = createRoundSheet({
     context: courseContext,
     chooseRatingSet,

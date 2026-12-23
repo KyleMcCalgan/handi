@@ -9,10 +9,6 @@ const HELP = {
       `The average of your best ${value(s)} values from your latest qualifying rounds.\n\n${s.method}\n\n` +
       'It is an estimate, not an official Handicap Index: hole-by-hole limits and daily playing conditions are not included.',
   }),
-  qualifying: () => ({
-    title: 'Qualifying rounds',
-    text: 'Rounds you have marked to count. 9-hole rounds, and in Rating + slope mode rounds with no rating, are recorded but cannot be scored.',
-  }),
   mode: () => ({
     title: 'Over par or Rating + slope',
     text:
@@ -20,9 +16,29 @@ const HELP = {
       'Rating + slope adjusts for how hard the tees are: (gross score − Course Rating) × 113 ÷ Slope Rating.\n\n' +
       'For example, a 90 on a par 72 is +18 over par. On tees rated 72.0 with a slope of 120 it is a differential of 17.0.',
   }),
+  toBeat: () => ({
+    title: 'Score to beat',
+    text:
+      'The highest score that would bring your handicap down if it were your next qualifying round, on the tees you played last.\n\n' +
+      'It allows for the old score that drops out at the same time. Tap the card to try other scores and courses.',
+  }),
+  form: (s) => ({
+    title: 'Recent form',
+    text:
+      `The ${value(s)} of your last five qualifying rounds, oldest first. The line in the middle is the handicap you held going into each round: a green bar below it is a round that beat your handicap.\n\n` +
+      'Most rounds land above the line, because your handicap is built from your best ones. The words underneath compare these five with the rounds before them.',
+  }),
+  low: () => ({
+    title: 'Your low',
+    text: 'The lowest your estimate has been after a qualifying round, and how far you are from it now. Tap the card for your handicap history.',
+  }),
+  drop: () => ({
+    title: 'Next to drop off',
+    text: 'The counted score that leaves first, and how many more qualifying rounds until it does. When it goes, your next best score takes its place. Tap the card to see them all.',
+  }),
   trend: () => ({
     title: 'Handicap trend',
-    text: 'Your estimate as it stood after each qualifying round. Tap or click the line to read a point.',
+    text: 'Your estimate as it stood after each qualifying round. Tap or click the line to read a point. A dashed line shows your goal, if you have set one.',
   }),
   counted: () => ({
     title: 'Scores that count',
@@ -42,7 +58,7 @@ const HELP = {
   }),
   summary: () => ({
     title: 'Scoring summary',
-    text: 'Across your qualifying rounds. Consistency is the typical swing between rounds, so lower is steadier.',
+    text: 'Across your qualifying rounds. Consistency is the typical swing between rounds, so lower is steadier.\n\nQualifying rounds are the 18-hole rounds you marked to count. In Rating + slope mode, one with no rating cannot be scored.',
   }),
   distribution: () => ({
     title: 'Score distribution',

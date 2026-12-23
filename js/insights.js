@@ -15,9 +15,9 @@
 import {
   summarize, rolling, recentVsPrevious, handicapRange, beatRate, streaks, personalBests, byCategory, monthOf,
   weekdayOf, monthCounts, activity, qualifyingSplit, groupByCourse, MONTHS, WEEKDAYS,
-} from './stats.js?v=20261223-2';
-import { lineChart, barChart } from './charts.js?v=20261223-2';
-import { renderShots, initShots } from './shot-panel.js?v=20261223-2';
+} from './stats.js?v=20261223-6';
+import { lineChart, barChart } from './charts.js?v=20261223-6';
+import { renderShots, initShots } from './shot-panel.js?v=20261223-6';
 
 const $ = (id) => document.getElementById(id);
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -127,6 +127,7 @@ function renderSummary() {
       box('Best', num(s.min)) +
       box('Worst', num(s.max)) +
       box('Consistency', s.sd === null ? '—' : '±' + plain(s.sd), 'Lower is steadier') +
+      box('Qualifying rounds', ctx.qualifying.length, s.n < ctx.qualifying.length ? `${s.n} with a rating` : '') +
       box('Courses played', courses) +
       (ctx.ratingMode ? box('Average over par', num(summarize(ctx.qualifying.map(over))?.mean)) : '')
     : empty('Add a few qualifying rounds to see this.');

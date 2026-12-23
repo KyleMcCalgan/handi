@@ -19,6 +19,7 @@ const settingsDoc = (s) => {
   const d = { useCourseRatings: s.useCourseRatings, useCustomSelection: s.useCustomSelection, customBestCount: s.customBestCount, customWindowCount: s.customWindowCount };
   if (s.ratingSet === 'men' || s.ratingSet === 'women') d.ratingSet = s.ratingSet;
   if (s.distanceUnit === 'm' || s.distanceUnit === 'yd') d.distanceUnit = s.distanceUnit;
+  if (s.goals && Object.keys(s.goals).length) d.goals = s.goals;
   return d;
 };
 

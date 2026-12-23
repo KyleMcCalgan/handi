@@ -51,6 +51,12 @@ function foldable(onUnfold) {
   }
 }
 
+/** Brings one Analysis panel into view, opening it first if it is folded. */
+export function showPanel(panel) {
+  if (panel.classList.contains('closed')) panel.querySelector('.fold-toggle').click();
+  panel.scrollIntoView({ block: 'start', behavior: 'instant' });
+}
+
 export function initMobile({ addRound, onUnfold }) {
   $('addFab').onclick = addRound;
   hideOnScroll();
