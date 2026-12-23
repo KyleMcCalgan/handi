@@ -1221,7 +1221,7 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     await page.click('#accountMenu [data-view=account]');
     await page.waitForFunction((e) => document.getElementById('accountEmail').textContent === e, email);
     assert.equal(await page.textContent('#accountMethod'), 'Email and password');
-    await page.waitForFunction(() => /^Mixed/.test(document.getElementById('shareLevelLine').textContent) && /^[A-Z0-9]{8}$/.test(document.getElementById('setCode').textContent));
+    await page.waitForFunction(() => /^[A-Z0-9]{8}$/.test(document.getElementById('setCode').textContent));
     await shot(page, screen + '-account');
     await page.fill('#setName', 'Thandi');
     await page.click('#nameSave');
@@ -1237,6 +1237,65 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     await page.goto(url + '#friends');
     await page.click('#friendsPage [data-go-account]');
     await page.waitForFunction(() => location.hash === '#account');
+  });
+
+  await t(`${screen}: pages: accepting a friend shows every round, whatever they had chosen before`, async () => {
+    const p = await person('Zoe');
+    const admin = (fn) => env.withSecurityRulesDisabled((c) => fn(c.firestore()));
+    const pair = [uid, p.id].sort();
+    await admin(async (db) => {
+      await setDoc(doc(db, 'friendships', pair.join('_')), { users: pair, requestedBy: p.id, status: 'pending', names: { [uid]: 'Kyle', [p.id]: 'Zoe' } });
+      await setDoc(doc(db, 'users', p.id), { useCourseRatings: true, useCustomSelection: false, customBestCount: 8, customWindowCount: 20, ratingSet: 'men' });
+      await setDoc(doc(db, 'users', p.id, 'game/privacy'), { level: 'none' });
+      await setDoc(doc(db, 'sharedStats', p.id), { name: 'Zoe', level: 'none', updatedAt: new Date() });
+      for (const [i, score] of [92, 90, 88, 95, 86, 91].entries())
+        await setDoc(doc(db, 'users', p.id, 'rounds', 'r' + i), { date: `2026-10-0${i + 1}`, courseId: 'royaldurban', teeId: 'white', courseName: 'Royal Durban', teeName: 'White', holes: 18, ratingSet: 'men', score, par: 72, qualifying: true, notes: 'between us', rating: i ? 71.2 : 70.3, slope: i ? 128 : 119, ratingSource: i ? 'official' : 'mine' });
+    });
+    const visit = async (hash) => {
+      await page.evaluate(() => (location.hash = '#home'));
+      await page.evaluate((h) => (location.hash = h), hash);
+    };
+    const fits = async (what) => {
+      for (const width of screen === 'phone' ? [320, 412] : [760, 1280]) {
+        await page.setViewportSize({ width, height: 860 });
+        await page.waitForTimeout(200);
+        assert.deepEqual(await tooWide(page, '.view.active'), [], `${what} at ${width}`);
+      }
+      await page.setViewportSize(options.viewport);
+      await shot(page, `${screen}-friends-${what}`);
+    };
+    const box = '#friendsPage';
+    await visit('#friends');
+    await text(page, box, /If you accept, you see each other’s handicap, every round/);
+    assert.equal(await page.$$eval(box + ' input[type=radio]', (x) => x.length), 0, 'nothing to choose');
+    await fits('request');
+    await page.click(box + ' [data-act=accept]');
+    await page.waitForSelector(`${box} [data-open="${p.id}"]`);
+    await page.click(box + ' [data-help=friends]');
+    await text(page, '.popover', /They do not see your notes/);
+    await page.keyboard.press('Escape');
+    // until their phone has the new version: nothing, or only the headline numbers
+    await page.click(`${box} [data-open="${p.id}"]`);
+    await text(page, box, /Zoe’s statistics show here the next time they open Handi/);
+    await admin((db) => setDoc(doc(db, 'sharedStats', p.id), { name: 'Zoe', level: 'mixed', handicap: 15.1, mode: 'differential', roundsCount: 6, qualifyingCount: 6, recent: [{ date: '2026-10-06', course: 'Royal Durban', score: 91, par: 72, q: true }], updatedAt: new Date() }));
+    await visit('#friends/' + p.id);
+    await text(page, box, /Latest five rounds.*Every round shows here the next time Zoe opens Handi/);
+    await fits('older');
+    // opening it sends everything, although None was saved
+    await p.open();
+    const rounds = await wait(async () => (await at('sharedStats/' + p.id)).level === 'full' && (await at('sharedRounds/' + p.id))?.rounds, 'the rounds');
+    assert.equal(rounds.length, 6);
+    assert.doesNotMatch(JSON.stringify(rounds), /between us|70\.3|119|example\.com/);
+    await visit('#friends/' + p.id);
+    await page.waitForSelector(box + ' .round-row[data-round=r0]');
+    await text(page, box, /Handicap trend.*6 rounds.*Courses/);
+    await fits('profile');
+    for (const [id, says] of [['r0', /Rating used ?— ?Their own, kept private/], ['r3', /Rating used ?Men's 71\.2 \/ 128/]]) {
+      await visit(`#friends/${p.id}/${id}`);
+      await text(page, box, says);
+    }
+    await fits('round');
+    await p.context.close();
   });
 
   await t(`${screen}: pages: the legal pages open before anybody has an account, and lead back to signing in`, async () => {

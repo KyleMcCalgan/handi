@@ -7,8 +7,8 @@
 //
 // Pure (no DOM, no Firebase); see tests/scorecard.test.js.
 
-import { docId, looseMatch, validHolePars, validStrokeIndex } from './courses.js?v=20261223-16';
-import { validHoleScores } from './prince.js?v=20261223-16';
+import { docId, looseMatch, validHolePars, validStrokeIndex } from './courses.js?v=20261223-17';
+import { validHoleScores } from './prince.js?v=20261223-17';
 
 export const isScorecardFile = (data) => Boolean(data) && data.format === 'handi-scorecards';
 

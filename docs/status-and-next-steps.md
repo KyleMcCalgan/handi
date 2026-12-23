@@ -1,6 +1,6 @@
 # Status and next steps
 
-Last updated 23 December 2026. The live site is version `20261223-16` (commit `39d460a`). The published Firestore rules match `firestore.rules`.
+Last updated 23 December 2026. The live site is version `20261223-17`. The published Firestore rules match `firestore.rules`.
 
 ## Done
 
@@ -215,7 +215,7 @@ Built and checked. No change to the Firestore rules.
 
 | Area | What exists now |
 | --- | --- |
-| Account | `#account`, first in the account menu and under More. Profile and friend code, a link to What friends can see, signing in and password, backup, sign out, and Delete account last. `js/account.js` (was `js/settings.js`). |
+| Account | `#account`, first in the account menu and under More. Profile and friend code, signing in and password, backup, sign out, and Delete account last. `js/account.js` (was `js/settings.js`). |
 | Settings | Handicap calculation, rating table, which scores count, distances (also still on the Yardage book) and Install, then links to Account, Help and the legal pages. |
 | Help | Questions in six groups, each folded, with a search. Text in `index.html`, search in `js/help-page.js`; `data-words` holds extra words to find an answer by. |
 | Privacy notice and terms | `#privacy` and `#terms`, also while signed out. Text in `js/legal.js`; `tests/legal.test.js` fails when some of the code it describes changes. |
@@ -272,14 +272,23 @@ Built, checked and published, version `20261223-16`. The Firestore rules did not
 
 **Not run yet:** `npm run check full`.
 
+### Friends always see each other's statistics (23 December 2026, `joining-and-handicaps-plan.md`)
+
+Version `20261223-17`. The Firestore rules did not change.
+
+| Area | What exists now |
+| --- | --- |
+| Sharing | None, Mixed and Full are gone. Friends see each other's handicap and trend, every round, courses and Handi Golf statistics. An old saved choice holds nothing back. |
+| Kept private | Notes, hole scores, putts, fairways, yardage book, email address, and now also a rating kept "for me only", which Full used to send with a round. |
+| Pages | Friends says what accepting shares, with an "i" circle for the rest. The row on Account is gone. Help, the privacy notice and the README say the same. |
+
 ## Still to do
 
-### Next: two steps for scorecards and friends
+### Next: joining before the start
 
 The decisions, the files and the open questions are in [`joining-and-handicaps-plan.md`](joining-and-handicaps-plan.md).
 
-1. **Friends always see each other's statistics.** None, Mixed and Full go. Decided, not built.
-2. **Joining before the start.** Somebody who is not a friend can join first and agree to use their Handi handicap. Describe the screens to the owner and ask the open questions before building.
+Somebody who is not a friend can join first and agree to use their Handi handicap. Describe the screens to the owner and ask the open questions before building.
 
 Events are set aside, with their decisions and open questions in [`ideas.md`](ideas.md).
 
@@ -311,15 +320,10 @@ Everything below was only covered by simulated-browser checks or stub data, not 
 
 **Friends (needs two real accounts that are friends)**
 
-The first, third and fourth lines go when the levels go (step 1 above).
-
-
-- [ ] Switch your level None → Mixed → Full on the Friends page and confirm the other account sees exactly that each time.
-- [ ] At Full: the friend's round list, trend chart, course breakdown and a round page all load; "Show more rounds" works with more than 20 rounds.
-- [ ] Switch back from Full: the friend can no longer open your rounds (the `sharedRounds` document should be gone from the console).
-- [ ] An account that last used the old four switches lands on Mixed (or None if all were off), never Full.
+- [ ] Open Handi on both phones, then look at each other on Friends: the round list, trend chart, course breakdown and a round page all load; "Show more rounds" works with more than 20 rounds.
+- [ ] A round scored with a rating kept "for me only" shows no rating to the friend.
 - [ ] Removing a friend stops them reading your data.
-- [ ] A new player's friend list and profile before anyone has shared anything.
+- [ ] A new player's friend list and profile before either has opened Handi again.
 
 **Course search**
 
@@ -352,7 +356,7 @@ The first, third and fourth lines go when the levels go (step 1 above).
 - A saved shared rating cannot be blanked in the admin editor, only replaced. There is no way to delete a course or tee set (merge only), because other people's rounds point at them.
 - The course list is re-read in full every 12 hours per device. At about 1,500 courses, switch `loadVenueIndex` in `js/course-data.js` to an incremental refresh (courses carrying `updatedAt`).
 - A friend's trend chart and round pages depend on the owner's browser publishing; changes appear a couple of seconds after the owner changes anything and the friend reloads (shared data is cached for a minute).
-- The Friends page was exercised in a jsdom smoke test with stub data only. The emulator app check stubs the Friends page, so it has no automated check against real Firestore yet.
+- Accepting a friend, their profile and a round page have a browser check with real accounts (`PART=pages`). Searching, adding by code and removing a friend do not.
 - Somebody who is removed can join again if they still have the code. Removing says so; change the code to keep them out.
 - The last version bump (`npm run bump`) changed the `?v=` stamp in every site file, including the game. Run it again before the next deploy.
 

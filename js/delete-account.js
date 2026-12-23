@@ -8,7 +8,7 @@
 // Everything is looked up before anything is deleted. Stopping halfway is safe: doing it again finds what is left.
 
 import { doc, collection, collectionGroup, query, where, getDoc, getDocs, writeBatch } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
-import { GONE } from './live.js?v=20261223-16';
+import { GONE } from './live.js?v=20261223-17';
 
 export const ROUND_TITLE = 'Nine-hole round'; // in place of the title of a round this player set up
 

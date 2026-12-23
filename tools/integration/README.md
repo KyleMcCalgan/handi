@@ -43,7 +43,7 @@ For the offline check, also `npm install --no-save playwright-core`, add `"auth"
 npx firebase emulators:exec --config firebase.emulator.json --only firestore,auth --project demo-handi "node tools/integration/offline-check.mjs"
 ```
 
-`SCREEN=phone` or `SCREEN=desktop` runs only that half of the offline check, and `PART=joining`, `PART=games`, `PART=stats`, `PART=home`, `PART=pages`, `PART=tabs` or `PART=offline` only the joining checks, the checks of games on a live round, the putts and fairways checks, the Home checks, the checks of Account, Settings, Help and the legal pages (also signed out), the checks of signing in again while another tab is open, or the others. `CASE=text` runs only the checks with that text in their name. Run `PART=tabs` by itself: beside two other checks the answers can take so long that it fails.
+`SCREEN=phone` or `SCREEN=desktop` runs only that half of the offline check, and `PART=joining`, `PART=games`, `PART=stats`, `PART=home`, `PART=pages`, `PART=tabs` or `PART=offline` only the joining checks, the checks of games on a live round, the putts and fairways checks, the Home checks, the checks of Account, Settings, Help, Friends and the legal pages (also signed out), the checks of signing in again while another tab is open, or the others. `CASE=text` runs only the checks with that text in their name. Run `PART=tabs` by itself: beside two other checks the answers can take so long that it fails.
 
 `PART=games` runs only the games in the app check, and `PART=rest` everything else in it.
 

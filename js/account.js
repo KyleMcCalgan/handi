@@ -9,9 +9,8 @@
 //   afterDeleteFailed()   undo that if deleting did not go through
 //   toast(text)
 
-import * as fb from './firebase.js?v=20261223-16';
-import { subscribeProfile, getProfile, getPrivacy, isPrivacyReady, renameSelf } from './social.js?v=20261223-16';
-import { LEVEL_INFO } from './profile.js?v=20261223-16';
+import * as fb from './firebase.js?v=20261223-17';
+import { subscribeProfile, getProfile, renameSelf } from './social.js?v=20261223-17';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) =>
@@ -49,8 +48,6 @@ export function renderAccountPage() {
   $('nameSave').disabled = !profile;
   $('setCode').textContent = profile ? profile.code || 'Unavailable' : '…';
   $('copyCode').disabled = !(profile && profile.code);
-  const level = LEVEL_INFO[getPrivacy().level];
-  $('shareLevelLine').textContent = isPrivacyReady() ? `${level.name}: ${level.summary}` : '';
 
   const info = fb.accountInfo();
   if (info) {

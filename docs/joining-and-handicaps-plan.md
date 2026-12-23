@@ -8,8 +8,8 @@ dropped before anything of it was built, and the two steps below replace it. The
 | Signing back in to a scorecard | **Published**, `39d460a`, version `20261223-16` |
 | A friend's handicap fills in as soon as they are picked | **Published**, same commit |
 | Faster checks (`npm run check`) | **Done** |
-| **Step 1: friends always see each other's statistics** | Next. Decided, not built |
-| **Step 2: joining before the start** | After step 1. Main rules decided, the waiting screen still has questions |
+| **Step 1: friends always see each other's statistics** | **Published**, version `20261223-17` |
+| **Step 2: joining before the start** | Next. Main rules decided, the waiting screen still has questions |
 | Events | Set aside. Everything about them is in [`ideas.md`](ideas.md). Do not build |
 
 ## Decided by the owner
@@ -40,34 +40,19 @@ dropped before anything of it was built, and the two steps below replace it. The
 
 **Dropped:** the popup when somebody joins, Switch, Keep and Undo, the "would have been" results, and the From Handi and Custom labels.
 
-## Step 1: friends always see each other's statistics
+## Step 1: friends always see each other's statistics (built)
 
-Everybody shares what **Full** shares today, and there is nothing left to choose. Notes, ratings kept for yourself and email addresses
-stay out, as they do at Full.
+Everybody shares what **Full** shared, and there is nothing left to choose: handicap and trend, every round, the courses played and Handi
+Golf statistics. Notes, hole scores, putts, fairways, ratings kept for yourself and email addresses stay out.
 
-| Where | What is there now |
-| --- | --- |
-| `js/profile.js` | `SHARE_LEVELS`, `DEFAULT_LEVEL`, `LEVEL_INFO`, `normalizePrivacy`, `buildShared`, `buildSharedRounds` (null unless full) |
-| `js/social.js` | Loads and saves the choice, waits for it before publishing (`ready.privacy`), and removes the rounds below full |
-| `js/game-firebase.js` | `loadPrivacy`, `savePrivacy`, `clearSharedRounds` |
-| `js/friends.js` | The "What friends can see" panel with its three cards, and a friend's profile at None, Mixed and Full |
-| `js/account.js`, `index.html` | The "What friends can see" row on Account, and the Help fold about sharing |
-| `js/app.js` | `detailedRounds`, only asked for at full |
-| `js/legal.js`, `js/legal-details.js` | "Friends you accepted", and the sentence about changing your level. Change `UPDATED` with them |
-| `firestore.rules` | `sharedStats.level`, and `sharedRounds` readable by a friend only while that level is `full` |
-| Tests | `tests/profile.test.js`, `tools/course-rules-check.mjs`, `tools/integration/offline-check.mjs` |
-| Documents | `README.md` (the Friends line and the `sharedStats` row), `status-and-next-steps.md` |
-
-Suggested, not decided: keep writing `level: 'full'`. The rules then need no change, and a phone still on an older version shows the
-rounds too.
-
-Watch for:
-
-- A player's own phone publishes their statistics. Until each of them opens the new version, friends see what they last shared, so a
-  profile without rounds must still read well.
-- An old saved choice, None included, must not hold anything back once the new version opens.
-- The rounds must still be removed when an account is deleted (`js/delete-account.js`).
-- Accepting a friend now shows them everything. The place where you accept should say so in a few words.
+- Full used to send the rating of every round, also one kept "for me only". That rating is now left out. The round still shows its
+  differential, and its page says "Their own, kept private".
+- `sharedStats.level` is still written, always as `full`, so `firestore.rules` did not change. Its comments still speak of levels: correct
+  them when step 2 changes the rules.
+- A choice saved earlier (`users/{uid}/game/privacy`) is no longer read. It goes when the account is deleted.
+- Until a player opens the new version, friends see what they last shared, and their profile says that the rest shows when they open Handi.
+- The Requests panel says what accepting shares, and an "i" circle on the Friends page says what friends do and do not see.
+- The new browser check is in `PART=pages` of `tools/integration/offline-check.mjs`, with two real accounts.
 
 ## Step 2: joining before the start
 

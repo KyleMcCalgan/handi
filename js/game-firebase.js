@@ -3,8 +3,8 @@
 // The game itself never imports Firebase; this module is the host's side of the
 // seam. It also holds the friends logic used by the Play view's Friends dialog.
 //
-//   users/{uid}/game/{lifetime|settings|profile|privacy}   private to the player
-//   sharedStats/{uid}                              what the player shows friends (js/profile.js)
+//   users/{uid}/game/{lifetime|settings|profile}   private to the player
+//   sharedStats/{uid}                              what friends see of the player (js/profile.js)
 //   friendCodes/{code}                             { uid, name }; read by exact code only
 //   friendships/{uidA_uidB}                        { users, requestedBy, status, names }
 //   dailyScores/{date_uid}                         one result per player per day, create-only
@@ -13,10 +13,10 @@
 // The Daily draft (the round in progress) stays in this browser's localStorage:
 // it changes after every shot, and Daily is an honour-system game anyway.
 
-import { getDb } from './firebase.js?v=20261223-16';
-import { listenAgain, askAgain } from './connection.js?v=20261223-16';
-import { newCode, cleanCode } from './codes.js?v=20261223-16';
-import { normalizePrivacy, nameSearchKey } from './profile.js?v=20261223-16';
+import { getDb } from './firebase.js?v=20261223-17';
+import { listenAgain, askAgain } from './connection.js?v=20261223-17';
+import { newCode, cleanCode } from './codes.js?v=20261223-17';
+import { nameSearchKey } from './profile.js?v=20261223-17';
 import {
   doc,
   getDoc,
@@ -310,24 +310,13 @@ export function createGameBackend(user, wanted) {
 
   const sharedRef = (who) => doc(db, 'sharedStats', who);
 
-  // What this player lets friends see (js/profile.js). Everything is on until switched off.
-  async function loadPrivacy() {
-    const s = await getDoc(gameDoc('privacy'));
-    return normalizePrivacy(s.exists() ? s.data() : null);
-  }
-  const savePrivacy = (privacy) => setDoc(gameDoc('privacy'), normalizePrivacy(privacy));
-
   // Replaces the whole summary: anything not in `summary` stops being visible to friends.
   const publishShared = (summary) =>
     setDoc(sharedRef(uid), { ...plain(summary), updatedAt: serverTimestamp() });
 
-  // Every round, for friends of a player who chose the full level (js/profile.js buildSharedRounds).
+  // Every round, for friends (js/profile.js buildSharedRounds).
   const sharedRoundsRef = (who) => doc(db, 'sharedRounds', who);
   const publishSharedRounds = (rounds) => setDoc(sharedRoundsRef(uid), { rounds: plain(rounds), updatedAt: serverTimestamp() });
-  async function clearSharedRounds() {
-    const s = await getDoc(sharedRoundsRef(uid));
-    if (s.exists()) await deleteDoc(sharedRoundsRef(uid));
-  }
   async function fetchSharedRounds(friendUid) {
     try {
       const s = await getDoc(sharedRoundsRef(friendUid));
@@ -359,6 +348,6 @@ export function createGameBackend(user, wanted) {
 
   return {
     uid, fallbackName, storage, daily, loadProfile, profile, setName, watchFriends, addByCode, addPlayer, searchPlayers, addByUser, publishDirectory, accept, remove,
-    loadPrivacy, savePrivacy, publishShared, fetchShared, publishSharedRounds, clearSharedRounds, fetchSharedRounds, watchLifetime,
+    publishShared, fetchShared, publishSharedRounds, fetchSharedRounds, watchLifetime,
   };
 }

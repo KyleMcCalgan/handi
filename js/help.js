@@ -127,6 +127,12 @@ const HELP = {
       'Roughly how many shots you get on these tees: your estimate × slope ÷ 113 + (course rating − par).\n\n' +
       'Based on the app’s estimate, so it is a guide rather than an official course handicap.',
   }),
+  friends: () => ({
+    title: 'What friends see',
+    text:
+      'Your handicap and its trend, every round with its course, tees, score and rating, the courses you play, and your Handi Golf statistics. You see the same of theirs.\n\n' +
+      'They do not see your notes, hole scores, putts, fairways, yardage book, email address, or a rating you kept for yourself.',
+  }),
 };
 
 export function helpFor(key, state) {

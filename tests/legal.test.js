@@ -65,7 +65,9 @@ test('what the notice says about the code is still true', () => {
   const app = read('js/app.js');
   const everything = read('index.html') + firebase + app + read('js/game-firebase.js') + read('js/course-data.js');
   assert.doesNotMatch(everything, /firebase-analytics|googletagmanager|google-analytics|document\.cookie/);
-  assert.match(read('js/profile.js'), /DEFAULT_LEVEL = 'mixed'/);
+  // friends see every round, but not a rating kept for yourself
+  assert.match(read('js/profile.js'), /level: 'full'/);
+  assert.match(read('js/profile.js'), /ratingSource === 'mine' \? null/);
   // signing out leaves the copy on the device
   assert.doesNotMatch(everything, /clearIndexedDbPersistence/);
   // everything that deleting an account has to look at
