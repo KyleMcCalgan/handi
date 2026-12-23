@@ -1871,10 +1871,25 @@ await t('joining: No thanks removes the invite, and a deleted card goes from eve
   click(await until(() => q('[data-join=decline]', S), 'the invite'));
   await until(async () => !(await entryOf('u8')), 'the invite to go');
   await swap('u1', 'Una', FRIEND);
+  goTo('#analysis/statistics');
+  click(q('#whenTabs [data-when=recent]'));
+  const recent = () => Number(text($('xActivity')).match(/^(\d+)\s*Last 30 days/)[1]);
+  const before = recent();
   goTo('#scorecards/' + cardId);
   click(await until(() => q('[data-card-delete]', S), 'Delete'));
   click(await until(() => q('.dlg [data-dlg=ok]'), 'the question'));
+  // the round it made is asked about, or it would go on counting in Statistics
+  const own = await roundFor('u1');
+  assert.ok(own, 'the round of who scored');
+  await until(() => /Delete your round too/.test(text(q('.dlg'))), 'the question about the round');
+  click(q('.dlg [data-dlg=ok]'));
   await until(async () => !(await entryOf('u9')) && !(await cardsOf('u1')).some((c) => c.id === cardId), 'the card to go');
+  await until(async () => !(await roundFor('u1')), 'the round to go');
+  goTo('#analysis/statistics');
+  await until(() => recent() === before - 1, 'Statistics to count one round less');
+  click(q('#toast .toast-action'));
+  await until(() => recent() === before, 'Undo to bring the round back');
+  assert.deepEqual(await roundFor('u1'), own);
   await swap('u9', 'Guest');
   assert.equal((await roundFor('u9')).score, 36);
   goTo('#rounds/sc-' + cardId);

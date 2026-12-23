@@ -7,15 +7,15 @@
 //
 // `host`: context(), fire(promise, what), toast(text). `page`: root, redraw() draws the page again.
 
-import * as cd from './course-data.js?v=20261223-14';
-import { confirmDialog } from './dialog.js?v=20261223-14';
-import { scoreRecord } from './stats.js?v=20261223-14';
+import * as cd from './course-data.js?v=20261223-15';
+import { confirmDialog } from './dialog.js?v=20261223-15';
+import { scoreRecord } from './stats.js?v=20261223-15';
 import {
   RATING_SETS, SET_LABEL, RATING_ERROR, validProfile, validPar, blockFor, effectiveRating, describeBlock, tallyChecks, sourceLabel,
   allowedSources, isOfficialRole, myRatingKey, courseHandicap, shotsText, cardFor, canEditCard,
-} from './courses.js?v=20261223-14';
-import { scorecardTable, scorecardFields, readScorecard } from './scorecard.js?v=20261223-14';
-import { esc, tag, formError, teeFields, teeNameChanged, readTee, localTee } from './course-forms.js?v=20261223-14';
+} from './courses.js?v=20261223-15';
+import { scorecardTable, scorecardFields, readScorecard } from './scorecard.js?v=20261223-15';
+import { esc, tag, formError, teeFields, teeNameChanged, readTee, localTee } from './course-forms.js?v=20261223-15';
 
 export function createCourseTees(host, page) {
   const ui = { set: '', adding: false, cardEdit: false };

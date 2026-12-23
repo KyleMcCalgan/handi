@@ -922,6 +922,16 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     await page.waitForSelector('#spChart .dot');
     await fits('Statistics');
     await pages('statistics');
+    // a deleted round leaves every count, also while the page is open
+    await page.evaluate(() => document.querySelector('#whenTabs [data-when=recent]').click()); // folded away on a phone
+    const counted = () => page.evaluate(() => [Number(document.getElementById('xActivity').textContent.match(/(\d+)\s*Last 12 months/)[1]), [...document.querySelectorAll('#xMonthly title')].reduce((s, x) => s + Number(x.textContent.match(/: (\d+)/)[1]), 0)]);
+    const counts = async (n, m) => { for (let i = 0; i < 50 && String(await counted()) !== `${n},${m}`; i++) await page.waitForTimeout(100); assert.deepEqual(await counted(), [n, m]); };
+    const [year, months] = await counted();
+    const extra = { date: new Date().toLocaleDateString('en-CA'), courseId: 'royaldurban', courseName: 'Royal Durban', teeId: 'white', teeName: 'White', holes: 18, ratingSet: 'men', score: 90, par: 72, qualifying: true, notes: '' };
+    await env.withSecurityRulesDisabled((c) => setDoc(doc(c.firestore(), 'users', uid, 'rounds', 'gone'), extra));
+    await counts(year + 1, months + 1);
+    await page.evaluate(async (id) => (await import(document.querySelector('script[src*="app.js"]').src.replace('app.js', 'firebase.js'))).deleteRound(id, 'gone'), uid);
+    await counts(year, months);
     await page.click('[data-shot-kind=greens]');
     await page.click('[data-shot-average="1"]');
     await page.waitForSelector('#spChart .line');

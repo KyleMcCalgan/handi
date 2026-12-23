@@ -1,10 +1,10 @@
 // Hole validation (docs/game.md 5.9). Pure. Works on the plain hole JSON only,
 // so the same checks can run on a stored hole. Returns { ok, errors }.
 
-import { GEN, GEN_VERSION } from './constants.js?v=20261223-14';
-import { isSimple, pointInPoly, distPointPoly, polyDist, polyInside, polysIntersect, bbox } from './geometry.js?v=20261223-14';
-import { surfaceAt } from './physics.js?v=20261223-14';
-import { fairwayBlockAt } from './bunkers.js?v=20261223-14';
+import { GEN, GEN_VERSION } from './constants.js?v=20261223-15';
+import { isSimple, pointInPoly, distPointPoly, polyDist, polyInside, polysIntersect, bbox } from './geometry.js?v=20261223-15';
+import { surfaceAt } from './physics.js?v=20261223-15';
+import { fairwayBlockAt } from './bunkers.js?v=20261223-15';
 
 export function validateHole(hole) {
   const K = GEN.check;

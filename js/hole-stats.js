@@ -5,7 +5,7 @@
 // Greens in regulation are not stored. The green was reached in par minus two or better when the strokes without
 // the putts are at most that, and since hole scores are kept against par, the par itself is not needed.
 
-import { HOLE_COUNT, validHoleScores } from './prince.js?v=20261223-14';
+import { HOLE_COUNT, validHoleScores } from './prince.js?v=20261223-15';
 
 export const MOST_PUTTS = 12;
 export const FAIRWAYS = ['left', 'centre', 'right'];

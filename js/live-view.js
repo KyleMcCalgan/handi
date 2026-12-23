@@ -10,23 +10,24 @@
 // `host` is what the app provides:
 //   context()                 see courseContext() in js/app.js
 //   chooseRatingSet(set), savedRound(id), status(), openHit(), changed()
+//   deleteRound(id, words)    asks first; `words` replace the usual question
 //   go(sub, history)          '' | hole number | 'card' | 'finish'
 //   leave(), openCard(id, history)
 //   begun(id, card, friends), share(id, kind), friends(), picker   joining (js/join-view.js)
 //   formatPicker, shared(uid)   the game the group plays (js/format-picker.js, js/live-start.js)
 
-import * as cd from './course-data.js?v=20261223-14';
-import * as sc from './scorecards-firebase.js?v=20261223-14';
-import * as lv from './live.js?v=20261223-14';
-import { describeError } from './firebase.js?v=20261223-14';
-import { cardFor, myRatingKey } from './courses.js?v=20261223-14';
-import { readKept, keep, deviceId } from './live-store.js?v=20261223-14';
-import { createLiveStart, avatar } from './live-start.js?v=20261223-14';
-import { cardTable, showSwitch } from './scorecards-view.js?v=20261223-14';
-import { buildFormat, handicapText, shotsOnTee } from './format-picker.js?v=20261223-14';
-import { lineHTML, waitingHTML, dotsHTML, needsIndex, wolfHTML, bingoHTML, wolfMark, bingoMark, gameHTML, resultHTML } from './format-view.js?v=20261223-14';
-import { showToast, confirmDialog, alertDialog, withUndo } from './dialog.js?v=20261223-14';
-import { savedText } from './connection.js?v=20261223-14';
+import * as cd from './course-data.js?v=20261223-15';
+import * as sc from './scorecards-firebase.js?v=20261223-15';
+import * as lv from './live.js?v=20261223-15';
+import { describeError } from './firebase.js?v=20261223-15';
+import { cardFor, myRatingKey } from './courses.js?v=20261223-15';
+import { readKept, keep, deviceId } from './live-store.js?v=20261223-15';
+import { createLiveStart, avatar } from './live-start.js?v=20261223-15';
+import { cardTable, showSwitch } from './scorecards-view.js?v=20261223-15';
+import { buildFormat, handicapText, shotsOnTee } from './format-picker.js?v=20261223-15';
+import { lineHTML, waitingHTML, dotsHTML, needsIndex, wolfHTML, bingoHTML, wolfMark, bingoMark, gameHTML, resultHTML } from './format-view.js?v=20261223-15';
+import { showToast, confirmDialog, alertDialog, withUndo } from './dialog.js?v=20261223-15';
+import { savedText } from './connection.js?v=20261223-15';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -266,7 +267,7 @@ export function createLive(root, host) {
     const round = host.savedRound(lv.roundIdFor(id));
     const ok = await confirmDialog({
       title: playing ? 'Discard this round?' : 'Delete this scorecard?',
-      message: playing ? 'Every score on it is lost.' : round ? 'Nobody on it can open it any more. Rounds that were added from it stay.' : 'Nobody on it can open it any more. Rounds that were added from it stay.',
+      message: playing ? 'Every score on it is lost.' : round ? 'Nobody on it can open it any more. Rounds other players added from it stay.' : 'Nobody on it can open it any more. Rounds that were added from it stay.',
       confirmLabel: playing ? 'Discard round' : 'Delete scorecard',
       cancelLabel: 'Keep it',
       danger: true,
@@ -287,6 +288,8 @@ export function createLive(root, host) {
     showToast(savedText(playing ? 'Round discarded' : 'Scorecard deleted', host.status()));
     host.changed();
     host.openCard('', 'replace');
+    // your own round counts in the handicap and Statistics for as long as it is there
+    if (round) host.deleteRound(round.id, { title: 'Delete your round too?', message: 'It still counts in your handicap and statistics.' });
   }
 
   /* ---------------------------------------------------------------- game */
