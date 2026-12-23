@@ -6,29 +6,31 @@
 //   context()                 see courseContext() in js/app.js
 //   chooseRatingSet(set), savedRound(id), status(), friends(), addFriend({ uid, name })
 //   ownCards()                your own cards, or null while they load
-//   openCard(id, history), openJoin(code, history), changed()
+//   openCard(id, history), openJoin(code, history), openStart(history), changed()
 //   picker                    the window to choose a friend in, see js/player-picker.js
 //   open(id), close(id)       a window of index.html
 //
 // Sharing is shown in three places, so it is drawn into any element with data-card-share="<card id>" and drawn again
-// there when something changes. Buttons anywhere with data-join="<action>" are heard here.
+// there when something changes. A round that has not started has only a code (js/lobby.js): whoever joins it waits on the
+// Join page, and the scorer's phone invites them to the card when it starts. Buttons anywhere with data-join="<action>" are heard here.
 
-import * as cd from './course-data.js?v=20261223-17';
-import * as sc from './scorecards-firebase.js?v=20261223-17';
-import * as jn from './joining.js?v=20261223-17';
-import { pictureOf, drawPicture, captionFor, pictureName } from './scorecard-image.js?v=20261223-17';
-import { newCode } from './codes.js?v=20261223-17';
-import { playerRound, roundIdFor, saveKind } from './live.js?v=20261223-17';
-import { describeError } from './firebase.js?v=20261223-17';
-import { avatar } from './live-start.js?v=20261223-17';
-import { showToast, confirmDialog, alertDialog } from './dialog.js?v=20261223-17';
-import { savedText, askAgain } from './connection.js?v=20261223-17';
+import * as cd from './course-data.js?v=20261223-18';
+import * as sc from './scorecards-firebase.js?v=20261223-18';
+import * as jn from './joining.js?v=20261223-18';
+import { pictureOf, drawPicture, captionFor, pictureName } from './scorecard-image.js?v=20261223-18';
+import { newCode } from './codes.js?v=20261223-18';
+import { MAX_PLAYERS, handicapOf, playerRound, roundIdFor, saveKind } from './live.js?v=20261223-18';
+import { describeError } from './firebase.js?v=20261223-18';
+import { avatar } from './live-start.js?v=20261223-18';
+import { showToast, confirmDialog, alertDialog } from './dialog.js?v=20261223-18';
+import { savedText, askAgain } from './connection.js?v=20261223-18';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const day = (d) => String(d).split('-').reverse().join('/');
 const RETRY = 2500;
 const WAIT = 12000; // a request on a signal that never answers
+const LET_IN = 4000; // how long the invite to a card that has just started may take
 const KEEP_ON = 20000; // the same for opening a code: another tab that holds the connection can take a while to let go
 
 const byTouch = () => Boolean(window.matchMedia?.('(pointer: coarse)').matches);
@@ -47,7 +49,7 @@ export function createJoining(root, host) {
   const asked = new Set(); // owners sent a friend request since the app opened
   const busy = new Set();
   let picture = null; // the picture on show: { file, url, caption, code }
-  let page = null; // the Join page: { code, state, found, player, error }
+  let page = null; // the Join page: { code, state, found, player, error }, and before the start { lobby, as, look, stop }
 
   const who = () => host.context()?.who.slice(0, 40) || 'Golfer';
   const problem = (title) => (e) => {
@@ -62,6 +64,8 @@ export function createJoining(root, host) {
     for (const [id, x] of joined) if (!list.some((e) => e.id === id)) drop(id, x);
     list.forEach(follow);
     host.changed();
+    const started = page?.state === 'waiting' && list.find((e) => e.code === page.code);
+    if (started) return started.joined ? host.openCard(started.id, 'replace') : accept(started.id, 'replace');
     if (page?.state !== 'found') return;
     if (entryOf(page.found.cardId)?.joined && !busy.has('join')) host.openCard(page.found.cardId, 'replace');
     else renderPage();
@@ -143,14 +147,16 @@ export function createJoining(root, host) {
   }
 
   /** A new round: its code, and an invite for each friend. They wait on the phone while there is no signal. */
-  function begun(id, card, friends) {
-    if (card.players.length < 2) return;
-    sc.setCode(uid, who(), id, card, newCode()).catch((e) => console.warn('could not make a code', e));
-    friends.forEach(({ player, uid: friend }) => invite(id, card, player, friend));
+  function begun(id, card, friends, invited = null) {
+    if (card.players.length < 2 && !invited) return;
+    sc.setCode(uid, who(), id, card, invited?.code || newCode()).catch((e) => console.warn('could not make a code', e));
+    friends.forEach(({ player, uid: friend, joined: waits }) => invite(id, card, player, friend, waits ? invited.code : ''));
+    // last, because the server lets only somebody who waits there be invited without being a friend
+    if (invited) sc.closeLobby(invited.code, [...new Set([...invited.uids, ...friends.filter((x) => x.joined).map((x) => x.uid)])]).catch((e) => console.warn('could not end the invite', e));
   }
 
-  function invite(id, card, player, friend) {
-    sc.inviteFriend(uid, who(), id, card, player, friend).catch(problem(`Could not invite ${card.players[player].name}`));
+  function invite(id, card, player, friend, code = '') {
+    sc.inviteFriend(uid, who(), id, card, player, friend, code).catch(problem(`Could not invite ${card.players[player].name}`));
     paint();
   }
 
@@ -232,7 +238,7 @@ export function createJoining(root, host) {
         const card = joined.get(e.id)?.card;
         const name = card?.players[e.player]?.name;
         const what = card?.status === 'finished' ? 'See the card and add your score' : card ? 'Being played now' : '';
-        return `<div class="panel stack live-home jn-invite"><div><h2>${esc(e.ownerName)} added you to a scorecard</h2><p>${[esc(e.courseName), day(e.date), name && `you are ${esc(name)}`, what].filter(Boolean).join(' · ')}</p><p class="hint">Your name and scores show to everybody on it.</p></div>
+        return `<div class="panel stack live-home jn-invite"><div><h2>${esc(e.ownerName)} added you to a scorecard</h2><p>${[esc(e.courseName), day(e.date), name && `you are ${esc(name)}`, what].filter(Boolean).join(' · ')}</p><p class="hint">Your name, handicap and scores show to everybody on it.</p></div>
         <div class="live-home-actions"><button type="button" class="btn primary" data-join="accept" data-card="${esc(e.id)}">Join</button><button type="button" class="btn" data-join="decline" data-card="${esc(e.id)}">No thanks</button></div></div>`;
       })
       .join('');
@@ -280,12 +286,12 @@ export function createJoining(root, host) {
 
   /* ----------------------------------------------------------- the actions */
 
-  function accept(id) {
+  function accept(id, how = 'push') {
     const entry = entryOf(id);
     if (!entry) return;
     sc.acceptInvite(uid, who(), entry).catch(problem('Could not join the scorecard'));
     showToast(savedText('Scorecard joined', host.status()));
-    host.openCard(id);
+    host.openCard(id, how);
   }
 
   function decline(id) {
@@ -485,11 +491,16 @@ export function createJoining(root, host) {
     else if (action === 'open') enter();
     else if (action === 'go') joinNow();
     else if (action === 'retry') look(page.code);
+    else if (action === 'wait') waitNow();
+    else if (action === 'unwait') waitNoMore();
   });
   document.addEventListener('change', (evt) => {
     if ('joinSet' in evt.target.dataset) host.chooseRatingSet(evt.target.value);
     else if (evt.target.name === 'jnPlayer') {
-      page.player = Number(evt.target.value);
+      if (page.state === 'lobby') {
+        const { value } = evt.target;
+        Object.assign(page, { look: value === 'look', as: value.startsWith('as:') ? value.slice(3) : '' });
+      } else page.player = Number(evt.target.value);
       page.error = '';
       renderPage();
       root.querySelector('input[name=jnPlayer]:checked')?.focus({ preventScroll: true });
@@ -514,14 +525,21 @@ export function createJoining(root, host) {
     host.openJoin(code);
   }
 
-  async function look(code) {
-    const mine = (page = { code, state: 'loading', found: null, player: null, error: '' });
+  /** Finds out what a code opens. `waited` is how you joined before the start, when that is over now. */
+  async function look(code, waited = null) {
+    const mine = turnTo({ code, state: 'loading', found: null, player: null, error: '' });
     renderPage();
     const until = Date.now() + KEEP_ON;
     try {
       const found = await askAgain(() => within(sc.openCode(code), until - Date.now()), () => page === mine, { keepOn: () => navigator.onLine !== false && Date.now() < until });
+      const lobby = found ? null : await within(sc.openLobby(code, uid));
       if (page !== mine) return;
-      if (!found) mine.state = 'missing';
+      const invited = found && entryOf(found.cardId);
+      if (lobby?.ownerUid === uid) return host.openStart('replace');
+      if (lobby) return sitDown(mine, lobby);
+      if (!found) mine.state = waited ? 'ended' : 'missing';
+      else if (invited && !invited.joined && invited.code === code) return accept(found.cardId, 'replace');
+      else if (waited?.look) return await letIn(mine, found);
       else if (found.ownerUid === uid || entryOf(found.cardId)?.joined) return host.openCard(found.cardId, 'replace');
       else Object.assign(mine, { state: 'found', found, player: entryOf(found.cardId)?.player ?? null });
     } catch (e) {
@@ -531,6 +549,109 @@ export function createJoining(root, host) {
     }
     renderPage();
   }
+
+  /* ---- before the start */
+
+  /** Another page of its own; what the last one listened to stops. */
+  function turnTo(next) {
+    page?.stop?.();
+    return (page = next);
+  }
+
+  /** The round has not started: choose who you are, or wait when you did. */
+  function sitDown(mine, { mine: me, ...lobby }) {
+    if (lobby.date < new Date().toLocaleDateString('en-CA')) mine.state = 'ended';
+    else {
+      Object.assign(mine, { lobby, state: me ? 'waiting' : 'lobby', ...(me || jn.likelyPlace(who(), lobby)) });
+      mine.stop = sc.watchLobby(mine.code, uid, (part) => heard(mine, part), (e) => console.warn('could not follow the invite', e));
+    }
+    renderPage();
+  }
+
+  function heard(mine, part) {
+    if (page !== mine) return;
+    if (part.lobby) mine.lobby = part.lobby;
+    if (part.mine) mine.away = false;
+    if (part.lobby === null) {
+      // started or cancelled. The invite to the card can arrive a moment later, and is heard in onEntries
+      mine.over = true;
+      const waited = mine.state === 'waiting' ? { look: mine.look } : null;
+      if (waited) sc.stopWaiting(uid, mine.code).catch((e) => console.warn('could not tidy up', e));
+      setTimeout(() => page === mine && look(mine.code, waited), waited && !waited.look ? LET_IN : 0);
+    } else if (part.mine === null && mine.state === 'waiting') {
+      // taken off by the scorer, unless this is the round starting
+      mine.away = true;
+      setTimeout(() => {
+        if (page !== mine || mine.over || !mine.away || busy.has('join')) return;
+        Object.assign(mine, { state: 'lobby', ...jn.likelyPlace(who(), mine.lobby), error: `${mine.lobby.ownerName} took you off the list.` });
+        renderPage();
+      }, 1500);
+    }
+    // a choice being made stays, unless it is gone
+    if (mine.state === 'lobby' && ((mine.as && !mine.lobby.open.includes(mine.as)) || (!mine.as && !mine.look && !mine.lobby.room))) Object.assign(mine, jn.likelyPlace(who(), mine.lobby));
+    if (!mine.over) renderPage();
+  }
+
+  async function waitNow() {
+    const mine = page;
+    if (busy.has('join')) return;
+    busy.add('join');
+    mine.error = '';
+    renderPage();
+    const { as, look: looks } = mine;
+    const me = { name: who(), as, look: looks, ...(looks ? {} : handicapOf(host.context().mine)) };
+    const sending = sc.waitFor(uid, mine.code, me);
+    try {
+      await within(sending);
+      if (page === mine) mine.state = 'waiting';
+    } catch (e) {
+      console.warn('could not join', e);
+      sending.catch(() => {});
+      sc.stopWaiting(uid, mine.code).catch(() => {}); // it may still arrive
+      mine.error = e.code === 'unavailable' ? 'Joining needs signal. Try again when you have some.' : 'That did not work. Try again.';
+    } finally {
+      busy.delete('join');
+      if (page) renderPage();
+    }
+  }
+
+  function waitNoMore() {
+    const mine = page;
+    sc.stopWaiting(uid, mine.code).catch(problem('Could not leave'));
+    Object.assign(mine, { state: 'lobby', ...jn.likelyPlace(who(), mine.lobby) });
+    renderPage();
+  }
+
+  /** The round started for somebody who only wants to look. */
+  async function letIn(mine, found) {
+    await within(sc.joinWithCode(uid, who(), found, 0));
+    if (page === mine) host.openCard(found.cardId, 'replace');
+  }
+
+  const tile = (value, on, name, small, face) => `<label class="lv-tee jn-tile"><input type="radio" name="jnPlayer" value="${esc(value)}"${on ? ' checked' : ''}>${face}<span><strong>${esc(name)}</strong>${small ? `<small>${small}</small>` : ''}</span></label>`;
+  const hero = ({ ownerName, courseName, date }, title) => `<section class="lv-hero lv-course"><div><span>${title || `${esc(ownerName)}'s scorecard`}</span><h3>${esc(courseName)}</h3><span>${day(date)}</span></div></section>`;
+
+  function lobbyHTML({ lobby, as, look: looks, error, state }) {
+    const top = hero(lobby, `${esc(lobby.ownerName)}'s round`);
+    if (state === 'waiting') {
+      const list = lobby.players.map((name, p) => `<li>${avatar(name, p)}<strong>${esc(name)}</strong></li>`).join('');
+      return `<div class="jn-page">${top}<section class="lv-part"><h4>Players <span>${lobby.players.length} of ${MAX_PLAYERS}</span></h4><ul class="lv-group">${list}</ul></section>
+        <p class="jn-held" role="status">${looks ? 'You joined to look. ' : ''}Waiting for ${esc(lobby.ownerName)} to start. The scorecard opens by itself.</p><button type="button" class="link-btn" data-join="unwait">Leave</button></div>`;
+    }
+    const { mine } = host.context();
+    const has = !looks && Number.isFinite(mine.handicap);
+    const tiles = [
+      ...lobby.open.map((name) => tile('as:' + name, !looks && as === name, name, '', avatar(name, lobby.players.indexOf(name)))),
+      lobby.room ? tile('new', !looks && !as, who(), 'Add me to the list', avatar(who(), lobby.players.length)) : '',
+      tile('look', looks, 'I am not playing', 'Just show me the card', avatar('–', 'x')),
+    ];
+    return `<div class="jn-page">${top}<section class="lv-part"><h4>Which player are you?</h4>${lobby.room || lobby.open.length ? '' : '<p class="hint">Every place is taken.</p>'}<div class="jn-tiles">${tiles.join('')}</div></section>
+      ${has ? `<p class="jn-held">Your handicap (${mine.handicap.toFixed(1)}) goes on the card.</p>` : ''}
+      <p class="hint">${looks ? 'Your name shows to whoever scores the round.' : `Your name, ${has ? 'handicap' : 'any handicap entered for you'} and scores show to everybody on the card, including people who are not your friends. Your notes never do.`}</p>
+      ${error ? `<div class="rs-error" role="alert">${esc(error)}</div>` : ''}<button type="button" class="btn primary jn-go" data-join="wait"${busy.has('join') ? ' disabled' : ''}>${busy.has('join') ? 'Joining…' : 'Join round'}</button></div>`;
+  }
+
+  /* ---- once it has started */
 
   async function joinNow() {
     const mine = page;
@@ -569,10 +690,12 @@ export function createJoining(root, host) {
   function renderPage() {
     if (!page) return;
     const { state, found, player, error, code } = page;
+    if (state === 'lobby' || state === 'waiting') return void (root.innerHTML = lobbyHTML(page));
     const message = (title, text, extra = '') => `<div class="panel stack welcome"><h2>${title}</h2><p>${text}</p>${extra}</div>`;
-    if (state === 'enter') root.innerHTML = `<div class="panel stack">${boxHTML()}<p class="hint">Whoever scores the round finds the code on the scorecard.</p></div>`;
+    if (state === 'enter') root.innerHTML = `<div class="panel stack">${boxHTML()}<p class="hint">Whoever scores the round finds the code on the scorecard, or under Invite players before the start.</p></div>`;
     else if (state === 'loading') root.innerHTML = '<div class="panel stack"><p class="hint">Opening the scorecard…</p></div>';
     else if (state === 'missing') root.innerHTML = message('That code does not open a scorecard', 'It may have been changed or turned off, or the phone keeping the score has had no signal yet.', boxHTML(jn.codeText(code)));
+    else if (state === 'ended') root.innerHTML = message('This round did not start', 'Whoever set it up can send you a new code.', boxHTML());
     else if (state === 'offline' || state === 'failed') {
       const again = '<button type="button" class="btn primary" data-join="retry">Try again</button>';
       root.innerHTML = state === 'offline' ? message('Joining needs signal', 'Try again when you have some.', again) : message('Could not open the scorecard', 'Close other Handi tabs and try again.', again);
@@ -580,12 +703,11 @@ export function createJoining(root, host) {
     else {
       const invited = entryOf(found.cardId);
       const free = jn.freePlayers(found.players, found.taken);
-      const tile = (value, name, small, face) => `<label class="lv-tee jn-tile"><input type="radio" name="jnPlayer" value="${value}"${player === value ? ' checked' : ''}>${face}<span><strong>${esc(name)}</strong>${small ? `<small>${small}</small>` : ''}</span></label>`;
       const choose = invited
         ? `<p class="jn-held">${esc(found.ownerName)} added you as <strong>${esc(found.players[invited.player])}</strong>.</p>`
-        : `<section class="lv-part"><h4>Which player are you?</h4>${free.length ? '' : '<p class="hint">Every player on this card has been taken.</p>'}<div class="jn-tiles">${free.map((x) => tile(x.player, x.name, '', avatar(x.name, x.player))).join('')}${tile(0, 'I did not play', 'Just show me the card', avatar('–', 'x'))}</div></section>`;
-      root.innerHTML = `<div class="jn-page"><section class="lv-hero lv-course"><div><span>${esc(found.ownerName)}'s scorecard</span><h3>${esc(found.courseName)}</h3><span>${day(found.date)}</span></div></section>${choose}
-        <p class="hint">Your name and scores show to everybody on the card, including people who are not your friends. In a game with handicap shots, so do the shots you get. Your handicap and notes never do.</p>
+        : `<section class="lv-part"><h4>Which player are you?</h4>${free.length ? '' : '<p class="hint">Every player on this card has been taken.</p>'}<div class="jn-tiles">${free.map((x) => tile(x.player, player === x.player, x.name, '', avatar(x.name, x.player))).join('')}${tile(0, player === 0, 'I did not play', 'Just show me the card', avatar('–', 'x'))}</div></section>`;
+      root.innerHTML = `<div class="jn-page">${hero(found)}${choose}
+        <p class="hint">Your name and scores show to everybody on the card, including people who are not your friends. So do the handicap and shots the scorer entered for you. Your notes never do.</p>
         ${error ? `<div class="rs-error" role="alert">${esc(error)}</div>` : ''}<button type="button" class="btn primary jn-go" data-join="go"${busy.has('join') ? ' disabled' : ''}>${busy.has('join') ? 'Joining…' : 'Join scorecard'}</button></div>`;
     }
   }
@@ -616,7 +738,8 @@ export function createJoining(root, host) {
       uid = '';
       codes = [];
       codesLoaded = false;
-      entries = page = null;
+      turnTo(null);
+      entries = null;
       asked.clear();
       busy.clear();
       root.innerHTML = '';
@@ -641,12 +764,12 @@ export function createJoining(root, host) {
       const clean = jn.readCode(code);
       if (clean) look(clean);
       else {
-        page = { code: '', state: 'enter' };
+        turnTo({ code: '', state: 'enter' });
         renderPage();
         if (code) enterFailed();
       }
     },
-    hide: () => (page = null),
+    hide: () => turnTo(null),
   };
 
   function enterFailed() {

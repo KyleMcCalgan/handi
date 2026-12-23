@@ -425,7 +425,7 @@ await check('a scorecard holds one to four players with sensible scores and noth
     await ok(batch.commit());
   }
   // and the same with the longest names and the largest game (no game has every field, so this is more than any card holds)
-  const long = (n, extra) => livePlayer(n.repeat(40), { teeId: 't'.repeat(200), teeName: 'T'.repeat(30), save: 'front', ...extra });
+  const long = (n, extra) => livePlayer(n.repeat(40), { teeId: 't'.repeat(200), teeName: 'T'.repeat(30), save: 'front', handicap: -12.4, mode: 'overPar', ...extra });
   const largest = {
     ...four, courseId: 'c'.repeat(200), courseName: 'C'.repeat(80), device: 'd'.repeat(40),
     players: [long('A', { uid: 'u1' }), long('B'), long('C'), long('D')],
@@ -446,6 +446,8 @@ await check('a scorecard holds one to four players with sensible scores and noth
   await bad({ players: [livePlayer('U1'), livePlayer('Dave')] });
   await bad({ players: [me, livePlayer('Dave', { uid: 'u2' })] });
   await bad({ players: [me, livePlayer('')] });
+  await ok(setDoc(liveRef('u1', 'hands'), live('u1', { players: [{ ...me, handicap: 15.2, mode: 'differential' }, livePlayer('Dave')] })));
+  for (const x of [{ handicap: 15.2 }, { handicap: '15', mode: 'overPar' }, { handicap: 100, mode: 'overPar' }, { handicap: 5, mode: 'x' }]) await bad({ players: [me, livePlayer('Dave', x)] });
   await bad(scored('strokes', 0));
   await bad(scored('strokes', 16));
   await bad(scored('putts', 13));
@@ -654,6 +656,72 @@ await check('an entry left behind by a deleted card can be tidied up by its play
 });
 
 /* --------------------------------------------------- deleting an account */
+
+/* ---- before the start: u1 has a lobby, u2 is a friend, u3 a stranger who joins it, u5 a stranger who does not ---- */
+const WAIT = 'WXYZ2345';
+const lobbyOf = (db, code = WAIT) => doc(db, 'lobbies', code);
+const waitOf = (db, uid, code = WAIT) => doc(db, 'lobbies', code, 'people', uid);
+const lobby = { ...about, players: ['U1', 'Dave'], open: ['Dave'], room: true };
+const guest = { name: 'Guest', as: 'Dave', look: false, handicap: 15.2, mode: 'differential' };
+const inviteWaiting = (to, player, code = WAIT, extra = {}) => together('u1', (db) => [[entryOf(db, to), { ...about, player, joined: false, code, ...extra }], [claimOf(db, player), { uid: to }]]);
+
+await joining({ code: false });
+await check('a round that has not started belongs to whoever set it up, and is found only with its code', async () => {
+  await ok(setDoc(lobbyOf(as('u1')), lobby));
+  await ok(setDoc(lobbyOf(as('u1')), { ...lobby, room: false, open: [] }));
+  await no(setDoc(lobbyOf(as('u3')), { ...lobby, ownerUid: 'u3' }));
+  await no(setDoc(lobbyOf(as('u3'), 'NEWCODE2'), lobby));
+  for (const bad of [{ players: [] }, { players: ['x'.repeat(200)] }, { open: ['a', 'b', 'c', 'd'] }, { room: 1 }, { extra: 1 }, { courseName: '' }]) await no(setDoc(lobbyOf(as('u1')), { ...lobby, ...bad }));
+  await ok(getDoc(lobbyOf(as('u3'))));
+  await no(getDoc(lobbyOf(env.unauthenticatedContext().firestore())));
+  await no(getDocs(collection(as('u3'), 'lobbies')));
+  await no(getDocs(query(collection(as('u3'), 'lobbies'), where('ownerUid', '==', 'u1'))));
+  await ok(getDocs(query(collection(as('u1'), 'lobbies'), where('ownerUid', '==', 'u1'))));
+  await no(deleteDoc(lobbyOf(as('u3'))));
+});
+await check('a handicap is brought only by that player, within range, and read only by them and the scorer', async () => {
+  const write = (uid, data, who = uid, code = WAIT) => setDoc(waitOf(as(uid), who, code), data);
+  await ok(write('u3', guest));
+  await ok(write('u3', { name: 'Guest', as: '', look: true }));
+  await ok(write('u3', guest));
+  await no(write('u1', guest));
+  await no(write('u5', guest, 'u3'));
+  await no(write('u1', guest, 'u5'));
+  await no(write('u3', guest, 'u3', 'NOLOBBY2')); // no such round, or one that has started
+  for (const bad of [{ handicap: 100 }, { handicap: -100 }, { handicap: '15' }, { mode: 'x' }, { look: 1 }, { name: '' }, { extra: 1 }]) await no(write('u3', { ...guest, ...bad }));
+  await no(write('u3', { name: 'Guest', as: '', look: false, handicap: 15 }));
+  await ok(getDoc(waitOf(as('u3'), 'u3')));
+  await ok(getDocs(collection(as('u1'), 'lobbies', WAIT, 'people')));
+  await no(getDoc(waitOf(as('u5'), 'u3')));
+  await no(getDocs(collection(as('u5'), 'lobbies', WAIT, 'people')));
+  await no(deleteDoc(waitOf(as('u5'), 'u3')));
+  await ok(setDoc(doc(as('u3'), 'users/u3/game/waiting'), { code: WAIT }));
+});
+await check('whoever waits gets no way in to a card, until the scorer puts them on it', async () => {
+  await no(readsCard('u3'));
+  await no(join('u3', 1, { code: WAIT }));
+  await no(inviteWaiting('u5', 1)); // did not join
+  await no(inviteWaiting('u3', 1, 'NOLOBBY2'));
+  await no(inviteWaiting('u3', 1, WAIT, { joined: true }));
+  await no(together('u5', (db) => [[entryOf(db, 'u3'), { ...about, ownerUid: 'u5', player: 1, joined: false, code: WAIT }], [claimOf(db, 1), { uid: 'u3' }]]));
+  await no(setDoc(codeOf(as('u3'), WAIT), { ...codeData, ownerUid: 'u3' }));
+  await ok(inviteWaiting('u3', 1));
+  await ok(readsCard('u3'));
+  await ok(accept('u3', 1));
+});
+await check('the code of a round that has not started cannot be taken for a card of somebody else', async () => {
+  await ok(setDoc(liveRef('u5', 's5'), live('u5')));
+  await no(setDoc(codeOf(as('u5'), WAIT), { ...codeData, cardId: 's5', ownerUid: 'u5' }));
+  await ok(setDoc(codeOf(as('u1'), WAIT), codeData));
+});
+await check('starting ends it for everybody, and those who waited can tidy up', async () => {
+  await no(setDoc(waitOf(as('u5'), 'u5'), { ...guest, as: 'x'.repeat(41) }));
+  await ok(setDoc(waitOf(as('u5'), 'u5'), guest));
+  await ok(together('u1', (db) => [[waitOf(db, 'u3')], [lobbyOf(db)]]));
+  await no(setDoc(waitOf(as('u3'), 'u3'), guest));
+  await ok(deleteDoc(waitOf(as('u5'), 'u5'))); // it was not known yet when the round started
+  await ok(deleteDoc(waitOf(as('u3'), 'u3')));
+});
 
 const GONE = 'Deleted player';
 const profileOf = (db, uid) => doc(db, 'users', uid, 'game', 'profile');

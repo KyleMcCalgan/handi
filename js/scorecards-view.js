@@ -7,9 +7,9 @@
 //   esc, signed, dateShort
 // Its buttons (data-live-continue, data-live-correct, data-card-delete, data-round-go) are heard by js/app.js.
 
-import { totals, holeNumber, lastHolePlayed, roundIdFor } from './live.js?v=20261223-17';
-import { greensHit } from './hole-stats.js?v=20261223-17';
-import { gameHTML, gameName } from './format-view.js?v=20261223-17';
+import { totals, holeNumber, lastHolePlayed, roundIdFor } from './live.js?v=20261223-18';
+import { greensHit } from './hole-stats.js?v=20261223-18';
+import { gameHTML, gameName } from './format-view.js?v=20261223-18';
 
 const SHOWS = [['strokes', 'Strokes'], ['putts', 'Putts'], ['fairways', 'Fairways']];
 let host = null;
@@ -62,7 +62,7 @@ export function cardTable(card, { esc, signed, chosen = 'strokes', tap = false }
     const greens = card.holes === 18 && card.pars.every((v) => v !== null) && x.strokes.every((v) => v !== null) ? greensHit(x.strokes.map((v, i) => v - card.pars[i]), x.putts).filter((v) => v !== null) : [];
     const main = t.holes ? `${t.strokes}${t.toPar === null ? '' : ` (${t.toPar === 0 ? 'level' : signed(t.toPar)})`}` : 'No score yet';
     const more = [t.holes && t.holes < card.holes ? `after ${t.holes} ${t.holes === 1 ? 'hole' : 'holes'}` : '', x.putts.some((v) => v !== null) ? `${t.putts} putts` : '', greens.length ? `${greens.filter(Boolean).length} of ${greens.length} greens` : ''].filter(Boolean);
-    return `<li><strong>${esc(x.name)}</strong><span class="hint">${esc([x.teeName, ...more].join(' · '))}</span><b>${main}</b></li>`;
+    return `<li><strong>${esc(x.name)}</strong><span class="hint">${esc([x.teeName, Number.isFinite(x.handicap) ? `Handicap ${x.handicap.toFixed(1)}` : '', ...more].filter(Boolean).join(' · '))}</span><b>${main}</b></li>`;
   });
   return `<div class="full-card"><div class="card-wide">${table(nines, ends, card.holes === 18)}</div>
     <div class="card-tall scorecard">${nines.map((holes, g) => table([holes], [ends[g]], false)).join('')}</div>

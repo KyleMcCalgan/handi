@@ -53,6 +53,41 @@ test('the owner sees who joined, who was invited and who only looks', () => {
   assert.deepEqual(lookers.map((x) => x.name), ['Eve']);
 });
 
+const blank = () => ({ name: '', handicap: '', mode: 'differential', typed: false, teeId: '' });
+const row = (name, extra) => ({ ...blank(), name, ...extra });
+const seat = (rows, people, friends = []) => jn.seatPeople(rows, people, { most: 3, friends, blank, text: String });
+const joins = (uid, name, extra) => ({ uid, name, as: '', look: false, ...extra });
+
+test('before the start, somebody takes the name they chose, or a free place under their own', () => {
+  const rows = [row('Dave'), row('Ann', { friend: 'ann' })];
+  const [dave] = rows;
+  assert.ok(seat(rows, [joins('u5', 'David K', { as: 'dave', handicap: 15.2, mode: 'overPar' }), joins('u6', 'Kim'), joins('u7', 'Eve', { look: true })]));
+  assert.equal(rows[0], dave, 'the same row, which the game window has too');
+  assert.deepEqual(rows.map((x) => [x.name, x.guest, x.handicap, x.mode]), [['David K', 'u5', '15.2', 'overPar'], ['Ann', undefined, '', 'differential'], ['Kim', 'u6', '', 'differential']]);
+  assert.equal(seat(rows, [joins('u5', 'David K'), joins('u6', 'Kim')]), false, 'nothing new');
+  seat(rows, [joins('u5', 'David K'), joins('u6', 'Kim'), joins('u8', 'Late')]);
+  assert.equal(rows.length, 3, 'no place left');
+  // who leaves gives the name back, and a place of their own goes
+  assert.ok(seat(rows, []));
+  assert.deepEqual(rows.map((x) => [x.name, x.guest || '', x.handicap]), [['Dave', '', ''], ['Ann', '', '']]);
+});
+
+test('before the start, a friend who was picked keeps their row, and what the scorer typed stays', () => {
+  const rows = [row('Ann', { friend: 'ann', handicap: '9', typed: true })];
+  seat(rows, [joins('ann', 'Ann B', { handicap: 12.4 }), joins('bob', 'Bob')], ['ann', 'bob']);
+  assert.deepEqual(rows.map((x) => [x.name, x.friend, x.guest, x.handicap]), [['Ann B', 'ann', 'ann', '9'], ['Bob', 'bob', 'bob', '']]);
+  seat(rows, [], ['ann', 'bob']);
+  assert.deepEqual(rows.map((x) => [x.name, x.friend, x.guest]), [['Ann', 'ann', '']], 'still picked');
+});
+
+test('before the start, others see the names, and which can be theirs', () => {
+  const rows = [row('Dave'), row('Ann', { friend: 'ann' }), row(' ')];
+  assert.deepEqual(jn.lobbyPlayers('Una', rows, 3), { players: ['Una', 'Dave', 'Ann'], open: ['Dave', 'Ann'], room: true });
+  assert.deepEqual(jn.likelyPlace('Dave Smith', { open: ['Sam', 'dave'], room: true }), { as: 'dave', look: false });
+  assert.deepEqual(jn.likelyPlace('Kim', { open: ['Dave'], room: true }), { as: '', look: false });
+  assert.deepEqual(jn.likelyPlace('Kim', { open: [], room: false }), { as: '', look: true });
+});
+
 test('friends you played with lately come first, and requests are left out', () => {
   const f = (name, status = 'friend') => ({ uid: name, name, status });
   assert.deepEqual(jn.friendsFirst([f('Zed'), f('Bob'), f('Ann'), f('Kim', 'incoming')], ['zed', 'Dave']).map((x) => x.name), ['Zed', 'Ann', 'Bob']);

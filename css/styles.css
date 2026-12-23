@@ -5135,8 +5135,16 @@ body.on-play .offline-bar {
   gap: 4px 18px;
   margin: 8px 2px 0;
 }
-.jn-share .lv-group {
+.jn-share .lv-group,
+.lv-invite {
   margin-top: 14px;
+}
+.lv-invite .hint {
+  margin: 8px 2px 0;
+}
+.lv-invite > .btn {
+  width: 100%;
+  min-height: 46px;
 }
 .jn-banner {
   padding: 8px 8px 8px 14px;

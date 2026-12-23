@@ -1,6 +1,6 @@
 # Status and next steps
 
-Last updated 23 December 2026. The live site is version `20261223-17`. The published Firestore rules match `firestore.rules`.
+Last updated 23 December 2026. The live site is version `20261223-18`. The published Firestore rules match `firestore.rules`.
 
 ## Done
 
@@ -282,13 +282,28 @@ Version `20261223-17`. The Firestore rules did not change.
 | Kept private | Notes, hole scores, putts, fairways, yardage book, email address, and now also a rating kept "for me only", which Full used to send with a round. |
 | Pages | Friends says what accepting shares, with an "i" circle for the rest. The row on Account is gone. Help, the privacy notice and the README say the same. |
 
+### Joining before the start (23 December 2026, `joining-and-handicaps-plan.md`)
+
+Version `20261223-18`. The Firestore rules changed and were published first.
+
+| Area | What exists now |
+| --- | --- |
+| Inviting | **Invite players** on the start screen gives a code and link. Whoever joins gets their Handi name and handicap in the list. The scorer can type over the handicap. Closing the screen, or Handi, keeps it until the end of the day. *Cancel invite* ends it. |
+| Joining | The Join page shows the names, a free place and "I am not playing", and says "Your handicap (15.2) goes on the card". Then it waits, and the card opens by itself at the start. |
+| Handicaps on the card | Every new live round keeps the handicap each player had at the start. Everybody on the card sees it, also on the finished card. Older cards are unchanged, and the shared picture leaves it out. |
+| No signal | Starting works as before. The others' cards open when the scorer's phone has signal again. |
+| Data | `lobbies/{code}` and `lobbies/{code}/people/{uid}`, removed at the start. `js/lobby.js`. |
+| Checks | Unit 273, rules 144, data layer 19, app 109, and a browser check with a scorer and three other real accounts. |
+
+**To try on two real phones**
+
+- [ ] Phone A: Score it live, choose a course, Invite players, Send link. Phone B: open the link and join. Its name and handicap appear on A.
+- [ ] A: flight mode on, Start round. B goes on waiting. Flight mode off: the card opens on B by itself.
+- [ ] A: Invite players, close Handi fully, open it again: the code and the players are still there.
+- [ ] Lock phone B while it waits, start on A, unlock B: the card opens.
+- [ ] On an iPhone, open the link from WhatsApp with Handi installed: it opens in Safari, which may ask to sign in.
+
 ## Still to do
-
-### Next: joining before the start
-
-The decisions, the files and the open questions are in [`joining-and-handicaps-plan.md`](joining-and-handicaps-plan.md).
-
-Somebody who is not a friend can join first and agree to use their Handi handicap. Describe the screens to the owner and ask the open questions before building.
 
 Events are set aside, with their decisions and open questions in [`ideas.md`](ideas.md).
 

@@ -9,7 +9,7 @@ dropped before anything of it was built, and the two steps below replace it. The
 | A friend's handicap fills in as soon as they are picked | **Published**, same commit |
 | Faster checks (`npm run check`) | **Done** |
 | **Step 1: friends always see each other's statistics** | **Published**, version `20261223-17` |
-| **Step 2: joining before the start** | Next. Main rules decided, the waiting screen still has questions |
+| **Step 2: joining before the start** | **Published**, version `20261223-18` |
 | Events | Set aside. Everything about them is in [`ideas.md`](ideas.md). Do not build |
 
 ## Decided by the owner
@@ -18,8 +18,8 @@ dropped before anything of it was built, and the two steps below replace it. The
 
 - They are settled when the scorer taps Start. Somebody who joins later never changes them, and nothing is suggested or asked.
 - A friend's Handi handicap fills in when they are picked, joined or not. The scorer can type over it.
-- Somebody who is not a friend can join before the start, and is asked "Use your Handi handicap (15.2)?". If they say no, or join
-  later, what the scorer typed counts.
+- Somebody who is not a friend can join before the start. Nobody is asked about their handicap: it is used, and the Join page says so. For
+  somebody who joins later, what the scorer typed counts. (This replaced an earlier plan to ask.)
 - With no signal on the first tee, the scorer types names and handicaps, as now.
 - Only the scorer can correct shots afterwards, by hand.
 - It is called a "Handi handicap", never "official".
@@ -47,67 +47,60 @@ Golf statistics. Notes, hole scores, putts, fairways, ratings kept for yourself 
 
 - Full used to send the rating of every round, also one kept "for me only". That rating is now left out. The round still shows its
   differential, and its page says "Their own, kept private".
-- `sharedStats.level` is still written, always as `full`, so `firestore.rules` did not change. Its comments still speak of levels: correct
-  them when step 2 changes the rules.
+- `sharedStats.level` is still written, always as `full`, so `firestore.rules` did not change. Its comments were corrected
+  in step 2.
 - A choice saved earlier (`users/{uid}/game/privacy`) is no longer read. It goes when the account is deleted.
 - Until a player opens the new version, friends see what they last shared, and their profile says that the rest shows when they open Handi.
 - The Requests panel says what accepting shares, and an "i" circle on the Friends page says what friends do and do not see.
 - The new browser check is in `PART=pages` of `tools/integration/offline-check.mjs`, with two real accounts.
 
-## Step 2: joining before the start
+## Step 2: joining before the start (built)
 
-Somebody who is not a friend can be on the card before the first shot, so their own handicap can be used. This needs a code before the
-round and a screen to wait on. Neither exists: the card, its code and the invites are made when the scorer taps Start.
+Somebody who is not a friend can be on the card before the first shot, so their own handicap is used.
 
-**First describe to the owner what the scorer and the players see, screen by screen, and ask every open question at once, each with a
-recommendation. Build only after the answers.**
+### What the owner decided
 
-### Open questions, with a suggestion for each
-
-| Question | Suggestion |
+| Question | Answer |
 | --- | --- |
-| Where does the scorer find the code? | On the start screen, behind an "Invite players" button that appears when a course is chosen |
-| Does a joiner pick a name the scorer typed, or add their own? | Pick a typed name if there is one, otherwise take a free place under their own name |
-| Who is asked about their handicap? | Everybody who joins before the start and is not the scorer's friend, also when shots are still off, because they may be turned on |
-| And a friend? | Not asked. Friends already see it |
-| What if the joiner has no handicap yet? | They are not asked, and the scorer types one |
-| Can the scorer type over a number a joiner agreed to? | Yes, as with a friend's |
-| What does the joiner see while waiting? | The course, who is in, and "Waiting for the scorer to start". The card opens by itself |
-| The round starts before they have answered? | The typed number counts, and the question goes away |
-| All four places are taken? | They can still look at the card, as now |
-| The scorer closes the start screen without starting? | It is kept until the end of the day. After that the link says the round did not start |
-| A game with shots is added after the start? | Fill in the handicap that friends and those who agreed had at the start. The scorer types the rest |
-| How long is the agreed handicap kept? | Until the card is finished, then it is removed |
+| Where is the code? | On the start screen, behind **Invite players** |
+| Who does a joiner become? | A name on the list if one is theirs, otherwise a free place. Their Handi name fills the row |
+| Is anybody asked about their handicap? | No. It is used, and the Join page says "Your handicap (15.2) goes on the card" |
+| No handicap yet? | Nothing is said, and the scorer types one |
+| Can the scorer type over it? | Yes |
+| What does the joiner see while waiting? | The course, who is in, and "Waiting for … to start". The card opens by itself |
+| The round starts before they have joined? | The typed name and number count, and they join as before |
+| Every place is taken? | They can still join to look |
+| Somebody who joins makes the game impossible? | It goes back to "Just score", with the reason |
+| The scorer closes the start screen? | It is kept until the end of the day. After that, or after *Cancel invite*, the others read "This round did not start" |
+| A game with shots after the start? | Uses the handicaps on the card |
+| How long is a handicap kept? | On the card for good, as it was at the start, so an old card shows it. Every live round records it, and everybody on the card sees it |
+
+### How it works
+
+- `lobbies/{code}` exists only before the start. At the start the scorer's phone sends the card, its code (the same one), the invites and
+  the end of the lobby, in that order, so all of it can wait for signal. `js/lobby.js` is the scorer's side, `js/join-view.js` the others'.
+- An invite with the `code` somebody was waiting with is accepted by their phone without asking. The rules let the scorer invite somebody
+  who is not a friend only while that person waits in the lobby.
+- The start screen, with its tees, is kept on the phone while there is an invite, so it starts at once after a restart without signal.
+- `users/{uid}/game/waiting` holds the code somebody waits with, so that deleting an account finds it.
+- A friend the scorer picked is offered their own name on the Join page. Otherwise, with four names, they could only look.
 
 ### Limits that stay
 
 - Saved rounds, old cards and players' handicaps never change.
-- No names, account numbers or handicaps in the game data on a card, only the shots. An agreed handicap goes where only the scorer and
-  that player can read it, such as `scorecards/{id}/people/{uid}`.
-- The Join page says "Your handicap and notes never do" (show). That is no longer true for somebody who agrees, so change it there, in
-  `js/legal.js` (with its date) and in `js/help.js`.
-- Starting a round with no signal must work exactly as now. The waiting screen is extra, never a step that everybody has to pass.
-- An unstarted card must not appear as a round on Home or on Scorecards, or offer a score to add.
-- Phones on an older version must still be able to join a card that has started.
+- No names, account numbers or handicaps in the game data on a card, only the shots. The handicap is beside the player's name.
+- Starting a round with no signal works exactly as before. An unstarted round is not on Home or Scorecards.
+- The shared picture does not show handicaps.
+- A phone on an older version cannot open a code before the start. It can once the round has started.
 
-### Where it touches
+### Checks
 
-`js/live-start.js`, `js/live-view.js` (`begin` makes the card, `host.begun` the code and invites), `js/join-view.js`, `js/joining.js`,
-`js/scorecards-firebase.js` (`setCode`, `inviteFriend`, `joinWithCode`), `js/format-picker.js`, `js/app.js`, `js/legal.js`, `js/help.js` and
-the "Joining" part of `firestore.rules`. In the rules a code needs a card that exists, a card is only `playing` or `finished`, and a
-`people` entry holds only a name and a player.
-
-### Checks to add
-
-- Rules: the agreed handicap can be written only by that player, before the start, within range, and read only by them and the scorer.
-- App check: yes, no, no handicap, joining after the start, scorer types over it.
-- Browser check, three real accounts: a friend and two others join before the start; one never answers; the scorer loses signal; 320 px
-  wide with nothing cut off.
+Rules, account deletion, the app check ("before the start") and `PART=joining`: a friend and two others join before the start, one of them to look, a fourth
+name never joins, the scorer restarts Handi and starts without signal, at 320 px wide.
 
 ## Publishing
 
-The rules first, then the site, and only after every check has passed (`npm run check all`, once) and the owner has said yes. Step 1 can be
-published by itself before step 2 is started.
+The rules first, then the site, and only after every check has passed (`npm run check all`, once) and the owner has said yes.
 
 ## What was learned about signing back in
 

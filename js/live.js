@@ -10,14 +10,16 @@
 //   hole                          the hole on screen, counted from 0
 //   turn, device                  who is scoring: carrying on with another phone adds one to `turn` (see firestore.rules)
 //   players                       1 to 4, the owner first: { name, uid? (owner), teeId, teeName, strokes, putts,
-//                                 fairways, save? }. `save` is set at the end: 'full' | 'front' | 'back' | 'none'
+//                                 fairways, handicap?, mode?, save? }. `save` is set at the end: 'full' | 'front' |
+//                                 'back' | 'none'. `handicap` is what the player had at the start, when it is known,
+//                                 and `mode` how it was worked out: 'differential' | 'overPar'
 //   format                        the game the group plays, described in formats.js. Not there: just scoring
 // Every function returns a new card and leaves the one it was given alone.
 
-import { validHoleScores } from './prince.js?v=20261223-17';
-import { MOST_PUTTS, validPutts, validFairways } from './hole-stats.js?v=20261223-17';
-import { validHolePars, validStrokeIndex } from './courses.js?v=20261223-17';
-import { readFormat } from './formats.js?v=20261223-17';
+import { validHoleScores } from './prince.js?v=20261223-18';
+import { MOST_PUTTS, validPutts, validFairways } from './hole-stats.js?v=20261223-18';
+import { validHolePars, validStrokeIndex } from './courses.js?v=20261223-18';
+import { readFormat } from './formats.js?v=20261223-18';
 
 export const MAX_PLAYERS = 4;
 export const MOST_STROKES = 15;
@@ -39,13 +41,17 @@ function holesFrom(libraryCard, holes, first) {
   return { pars: (twice ? [...pars, ...pars] : pars).slice(from, from + holes), strokeIndex: strokes, typed: strokes[0] === null ? 'stroke' : '' };
 }
 
+/** A handicap as a card keeps it: { handicap, mode }, or nothing when there is none. */
+export const handicapOf = ({ handicap, mode }) =>
+  Number.isFinite(handicap) && Math.abs(handicap) < 100 ? { handicap: Math.round(handicap * 10) / 10, mode: mode === 'overPar' ? 'overPar' : 'differential' } : {};
+
 export function newCard({ ownerUid, course, libraryCard = null, date, startedAt, holes = 18, first = 1, extras = true, players, device }) {
   const start = holes === 9 && first === 10 ? 10 : 1;
   return {
     ownerUid, courseId: course.id, courseName: course.name, date, startedAt, status: 'playing',
     holes, first: start, ...holesFrom(libraryCard, holes, start), extras, hole: 0, turn: 1, device,
     players: players.slice(0, MAX_PLAYERS).map((p, i) => ({
-      name: p.name, ...(i === 0 ? { uid: ownerUid } : {}), teeId: p.teeId, teeName: p.teeName,
+      name: p.name, ...(i === 0 ? { uid: ownerUid } : {}), teeId: p.teeId, teeName: p.teeName, ...handicapOf(p),
       strokes: empty(holes), putts: empty(holes), fairways: empty(holes),
     })),
   };
@@ -58,10 +64,13 @@ export const holeNumber = (card, i) => card.first + i;
 /** In place of the name of somebody who deleted their account. firestore.rules has it as well. */
 export const GONE = 'Deleted player';
 
+/** A player of a card who has deleted their account: the scores stay, without the name and handicap. */
+export const withoutName = ({ handicap, mode, ...x }) => ({ ...x, name: GONE });
+
 /** `card` as this phone has it, without the names of players who have deleted their account since. */
 export const withoutGone = (card, theirs) =>
   theirs.players.some((x, i) => x.name === GONE && card.players[i] && card.players[i].name !== GONE)
-    ? { ...card, players: card.players.map((x, i) => (theirs.players[i]?.name === GONE ? { ...x, name: GONE } : x)) }
+    ? { ...card, players: card.players.map((x, i) => (theirs.players[i]?.name === GONE ? withoutName(x) : x)) }
     : card;
 
 const withPlayer = (card, p, change) => ({ ...card, players: card.players.map((x, i) => (i === p ? { ...x, ...change(x) } : x)) });
@@ -88,6 +97,9 @@ export const tapFairway = (card, p, i, side) =>
 /** Takes one player's hole back to nothing entered. */
 export const clearHole = (card, p, i) =>
   withPlayer(card, p, (x) => ({ strokes: put(x.strokes, i, null), putts: put(x.putts, i, null), fairways: put(x.fairways, i, null) }));
+
+/** Notes the handicap a player turned out to have, for the shots of a game that is added on the way round. */
+export const setHandicap = (card, p, handicap) => withPlayer(card, p, () => handicapOf(handicap));
 
 export const setPar = (card, i, par) => ({ ...card, pars: put(card.pars, i, par) });
 

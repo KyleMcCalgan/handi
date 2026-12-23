@@ -8,7 +8,7 @@
 // Everything is looked up before anything is deleted. Stopping halfway is safe: doing it again finds what is left.
 
 import { doc, collection, collectionGroup, query, where, getDoc, getDocs, writeBatch } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
-import { GONE } from './live.js?v=20261223-17';
+import { GONE, withoutName } from './live.js?v=20261223-18';
 
 export const ROUND_TITLE = 'Nine-hole round'; // in place of the title of a round this player set up
 
@@ -29,7 +29,7 @@ export async function deletePlayerData(db, uid) {
 
   /* ---------------------------------------------------------- look it all up */
 
-  const [code, own, checks, daily, friendships, hosted, invites, joined, cards, codes, library] = await Promise.all([
+  const [code, own, checks, daily, friendships, hosted, invites, joined, cards, codes, library, waiting] = await Promise.all([
     getDoc(profile).then((d) => d.data()?.code),
     Promise.all(['rounds', 'myCourses', 'myRatings', 'clubs', 'game'].map((name) => all('users', uid, name))).then((x) => x.flat()),
     mine(collection(db, 'courseChecks'), 'uid'),
@@ -41,6 +41,7 @@ export async function deletePlayerData(db, uid) {
     mine(collection(db, 'scorecards'), 'ownerUid'),
     mine(collection(db, 'scorecardCodes'), 'ownerUid'),
     inLibrary(db, mine),
+    beforeTheStart(db, uid, mine),
   ]);
   const invited = new Set(invites.map((d) => d.id));
   // the invitations of other players to rounds this player set up
@@ -68,11 +69,19 @@ export async function deletePlayerData(db, uid) {
   // after the invitations, which can only be found through the round
   await send(hosted.map((d) => (batch) => batch.update(d.ref, { title: ROUND_TITLE, hostUid: '' })), 10);
   // Each card by itself, because the rules look at the card and may only look at so many documents in one batch.
-  for (const steps of [...ownCards, ...theirCards]) await send(steps, 400);
+  for (const steps of [...ownCards, ...theirCards, ...waiting]) await send(steps, 400);
   // Data in a round goes before the invitation to it, which is what gives access.
   for (const { id, ref } of invites) await send([at('gameRounds', id, 'progress', uid), at('gameRounds', id, 'scores', uid), at('gameRounds', id, 'members', uid), ref].map(remove));
   await send([...own.filter((d) => d.ref.path !== profile.path), ...checks, ...daily, ...codes, ...friendships].map((d) => remove(d.ref)));
   await send([at('roles', uid), at('users', uid)].map(remove));
+}
+
+/** Rounds that have not started: those this player set up, with everybody in them, and the one they joined. */
+async function beforeTheStart(db, uid, mine) {
+  const [own, note] = await Promise.all([mine(collection(db, 'lobbies'), 'ownerUid'), getDoc(doc(db, 'users', uid, 'game', 'waiting'))]);
+  const refs = await Promise.all(own.map(async ({ ref }) => [...(await getDocs(collection(ref, 'people'))).docs.map((d) => d.ref), ref]));
+  if (note.exists()) refs.push([doc(db, 'lobbies', note.data().code, 'people', uid)]);
+  return refs.map((list) => list.map((ref) => (batch) => batch.delete(ref)));
 }
 
 /** The changes that take this player's name and account number out of the shared courses. */
@@ -118,7 +127,7 @@ async function offCard(db, uid, entry) {
   const [found, codes] = await Promise.all([getDoc(card), codesOf(db, id, code)]);
   if (!found.exists()) return steps; // its owner deleted it
   const { players } = found.data();
-  if (players[player]) steps.push((batch) => batch.update(card, { players: players.map((x, i) => (i === player ? { ...x, name: GONE } : x)) }));
+  if (players[player]) steps.push((batch) => batch.update(card, { players: players.map((x, i) => (i === player ? withoutName(x) : x)) }));
   for (const d of codes) {
     const names = d.data().players;
     if (names[player]) steps.push((batch) => batch.update(d.ref, { players: names.map((x, i) => (i === player ? GONE : x)) }));

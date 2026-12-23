@@ -527,7 +527,7 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     }
     throw new Error('timed out waiting for ' + what);
   };
-  const text = (p, sel, re, timeout = 20000) => p.waitForFunction(([s, r]) => new RegExp(r).test(document.querySelector(s)?.textContent.replace(/\s+/g, ' ')), [sel, re.source], { timeout });
+  const text = (p, sel, re, timeout = 20000) => p.waitForFunction(([s, r]) => new RegExp(r).test(document.querySelector(s)?.textContent.replace(/\s+/g, ' ')), [sel, re.source], { timeout }).catch(async (e) => { throw new Error(`${e.message} waiting for ${re}, shown: ${(await p.evaluate((s) => location.hash + ' ' + (document.querySelector('.dlg')?.innerText || '') + ' | ' + (document.querySelector(s)?.innerText || ''), sel)).replace(/\s+/g, ' ').slice(0, 900)}`); });
   const pause = (ms) => new Promise((r) => setTimeout(r, ms));
   /** Gives one page its own version of a file. The context must not have a service worker, which would answer first. */
   const servedAs = (p, file, change) => p.route((u) => u.pathname === '/handi/js/' + file, (route) => route.fulfill({ contentType: 'text/javascript', body: change(String(bodyOf('/handi/js/' + file))) }));
@@ -883,6 +883,72 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     await p.context.close();
   });
   await Promise.all([wait1, wait2]);
+
+  await t(`${screen}: joining: three people join before the start, the scorer starts with no signal, and their cards open when it is back`, async () => {
+    const [fay, max, ola] = await Promise.all([friendOf('Fay'), person('Maximiliana-Josephine'), person('Ola')]);
+    await giveRounds(fay.id, SCORES);
+    await pick(fay);
+    await page.click('#livePage [data-live-add]');
+    await page.click('#playerBody [data-pick-tab=other]');
+    for (const name of ['Max', 'Nobody']) {
+      await page.fill('#pkName', name);
+      await page.click('#pkAdd');
+    }
+    await page.click('#playerBody [data-pick-done]');
+    await page.click('#livePage [data-live-invite]');
+    const code = (await (await page.waitForSelector('#livePage .jn-ticket b', { timeout: 30000 })).textContent()).replace(' ', '');
+    const small = async (p, what, name) => {
+      await p.setViewportSize({ width: 320, height: 568 });
+      await fits(what, p);
+      await p.evaluate((x) => document.querySelector(x)?.scrollIntoView({ block: 'center' }), '#livePage .live-start .lv-group, #joinPage .lv-part');
+      await shot(p, `${screen}-${name}`);
+      await p.setViewportSize(options.viewport);
+    };
+    const waiting = (p) => text(p, '#joinPage', /Waiting for .* to start/);
+    // one after the other: each signs in for the first time
+    await fay.open('#join/' + code);
+    await text(fay.page, '#joinPage', /Your handicap \([0-9.]+\) goes on the card/, 30000);
+    await small(fay.page, 'joining before the start', 'lobby-join');
+    await fay.page.click('#joinPage [data-join=wait]');
+    await waiting(fay.page);
+    await max.open('#join/' + code);
+    await max.page.click('#joinPage .jn-tile:has-text("Max")', { timeout: 30000 });
+    assert.ok(!/Your handicap/.test(await max.page.textContent('#joinPage')), 'nothing about a handicap without one');
+    await max.page.click('#joinPage [data-join=wait]');
+    await waiting(max.page);
+    await ola.open('#join/' + code);
+    await ola.page.click('#joinPage .jn-tile:has(input[value=look])', { timeout: 30000 });
+    await ola.page.click('#joinPage [data-join=wait]');
+    await text(ola.page, '#joinPage', /You joined to look.*Waiting for/);
+    await text(page, '#livePage .lv-group', /Fay ?Joined.*Maximiliana-Josephine ?Joined/);
+    await text(ola.page, '#joinPage', /Fay.*Maximiliana-Josephine/); // who waits sees who else is in
+    await small(ola.page, 'waiting', 'lobby-wait');
+    await small(page, 'the start with people who joined', 'lobby-start');
+    // Handi is closed and opened again with no signal: the page is as it was, and starts at once
+    const had = new Set((await list('scorecards')).map((c) => c.id));
+    await context.setOffline(true);
+    await page.reload();
+    await text(page, '#livePage .lv-group', /Fay ?Joined.*Maximiliana-Josephine ?Joined/, 30000);
+    assert.equal((await page.textContent('#livePage .jn-ticket b')).replace(' ', ''), code);
+    assert.equal(await page.inputValue('#livePage [data-live-name]'), 'Nobody');
+    await page.click('#livePage [data-live-start]');
+    await text(page, '#livePage', /Hole 1/);
+    await pause(1500);
+    for (const x of [fay, max, ola]) await waiting(x.page);
+    await context.setOffline(false);
+    await Promise.all([[fay, /You are Fay/], [max, /You are Maximiliana-Josephine/], [ola, /You joined to look/]].map(([x, re]) => text(x.page, '#scorecardsBody', re, 60000)));
+    const card = (await list('scorecards')).find((c) => !had.has(c.id));
+    assert.deepEqual(card.players.slice(1).map((x) => [x.name, 'handicap' in x]), [['Fay', true], ['Maximiliana-Josephine', false], ['Nobody', false]]);
+    assert.equal((await list('lobbies')).length, 0);
+    await text(max.page, '#scorecardsBody', /Handicap [0-9.]+/);
+    await small(max.page, 'the card with handicaps', 'lobby-card');
+    await page.click('#livePage [data-live-card]');
+    await text(page, '#livePage .jn-share', /2 of 3 joined.*Nobody ?Not joined.*Ola ?Joined to look/);
+    await page.click('#livePage [data-live-finish]');
+    await page.click('#livePage [data-live-discard]');
+    await page.click('.dlg [data-dlg=ok]');
+    await Promise.all([fay, max, ola].map((x) => x.context.close()));
+  });
 
   /* Games on a live round: the page signed in above scores, Cat is a friend. */
   let cat, gameId;

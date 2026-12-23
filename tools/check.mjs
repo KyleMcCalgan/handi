@@ -38,7 +38,7 @@ const NEEDS = [
   [/^js\/(firebase|connection|auth-ui|social|game-firebase)\.js$/, 'tabs joining offline'],
   [/^js\/(course|round)[^/]*\.js$/, 'data app'],
   [/^js\/(live|format)[^/]*\.js$/, 'app games joining'],
-  [/^js\/(join|scorecards|scorecard-image|player-picker|codes)[^/]*\.js$/, 'app joining'],
+  [/^js\/(join|lobby|scorecards|scorecard-image|player-picker|codes)[^/]*\.js$/, 'app joining'],
   [/^js\/(home|stats|hole|account|legal|help|insights|friends|profile)[^/]*\.js$/, 'app layout'],
   [/^js\/app\.js$/, 'app offline'],
   [/^js\/[^/]+\.js$/, 'app'],

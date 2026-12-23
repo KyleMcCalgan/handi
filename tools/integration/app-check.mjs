@@ -32,6 +32,7 @@ let passed = 0;
 const failures = [];
 async function t(name, fn) {
   // PART=games runs only the games on a live round, PART=rest everything else, so they can run side by side
+  if (process.env.CASE && !name.includes(process.env.CASE)) return;
   if (process.env.PART && (process.env.PART === 'games') !== name.startsWith('games:')) return;
   try {
     await fn();
@@ -2000,7 +2001,7 @@ async function startAt(course) {
   await until(() => q('input[name=lvTee]:checked', L) && q('#lvGame', L), 'the tees');
 }
 
-await t('games: a friend\'s handicap is filled in, the shots follow the tees, and only the shots are on the card', async () => {
+await t('games: a friend\'s handicap is filled in, the shots follow the tees, and only the shots are in the game on the card', async () => {
   await seed(async (db) => {
     const by = { source: 'official', createdBy: 'admin1', createdAt: ts };
     const course = async (id, name, card, tees) => {
@@ -2047,8 +2048,9 @@ await t('games: a friend\'s handicap is filled in, the shots follow the tees, an
   cardId = await newCardFrom(had);
   const { format } = await myCard();
   assert.deepEqual(format, { type: 'match', sides: [0, 0, 1, 1], shots: [mine, 13, 17, -3] });
-  const whole = JSON.stringify(await myCard());
-  assert.ok(!whole.includes('12.4') && !whole.includes('g2'), 'no handicap and no account of anybody else');
+  const { players } = await myCard();
+  assert.deepEqual(players.slice(1).map((x) => [x.handicap, x.mode]), [[12.4, 'differential'], [18, 'differential'], [-2, 'differential']], 'what everybody had at the start');
+  assert.ok(!JSON.stringify(await myCard()).includes('g2'), 'no account of anybody else');
   // against each other: Sam plays with none, Dave gets 20, so two on the first hole
   assert.deepEqual([2, 3].map((p) => qa(`[data-dots="${p}"] i`, L).length), [2, 0]);
 });
@@ -2080,7 +2082,7 @@ await t('games: the line follows the scores, a missing hole stops it, and an ear
 await t('games: changing to wolf after six holes asks for the picks, and one that was forgotten is pointed out', async () => {
   tap('[data-live-card]');
   tap('.gm-panel [data-live-game]');
-  assert.equal($('fpHandicap1').value, '', 'a handicap is not on the card');
+  assert.deepEqual([1, 2, 3].map((p) => $('fpHandicap' + p).value), ['12.4', '18', '-2'], 'the handicaps from the start');
   click(q('[data-format=wolf]', F));
   gameDone();
   assert.match(text(q('.gm-panel', L)), /pick is missing on 1, 2, 3, 4, 5, 6/);
@@ -2174,14 +2176,14 @@ await t('games: the finish page has the result, and the round is what it would b
   assert.match(text(q('.card-list', S)), /18 holes · Wolf · Gus/);
 });
 
-await t('games: the friend sees the same standing, and nobody\'s handicap', async () => {
+await t('games: the friend sees the same standing, and the handicaps from the start', async () => {
   await swap('g2', 'Ann');
   goTo('#scorecards');
   click(await until(() => q('[data-join=accept]'), 'the invite'));
   await until(() => q('.gm-panel', S), 'the card');
   assert.equal(text(q('.gm-said', S)), said);
   assert.ok(!q('[data-live-game]', S) && !q('.gm-panel b b', S));
-  assert.ok(!text(S).includes('12.4'));
+  assert.match(text(S), /Ann.*Handicap 12\.4/);
 });
 
 await t('games: correcting a score works the game out again, and the game can be changed there', async () => {
@@ -2264,6 +2266,165 @@ await t('games: a game that no longer fits goes back to Just score, and a card w
   await until(() => q('.full-card', S), 'the card');
   assert.ok(!q('.gm-panel', S));
   assert.equal(FORMATS.length, 14);
+});
+
+/* ------------------- joining before the start: l1 scores, l2 is a friend, l3 and l4 are not */
+const lobbyOf = async (code) => { let d; await seed(async (db) => (d = (await getDoc(doc(db, 'lobbies', code))).data())); return d; };
+const waitsAt = async (code, uid) => { let d; await seed(async (db) => (d = (await getDoc(doc(db, 'lobbies', code, 'people', uid))).data())); return d; };
+const joinsAt = (code, uid, me) => seed((db) => setDoc(doc(db, 'lobbies', code, 'people', uid), { as: '', look: false, ...me }));
+const PAL = [{ id: 'l1_l2', uid: 'l2', name: 'Fay', status: 'friend' }];
+const labels = () => qa('.lv-group li', L).map(text);
+let early = '';
+
+await t('joining: before the start: Invite players gives a code, and who joins gets a row with their handicap', async () => {
+  await seed(async (db) => {
+    for (const u of ['l1', 'l2', 'l3', 'l4']) await setDoc(doc(db, 'users', u), { ...base, ratingSet: 'men' });
+    await setDoc(doc(db, 'courses/earlylinks'), { name: 'Early Links', nameLower: 'early links', nameTokens: [], source: 'official', createdBy: 'admin1', createdAt: ts, card: { pars: GPARS, strokeIndex: GPARS.map((_, i) => i + 1), addedBy: 'admin1', addedByName: 'K', addedAt: ts } });
+    await setDoc(doc(db, 'courses/earlylinks/tees/white'), { name: 'White', holes: 18, source: 'official', createdBy: 'admin1', createdAt: ts, men: block(71.2, 128, 72) });
+    await setDoc(doc(db, 'friendships/l1_l2'), { users: ['l1', 'l2'], requestedBy: 'l1', status: 'accepted', names: {} });
+    for (const u of ['l1', 'l2']) for (let i = 0; i < 5; i++) await setDoc(doc(db, `users/${u}/rounds/r${i}`), { date: `2026-10-0${i + 1}`, courseId: 'earlylinks', teeId: 'white', courseName: 'Early Links', teeName: 'White', holes: 18, ratingSet: 'men', score: 90 + i, par: 72, qualifying: true, notes: '', rating: 71.2, slope: 128, ratingSource: 'official' });
+  });
+  await swap('l1', 'Lou', PAL);
+  await startAt('earlylinks');
+  addNamed('Max');
+  click(q('#playerBody [data-pick-done]'));
+  pickGame('match');
+  gameDone();
+  tap('[data-live-invite]');
+  early = text(await until(() => q('.jn-ticket b', L), 'the code')).replace(' ', '');
+  assert.match(early, /^[A-Z0-9]{8}$/);
+  const lobby = await lobbyOf(early);
+  assert.deepEqual([lobby.ownerName, lobby.courseName, lobby.players, lobby.open, lobby.room], ['Lou', 'Early Links', ['Lou', 'Max'], ['Max'], true]);
+  await joinsAt(early, 'l3', { name: 'Maximus', as: 'Max', handicap: 20.1, mode: 'differential' });
+  await until(() => /Maximus.*Joined/.test(labels()[1]), 'Max to be Maximus');
+  assert.match(text($('lvGame')), /^Matchplay/);
+  await joinsAt(early, 'l2', { name: 'Fay', handicap: 12.4, mode: 'differential' });
+  await joinsAt(early, 'l4', { name: 'Zoe', look: true });
+  await until(() => /Fay.*Joined/.test(labels()[2]), 'Fay');
+  assert.ok(!labels().some((x) => /Zoe/.test(x)), 'who only looks has no row');
+  assert.match(text($('lvGame')), /Just score.*Matchplay needs 2 or 4 players/, 'somebody who joins can end the game, and it says why');
+  await until(async () => (await lobbyOf(early)).players.length === 3, 'the others to hear of it');
+  assert.deepEqual([(await lobbyOf(early)).players, (await lobbyOf(early)).open], [['Lou', 'Maximus', 'Fay'], []]);
+  pickGame('skins');
+  flip(q('[data-format-switch]', F), true);
+  assert.deepEqual([1, 2].map((p) => $('fpHandicap' + p).value), ['20.1', '12.4']);
+  type($('fpHandicap1'), '18');
+  gameDone();
+  snap('lobby-start');
+});
+
+await t('joining: before the start: the page and its invite are still there after a restart, and it is no round yet', async () => {
+  await sleep(300);
+  await swap('l1', 'Lou', PAL);
+  assert.equal(text($('liveHome')), '', 'Home has nothing to continue');
+  goTo('#scorecards');
+  await until(() => $('jnCode'), 'the scorecards');
+  assert.ok(!/Early Links/.test(text(S)));
+  assert.equal((await cardsOf('l1')).length, 0);
+  goTo('#live');
+  await until(() => /Maximus.*Joined/.test(labels()[1] || ''), 'the players');
+  assert.equal(text(q('.jn-ticket b', L)).replace(' ', ''), early);
+  assert.match(text($('lvGame')), /Skins/);
+  tap('[data-live-cancel]');
+  assert.match(text($('toast')), /invite stays open today/);
+  goTo('#live');
+  assert.match(labels()[2], /Fay.*Joined/);
+});
+
+await t('joining: before the start: Start puts everybody on the card with their handicap, and the code goes on working', async () => {
+  tap('[data-live-start]');
+  assert.equal(holeTitle(), 'Hole 1', text(q('.rs-error', L)));
+  const card = await until(async () => (await cardsOf('l1'))[0], 'the card');
+  cardId = card.id;
+  assert.deepEqual(card.players.slice(1).map((p) => [p.name, p.handicap]), [['Maximus', 18], ['Fay', 12.4]]);
+  assert.ok(card.players[0].handicap > 0, 'and of who scores');
+  assert.ok(!('uid' in card.players[1]) && !/l2|l3|handicap|Fay/.test(JSON.stringify(card.format)));
+  await until(async () => !(await lobbyOf(early)) && !(await waitsAt(early, 'l3')) && !(await waitsAt(early, 'l4')), 'the invite to end');
+  assert.equal(await codeNow(), early);
+  assert.deepEqual([(await entryOf('l3')).player, (await entryOf('l3')).joined, (await entryOf('l2')).player, await entryOf('l4')], [1, false, 2, undefined]);
+  await swap('l3', 'Maximus');
+  goTo('#join/' + early);
+  await until(() => window.location.hash === '#scorecards/' + cardId, 'the card to open without a question');
+  await until(() => /You are Maximus/.test(text(S)), 'the player');
+  assert.match(text(S), /Fay.*Handicap 12\.4/, 'everybody on the card sees the handicaps');
+  await until(async () => (await entryOf('l3')).joined, 'joining');
+});
+
+const LOBBY = { ownerUid: 'l1', ownerName: 'Lou', courseName: 'Early Links', date: new Date().toLocaleDateString('en-CA'), players: ['Lou', 'Max', 'Ben'], open: ['Max', 'Ben'], room: true };
+const setsUp = (code, extra = {}) => seed((db) => setDoc(doc(db, 'lobbies', code), { ...LOBBY, ...extra }));
+
+await t('joining: before the start: the Join page says the handicap goes on the card, waits, and opens the card', async () => {
+  await setsUp('EARLY222');
+  await swap('l2', 'Max', []);
+  goTo('#join/EARLY222');
+  await until(() => q('input[name=jnPlayer]', J), 'the players');
+  assert.deepEqual(qa('.jn-tile strong', J).map(text), ['Max', 'Ben', 'Max', 'I am not playing']);
+  assert.equal(q('input[name=jnPlayer]:checked', J).value, 'as:Max', 'a typed name that is yours');
+  await until(() => /Your handicap \(\d+\.\d\) goes on the card/.test(text(J)), 'the handicap');
+  snap('lobby-join');
+  click(q('[data-join=wait]', J));
+  await until(() => /Waiting for Lou to start/.test(text(J)), 'waiting');
+  const me = await waitsAt('EARLY222', 'l2');
+  assert.deepEqual([me.name, me.as, me.look, me.handicap > 0], ['Max', 'Max', false, true]);
+  snap('lobby-wait');
+  // the scorer's phone starts the round
+  await seed(async (db) => {
+    const { id, ...data } = (await cardsOf('l1'))[0];
+    await setDoc(doc(db, 'scorecards/early2'), { ...data });
+    await setDoc(doc(db, 'scorecardCodes/EARLY222'), { cardId: 'early2', ownerUid: 'l1', ownerName: 'Lou', courseName: 'Early Links', date: LOBBY.date, players: data.players.map((p) => p.name) });
+    await setDoc(doc(db, 'scorecards/early2/claimed/2'), { uid: 'l2' });
+    await setDoc(doc(db, 'users/l2/scorecards/early2'), { ownerUid: 'l1', ownerName: 'Lou', courseName: 'Early Links', date: LOBBY.date, player: 2, joined: false, code: 'EARLY222' });
+    await deleteDoc(doc(db, 'lobbies/EARLY222/people/l2'));
+    await deleteDoc(doc(db, 'lobbies/EARLY222'));
+  });
+  await until(() => window.location.hash === '#scorecards/early2', 'the card');
+  await until(async () => (await entryOf('l2', 'early2')).joined, 'joining');
+});
+
+await t('joining: before the start: no handicap, every place taken, taken off, and a round that never starts', async () => {
+  await setsUp('EARLY333', { players: ['Lou', 'A', 'B', 'C'], open: [], room: false });
+  await swap('l4', 'Zoe');
+  goTo('#join/early333');
+  await until(() => /Every place is taken/.test(text(J)), 'being told');
+  assert.deepEqual(qa('.jn-tile strong', J).map(text), ['I am not playing']);
+  await setsUp('EARLY333', { players: ['Lou', 'A'], open: ['A'] });
+  await until(() => qa('.jn-tile', J).length === 3, 'a place that came free');
+  choose(q('input[name=jnPlayer][value=new]', J));
+  assert.ok(!/Your handicap/.test(text(J)), 'nothing is said or asked without one');
+  click(q('[data-join=wait]', J));
+  await until(() => /Waiting for Lou/.test(text(J)), 'waiting');
+  assert.ok(!('handicap' in (await waitsAt('EARLY333', 'l4'))));
+  await seed((db) => deleteDoc(doc(db, 'lobbies/EARLY333/people/l4')));
+  await until(() => /Lou took you off the list/.test(text(J)), 'being told');
+  choose(q('input[name=jnPlayer][value=look]', J));
+  click(q('[data-join=wait]', J));
+  await until(() => /You joined to look\. Waiting/.test(text(J)), 'waiting to look');
+  await seed(async (db) => {
+    await deleteDoc(doc(db, 'lobbies/EARLY333/people/l4'));
+    await deleteDoc(doc(db, 'lobbies/EARLY333'));
+  });
+  await until(() => /This round did not start/.test(text(J)), 'the end of it');
+});
+
+await t('joining: before the start: Cancel invite keeps the names, and the start is what it always was', async () => {
+  await swap('l1', 'Lou', PAL);
+  goTo('#live');
+  if (q('[data-live-card]', L)) tap('[data-live-card]');
+  tap('[data-live-finish]');
+  tap('[data-live-discard]');
+  click(await until(() => q('.dlg [data-dlg=ok]'), 'the question'));
+  await until(async () => !(await cardsOf('l1')).some((c) => c.id === cardId), 'the round to go');
+  await startAt('earlylinks');
+  tap('[data-live-invite]');
+  const code = text(await until(() => q('.jn-ticket b', L), 'the code')).replace(' ', '');
+  await joinsAt(code, 'l4', { name: 'Zoe' });
+  await until(() => /Zoe.*Joined/.test(labels()[1]), 'Zoe');
+  tap('[data-live-uninvite]');
+  click(await until(() => q('.dlg [data-dlg=ok]'), 'the question'));
+  await until(async () => !(await lobbyOf(code)) && !(await waitsAt(code, 'l4')), 'the invite to go');
+  assert.equal(q('[data-live-name="0"]', L).value, 'Zoe');
+  assert.ok(q('[data-live-invite]', L));
+  tap('[data-live-cancel]');
 });
 
 await env.cleanup();

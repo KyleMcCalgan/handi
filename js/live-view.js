@@ -4,6 +4,7 @@
 // Where the round is kept:
 //   on this phone   every tap (js/live-store.js), under live:{uid}
 //   database        a copy when it starts, every three holes and at the end (js/scorecards-firebase.js)
+//   start:{uid}     the start screen, while others are invited to it (js/lobby.js)
 //   send:{uid}      finished cards the server has not confirmed yet, with what else is to be done then
 // Another phone can take the round over. The card it saves has a higher `turn`, which is how this phone finds out.
 //
@@ -13,21 +14,21 @@
 //   deleteRound(id, words)    asks first; `words` replace the usual question
 //   go(sub, history)          '' | hole number | 'card' | 'finish'
 //   leave(), openCard(id, history)
-//   begun(id, card, friends), share(id, kind), friends(), picker   joining (js/join-view.js)
+//   begun(id, card, friends, invited), share(id, kind), friends(), picker   joining (js/join-view.js)
 //   formatPicker, shared(uid)   the game the group plays (js/format-picker.js, js/live-start.js)
 
-import * as cd from './course-data.js?v=20261223-17';
-import * as sc from './scorecards-firebase.js?v=20261223-17';
-import * as lv from './live.js?v=20261223-17';
-import { describeError } from './firebase.js?v=20261223-17';
-import { cardFor, myRatingKey } from './courses.js?v=20261223-17';
-import { readKept, keep, deviceId } from './live-store.js?v=20261223-17';
-import { createLiveStart, avatar } from './live-start.js?v=20261223-17';
-import { cardTable, showSwitch } from './scorecards-view.js?v=20261223-17';
-import { buildFormat, handicapText, shotsOnTee } from './format-picker.js?v=20261223-17';
-import { lineHTML, waitingHTML, dotsHTML, needsIndex, wolfHTML, bingoHTML, wolfMark, bingoMark, gameHTML, resultHTML } from './format-view.js?v=20261223-17';
-import { showToast, confirmDialog, alertDialog, withUndo } from './dialog.js?v=20261223-17';
-import { savedText } from './connection.js?v=20261223-17';
+import * as cd from './course-data.js?v=20261223-18';
+import * as sc from './scorecards-firebase.js?v=20261223-18';
+import * as lv from './live.js?v=20261223-18';
+import { describeError } from './firebase.js?v=20261223-18';
+import { cardFor, myRatingKey } from './courses.js?v=20261223-18';
+import { readKept, keep, deviceId } from './live-store.js?v=20261223-18';
+import { createLiveStart, avatar } from './live-start.js?v=20261223-18';
+import { cardTable, showSwitch } from './scorecards-view.js?v=20261223-18';
+import { buildFormat, handicapText, readHandicap, shotsOnTee } from './format-picker.js?v=20261223-18';
+import { lineHTML, waitingHTML, dotsHTML, needsIndex, wolfHTML, bingoHTML, wolfMark, bingoMark, gameHTML, resultHTML } from './format-view.js?v=20261223-18';
+import { showToast, confirmDialog, alertDialog, withUndo } from './dialog.js?v=20261223-18';
+import { savedText } from './connection.js?v=20261223-18';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -79,6 +80,8 @@ export function createLive(root, host) {
     formatPicker: host.formatPicker,
     shared: host.shared,
     cancel: host.leave,
+    refresh: () => !at() && render(),
+    keep: (value) => store('start', value),
   });
 
   /* ------------------------------------------------------------- keeping */
@@ -221,7 +224,7 @@ export function createLive(root, host) {
     moved = null;
     live = { id: sc.newCardId(), card, copied: 0, rating: ratingFor(card) };
     copy();
-    host.begun(live.id, card, form.players.map((x, player) => ({ player, uid: x.friend })).filter((x) => x.uid));
+    host.begun(live.id, card, form.players.map((x, player) => ({ player, uid: x.guest || x.friend, joined: Boolean(x.guest) })).filter((x) => x.uid), form.invited);
     start.reset();
     host.changed();
     host.go(lv.holeNumber(card, 0), 'replace');
@@ -320,7 +323,7 @@ export function createLive(root, host) {
     if (before) withUndo(format ? 'Game changed' : 'Game removed', () => at()?.id === id && put(back(at().card.format)));
   }
 
-  /** The window to add, change or remove the game. The card has the shots but no handicaps, so only yours is filled in. */
+  /** The window to add, change or remove the game. The handicaps are those the players had at the start. */
   function chooseGame() {
     const { id, card } = at();
     const { format } = card;
@@ -331,7 +334,7 @@ export function createLive(root, host) {
       return shotsOnTee(x, tee, { ratingSet, owner: !p, mine: (tee && ratingSet && myRatings.get(myRatingKey(venueId, tee.id, ratingSet))) || null });
     };
     const seats = card.players.map((x, p) => ({
-      name: x.name, handicap: p ? '' : handicapText(mine.handicap), mode: p ? 'differential' : mine.mode, typed: false,
+      name: x.name, ...(p || 'handicap' in x ? { handicap: handicapText(x.handicap), mode: x.mode || 'differential' } : { handicap: handicapText(mine.handicap), mode: mine.mode }), typed: false,
       shots: format?.shots?.[p] ?? null, byHand: Boolean(format?.shots), side: format?.sides?.[p] ?? null,
     }));
     host.formatPicker.show({
@@ -341,6 +344,10 @@ export function createLive(root, host) {
       shotsFor,
       done(game) {
         if (at()?.id !== id) return;
+        seats.forEach((x, p) => {
+          const handicap = x.typed ? readHandicap(x.handicap) : null;
+          if (handicap !== null) change(lv.setHandicap(at().card, p, { handicap, mode: x.mode }));
+        });
         const { card: now } = at();
         const marks = game && now.format?.type === game.type ? now.format.marks : null;
         setGame(id, buildFormat(game, seats, { holes: now.holes, nineIndex: nineIndex(now), marks, shotsFor }));
@@ -742,13 +749,14 @@ export function createLive(root, host) {
         cards = cards || [];
         host.changed();
       });
-      const [kept, waiting] = await Promise.all([readKept('live:' + user), readKept('send:' + user)]);
+      const [kept, waiting, started] = await Promise.all([readKept('live:' + user), readKept('send:' + user), readKept('start:' + user)]);
       if (uid !== user) return;
       if (!live) live = kept;
       outbox = [...(waiting || []).filter((x) => !outbox.some((y) => y.id === x.id)), ...outbox];
       if (live && outbox.some((x) => x.id === live.id)) live = null; // finished, but closed before that was noted
       loaded = true;
       if (live) cd.loadTees(live.card.courseId).catch(() => {});
+      start.resume(user, started).catch((e) => console.warn('could not open the start screen again', e));
       compare();
       render();
       host.changed();

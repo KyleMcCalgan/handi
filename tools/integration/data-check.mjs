@@ -307,6 +307,7 @@ await t('updateRoundSnapshots can change the rating and the rating set of a roun
 const { deletePlayerData } = await import(new URL('../../js/delete-account.js', import.meta.url).href);
 
 // Two players with something in every place the app keeps anything. `zed` deletes the account; `pal` stays.
+const WAITING = { zed: 'WAITAAA2', pal: 'WAITBBB2' }; // the codes of their rounds that have not started
 async function twoPlayers() {
   await env.clearFirestore();
   await seed(async (db) => {
@@ -347,8 +348,12 @@ async function twoPlayers() {
       // a scorecard of each: the other is player 2, Third is only a name, and the other joined
       const other = who === 'zed' ? 'pal' : 'zed';
       const otherName = other.toUpperCase() + ' NAME';
-      await put('scorecards/c-' + who, { ownerUid: who, players: [{ name, uid: who, teeId: 'w' }, { name: 'Third', teeId: 'w' }, { name: otherName, teeId: 'w', save: 'full' }], strokes: Array(54).fill(4), turn: 1, device: 'd' });
+      await put('scorecards/c-' + who, { ownerUid: who, players: [{ name, uid: who, teeId: 'w' }, { name: 'Third', teeId: 'w' }, { name: otherName, teeId: 'w', save: 'full', handicap: 12.4, mode: 'overPar' }], strokes: Array(54).fill(4), turn: 1, device: 'd' });
       await put(`scorecardCodes/CARD${who.toUpperCase()}`, { cardId: 'c-' + who, ownerUid: who, ownerName: name, players: [name, 'Third', otherName] });
+      // a round of each that has not started, which the other joined
+      await put(`lobbies/${WAITING[who]}`, { ownerUid: who, ownerName: name, courseName: 'Club', date: '2026-12-01', players: [name], open: [], room: true });
+      await put(`lobbies/${WAITING[who]}/people/${other}`, { name: otherName, as: '', look: false, handicap: 12.4, mode: 'overPar' });
+      await put(`users/${other}/game/waiting`, { code: WAITING[who] });
       await put(`scorecards/c-${who}/people/${other}`, { name: otherName, player: 2 });
       await put(`scorecards/c-${who}/claimed/2`, { uid: other });
       await put(`users/${other}/scorecards/c-${who}`, { ownerUid: who, ownerName: name, courseName: 'Club', date: '2026-12-01', player: 2, joined: true });
@@ -364,12 +369,13 @@ async function everything() {
     const walk = async (path) => {
       for (const d of (await getDocs(collection(db, path))).docs) out.set(d.ref.path, d.data());
     };
-    for (const top of ['users', 'friendCodes', 'playerDirectory', 'sharedStats', 'sharedRounds', 'roles', 'dailyScores', 'dailyStats', 'courseChecks', 'courses', 'gameRounds', 'scorecards', 'scorecardCodes', 'friendships']) await walk(top);
+    for (const top of ['users', 'friendCodes', 'playerDirectory', 'sharedStats', 'sharedRounds', 'roles', 'dailyScores', 'dailyStats', 'courseChecks', 'courses', 'gameRounds', 'scorecards', 'scorecardCodes', 'lobbies', 'friendships']) await walk(top);
     for (const who of ['zed', 'pal']) {
       for (const sub of ['rounds', 'myCourses', 'myRatings', 'clubs', 'game', 'gameRounds', 'scorecards']) await walk(`users/${who}/${sub}`);
       for (const sub of ['tees', 'tees/white/history']) await walk(`courses/by-${who}/${sub}`);
       for (const sub of ['members', 'scores', 'progress']) await walk(`gameRounds/g-${who}/${sub}`);
       for (const sub of ['people', 'claimed']) await walk(`scorecards/c-${who}/${sub}`);
+      await walk(`lobbies/${WAITING[who]}/people`);
     }
   });
   return out;
@@ -395,10 +401,12 @@ await t('deleting an account leaves nothing with the player\'s name or account n
   assert.deepEqual(after.get('scorecards/c-pal').players.map((p) => p.name), ['PAL NAME', 'Third', 'Deleted player']);
   assert.deepEqual(after.get('scorecards/c-pal').strokes, before.get('scorecards/c-pal').strokes);
   assert.deepEqual(after.get('scorecardCodes/CARDPAL').players, ['PAL NAME', 'Third', 'Deleted player']);
+  assert.ok(!('handicap' in after.get('scorecards/c-pal').players[2]), 'the handicap goes with the name');
   assert.equal(after.has('scorecards/c-zed'), false);
+  assert.ok(after.has('lobbies/WAITBBB2') && !after.has('lobbies/WAITBBB2/people/zed') && !after.has('lobbies/WAITAAA2/people/pal'));
   assert.deepEqual(after.get('dailyStats/2026-12-01'), { n: 2, b12: 2 });
   // nothing of the other player's changed or went, except what the two had together
-  const together = new Set(['scorecards/c-pal', 'scorecardCodes/CARDPAL', 'users/pal/gameRounds/g-zed', 'users/pal/scorecards/c-zed', 'friendships/pal_zed', 'gameRounds/g-pal/members/zed']);
+  const together = new Set(['scorecards/c-pal', 'scorecardCodes/CARDPAL', 'users/pal/gameRounds/g-zed', 'users/pal/scorecards/c-zed', 'friendships/pal_zed', 'gameRounds/g-pal/members/zed', 'lobbies/WAITAAA2/people/pal']);
   for (const [path, data] of before) if (!traces(new Map([[path, data]])).length && !together.has(path)) assert.deepEqual(after.get(path), data, path);
 });
 

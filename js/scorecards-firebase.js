@@ -4,19 +4,25 @@
 //   scorecards/{id}/people/{uid}   { name, player } of everybody who joined, for the owner
 //   scorecards/{id}/claimed/{n}    { uid } of whoever is player n
 //   scorecardCodes/{code}          { cardId, ownerUid, ownerName, courseName, date, players }
+//   lobbies/{code}                 a round that has not started: { ownerUid, ownerName, courseName, date, players, open, room }
+//   lobbies/{code}/people/{uid}    { name, as, look, handicap?, mode? } of everybody who joined before the start
+// A lobby goes when the round starts, and its code is then the code of the card.
 // Writes resolve only when the server confirms them, and wait on the phone while there is no connection.
 
-import { getDb } from './firebase.js?v=20261223-17';
-import { listenAgain } from './connection.js?v=20261223-17';
-import { roundData } from './course-data.js?v=20261223-17';
-import { doc, collection, query, where, onSnapshot, getDocs, getDocFromServer, getDocsFromServer, setDoc, updateDoc, writeBatch, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
-import { readCard, toDocument } from './live.js?v=20261223-17';
+import { getDb } from './firebase.js?v=20261223-18';
+import { listenAgain } from './connection.js?v=20261223-18';
+import { roundData } from './course-data.js?v=20261223-18';
+import { doc, collection, query, where, onSnapshot, getDocs, getDocFromServer, getDocsFromServer, setDoc, updateDoc, deleteDoc, writeBatch, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import { readCard, toDocument } from './live.js?v=20261223-18';
 
 const cardRef = (id) => doc(getDb(), 'scorecards', id);
 const entryRef = (uid, id) => doc(getDb(), 'users', uid, 'scorecards', id);
 const personRef = (id, uid) => doc(getDb(), 'scorecards', id, 'people', uid);
 const claimRef = (id, player) => doc(getDb(), 'scorecards', id, 'claimed', String(player));
 const codeRef = (code) => doc(getDb(), 'scorecardCodes', code);
+const lobbyRef = (code) => doc(getDb(), 'lobbies', code);
+const waitRef = (code, uid) => doc(getDb(), 'lobbies', code, 'people', uid);
+const waitNote = (uid) => doc(getDb(), 'users', uid, 'game', 'waiting'); // so that deleting an account finds it
 const people = (s) => s.docs.map((d) => ({ uid: d.id, name: String(d.data().name || ''), player: d.data().player || 0 }));
 const claims = (s) => s.docs.map((d) => ({ player: Number(d.id), uid: d.data().uid }));
 
@@ -76,10 +82,10 @@ export async function deleteCard(uid, id) {
 
 const facts = (ownerUid, ownerName, card) => ({ ownerUid, ownerName, courseName: card.courseName, date: card.date });
 
-/** Invites an accepted friend as one player, and holds that player for them. */
-export function inviteFriend(ownerUid, ownerName, id, card, player, friendUid) {
+/** Invites an accepted friend, or somebody who joined with `code` before the start, and holds that player for them. */
+export function inviteFriend(ownerUid, ownerName, id, card, player, friendUid, code = '') {
   const batch = writeBatch(getDb());
-  batch.set(entryRef(friendUid, id), { ...facts(ownerUid, ownerName, card), player, joined: false });
+  batch.set(entryRef(friendUid, id), { ...facts(ownerUid, ownerName, card), player, joined: false, ...(code ? { code } : {}) });
   batch.set(claimRef(id, player), { uid: friendUid });
   return batch.commit();
 }
@@ -119,6 +125,63 @@ export function watchPeople(id, changed, failed) {
   const stops = [
     onSnapshot(collection(getDb(), 'scorecards', id, 'people'), (s) => changed({ people: people(s) }), failed),
     onSnapshot(collection(getDb(), 'scorecards', id, 'claimed'), (s) => changed({ claims: claims(s) }), failed),
+  ];
+  return () => stops.forEach((stop) => stop());
+}
+
+/* --------------------------------------- before the start: the scorer */
+
+/** Opens a round to others before it starts, or tells them what changed. */
+export const setLobby = (code, ownerUid, ownerName, about) => setDoc(lobbyRef(code), { ownerUid, ownerName, ...about });
+
+/** Ends it: the round starts, or the invite is cancelled. */
+export function closeLobby(code, uids) {
+  const batch = writeBatch(getDb());
+  uids.forEach((uid) => batch.delete(waitRef(code, uid)));
+  batch.delete(lobbyRef(code));
+  return batch.commit();
+}
+export const sendAway = (code, uid) => deleteDoc(waitRef(code, uid));
+
+/** Calls `changed` with everybody who joined before the start: [{ uid, ...what they sent }]. */
+export const watchWaiting = (code, changed, failed) =>
+  onSnapshot(
+    collection(getDb(), 'lobbies', code, 'people'),
+    { includeMetadataChanges: true },
+    (s) => !(s.empty && s.metadata.fromCache) && changed(s.docs.map((d) => ({ ...d.data(), uid: d.id }))), // nobody, says a phone that has not asked yet
+    failed,
+  );
+
+/* ------------------------------------------- before the start: the others */
+
+/** The round a code belongs to while it has not started: { code, ...lobby, mine }, or null. `mine` is how you joined. */
+export async function openLobby(code, uid) {
+  const found = await getDocFromServer(lobbyRef(code));
+  if (!found.exists()) return null;
+  const mine = found.data().ownerUid === uid ? null : await getDocFromServer(waitRef(code, uid));
+  return { ...found.data(), code, mine: mine?.exists() ? mine.data() : null };
+}
+
+/** Joins before the start. Doing it again changes how. */
+export function waitFor(uid, code, me) {
+  const batch = writeBatch(getDb());
+  batch.set(waitRef(code, uid), me);
+  batch.set(waitNote(uid), { code });
+  return batch.commit();
+}
+export function stopWaiting(uid, code) {
+  const batch = writeBatch(getDb());
+  batch.delete(waitRef(code, uid));
+  batch.delete(waitNote(uid));
+  return batch.commit();
+}
+
+/** Calls `changed` with { lobby } and { mine } as each arrives or changes: null when the server says it has gone. */
+export function watchLobby(code, uid, changed, failed) {
+  const heard = (key) => (d) => (d.exists() ? changed({ [key]: d.data() }) : !d.metadata.fromCache && changed({ [key]: null }));
+  const stops = [
+    onSnapshot(lobbyRef(code), { includeMetadataChanges: true }, heard('lobby'), failed),
+    onSnapshot(waitRef(code, uid), { includeMetadataChanges: true }, heard('mine'), failed),
   ];
   return () => stops.forEach((stop) => stop());
 }

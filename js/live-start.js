@@ -9,15 +9,19 @@
 //   formatPicker   the window to choose a game in, see js/format-picker.js
 //   shared(uid)    what a friend shares, { handicap, mode } or null; it may fail, or never answer
 //   cancel()
+//   refresh()      shows this page again, if it is the one on screen
+//   keep(value)    remembers it on this phone, or nothing with null
 
-import * as cd from './course-data.js?v=20261223-17';
-import { cleanName, docId, teeKey, myRatingKey, cardFor, effectiveRating, courseHandicap, shotsText } from './courses.js?v=20261223-17';
-import { createCourseSearch, courseListHTML, playedTees } from './course-picker.js?v=20261223-17';
-import { MAX_PLAYERS } from './live.js?v=20261223-17';
-import { friendsFirst } from './joining.js?v=20261223-17';
-import { isInstalled } from './offline.js?v=20261223-17';
-import { fits, formatOf, inPairs, mayPair } from './formats.js?v=20261223-17';
-import { buildFormat, handicapText, listed, shotsOnTee, withoutShots } from './format-picker.js?v=20261223-17';
+import * as cd from './course-data.js?v=20261223-18';
+import { cleanName, docId, teeKey, myRatingKey, cardFor, effectiveRating, courseHandicap, shotsText } from './courses.js?v=20261223-18';
+import { createCourseSearch, courseListHTML, playedTees } from './course-picker.js?v=20261223-18';
+import { MAX_PLAYERS } from './live.js?v=20261223-18';
+import { friendsFirst, seatPeople, lobbyPlayers, codeText } from './joining.js?v=20261223-18';
+import { createLobby, today } from './lobby.js?v=20261223-18';
+import { showToast, confirmDialog } from './dialog.js?v=20261223-18';
+import { isInstalled } from './offline.js?v=20261223-18';
+import { fits, formatOf, inPairs, mayPair } from './formats.js?v=20261223-18';
+import { buildFormat, handicapText, listed, readHandicap, shotsOnTee, withoutShots } from './format-picker.js?v=20261223-18';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -36,6 +40,9 @@ export function createLiveStart(root, host) {
   // somebody never gives their shots or side to another.
   const empty = { handicap: '', mode: 'differential', typed: false, shots: null, byHand: false, side: null };
   let s = fresh();
+  let inviting = ''; // 'wait' while the code is made, 'failed' when there was no signal
+  const MOST = MAX_PLAYERS - 1;
+  const lobby = createLobby({ changed: peopleChanged });
   const $ = (id) => document.getElementById(id);
   const search = createCourseSearch({ context: host.context, changed: showResults });
 
@@ -97,13 +104,88 @@ export function createLiveStart(root, host) {
       return `<span class="lv-pick">${teeDot(at?.name)}<select data-live-tee="${i}" aria-label="Tees for player ${i + 2}">${at ? '' : '<option value="">Tees</option>'}${s.tees.map((t) => `<option value="${esc(t.id)}"${at === t ? ' selected' : ''}>${esc(t.name)}</option>`).join('')}</select></span>`;
     };
     const rows = s.others.map(
-      (x, i) => `<li>${avatar(x.name, i + 1)}${x.friend ? `<div class="jn-who"><strong>${esc(x.name)}</strong><span>Invited at the start</span></div>` : `<input id="lvName${i}" data-live-name="${i}" maxlength="24" autocomplete="off" autocapitalize="words" enterkeyhint="done" value="${esc(x.name)}" placeholder="Player ${i + 2}" aria-label="Name of player ${i + 2}">`}${tees(x, i)}<button type="button" class="lv-drop" data-live-drop="${i}" aria-label="Remove player ${i + 2}">×</button></li>`,
+      (x, i) => `<li>${avatar(x.name, i + 1)}${x.friend || x.guest ? `<div class="jn-who"><strong>${esc(x.name)}</strong><span${x.guest ? ' class="joined">Joined' : '>Invited at the start'}</span></div>` : `<input id="lvName${i}" data-live-name="${i}" maxlength="24" autocomplete="off" autocapitalize="words" enterkeyhint="done" value="${esc(x.name)}" placeholder="Player ${i + 2}" aria-label="Name of player ${i + 2}">`}${tees(x, i)}<button type="button" class="lv-drop" data-live-drop="${i}" aria-label="Remove player ${i + 2}">×</button></li>`,
     );
     const room = s.others.length < MAX_PLAYERS - 1;
     return `<section class="lv-part"><h4>Players <span>${s.others.length + 1} of ${MAX_PLAYERS}</span></h4>
       <ul class="lv-group"><li>${avatar(who, 0)}<strong>${esc(who)}</strong><span class="lv-you">You</span></li>${rows.join('')}
       ${room ? '<li class="lv-add"><button type="button" data-live-add><span class="lv-avatar" aria-hidden="true">+</span>Add a player</button></li>' : ''}</ul>
-</section>`;
+      <div id="lvInvite" class="lv-invite">${inviteHTML()}</div></section>`;
+  }
+
+  /* ------------------------------------------------ inviting before the start */
+
+  function inviteHTML() {
+    const now = lobby.now();
+    if (!now) {
+      const text = inviting === 'failed' ? '<p class="hint" role="status">Inviting needs signal. You can still start.</p>' : '';
+      return `<button type="button" class="btn" data-live-invite${inviting === 'wait' ? ' disabled' : ''}>${inviting === 'wait' ? 'Making a code…' : 'Invite players'}</button>${text}`;
+    }
+    return `<div class="jn-ticket"><div><span>Others can join before you start</span><b>${codeText(now.code)}</b></div><button type="button" class="btn" data-join="send" data-code="${now.code}">Send link</button></div>
+      <div class="jn-links"><button type="button" class="link-btn" data-join="copy" data-code="${now.code}">Copy link</button><button type="button" class="link-btn" data-live-uninvite>Cancel invite</button></div>`;
+  }
+
+  const facts = () => ({ courseName: cleanName(s.venue?.name || '').slice(0, 80), ...lobbyPlayers(lobby.now()?.name || host.context().who.slice(0, 40), s.others, MOST) });
+
+  /** While there is an invite, the page is kept on this phone, and those who wait see the course and the names. */
+  function keepInvite() {
+    const now = lobby.now();
+    if (!now) return;
+    if (s.venue) lobby.tell(facts());
+    const { venue, isNew, tees, teeId, teeName, holes, first, extras, me, others, game } = s;
+    host.keep({ invite: now, venue: venue && { id: venue.id, name: venue.name }, isNew, tees: JSON.parse(JSON.stringify(tees)), teeId, teeName, holes, first, extras, me, others, game });
+  }
+
+  async function invite() {
+    if (inviting === 'wait' || lobby.now()) return;
+    const c = host.context();
+    const mine = s;
+    if (facts().courseName.length < 2) return fail('Enter the course name.');
+    inviting = 'wait';
+    $('lvInvite').innerHTML = inviteHTML();
+    const ok = await lobby.open(c.uid, c.who.slice(0, 40), facts());
+    inviting = ok ? '' : 'failed';
+    if (s !== mine) return lobby.close(); // started or signed out meanwhile
+    if (ok) keepInvite();
+    host.refresh();
+  }
+
+  /** The people who joined are names from now on. */
+  function endInvite() {
+    lobby.close();
+    host.keep(null);
+    s.others.forEach((x) => Object.assign(x, { guest: '', was: null }));
+  }
+
+  async function cancelInvite() {
+    const joined = s.others.filter((x) => x.guest).map((x) => x.name);
+    const ok = await confirmDialog({
+      title: 'Cancel the invite?',
+      message: `The link and code stop working.${joined.length ? ` ${listed(joined)} ${joined.length === 1 ? 'stays' : 'stay'} on your list, but only as a name.` : ''}`,
+      confirmLabel: 'Cancel invite',
+      cancelLabel: 'Leave it',
+    });
+    if (!ok || !lobby.now()) return;
+    endInvite();
+    host.refresh();
+  }
+
+  function peopleChanged() {
+    const people = lobby.people();
+    const friends = host.friends().filter((f) => f.status === 'friend').map((f) => f.uid);
+    if (!people || !seatPeople(s.others, people, { most: MOST, friends, blank: () => ({ ...empty, name: '', teeId: '' }), text: handicapText })) return;
+    keepGame();
+    keepInvite();
+    host.refresh();
+    host.formatPicker.refresh();
+    host.picker.refresh();
+  }
+
+  /** Takes a row off the list, and with it whoever joined as that player. */
+  function drop(at) {
+    const [x] = s.others.splice(at, 1);
+    if (x?.guest) lobby.sendAway(x.guest);
+    render();
   }
 
   /* ---------------------------------------------------------------- game */
@@ -189,6 +271,7 @@ export function createLiveStart(root, host) {
     `<section class="lv-part"><h4>What to record</h4><div class="rs-seg lv-wide" role="group" aria-label="What to record">${[[false, 'Score only'], [true, 'Score, putts, fairways']].map(([v, label]) => `<button type="button" class="${s.extras === v ? 'on' : ''}" aria-pressed="${s.extras === v}" data-live-extras="${v ? 1 : ''}">${label}</button>`).join('')}</div></section>`;
 
   function render() {
+    if (lobby.old()) endInvite();
     if (!document.activeElement?.dataset.liveName) keepGame(); // a name may be empty for a moment while it is changed
     const focus = document.activeElement?.id;
     const { ratingSet } = host.context();
@@ -202,6 +285,7 @@ export function createLiveStart(root, host) {
         ${s.error ? `<div class="rs-error" role="alert">${esc(s.error)}</div>` : ''}</div>
       ${s.venue ? '<footer class="flow-foot"><div class="flow-actions"><button type="button" class="btn primary" data-live-start>Start round</button></div></footer>' : ''}</div>`;
     showResults();
+    keepInvite();
     if (focus && $(focus) && root.contains($(focus))) {
       $(focus).focus({ preventScroll: true });
       if ($(focus).type === 'text') $(focus).setSelectionRange(99, 99);
@@ -210,10 +294,11 @@ export function createLiveStart(root, host) {
 
   /* ------------------------------------------------------------- changes */
 
-  async function pick(venue, teeId = '') {
-    const known = cd.getTees(venue.id);
+  /** `had` are the tees that were kept with the page: a round has to start at once, also without signal. */
+  async function pick(venue, teeId = '', had = []) {
+    const known = cd.getTees(venue.id).length ? cd.getTees(venue.id) : had;
     Object.assign(s, { venue, isNew: false, teeId, tees: known, loading: !known.length, error: '' });
-    render();
+    host.refresh();
     const mine = s;
     try {
       const found = await cd.loadVenue(venue.id);
@@ -228,7 +313,7 @@ export function createLiveStart(root, host) {
     s.loading = false;
     if (!s.tees.some((t) => t.id === s.teeId)) s.teeId = s.tees.length === 1 ? s.tees[0].id : '';
     if (s.tees.find((t) => t.id === s.teeId)?.holes === 9) s.holes = 9;
-    render();
+    host.refresh();
     host.formatPicker.refresh(); // it may be open already, with shots worked out without these tees
   }
 
@@ -248,14 +333,13 @@ export function createLiveStart(root, host) {
     host.picker.show({
       title: 'Add players',
       friendHelp: 'They get an invite in Handi when you start, and can add their score to their own rounds.',
-      full: () => s.others.length >= MAX_PLAYERS - 1,
+      full: () => s.others.length >= MOST,
       count: () => `${s.others.length + 1} of ${MAX_PLAYERS} players`,
       friends: () => friendsFirst(host.friends(), host.playedWith()).map((f) => ({ ...f, on: s.others.some((x) => x.friend === f.uid) })),
       friend(uid) {
         const at = s.others.findIndex((x) => x.friend === uid);
         if (at < 0) return put({ name: host.friends().find((f) => f.uid === uid).name, friend: uid });
-        s.others.splice(at, 1);
-        render();
+        drop(at);
       },
       names: () => {
         const taken = [host.context().who, ...s.others.map((x) => x.name), ...friendsFirst(host.friends(), []).map((f) => f.name)];
@@ -283,7 +367,7 @@ export function createLiveStart(root, host) {
     const tee = picked ? { teeId: picked.id, teeName: picked.name } : { teeId: docId(typed), teeName: typed };
     const others = s.others.filter((x) => x.name.trim()).map((x) => {
       const own = s.tees.find((t) => t.id === x.teeId);
-      return { name: cleanName(x.name).slice(0, 24), ...(x.friend ? { friend: x.friend } : {}), ...(own ? { teeId: own.id, teeName: own.name } : tee) };
+      return { name: cleanName(x.name).slice(0, 24), ...(x.friend ? { friend: x.friend } : {}), ...(x.guest ? { guest: x.guest } : {}), ...(own ? { teeId: own.id, teeName: own.name } : tee) };
     });
     // a name left empty with this very tap can end the game: say so before the round starts
     const had = s.game || Date.now() - s.droppedAt < 1000;
@@ -291,6 +375,11 @@ export function createLiveStart(root, host) {
     if (had && !s.game) return fail(s.gameNote);
     const missing = withoutShots(s.game, seats(), shotsFor);
     if (missing.length) return fail(`Enter a handicap or the shots for ${listed(missing.map((x) => x.trim()))} under Game.`);
+    // what everybody had at the start stays on the card
+    const start_ = seats().map((x) => ({ handicap: readHandicap(x.handicap), mode: x.mode }));
+    const format = theFormat();
+    const invited = lobby.take();
+    if (invited) host.keep(null);
     host.start({
       course: { id: s.isNew ? docId(name) : s.venue.id, name },
       libraryCard: card(),
@@ -298,8 +387,9 @@ export function createLiveStart(root, host) {
       holes: s.holes,
       first: s.first,
       extras: s.extras,
-      players: [{ name: c.who.slice(0, 40), ...tee }, ...others],
-      format: theFormat(),
+      players: [{ name: c.who.slice(0, 40), ...tee }, ...others].map((x, p) => ({ ...x, ...(start_[p].handicap === null ? {} : start_[p]) })),
+      format,
+      invited,
     });
   }
 
@@ -328,10 +418,14 @@ export function createLiveStart(root, host) {
     } else if (t.closest('[data-live-add]')) choosePlayers();
     else if (t.closest('[data-live-game]')) chooseGame();
     else if ((el = t.closest('[data-live-drop]'))) {
-      s.others.splice(Number(el.dataset.liveDrop), 1);
-      render();
+      drop(Number(el.dataset.liveDrop));
     } else if (t.closest('[data-live-start]')) start();
-    else if (t.closest('[data-live-cancel]')) host.cancel();
+    else if (t.closest('[data-live-invite]')) invite();
+    else if (t.closest('[data-live-uninvite]')) cancelInvite();
+    else if (t.closest('[data-live-cancel]')) {
+      if (lobby.now()) showToast('Your invite stays open today', { ms: 4000 });
+      host.cancel();
+    }
     else return false;
     return true;
   }
@@ -364,13 +458,27 @@ export function createLiveStart(root, host) {
       if (!t.dataset.liveName) return;
       const had = s.game;
       paintGame();
+      keepInvite();
       if (had && !s.game) s.droppedAt = Date.now();
     },
     /** Enter in a name puts the keyboard away. */
     onKey(evt) {
       if (evt.key === 'Enter' && evt.target.dataset.liveName) evt.target.blur();
     },
+    /** Shows the page as it was left, with the invite that was open. */
+    async resume(uid, kept) {
+      if (!kept?.invite) return;
+      const { invite: now, venue, ...rest } = kept;
+      Object.assign(s, rest, { venue });
+      lobby.resume(uid, now);
+      if (now.date !== today()) {
+        endInvite();
+        s = fresh();
+      } else if (venue && !s.isNew) await pick(venue, s.teeId, s.tees);
+    },
     reset() {
+      lobby.forget();
+      inviting = '';
       s = fresh();
       search.reset();
     },
