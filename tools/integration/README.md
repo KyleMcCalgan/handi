@@ -2,7 +2,7 @@
 
 Four checks that run against the Firebase Firestore **emulator**, so they exercise the real `firestore.rules`
 and the real app code. They are not part of `npm test` (which needs no setup); run them whenever you change
-`firestore.rules`, `js/course-data.js`, `js/round-sheet.js`, the live round (`js/live*.js`, `js/scorecards-*.js`, `js/join*.js`), `js/course-library.js`, `js/course-page.js`, `js/shot-panel.js`, `js/admin.js` or the round and
+`firestore.rules`, `js/course-data.js`, `js/round-sheet.js`, the live round (`js/live*.js`, `js/scorecards-*.js`, `js/join*.js`), `js/course-library.js`, `js/course-page.js`, `js/course-tees.js`, `js/shot-panel.js`, `js/admin.js` or the round and
 course parts of `js/app.js`. Run the offline check when you change `sw.js`, `js/offline.js`, `js/firebase.js` or how the app starts.
 
 | Check | What it proves |

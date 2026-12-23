@@ -1,14 +1,24 @@
-// One of your courses on a page of its own (#courses/<id>): your record there, putts, fairways and greens beside your
-// usual ones, the hardest and easiest holes, and every hole. Only from your own rounds; the course library itself is
-// js/course-library.js. The sums are in js/hole-totals.js (pure, unit-tested).
+// One course on a page of its own, with everything about it in one place. The list that leads here is js/course-library.js.
+//
+//   #courses/<id>               opens on My stats, or on Tees where the player has no rounds yet
+//   #courses/<id>/stats         your record there, putts, fairways and greens beside your usual ones, and every hole
+//   #courses/<id>/tees          its tee sets and their ratings; /tees/<tee> is the page of one (js/course-tees.js)
+//   #courses/<id>/scorecard     par and stroke of each hole
+//
+// The numbers come only from your own rounds; the sums are in js/hole-totals.js (pure, unit-tested).
 //
 // app.js passes in through `host`:
+//   context()         the signed-in player (see courseContext), or null
 //   rounds()          every round, oldest first     venueOf(id)   the course's id after merges
 //   venue(id)         the course, if it has loaded  parsOf(round) its 18 pars, or null
-//   addRound(preset), addPars(venueId), esc, dateShort
+//   go({ id, tab, tee }, 'push' | 'replace')   change the address, which calls show() again
+//   addRound(preset), goSettings(), fire(promise, what), toast(text), esc, dateShort
 
-import { holeTotals, usableRounds, hasShots, usualMiss, compareHere, courseRecord, courseHoles, holeExtremes, ENOUGH_ROUNDS } from './hole-totals.js?v=20261223-1';
-import { fairwayPicture, missText, percent, plural } from './shot-panel.js?v=20261223-1';
+import * as cd from './course-data.js?v=20261223-2';
+import { createCourseTees } from './course-tees.js?v=20261223-2';
+import { tag } from './course-forms.js?v=20261223-2';
+import { holeTotals, usableRounds, hasShots, usualMiss, compareHere, courseRecord, courseHoles, holeExtremes, ENOUGH_ROUNDS } from './hole-totals.js?v=20261223-2';
+import { fairwayPicture, missText, percent, plural } from './shot-panel.js?v=20261223-2';
 
 const signed = (n, digits = 1) => {
   const text = n.toFixed(digits);
@@ -26,9 +36,26 @@ const VERDICT = { better: ['good', '▲ Better here'], worse: ['bad', '▼ Worse
 const box = (n, label, sub = '') => `<div class="statbox"><div class="n">${n}</div><div class="l">${label}</div>${sub ? `<div class="l sub">${sub}</div>` : ''}</div>`;
 const panel = (title, sub, body) => `<div class="panel"><div class="panel-head"><div><h2>${title}</h2>${sub ? `<p>${sub}</p>` : ''}</div></div>${body}</div>`;
 
+const TABS = [['stats', 'My stats'], ['tees', 'Tees'], ['scorecard', 'Scorecard']];
+
 export function createCoursePage(root, host) {
   const e = host.esc;
-  const state = { id: '', tee: '', includeAll: false, hole: 0 };
+  // `tab` is empty until one is chosen; `open` is the tee set whose page is showing; `tee` narrows the statistics
+  const state = { id: '', tab: '', open: '', tee: '', includeAll: false, hole: 0, asked: '', loaded: '', failed: false, typed: false, fromTees: false };
+  let drawn = ''; // the page as it was last drawn
+  const venueNow = () => host.venue(state.id);
+  const playedHere = () => {
+    const id = host.venueOf(state.id);
+    return host.rounds().filter((r) => r.courseId && host.venueOf(r.courseId) === id);
+  };
+  const tees = createCourseTees(host, {
+    root,
+    redraw: (selector) => (selector ? redraw(selector) : render({ force: true })),
+    current: () => {
+      const venue = venueNow();
+      return { venue, tee: venue && state.open ? cd.getTee(venue.id, state.open) : null };
+    },
+  });
 
   function compare(here) {
     const rows = compareHere(here, holeTotals(usableRounds(host.rounds(), state.includeAll), host.parsOf));
@@ -101,38 +128,92 @@ export function createCoursePage(root, host) {
     return `<div class="cp-holes" style="--cp-cols:${widths}">${head}${rows}</div>${arrows}`;
   }
 
-  function render() {
-    if (!state.id) return;
-    const id = host.venueOf(state.id);
-    const venue = host.venue(id);
-    const played = host.rounds().filter((r) => r.courseId && host.venueOf(r.courseId) === id);
-    const back = `<div class="rd-bar"><button type="button" class="link-btn back-link" data-view="courses">‹ Courses</button>${venue || played.length ? '<div class="rd-actions"><button type="button" class="btn" data-cp-add>Add round</button></div>' : ''}</div>`;
-    if (!played.length) {
-      root.innerHTML = `<div class="rd">${back}<div class="panel welcome"><h2>${venue ? e(venue.name) : 'No rounds here'}</h2><p>Your numbers for this course appear once you have added a round here.</p></div></div>`;
+  /** The course and its tee sets are read once for each visit; the page is drawn again when they arrive. */
+  function load() {
+    const { id } = state;
+    state.asked = id;
+    state.failed = false;
+    cd.loadVenue(id)
+      .then((v) => v && cd.loadTees(id))
+      .catch((error) => {
+        console.warn('could not load the course', id, error);
+        if (state.id === id) state.failed = true;
+      })
+      .then(() => {
+        if (state.id !== id) return;
+        state.loaded = id;
+        render();
+      });
+  }
+
+  /** Data arrives in pieces: what looks the same is left alone, so nothing is replaced under a finger. */
+  function draw(html, force) {
+    if (force || html !== drawn) root.innerHTML = drawn = html;
+  }
+
+  function render({ force = false } = {}) {
+    const c = host.context();
+    if (!state.id || !c) return;
+    // news from the database never replaces a form that is being filled in
+    if (!force && (state.typed || document.activeElement?.closest?.('form') && root.contains(document.activeElement))) return;
+    if (state.asked !== state.id) load();
+    state.typed = false;
+    const venue = venueNow();
+    const played = playedHere();
+    const back = (label, attr) => `<button type="button" class="link-btn back-link" ${attr}>‹ ${e(label)}</button>`;
+    const loading = state.loaded !== state.id;
+
+    if (!venue && !played.length) {
+      const what = loading ? '<p>Loading…</p>' : state.failed ? '<h2>Could not load this course</h2><p>Check your connection and try again.</p><button type="button" class="btn" data-cp-retry>Try again</button>' : '<h2>Course not found</h2><p>It may have been removed from the library.</p>';
+      draw(`<div class="rd"><div class="rd-bar">${back('Courses', 'data-view="courses"')}</div><div class="panel welcome">${what}</div></div>`, force);
       return;
     }
+    const name = venue ? venue.name : played[played.length - 1].course || 'Unknown course';
+
+    const tee = venue && state.open ? cd.getTee(venue.id, state.open) : null;
+    if (tee) {
+      draw(`<div class="rd cp">
+        <div class="rd-bar">${back(name, 'data-cp-up')}</div>${tees.teePage(venue, tee)}</div>`, force);
+      return;
+    }
+
+    const tab = state.open ? 'tees' : state.tab || (played.length ? 'stats' : 'tees');
+    const starred = venue && c.myCourses.has(venue.id);
+    const about = venue ? [venue.town, venue.country, venue.createdBy && venue.createdBy === c.uid ? 'Added by you' : ''].filter(Boolean).join(' · ') : '';
+    const missing = `<div class="panel empty">${loading ? 'Loading…' : state.failed ? 'Could not load this course. Check your connection. <button type="button" class="link-btn" data-cp-retry>Try again</button>' : 'This course is no longer in the library.'}</div>`;
+    const body = tab === 'stats' ? stats(played) : !venue || (loading && tab === 'tees' && !cd.getTees(venue.id).length) || state.failed ? missing : tab === 'tees' ? tees.teesTab(venue) : tees.cardTab(venue);
+    draw(`<div class="rd cp">
+      <div class="rd-bar">${back('Courses', 'data-view="courses"')}${venue ? `<button type="button" class="btn" data-cp-star aria-pressed="${starred}">${starred ? '★ Starred' : '☆ Star'}</button>` : ''}</div>
+      <section class="panel co-head">
+        <h2 class="rd-course">${e(name)}</h2>
+        <div class="hint">${venue ? tag(venue.source) : ''} ${e(about)}</div>
+        ${venue ? '<button type="button" class="btn primary" data-cp-add>Add round</button>' : ''}
+      </section>
+      <div class="tabbar co-tabs" role="tablist" aria-label="${e(name)}">${TABS.map(([key, label]) => `<button type="button" role="tab" class="${key === tab ? 'active' : ''}" data-cp-tab="${key}" aria-selected="${key === tab}">${label}</button>`).join('')}</div>
+      ${body}</div>`, force);
+  }
+
+  /** The My stats tab: the player's own numbers at this course. */
+  function stats(played) {
+    if (!played.length) return '<div class="panel empty">Your numbers for this course appear once you have added a round here.</div>';
     const newest = [...played].reverse();
-    const tees = [...new Map(newest.filter((r) => r.teeId).map((r) => [r.teeId, r.tee || 'Other'])).entries()];
-    if (state.tee && !tees.some(([tee]) => tee === state.tee)) state.tee = '';
+    const teeSets = [...new Map(newest.filter((r) => r.teeId).map((r) => [r.teeId, r.tee || 'Other'])).entries()];
+    if (state.tee && !teeSets.some(([tee]) => tee === state.tee)) state.tee = '';
     const mine = state.tee ? played.filter((r) => r.teeId === state.tee) : played;
     const used = usableRounds(mine, state.includeAll);
     const rec = courseRecord(mine, state.includeAll);
     const pars = host.parsOf(newest[0]);
     const holes = courseHoles(used, pars);
     const scored = used.filter((r) => r.holeScores).length;
-    const chip = (tee, name) => `<button type="button" class="chip${state.tee === tee ? ' on' : ''}" data-cp-tee="${e(tee)}" aria-pressed="${state.tee === tee}">${e(name)}</button>`;
-    const others = mine.some((r) => r.holes !== 9 && !r.qualifying) && !state.includeAll;
-    const left = [rec.nine ? '9-hole' : '', others ? 'non-qualifying' : ''].filter(Boolean).join(' and ');
+    const chip = (tee, label) => `<button type="button" class="chip${state.tee === tee ? ' on' : ''}" data-cp-tee="${e(tee)}" aria-pressed="${state.tee === tee}">${e(label)}</button>`;
+    const others = mine.some((r) => r.holes !== 9 && !r.qualifying);
+    const left = [rec.nine ? '9-hole' : '', others && !state.includeAll ? 'non-qualifying' : ''].filter(Boolean).join(' and ');
     const table = holeTable(holes);
-    const noPars = pars ? '' : `<p class="hint">This course has no scorecard yet, so pars are not shown and par 3s may be counted as fairways. <button type="button" class="link-btn" data-cp-pars>Add the pars</button></p>`;
+    const noPars = pars ? '' : '<p class="hint">This course has no scorecard yet, so pars are not shown and par 3s may be counted as fairways. <button type="button" class="link-btn" data-cp-pars>Add the pars</button></p>';
     const extra = extremes(holes);
     const waiting = extra || !scored || scored >= ENOUGH_ROUNDS ? '' : `<p class="hint">Your hardest and easiest holes appear after ${ENOUGH_ROUNDS} rounds with hole scores. You have ${scored}.</p>`;
-
-    root.innerHTML = `<div class="rd cp">${back}
-      <section class="panel cp-hero">
-        <div class="rd-when">Your rounds at</div>
-        <h2 class="rd-course">${e(venue ? venue.name : newest[0].course || 'Unknown course')}</h2>
-        ${tees.length > 1 ? `<div class="chips" role="group" aria-label="Tee set">${chip('', 'All tees')}${tees.map(([tee, name]) => chip(tee, name)).join('')}</div>` : tees.length ? `<div class="hint">${e(tees[0][1])} tees</div>` : ''}
+    return `<section class="panel cp-hero">
+        ${teeSets.length > 1 ? `<div class="chips" role="group" aria-label="Tee set">${chip('', 'All tees')}${teeSets.map(([tee, label]) => chip(tee, label)).join('')}</div>` : teeSets.length ? `<div class="hint">${e(teeSets[0][1])} tees</div>` : ''}
         <div class="cp-kpis">
           <div><b>${rec.average === null ? '—' : rec.average.toFixed(1)}</b><span>average</span>${rec.averageOver === null ? '' : `<span>${signed(rec.averageOver)} to par</span>`}</div>
           <div><b>${rec.best ?? '—'}</b><span>best</span></div>
@@ -140,15 +221,14 @@ export function createCoursePage(root, host) {
         </div>
         <div class="hint">Last played ${e(host.dateShort(rec.last))}${left ? ` · average and best from ${plural(rec.counted, 'round')}, without ${left} rounds` : ''}</div>
       </section>
-      ${mine.some((r) => r.holes !== 9 && !r.qualifying) ? `<label class="toggle"><input type="checkbox" data-cp-all${state.includeAll ? ' checked' : ''}><span>Include non-qualifying rounds</span></label>` : ''}
+      ${others ? `<label class="toggle"><input type="checkbox" data-cp-all${state.includeAll ? ' checked' : ''}><span>Include non-qualifying rounds</span></label>` : ''}
       ${panel('Here against your usual', '', compare(holeTotals(used, host.parsOf)))}
-      ${table ? panel('Hole by hole', scored ? `Averages over ${plural(scored, 'round')} with hole scores. Tap a hole for more.` : 'Tap a hole for more.', extra + waiting + table + (used.some(hasShots) || scored ? noPars : '')) : ''}
-    </div>`;
+      ${table ? panel('Hole by hole', scored ? `Averages over ${plural(scored, 'round')} with hole scores. Tap a hole for more.` : 'Tap a hole for more.', extra + waiting + table + (used.some(hasShots) || scored ? noPars : '')) : ''}`;
   }
 
   /** A redraw replaces the control that was used, so the focus is put back on it. */
   function redraw(selector) {
-    render();
+    render({ force: true });
     root.querySelector(selector)?.focus({ preventScroll: true });
   }
 
@@ -156,7 +236,26 @@ export function createCoursePage(root, host) {
     const hit = (s) => evt.target.closest(s);
     let el;
     if (hit('[data-cp-add]')) host.addRound({ venueId: host.venueOf(state.id), teeId: state.tee });
-    else if (hit('[data-cp-pars]')) host.addPars(host.venueOf(state.id));
+    else if (hit('[data-cp-star]')) {
+      const { id } = venueNow();
+      host.fire(cd.setStar(host.context().uid, id, !host.context().myCourses.has(id)), 'update your courses');
+    } else if ((el = hit('[data-cp-tab]'))) {
+      host.go({ id: state.id, tab: el.dataset.cpTab }, 'replace'); // tabs are one page: Back returns to the list
+      root.querySelector('.co-tabs .active')?.focus({ preventScroll: true });
+    } else if ((el = hit('[data-open-tee]'))) {
+      host.go({ id: state.id, tab: 'tees', tee: el.dataset.openTee }, 'push');
+      state.fromTees = true;
+    } else if (hit('[data-cp-up]')) {
+      if (state.fromTees) window.history.back();
+      else host.go({ id: state.id, tab: 'tees' }, 'replace');
+    } else if (hit('[data-cp-pars]')) {
+      host.go({ id: state.id, tab: 'scorecard' }, 'replace');
+      tees.leave({ editCard: true });
+      render({ force: true });
+    } else if (hit('[data-cp-retry]')) {
+      state.asked = state.loaded = '';
+      render({ force: true });
+    } else if (hit('[data-go-settings]')) host.goSettings();
     else if ((el = hit('[data-cp-tee]'))) {
       state.tee = el.dataset.cpTee;
       redraw('[data-cp-tee].on');
@@ -166,22 +265,32 @@ export function createCoursePage(root, host) {
       state.hole = state.hole === hole && !jump ? 0 : hole;
       redraw(`.cp-row[data-cp-hole="${hole}"]`);
       if (jump) root.querySelector(`.cp-row[data-cp-hole="${hole}"]`)?.scrollIntoView?.({ block: 'center' });
-    }
+    } else tees.click(evt);
+  });
+  root.addEventListener('submit', tees.submit);
+  root.addEventListener('input', (evt) => {
+    if (evt.target.closest('form')) state.typed = true;
   });
   root.addEventListener('change', (evt) => {
-    if (!evt.target.matches('[data-cp-all]')) return;
+    if (!evt.target.matches('[data-cp-all]')) return tees.change(evt);
     state.includeAll = evt.target.checked;
     redraw('[data-cp-all]');
   });
 
   return {
-    show(id) {
-      if (id && id !== state.id) Object.assign(state, { id, tee: '', hole: 0 });
-      render();
+    /** Opens a course: { id, tab?, tee? }, as in its address. */
+    show({ id, tab = '', tee = '' } = {}) {
+      if (id && id !== state.id) Object.assign(state, { id, tee: '', hole: 0, asked: '', loaded: '' });
+      if (state.failed) state.asked = state.loaded = '';
+      Object.assign(state, { tab: TABS.some(([key]) => key === tab) ? tab : '', open: tee, fromTees: false });
+      tees.leave();
+      render({ force: true });
     },
     render,
     reset() {
-      Object.assign(state, { id: '', tee: '', includeAll: false, hole: 0 });
+      Object.assign(state, { id: '', tab: '', open: '', tee: '', includeAll: false, hole: 0, asked: '', loaded: '', failed: false, typed: false, fromTees: false });
+      tees.reset();
+      drawn = '';
       root.innerHTML = '';
     },
   };

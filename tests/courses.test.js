@@ -24,6 +24,7 @@ import {
   myRatingKey,
   courseHandicap,
   shotsText,
+  sortMyCourses,
 } from '../js/courses.js';
 
 test('docId ignores case, punctuation and accents', () => {
@@ -245,4 +246,19 @@ test('edit distance counts a swapped pair as one slip', () => {
   assert.ok(editDistance('abc', 'xyzxyz') > 2);
   assert.equal(looseMatch('Royal Durban', 'durb'), true);
   assert.equal(looseMatch('Royal Durban', 'zzz'), false);
+});
+
+test('my courses: starred first, then A to Z, or by when and how often they were played', () => {
+  const list = [
+    { name: 'Durban', starred: false, rec: { last: '2026-05-01', played: 5 } },
+    { name: 'Akasia', starred: false, rec: { last: '2026-10-01', played: 2 } },
+    { name: 'Zululand', starred: true },
+    { name: 'Bluff', starred: false, rec: { last: '2026-10-01', played: 2 } },
+  ];
+  const names = (order) => sortMyCourses(list, order).map((x) => x.name);
+  assert.deepEqual(names(), ['Zululand', 'Akasia', 'Bluff', 'Durban']);
+  assert.deepEqual(names('az'), ['Akasia', 'Bluff', 'Durban', 'Zululand']);
+  assert.deepEqual(names('recent'), ['Akasia', 'Bluff', 'Durban', 'Zululand']);
+  assert.deepEqual(names('most'), ['Durban', 'Akasia', 'Bluff', 'Zululand']);
+  assert.equal(list[0].name, 'Durban', 'the list passed in is left alone');
 });

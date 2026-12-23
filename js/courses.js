@@ -285,6 +285,20 @@ export function courseHandicap(index, rating, slope, par) {
 
 export const shotsText = (shots) => (shots === null ? '' : shots < 0 ? `you give ${-shots}` : `you get ${shots} ${shots === 1 ? 'shot' : 'shots'}`);
 
+/* -------------------------------------------------------------- my courses */
+
+export const COURSE_ORDERS = { starred: 'Starred, then A to Z', az: 'A to Z', recent: 'Last played', most: 'Most played' };
+
+/** The player's courses in one of COURSE_ORDERS. Each is { name, starred, rec? }, `rec` from courseRecord (js/hole-totals.js). */
+export function sortMyCourses(list, order = 'starred') {
+  const first = {
+    starred: (a, b) => Number(b.starred) - Number(a.starred),
+    recent: (a, b) => String(b.rec?.last || '').localeCompare(String(a.rec?.last || '')),
+    most: (a, b) => (b.rec?.played || 0) - (a.rec?.played || 0),
+  }[order];
+  return [...list].sort((a, b) => (first && first(a, b)) || a.name.localeCompare(b.name));
+}
+
 /* --------------------------------------------------------------- scorecard */
 // A venue may carry `card`: { pars: [18 or 9], strokeIndex?: [same length], addedBy, addedByName, addedAt },
 // shared by every tee set and every player. The stroke index ("stroke") ranks the holes by difficulty.

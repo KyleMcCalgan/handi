@@ -15,9 +15,9 @@
 import {
   summarize, rolling, recentVsPrevious, handicapRange, beatRate, streaks, personalBests, byCategory, monthOf,
   weekdayOf, monthCounts, activity, qualifyingSplit, groupByCourse, MONTHS, WEEKDAYS,
-} from './stats.js?v=20261223-1';
-import { lineChart, barChart } from './charts.js?v=20261223-1';
-import { renderShots, initShots } from './shot-panel.js?v=20261223-1';
+} from './stats.js?v=20261223-2';
+import { lineChart, barChart } from './charts.js?v=20261223-2';
+import { renderShots, initShots } from './shot-panel.js?v=20261223-2';
 
 const $ = (id) => document.getElementById(id);
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -233,7 +233,7 @@ function renderCourses() {
             `<span class="cr-name"><span aria-hidden="true">${open ? '▾' : '▸'}</span> ${ctx.esc(g.name)} ${badge}</span><span class="cr-stats">${stats(g)}</span></button>` +
             (open
               ? `<div class="cr-tees">${g.tees.map((t) => `<div class="cr-tee"><span class="cr-name">${ctx.esc(t.name)} tees <span class="hint">last ${ctx.dateShort(t.last)}</span></span><span class="cr-stats">${stats(t)}</span></div>`).join('')}` +
-                (g.courseId ? `<div class="cr-links"><button type="button" class="link-btn" data-course-stats="${ctx.esc(g.courseId)}">Your stats here</button><button type="button" class="link-btn" data-open-course="${ctx.esc(g.courseId)}" data-tee="${ctx.esc(g.tees[0].teeId)}">Open in course library</button></div>` : '') +
+                (g.courseId ? `<div class="cr-links"><button type="button" class="link-btn" data-course-stats="${ctx.esc(g.courseId)}">Your stats here</button><button type="button" class="link-btn" data-open-course="${ctx.esc(g.courseId)}" data-tee="${ctx.esc(g.tees[0].teeId)}">Tees and ratings</button></div>` : '') +
                 '</div>'
               : '') +
             '</div>'

@@ -161,7 +161,7 @@ Built, checked and deployed. No new stored data and no Firestore rules changed.
 | Area | What exists now |
 | --- | --- |
 | Statistics | A panel, **Putts, fairways and greens**: putting, off the tee, greens, and a chart of each (every round or a 5-round average). `js/shot-panel.js`. |
-| A course's page | `#courses/<id>`, from **My stats here** on a course card and **Your stats here** under By course: your record, putts, fairways and greens beside your usual ones, hardest and easiest holes, and every hole. Tee sets can be picked. `js/course-page.js`. |
+| A course's page | `#courses/<id>`, from the Courses list and **Your stats here** under By course: your record, putts, fairways and greens beside your usual ones, hardest and easiest holes, and every hole. Tee sets can be picked. `js/course-page.js`. |
 | The sums | `js/hole-totals.js` (pure, `tests/hole-totals.test.js`). Holes not recorded are left out. Putts a round use only rounds with all 18. |
 | Enough data | Better or worse needs three rounds here and three elsewhere; hardest and easiest need three rounds with hole scores; a usual miss needs three on one side and more than on the other. |
 | Which rounds | Qualifying 18-hole rounds, with a box to include the others. |
@@ -171,8 +171,23 @@ Built, checked and deployed. No new stored data and no Firestore rules changed.
 **To try on a real phone**
 
 - [ ] Analysis, Statistics: open the panel, change the chart, tap a point and open the round.
-- [ ] Courses, My stats here: tap a hard hole, then change the tee set. Back returns to Courses.
+- [ ] A course's My stats: tap a hard hole, then change the tee set. Back returns to Courses.
 - [ ] A course with no scorecard: Add the pars opens the form.
+
+### Courses as pages (23 December 2026)
+
+Built and checked. No new stored data and no Firestore rules changed.
+
+| Area | What exists now |
+| --- | --- |
+| The list | One row per course: name, rounds, average and best. No buttons. My courses is starred first, then A to Z; the order can be changed and is remembered on the device. `js/course-library.js`. |
+| A course's page | `#courses/<id>` with the star and Add round at the top and three tabs: My stats, Tees, Scorecard. It opens on My stats, or on Tees before the first round there. `js/course-page.js`. |
+| A tee set's page | `#courses/<id>/tees/<tee>`: men's or women's values, change them, confirm or flag, history. `js/course-tees.js`. |
+
+**To try on a real phone**
+
+- [ ] Open a course far down the list, then Back: the list is where it was.
+- [ ] Open a tee set and type in Rating: the number keyboard shows and nothing jumps.
 
 ## Still to do
 

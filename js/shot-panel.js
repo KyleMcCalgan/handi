@@ -3,9 +3,9 @@
 // The sums are in js/hole-totals.js (pure, unit-tested); this file only turns them into HTML. js/insights.js passes
 // in the same context as the other panels: { all, parsOf, esc, dateShort }.
 
-import { holeTotals, usableRounds, hasShots, usualMiss, shotTrend } from './hole-totals.js?v=20261223-1';
-import { rolling } from './stats.js?v=20261223-1';
-import { lineChart } from './charts.js?v=20261223-1';
+import { holeTotals, usableRounds, hasShots, usualMiss, shotTrend } from './hole-totals.js?v=20261223-2';
+import { rolling } from './stats.js?v=20261223-2';
+import { lineChart } from './charts.js?v=20261223-2';
 
 const $ = (id) => document.getElementById(id);
 const AVERAGE = 5;
