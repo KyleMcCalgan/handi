@@ -6310,16 +6310,19 @@ body.on-play .offline-bar {
   gap: 12px;
   min-height: 64px;
   padding: 12px 14px;
-  border: 1px solid var(--border);
+  border: 1px solid #bddcc5;
   border-radius: 17px;
-  background: var(--panel);
-  box-shadow: var(--shadow);
-  color: var(--text);
+  background: linear-gradient(135deg, #e3f2e4, #d2e9d5);
+  box-shadow: 0 4px 14px #17503517;
+  color: #174a35;
   text-align: left;
 }
 .hm-tool:hover {
-  border-color: #b9d8c2;
-  background: #fafcf9;
+  border-color: #8fc09d;
+  background: #cde6d1;
+}
+.hm-tool:active {
+  transform: scale(0.98);
 }
 .hm-icon {
   flex: none;
@@ -6328,8 +6331,8 @@ body.on-play .offline-bar {
   display: grid;
   place-items: center;
   border-radius: 11px;
-  background: var(--mint);
-  color: var(--green);
+  background: var(--green);
+  color: #fff;
 }
 .hm-icon svg {
   width: 20px;
@@ -6341,16 +6344,148 @@ body.on-play .offline-bar {
   line-height: 1.3;
 }
 .hm-tool-text span {
-  color: var(--muted);
+  color: #42664f;
   font-size: 11.5px;
 }
 
-/* Four live stats. The title is a button that covers the card. */
+/* What do I need to shoot?, beside the live stats. The title of a stat is a button that covers the card. */
 .hm-stats {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
   gap: 16px;
   margin-bottom: 18px;
+}
+.hm-trio {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.hm-stat.wide {
+  grid-column: 1 / -1;
+}
+.hm-target h2 {
+  margin: 0;
+  font-size: 17px;
+  letter-spacing: -0.35px;
+}
+.ht-body {
+  display: grid;
+  gap: 12px;
+  margin-top: 14px;
+}
+.ht-body[hidden] {
+  display: none;
+}
+.ht-aim {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-weight: 700;
+}
+.ht-step {
+  display: flex;
+  flex: none;
+  border: 1px solid #c4d5c9;
+  border-radius: 11px;
+  overflow: hidden;
+}
+.ht-step button {
+  width: 44px;
+  min-height: 44px;
+  border: 0;
+  background: var(--mint);
+  color: var(--green);
+  font-size: 20px;
+  font-weight: 700;
+}
+.ht-step input {
+  width: 74px;
+  border: 0;
+  background: #fff;
+  color: var(--text);
+  font-size: 18px;
+  font-weight: 800;
+  text-align: center;
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+.ht-step input::-webkit-inner-spin-button {
+  display: none;
+}
+.ht-step :focus-visible {
+  outline: 2px solid var(--green2);
+  outline-offset: -2px;
+}
+#targetCounts {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+#targetCounts button {
+  padding: 5px 4px;
+}
+.ht-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ht-rows:empty {
+  display: none;
+}
+.ht-rows li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid #eef2ee;
+}
+.ht-course {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ht-score {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.ht-score b {
+  font-size: 26px;
+  line-height: 1.2;
+  letter-spacing: -0.8px;
+}
+.ht-score b + span {
+  min-width: 28px;
+  color: #258052;
+  font-weight: 750;
+}
+.ht-drop {
+  flex: none;
+  width: 36px;
+  height: 40px;
+  margin-right: -8px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 19px;
+}
+#targetNote {
+  margin: 0;
+}
+#targetNote.warn {
+  color: #8a5f1d;
+}
+#targetOther {
+  justify-self: start;
+}
+#courseBody .rs-list {
+  margin: 12px 0;
+}
+.tg-name {
+  margin: 0;
+  font-size: 15px;
 }
 .hm-stat {
   position: relative;
@@ -6390,13 +6525,6 @@ body.on-play .offline-bar {
 .hm-stat .v {
   font-size: 31px;
   line-height: 1.25;
-}
-.hm-stat .v small {
-  margin-left: 7px;
-  color: var(--muted);
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0;
 }
 .hm-quiet {
   margin: 10px 0 0;
@@ -6464,12 +6592,8 @@ body.on-play .offline-bar {
   scroll-margin-top: 14px;
 }
 
-@media (max-width: 1150px) {
-  .hm-stats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
 @media (max-width: 900px) {
+  .hm-stats,
   .hm-top,
   .hm-top.no-card {
     grid-template-columns: minmax(0, 1fr);
@@ -6480,8 +6604,11 @@ body.on-play .offline-bar {
 }
 @media (max-width: 700px) {
   .hm-top,
+  .hm-trio,
   .hm-stats {
     gap: 10px;
+  }
+  .hm-top {
     margin-bottom: 10px;
   }
   .hm-stats {
@@ -6494,9 +6621,6 @@ body.on-play .offline-bar {
     gap: 10px;
     padding: 10px 11px;
     border-radius: 14px;
-  }
-  .hm-stat.wide {
-    grid-column: 1 / -1;
   }
   .hm-card {
     padding: 16px;

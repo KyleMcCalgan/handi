@@ -2,33 +2,66 @@
 //
 // "Value" and `settings` mean the same as in js/handicap.js. Rounds are qualifying 18-hole rounds, oldest first.
 
-import { calculate, valueOf } from './handicap.js?v=20261223-6';
-import { mean, recentVsPrevious } from './stats.js?v=20261223-6';
+import { calculate, valueOf } from './handicap.js?v=20261223-7';
+import { mean, recentVsPrevious } from './stats.js?v=20261223-7';
 
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 const tenth = (n) => Math.round(n * 10) / 10;
 
 const FORM = 5;
 
+/** Your lowest value so far, or null. */
+export function bestValue(rounds, settings) {
+  const values = rounds.map((r) => valueOf(r, settings)).filter(Number.isFinite);
+  return values.length ? Math.min(...values) : null;
+}
+
 /**
- * The highest score that would bring the handicap down if it were the next round, on `tee` ({ par, rating, slope }).
- *   { score, over, after, best }   that score, against par, the handicap it leads to, and whether it takes a new best
- *   { any: true }                  whatever you shoot, it comes down
- * Null while there is no handicap, or no rating to work with.
+ * The highest value that brings the handicap to `target` when each of the next `count` rounds is that good. It allows for
+ * the old scores that drop out on the way. Null when nothing would do.
  */
-export function scoreToBeat(rounds, settings, tee) {
-  const before = calculate(rounds, settings).handicap;
-  if (before === null || !tee || !isNum(tee.par)) return null;
-  const next = (score) => ({ id: 'next', date: '9999-12-31', holes: 18, score, par: tee.par, rating: tee.rating, slope: tee.slope });
-  if (!Number.isFinite(valueOf(next(tee.par), settings))) return null;
-  const best = Math.min(...rounds.map((r) => valueOf(r, settings)).filter(Number.isFinite));
-  const top = tee.par + 60;
-  for (let score = top; score > 0; score--) {
-    const after = calculate([...rounds, next(score)], settings).handicap;
-    // it has to show: less than 0.05 is "no change" everywhere else in the app
-    if (after - before <= -0.05 && tenth(after) < tenth(before)) return score === top ? { any: true } : { score, over: score - tee.par, after, best: valueOf(next(score), settings) < best };
+export function valueToReach(rounds, settings, target, count = 1) {
+  const step = settings.useCourseRatings ? 10 : 1; // differentials come in tenths, scores over par in strokes
+  // on tees rated 200 with a slope of 113, the differential is the score less 200
+  const next = (value) => (i) => ({ id: 'next' + i, date: '9999-12-31', holes: 18, score: 200 + value, par: 200, rating: 200, slope: 113 });
+  const reaches = (n) => {
+    const { handicap } = calculate([...rounds, ...[...Array(count).keys()].map(next(n / step))], settings);
+    return handicap !== null && tenth(handicap) <= tenth(target);
+  };
+  let low = -60 * step;
+  let high = 90 * step;
+  if (!reaches(low)) return null;
+  if (reaches(high)) return high / step;
+  while (high - low > 1) {
+    const middle = Math.floor((low + high) / 2);
+    if (reaches(middle)) low = middle;
+    else high = middle;
+  }
+  return low / step;
+}
+
+/** The highest score at `place` ({ par, rating, slope }) that is worth `value` or better, or null. */
+export function scoreFor(place, value, settings) {
+  for (let score = 200; score > 0; score--) {
+    const v = valueOf({ holes: 18, score, par: place.par, rating: place.rating, slope: place.slope }, settings);
+    if (Number.isFinite(v) && v <= value) return score;
   }
   return null;
+}
+
+/**
+ * The courses to show first: most played over your latest 20 rounds, then the most recent. On the tees played last there.
+ * rounds: [{ venueId, teeId, date }], only those that can be worked with.
+ */
+export function usualCourses(rounds, most = 3) {
+  const latest = [...rounds].sort((a, b) => b.date.localeCompare(a.date));
+  const courses = new Map();
+  latest.forEach((r, i) => {
+    const c = courses.get(r.venueId) || { venueId: r.venueId, teeId: r.teeId, n: 0, at: i };
+    if (i < 20) c.n++;
+    courses.set(r.venueId, c);
+  });
+  return [...courses.values()].sort((a, b) => b.n - a.n || a.at - b.at).slice(0, most).map(({ venueId, teeId }) => ({ venueId, teeId }));
 }
 
 /**

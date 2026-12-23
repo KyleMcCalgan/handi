@@ -12,8 +12,8 @@
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%23d6edcc'/%3E%3Cg fill='none' stroke='%2320533c' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M30 82V20'/%3E%3Cpath d='M32 22h40L58 36l14 14H32'/%3E%3Cpath d='M20 82h60'/%3E%3C/g%3E%3C/svg%3E"
     />
-    <link rel="stylesheet" href="css/styles.css?v=20261223-6" />
-    <link rel="stylesheet" href="game/game.css?v=20261223-6" />
+    <link rel="stylesheet" href="css/styles.css?v=20261223-7" />
+    <link rel="stylesheet" href="game/game.css?v=20261223-7" />
   </head>
   <body>
     <div class="auth" id="authScreen">
@@ -141,7 +141,23 @@
             <div id="kpis"></div>
             <div class="hm-tools" id="homeTools" role="group" aria-label="Shortcuts"></div>
           </div>
-          <div class="hm-stats" id="homeStats"></div>
+          <div class="hm-stats" id="homeLive">
+            <div class="card hm-target" id="homeTarget">
+              <div class="card-head"><h2>What do I need to shoot?</h2><button class="info-trigger" type="button" data-help="target" aria-expanded="false" aria-label="About what you need to shoot">i</button></div>
+              <p class="hint" id="targetEmpty" hidden>Appears once you have a handicap.</p>
+              <div class="ht-body" id="targetBody">
+                <div class="ht-aim">
+                  <label for="targetInput">For a handicap of</label>
+                  <div class="ht-step"><button type="button" data-target-step="-0.1" aria-label="Lower">−</button><input type="number" id="targetInput" inputmode="decimal" step="0.1" aria-describedby="targetNote" /><button type="button" data-target-step="0.1" aria-label="Higher">+</button></div>
+                </div>
+                <div class="seg" id="targetCounts" role="group" aria-label="Over how many rounds"><button type="button" data-target-count="1">Next round</button><button type="button" data-target-count="3">Next 3</button><button type="button" data-target-count="5">Next 5</button></div>
+                <ul class="ht-rows" id="targetRows"></ul>
+                <p class="hint" id="targetNote" aria-live="polite"></p>
+                <button type="button" class="btn small" id="targetOther">Another course</button>
+              </div>
+            </div>
+            <div class="hm-trio" id="homeStats"></div>
+          </div>
           <div class="panel stack" id="trendPanel">
             <div class="panel-head"><div class="panel-title"><h2>Handicap trend</h2><button class="info-trigger" type="button" data-help="trend" aria-expanded="false" aria-label="About the handicap trend">i</button></div></div>
             <div class="chart" id="handicapChart"></div>
@@ -861,6 +877,15 @@
         </div>
       </form>
     </div>
+    <div class="modal-backdrop" id="courseOverlay">
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="courseTitle">
+        <div class="modal-header">
+          <h2 id="courseTitle">Another course</h2>
+          <button class="iconbtn" type="button" data-close="courseOverlay" aria-label="Close">×</button>
+        </div>
+        <div id="courseBody"></div>
+      </div>
+    </div>
     <div class="modal-backdrop" id="hitOverlay">
       <div class="modal" role="dialog" aria-modal="true" aria-labelledby="hitTitle">
         <div class="modal-header">
@@ -897,6 +922,6 @@
       </div>
     </div>
     <div id="toast" class="toast" role="status"></div>
-    <script type="module" src="js/app.js?v=20261223-6"></script>
+    <script type="module" src="js/app.js?v=20261223-7"></script>
   </body>
 </html>

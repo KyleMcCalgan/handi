@@ -44,12 +44,5 @@ export function createEstimator(root, host) {
 
   score.addEventListener('input', render);
   course.addEventListener('change', render);
-  /** Puts in a score, and the tees when they are on the list. */
-  function fill(value, key) {
-    score.value = String(value);
-    if (key) course.value = key;
-    render();
-  }
-
-  return { refresh, fill };
+  return { refresh };
 }

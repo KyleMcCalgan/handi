@@ -1,19 +1,20 @@
-// Home: the handicap card with the Over par / Rating + slope switch and your goal, shortcuts, four live stats, the
-// trend and your latest rounds. The sums are in js/home-stats.js, js/handicap.js and js/stats.js.
+// Home: the handicap card with the Over par / Rating + slope switch and your goal, shortcuts, what you need to
+// shoot (js/home-target.js), three live stats, the trend and your latest rounds. The sums are in js/home-stats.js, js/handicap.js and js/stats.js.
 //
 // app.js passes everything in through `host`:
-//   data()          { settings, rules, rounds, eligible, tee, series, before }  (see renderHome)
+//   data()          { settings, rules, rounds, eligible, usual, series, before }  (see renderHome)
 //   listContext()   for the round cards            signed, dateShort, esc
 //   playing()       a live round is in progress    daily() -> Promise of { daily, today } or null
-//   actions         { live, hit, whatIf(score?), daily, statistics(panelId?), forecast }
+//   actions         { live, hit, whatIf, daily, statistics(panelId?), forecast }
 //   saveGoal(goal | null), open(id), close(id)
 
-import * as hc from './handicap.js?v=20261223-6';
-import { handicapRange } from './stats.js?v=20261223-6';
-import { lineChart } from './charts.js?v=20261223-6';
-import { roundList } from './round-list.js?v=20261223-6';
-import { modeSwitch } from './mode-switch.js?v=20261223-6';
-import { scoreToBeat, recentForm, goalMode, goalProgress, goalProblem, makeGoal, dailyLine } from './home-stats.js?v=20261223-6';
+import * as hc from './handicap.js?v=20261223-7';
+import { handicapRange } from './stats.js?v=20261223-7';
+import { lineChart } from './charts.js?v=20261223-7';
+import { roundList } from './round-list.js?v=20261223-7';
+import { modeSwitch } from './mode-switch.js?v=20261223-7';
+import { createTarget } from './home-target.js?v=20261223-7';
+import { recentForm, goalMode, goalProgress, goalProblem, makeGoal, dailyLine } from './home-stats.js?v=20261223-7';
 
 const $ = (id) => document.getElementById(id);
 const fmt = (n) => (Number.isFinite(n) ? n.toFixed(1) : '—');
@@ -31,8 +32,8 @@ export function createHome(host) {
   const help = (key, label) => `<button class="info-trigger" type="button" data-help="${key}" aria-expanded="false" aria-label="About ${esc(label)}">i</button>`;
   let daily = ''; // the line on the Daily tile
   let asking = 0;
-  let latest = null; // what was drawn last, for the goal window and What if?
-  let beat = null;
+  let latest = null; // what was drawn last, for the goal window
+  const target = createTarget(host);
 
   // Home is drawn again on every change to the player's data. A part that reads the same is left alone, so a tap is never
   // lost to it, and one that differs keeps the focus where it was.
@@ -104,17 +105,6 @@ export function createHome(host) {
   const big = (value, foot) => `<div class="v">${value}</div><div class="foot">${foot}</div>`;
   const quiet = (text) => `<p class="hint hm-quiet">${text}</p>`;
 
-  function beatHTML({ settings, eligible, tee }) {
-    beat = scoreToBeat(eligible, settings, tee);
-    const at = tee ? esc(tee.name) : '';
-    const body = !beat
-      ? quiet(hc.calculate(eligible, settings).handicap === null ? 'Appears once you have a handicap.' : 'Play a course with a rating to see this.')
-      : beat.any
-        ? big('Any score', `Your next round at ${at} brings your handicap down.`)
-        : big(`${beat.score}<small>or better</small>`, `${at} · ${beat.best ? 'a new personal best, and ' : ''}takes you to ${fmt(beat.after)}`);
-    return stat('beat', 'Score to beat', 'toBeat', body, true);
-  }
-
   function formHTML({ settings, eligible, before }) {
     const form = recentForm(eligible.map((r, i) => ({ id: r.id, value: hc.valueOf(r, settings), before: before[i] })));
     if (!form) return stat('form', 'Recent form', 'form', quiet('Appears after a few more qualifying rounds.'), true);
@@ -185,8 +175,7 @@ export function createHome(host) {
     hit: actions.hit,
     daily: actions.daily,
     goal: openGoal,
-    whatIf: () => actions.whatIf(),
-    beat: () => actions.whatIf(beat?.score ? (latest.settings.useCourseRatings ? beat.score : beat.over) : undefined),
+    whatIf: actions.whatIf,
     form: () => actions.statistics(),
     low: () => actions.statistics('xHandicap'),
     drop: actions.forecast,
@@ -199,8 +188,8 @@ export function createHome(host) {
   /* -------------------------------------------------------------- render */
 
   /**
-   * rounds: every round, oldest first; eligible: the qualifying 18-hole ones; tee: { name, par, rating, slope } played
-   * last; series: the handicap after each round; before: the handicap going into each of `eligible`.
+   * rounds: every round, oldest first; eligible: the qualifying 18-hole ones; usual: the courses played
+   * most, as host.resolve gives them; series: the handicap after each round; before: the handicap going into each of `eligible`.
    */
   function render() {
     const d = (latest = host.data());
@@ -210,11 +199,12 @@ export function createHome(host) {
       ? ''
       : '<div class="panel stack welcome"><h2>Add your first round</h2><p>Your handicap appears after three qualifying rounds.</p><button type="button" class="btn primary" data-add-round-home>Add round</button></div>';
     $('homeTop').classList.toggle('no-card', !any);
-    for (const id of ['kpis', 'homeStats', 'trendPanel', 'recentPanel']) $(id).hidden = !any;
+    for (const id of ['kpis', 'homeLive', 'trendPanel', 'recentPanel']) $(id).hidden = !any;
     renderTools();
     if (!any) return;
     draw('kpis', cardHTML(d));
-    draw('homeStats', beatHTML(d) + formHTML(d) + lowHTML(d, new Date().toLocaleDateString('en-CA')) + dropHTML(d));
+    target.render(d);
+    draw('homeStats', formHTML(d) + lowHTML(d, new Date().toLocaleDateString('en-CA')) + dropHTML(d));
 
     const goal = settings.goals[goalMode(settings)];
     $('handicapReadout').textContent = '';
@@ -243,6 +233,7 @@ export function createHome(host) {
     reset() {
       asking++;
       daily = '';
+      target.reset();
     },
   };
 }

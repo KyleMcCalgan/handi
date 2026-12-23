@@ -14,16 +14,16 @@
 //   leave(), openCard(id, history)
 //   begun(id, card, friends), share(id, kind), friends(), picker   joining (js/join-view.js)
 
-import * as cd from './course-data.js?v=20261223-6';
-import * as sc from './scorecards-firebase.js?v=20261223-6';
-import * as lv from './live.js?v=20261223-6';
-import { describeError } from './firebase.js?v=20261223-6';
-import { cardFor } from './courses.js?v=20261223-6';
-import { readKept, keep, deviceId } from './live-store.js?v=20261223-6';
-import { createLiveStart, avatar } from './live-start.js?v=20261223-6';
-import { cardTable, showSwitch } from './scorecards-view.js?v=20261223-6';
-import { showToast, confirmDialog, alertDialog, withUndo } from './dialog.js?v=20261223-6';
-import { savedText } from './connection.js?v=20261223-6';
+import * as cd from './course-data.js?v=20261223-7';
+import * as sc from './scorecards-firebase.js?v=20261223-7';
+import * as lv from './live.js?v=20261223-7';
+import { describeError } from './firebase.js?v=20261223-7';
+import { cardFor } from './courses.js?v=20261223-7';
+import { readKept, keep, deviceId } from './live-store.js?v=20261223-7';
+import { createLiveStart, avatar } from './live-start.js?v=20261223-7';
+import { cardTable, showSwitch } from './scorecards-view.js?v=20261223-7';
+import { showToast, confirmDialog, alertDialog, withUndo } from './dialog.js?v=20261223-7';
+import { savedText } from './connection.js?v=20261223-7';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);

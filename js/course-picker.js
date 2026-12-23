@@ -2,8 +2,8 @@
 // Add round (js/round-sheet.js) and a live round (js/live-start.js), which own the page around it and the taps:
 //   [data-pick-mine] teeKey   [data-pick-venue] id   [data-new-venue]   and the radio buttons of teeListHTML
 
-import * as cd from './course-data.js?v=20261223-6';
-import { SET_LABEL, cleanName, looseMatch, effectiveRating, blockFor, sourceLabel, sourceClass, teeKey, courseHandicap, shotsText } from './courses.js?v=20261223-6';
+import * as cd from './course-data.js?v=20261223-7';
+import { SET_LABEL, cleanName, looseMatch, effectiveRating, blockFor, sourceLabel, sourceClass, teeKey, courseHandicap, shotsText } from './courses.js?v=20261223-7';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -71,8 +71,8 @@ export function createCourseSearch({ context, changed }) {
   };
 }
 
-/** The rows under the search box. `set` is the player's rating table, `search` the state above. */
-export function courseListHTML({ rounds, set, search }) {
+/** The rows under the search box. `set` is the player's rating table, `search` the state above, `add` offers a new course. */
+export function courseListHTML({ rounds, set, search, add = true }) {
   const q = search.query;
   const mine = playedTees(rounds).filter((r) => looseMatch(r.course + ' ' + r.tee, q));
   const out = [];
@@ -95,10 +95,10 @@ export function courseListHTML({ rounds, set, search }) {
       const meta = [v.town, v.country].filter(Boolean).join(', ');
       out.push(`<button type="button" class="rs-row" data-pick-venue="${esc(v.id)}"><span><strong>${esc(v.name)}</strong> ${tag(v.source)}<span class="hint">${esc(meta || 'Choose tees')}</span></span><span aria-hidden="true">›</span></button>`);
     });
-    out.push(`<button type="button" class="rs-row rs-new" data-new-venue><span><strong>＋ Add “${esc(cleanName(q))}” as a new course</strong><span class="hint">Only if it is not in the list above.</span></span></button>`);
+    if (add) out.push(`<button type="button" class="rs-row rs-new" data-new-venue><span><strong>＋ Add “${esc(cleanName(q))}” as a new course</strong><span class="hint">Only if it is not in the list above.</span></span></button>`);
   } else if (!mine.length) {
-    out.push('<div class="rs-note">Type at least 3 letters to search the shared library, or add a new course.</div>');
-    out.push('<button type="button" class="rs-row rs-new" data-new-venue><span><strong>＋ Add a new course</strong></span></button>');
+    out.push(`<div class="rs-note">Type at least 3 letters to search the shared library${add ? ', or add a new course' : ''}.</div>`);
+    if (add) out.push('<button type="button" class="rs-row rs-new" data-new-venue><span><strong>＋ Add a new course</strong></span></button>');
   }
   return out.join('');
 }

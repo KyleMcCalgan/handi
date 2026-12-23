@@ -198,7 +198,8 @@ Built and checked. Adds `goals` to a player's settings: **publish the Firestore 
 | Handicap card | The Over par / Rating + slope switch is inside it, and each side shows its own handicap. With no rounds yet there is no card, so the switch is above the page. `js/home.js`. |
 | Goal | One per way of calculating, with a progress bar and a dashed line on the trend. `goals.{rating,overPar}` is `{ target, from }`; `from` is the handicap when it was set, and it stays when a goal under way is changed. In the JSON backup. |
 | Shortcuts | Score it live, What do I hit?, What if I shoot? and Daily hole (with the streak). They replace the three buttons beside the title. |
-| Live stats | Score to beat (on the tees played last, opens What if I shoot?), Recent form, Your low and Next to drop off (open Analysis). `js/home-stats.js` (pure, `tests/home-stats.test.js`). |
+| What do I need to shoot? | Type a handicap (it starts on the goal, or 0.5 lower) and pick the next round, 3 or 5. Shows the score at the three courses most played in the last 20 rounds, on the tees played last; **Another course** adds any in the library until Handi is closed. `js/home-target.js`. |
+| Live stats | Recent form, Your low and Next to drop off (open Analysis). `js/home-stats.js` (pure, `tests/home-stats.test.js`). |
 | Moved | "Since your last round" is gone: the change is on the card and the newest qualifying round says whether it is in your best scores. The number of qualifying rounds is in the Scoring summary; lowest differential and average over par were already there. |
 | Firestore rules | `validGoals` in `validSettings`. |
 

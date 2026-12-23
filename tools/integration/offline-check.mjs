@@ -816,7 +816,7 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     await put(['users', uid], { ...settings, useCourseRatings: true, goals: { rating: { target: 14, from: 19 } } });
     await page.evaluate(() => (location.hash = '#home'));
     await page.waitForSelector('.hm-goal', { timeout: 30000 });
-    await page.waitForFunction(() => /or better/.test(document.getElementById('homeStats').textContent));
+    await page.waitForFunction(() => /Or better|better than/.test(document.getElementById('targetNote').textContent));
     for (const width of screen === 'phone' ? [320, 360, 412] : [760, 1000, 1280]) {
       await page.setViewportSize({ width, height: 860 });
       await page.waitForTimeout(350); // the chart is drawn again after a resize
@@ -836,16 +836,20 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     }
     await page.setViewportSize(options.viewport);
     // the "i" on a card explains it, and the rest of the card opens the page behind it
-    await page.click('#homeStats .hm-stat:nth-child(3) .info-trigger');
+    await page.click('#homeStats .hm-stat:nth-child(2) .info-trigger');
     assert.match(await page.textContent('.popover'), /The lowest your estimate has been/);
     assert.equal(await page.evaluate(() => location.hash), '#home');
     await page.keyboard.press('Escape');
-    await page.click('#homeStats .hm-stat:nth-child(3)');
+    await page.click('#homeStats .hm-stat:nth-child(2)');
     await page.waitForFunction(() => location.hash === '#analysis/statistics');
     const seen = await page.evaluate(() => { const r = document.getElementById('xHandicap').getBoundingClientRect(); return r.height > 0 && r.top >= 0 && r.top < innerHeight; });
     assert.ok(seen, 'the handicap history is open and on screen');
     await page.goBack();
     await page.waitForFunction(() => location.hash === '#home');
+    await page.click('#targetOther');
+    await page.waitForSelector('#tgResults .rs-row');
+    await shot(page, screen + '-target-course');
+    await page.click('#courseOverlay [data-close]');
     await page.click('.hm-goal');
     await page.waitForTimeout(300);
     await shot(page, screen + '-goal');

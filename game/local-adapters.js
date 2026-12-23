@@ -4,7 +4,7 @@
 // and invents a few friends with made-up scores so the leaderboard, streak and
 // share text can be judged without a server. Nothing here touches the network.
 
-import { makeRng } from '../js/game/rng.js?v=20261223-6';
+import { makeRng } from '../js/game/rng.js?v=20261223-7';
 
 const PREFIX = 'handi.game.';
 const UID = 'local';

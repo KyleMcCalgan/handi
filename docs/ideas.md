@@ -65,8 +65,6 @@ No feature code until the plan is agreed.
 
 ### Handicap and Analysis
 
-- Target score for a chosen handicap: "what do I need to shoot to reach 14.0?" (S). Home already shows the score that would
-  bring the handicap down next time.
 - ★ 9-hole rounds that count; they are recorded but not counted now (L)
 - Net double bogey limits on hole scores, to get closer to an official handicap (M)
 - Scoring by par 3s, 4s and 5s (M)

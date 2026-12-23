@@ -15,7 +15,7 @@ A personal handicap tracker that runs entirely in the browser. It is a static si
 - **Share picture**: a finished scorecard becomes a picture to send, with the link and the code. It is drawn on the phone and not uploaded. Somebody without an account signs up from the link and goes straight to the scorecard.
 - Handicap estimate in two modes: over par, or course differential `(score − Course Rating) × 113 / Slope Rating`.
 - WHS score-count schedule, or a custom "best X of latest Y" window.
-- Home shows the handicap with the Over par / Rating + slope switch in the same card (each side with its own number), an optional **goal** with a progress bar, shortcuts to Score it live, What do I hit?, What if I shoot? and the Daily hole, and four live stats that open the page behind them: the score to beat next time, recent form, your low, and the next score to drop off. The trend and recent rounds are below.
+- Home shows the handicap with the Over par / Rating + slope switch in the same card (each side with its own number), an optional **goal** with a progress bar, shortcuts to Score it live, What do I hit?, What if I shoot? and the Daily hole, **What do I need to shoot?** (the score that reaches a handicap you choose, over your next round, 3 or 5, at your three most played courses or any other), and three live stats that open the page behind them: recent form, your low, and the next score to drop off. The trend and recent rounds are below.
 - Analysis: which scores count and when they drop out, a "what if I shoot…" estimator, and statistics (history, spread, handicap records, per course and tee, when you play).
 - **Prince of Wales score** (Analysis → Prince of Wales): your best score on each hole taken from several rounds and added up, the round you would have played if every best hole had come together. Holes are compared as strokes against par, so the par of each hole does not matter and rounds from different courses can be mixed. It starts with your latest four rounds; choose any number of latest rounds, the latest rounds at one course, or tick the rounds you want. It needs each 18-hole round's hole-by-hole scores, which are optional on Add round and Edit round (each hole against par, with − and + buttons); rounds without them are listed on the tab with a button to fill them in. Hole scores must add up to the round's score, and are kept in the JSON backup.
 - **Yardage book**: how far you carry each club with a 50%, 75% and full swing, with the total after the roll, usual miss and a note per club, in metres or yards. **What do I hit?** (also a button on Home) gives the closest club and swing for a distance, allowing for wind and height with rules of thumb; **Calculate carry** averages a few shots, leaving out mishits, and saves only the answer; **Gaps between clubs** points out big steps and clubs that do the same job. Edit the whole bag as one form, start from a standard set, and print the table for your bag. Private to you, and part of the JSON backup.
@@ -166,7 +166,8 @@ Importing adds courses to the shared catalogue when they are new, reuses ones th
 ├── js/
 │   ├── app.js            Data, navigation, Rounds and Forecast
 │   ├── home.js           The Home page
-│   ├── home-stats.js     Its sums: score to beat, recent form, goals (unit-tested)
+│   ├── home-stats.js     Its sums: the score you need, recent form, goals (unit-tested)
+│   ├── home-target.js    What do I need to shoot?
 │   ├── handicap.js       The handicap calculation (pure, unit-tested)
 │   ├── insights.js       The Statistics tab; stats.js holds its sums
 │   ├── prince-view.js    The Prince of Wales tab; prince.js holds its sums

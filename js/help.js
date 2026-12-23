@@ -16,11 +16,12 @@ const HELP = {
       'Rating + slope adjusts for how hard the tees are: (gross score − Course Rating) × 113 ÷ Slope Rating.\n\n' +
       'For example, a 90 on a par 72 is +18 over par. On tees rated 72.0 with a slope of 120 it is a differential of 17.0.',
   }),
-  toBeat: () => ({
-    title: 'Score to beat',
+  target: (s) => ({
+    title: 'What do I need to shoot?',
     text:
-      'The highest score that would bring your handicap down if it were your next qualifying round, on the tees you played last.\n\n' +
-      'It allows for the old score that drops out at the same time. Tap the card to try other scores and courses.',
+      'Set a handicap to reach, and see the score that gets you there at each course: that score or better. It starts on your goal, if you have one, or half a stroke lower.\n\n' +
+      'One round only moves a handicap so far, so a bigger drop is easier over the next 3 or 5 rounds, each that good. Old scores that drop out on the way are allowed for.\n\n' +
+      `The courses are the three you played most in your last 20 rounds, on the tees you played last${s.settings.useCourseRatings ? '. Harder tees allow a higher score' : ''}. Another course adds any course in the library.`,
   }),
   form: (s) => ({
     title: 'Recent form',

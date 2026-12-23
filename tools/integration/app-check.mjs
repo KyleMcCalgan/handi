@@ -137,7 +137,7 @@ await t('what friends are sent leaves out 9-hole rounds', async () => {
 
 /* ------------------------------------------------- navigation and pages */
 await t('Home answers what my handicap is, what changed and what is next', async () => {
-  assert.match(text($('homeStats')), /Score to beat.*or better.*Royal Durban Golf Club · White/);
+  assert.match(text($('targetRows')), /^Royal Durban Golf ClubWhite ?\d+/, 'only rated tees: ' + text($('targetRows')));
   assert.match(text($('homeStats')), /Your low.*Next to drop off/);
   assert.ok($('calcBar').hidden, 'the switch is in the handicap card, not above it');
   const values = qa('#kpis .seg b').map(text);
@@ -151,17 +151,35 @@ await t('Home answers what my handicap is, what changed and what is next', async
 
 await t('the shortcuts and live stats on Home open the page behind them', async () => {
   assert.deepEqual(qa('#homeTools strong').map(text), ['Score it live', 'What do I hit?', 'What if I shoot?', 'Daily hole']);
-  const score = text(q('#homeStats .v')).match(/\d+/)[0];
-  click(q('#homeStats [data-home=beat]'));
-  assert.ok($('estimateOverlay').classList.contains('show'));
-  assert.equal(q('.est-score', $('modalEstimator')).value, score, 'What if I shoot? starts on that score');
-  assert.match(text(q('.est-out', $('modalEstimator'))), /lower than/);
-  click(q('#estimateOverlay [data-close]'));
   for (const [key, hash] of [['low', '#analysis/statistics'], ['drop', '#analysis'], ['daily', '#play']]) {
     click(q(`#dashboard [data-home=${key}]`));
     assert.equal(window.location.hash, hash);
     click(q('.sidebar [data-view=dashboard]'));
   }
+});
+
+await t('What do I need to shoot? follows the target, the number of rounds and the courses chosen', async () => {
+  const score = () => Number(text(q('#targetRows b')));
+  const now = Number(text(q('#kpis .hm-now .v')));
+  assert.equal(Number($('targetInput').value), Number((now - 0.5).toFixed(1)), 'it suggests half a stroke');
+  click(q('[data-target-count="1"]'));
+  const first = score();
+  click(q('[data-target-step="-0.1"]'));
+  assert.equal(Number($('targetInput').value), Number((now - 0.6).toFixed(1)));
+  type($('targetInput'), String(now - 4));
+  assert.ok(score() < first, 'a lower handicap asks for a lower score');
+  type($('targetInput'), String(now + 1));
+  assert.match(text($('targetNote')), /Choose a number lower than/);
+  type($('targetInput'), (now - 1).toFixed(1));
+  click($('targetOther'));
+  type($('tgQuery'), 'ai found');
+  click(await until(() => q('#courseBody [data-pick-venue=aifoundclub]'), 'the course'));
+  assert.ok(!q('#courseBody [data-new-venue]'), 'nothing to add here');
+  click(await until(() => q('[data-target-tee=white]'), 'its tees'));
+  assert.ok(!$('courseOverlay').classList.contains('show'));
+  assert.match(text($('targetRows')), /AI Found ClubWhite ?\d+/);
+  click(q('[data-target-drop]'));
+  assert.doesNotMatch(text($('targetRows')), /AI Found/);
 });
 
 await t('a goal is checked, saved for the way of calculating in use, and can be removed and put back', async () => {
@@ -815,7 +833,7 @@ await t('a player with no rating table is asked once, in the Add Round sheet', a
   click(q('.sidebar [data-view=dashboard]'));
   assert.equal($('kpis').hidden, true, 'a new player is not shown empty cards');
   assert.match(text($('homeWelcome')), /Add your first round/);
-  assert.equal($('homeStats').hidden, true);
+  assert.equal($('homeLive').hidden, true);
   assert.equal($('calcBar').hidden, false, 'with no handicap card the switch is above the page');
   assert.equal($('statsEmpty').hidden, false);
   click($('addTop'));
