@@ -1,4 +1,4 @@
-// The signed-in player's social state, shared by the Play, Friends and Settings
+// The signed-in player's social state, shared by the Play, Friends and Account
 // views so there is one friends listener, one profile and one publisher.
 //
 //   - owns the Firestore backend for the signed-in user (js/game-firebase.js)
@@ -11,8 +11,8 @@
 //
 // No DOM in here. The views call these functions and render the results.
 
-import { createGameBackend } from './game-firebase.js?v=20261223-7';
-import { buildShared, buildSharedRounds, signature, normalizePrivacy } from './profile.js?v=20261223-7';
+import { createGameBackend } from './game-firebase.js?v=20261223-10';
+import { buildShared, buildSharedRounds, signature, normalizePrivacy } from './profile.js?v=20261223-10';
 
 const PUBLISH_DELAY_MS = 2000;
 const SHARED_TTL_MS = 60 * 1000;
@@ -250,7 +250,7 @@ export async function fetchSharedRounds(friendUid, { force = false } = {}) {
 /** What is already cached for a friend, without a request: a summary, null (none), or undefined (not fetched). */
 export const peekShared = (friendUid) => (sharedCache.has(friendUid) ? sharedCache.get(friendUid).data : undefined);
 
-/** The signed-in player's own shared summary as friends will see it (used by the Settings preview). */
+/** The signed-in player's own shared summary as friends will see it (for a preview). */
 export function previewMine() {
   if (!input || !profile) return null;
   return buildShared({ name: profile.name, privacy, handicap: input.handicap, mode: input.mode, rounds: input.rounds, lifetime });

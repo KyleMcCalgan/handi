@@ -6647,3 +6647,325 @@ body.on-play .offline-bar {
     height: 32px;
   }
 }
+
+/* ---- Account, Help and the legal pages ------------------------------------------ */
+.fold > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  color: var(--text);
+  font-size: 14.5px;
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+.fold > summary::-webkit-details-marker {
+  display: none;
+}
+.fold > summary:after {
+  content: '';
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-right: 5px;
+  border: solid #98a89e;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.fold[open] > summary:after {
+  transform: translateY(3px) rotate(-135deg);
+}
+.fold > summary:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+.fold-body {
+  padding: 4px 0 18px;
+}
+.fold[hidden] {
+  display: none;
+}
+a.cl-row {
+  text-decoration: none;
+}
+.settings .cl-list {
+  border-bottom: 0;
+}
+.settings .cl-list > .cl-row:last-child,
+.ac-links > .cl-row:last-child {
+  border-bottom: 0;
+}
+.ac-links {
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+.ac-links > .cl-row {
+  min-height: 54px;
+}
+.ac-rows,
+.lg-rows {
+  display: grid;
+  margin: 0;
+}
+.ac-rows > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 16px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--border);
+}
+.ac-rows dt {
+  color: var(--muted);
+}
+.ac-rows dd {
+  margin: 0;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.ac-rows + .hint {
+  margin-top: 10px;
+}
+.ac-out {
+  margin-top: 14px;
+}
+.danger-zone > .fold > summary {
+  color: #a53a2b;
+  font-size: 17px;
+}
+.danger-zone > .fold {
+  margin: -8px 0;
+}
+.danger-zone p a {
+  color: var(--green2);
+  font-weight: 700;
+}
+.legal-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 20px;
+  margin: 4px 0 0;
+  font-size: 12.5px;
+}
+.legal-links a {
+  padding: 6px 0;
+  color: var(--muted);
+  text-underline-offset: 3px;
+}
+.auth-card .legal-links {
+  margin-top: 16px;
+}
+.help {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 760px;
+}
+.help > .search {
+  width: 100%;
+  max-width: none;
+  height: 46px;
+  font-size: 16px;
+}
+.help > #helpFound {
+  min-height: 18px;
+  margin: 6px 2px 0;
+  font-size: 12.5px;
+}
+.help-group {
+  margin-bottom: 22px;
+}
+.help-group h2 {
+  margin: 0 0 9px 2px;
+  font-size: 17px;
+}
+.help-list {
+  padding: 4px 20px;
+}
+.help-list > .fold + .fold {
+  border-top: 1px solid var(--border);
+}
+.help-list .guide-content {
+  font-size: 14px;
+  line-height: 1.6;
+}
+.help-list .guide-content p {
+  max-width: 68ch;
+}
+.help-list .guide-table {
+  min-width: 0;
+  max-width: 420px;
+}
+.help-list .guide-steps {
+  gap: 10px;
+}
+.help-list .guide-steps li {
+  align-items: center;
+}
+.lg-tabs a {
+  border-radius: 7px;
+  padding: 9px 14px;
+  color: #64766a;
+  font-size: 13px;
+  font-weight: 800;
+  text-decoration: none;
+}
+.lg-tabs a.active {
+  background: #fff;
+  color: #19503a;
+  box-shadow: 0 1px 4px #0001;
+}
+.lg-text {
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.lg-text h2 {
+  font-size: 22px;
+}
+.lg-text h3 {
+  margin: 26px 0 8px;
+  font-size: 16px;
+}
+.lg-text p {
+  max-width: 70ch;
+  margin: 0 0 10px;
+  color: #40524a;
+  font-size: 14px;
+}
+.lg-text .hint {
+  margin: 2px 0 16px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.lg-text ul {
+  max-width: 70ch;
+  margin: 0 0 10px;
+  padding-left: 19px;
+  color: #40524a;
+}
+.lg-text li + li {
+  margin-top: 6px;
+}
+.lg-text a {
+  color: var(--green2);
+  font-weight: 700;
+  text-underline-offset: 3px;
+}
+.lg-rows {
+  margin-bottom: 12px;
+  border-top: 1px solid var(--border);
+}
+.lg-rows > div {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  gap: 4px 16px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--border);
+}
+.lg-rows dt {
+  font-weight: 700;
+}
+.lg-rows dd {
+  margin: 0;
+  color: #40524a;
+}
+.public-page {
+  max-width: 800px;
+  margin: 0 auto;
+  padding: 24px 20px 48px;
+}
+.public-page[hidden] {
+  display: none;
+}
+.public-page header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 22px;
+}
+.public-page header .btn {
+  text-decoration: none;
+}
+@media (max-width: 700px) {
+  .fold > summary {
+    min-height: 52px;
+  }
+  .help-list {
+    padding: 2px 15px;
+  }
+  .lg-rows > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .public-page {
+    padding: 16px 14px 40px;
+  }
+}
+@media (max-width: 350px) {
+  .lg-tabs a {
+    padding: 9px 10px;
+  }
+}
+.help-list .guide-steps strong {
+  display: inline;
+}
+.help-list .guide-content p {
+  margin: 0;
+  color: inherit;
+  font-size: 14px;
+}
+.settings .cl-row {
+  padding-left: 0;
+  padding-right: 0;
+}
+.settings .set-inline + .hint {
+  margin-top: 7px;
+}
+#deleteForm > p {
+  max-width: 70ch;
+  margin: 0 0 12px;
+  font-size: 13.5px;
+}
+
+/* Accepting the terms: on Create account, and once on Home */
+.auth-field[hidden],
+.terms-notice[hidden] {
+  display: none;
+}
+.auth-field .auth-terms {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-weight: 500;
+  line-height: 1.45;
+}
+.auth-terms input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  margin: 0;
+  accent-color: var(--green);
+}
+.auth-terms a,
+.terms-notice a {
+  color: var(--green2);
+  font-weight: 700;
+}
+.terms-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+.terms-notice p {
+  margin: 0;
+  font-size: 13px;
+}
+.terms-notice .btn {
+  flex: none;
+}

@@ -1,0 +1,76 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { ROOT } from '../tools/bump-version.mjs';
+import { legalHTML } from '../js/legal.js';
+
+const EMPTY = { legalName: '', address: '', contact: '', informationOfficer: '', dataLocation: '', minimumAge: 0, governingLaw: '' };
+const read = (file) => readFileSync(join(ROOT, file), 'utf8');
+const plain = (html) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+
+test('with none of the owner’s details, both pages read without gaps', () => {
+  for (const page of ['privacy', 'terms']) {
+    const html = legalHTML(page, { owner: EMPTY });
+    assert.doesNotMatch(plain(html), /undefined|null|NaN|\bfalse\b|\[|TODO|: \.|\(\)/);
+    assert.doesNotMatch(html, /mailto:|<li><\/li>|<section><h3>[^<]*<\/h3><\/section>/);
+  }
+  assert.match(plain(legalHTML('privacy', { owner: EMPTY })), /still have to be added/);
+  assert.doesNotMatch(legalHTML('terms', { owner: EMPTY }), /<h3>Law<\/h3>/);
+});
+
+test('the owner’s details show where they belong, escaped', () => {
+  const owner = { legalName: 'A & B <Golf>', address: '1 Example Road', contact: 'privacy@example.com', informationOfficer: 'C', dataLocation: 'in Exampleland', minimumAge: 18, governingLaw: 'Exampleland' };
+  const privacy = legalHTML('privacy', { owner });
+  assert.match(privacy, /A &amp; B &lt;Golf&gt; runs/);
+  assert.match(privacy, /href="mailto:privacy@example\.com"/);
+  assert.match(plain(privacy), /The database is in Exampleland/);
+  assert.match(plain(privacy), /at least 18/);
+  assert.doesNotMatch(plain(privacy), /still have to be added/);
+  assert.match(plain(legalHTML('terms', { owner })), /The law of Exampleland applies/);
+});
+
+test('the app’s name comes from one place', () => {
+  for (const page of ['privacy', 'terms']) {
+    const text = plain(legalHTML(page, { owner: EMPTY, app: 'Another' })).replaceAll('Handi Golf', '');
+    assert.doesNotMatch(text, /Handi\b(?!cap)/);
+  }
+});
+
+test('without a minimum age, both pages say what somebody under 18 needs', () => {
+  for (const page of ['privacy', 'terms']) assert.match(plain(legalHTML(page, { owner: EMPTY })), /under 18, a parent or guardian/);
+});
+
+test('an account cannot be created before the terms are accepted', () => {
+  const auth = read('js/auth-ui.js');
+  assert.match(auth, /if \(!okTerms\) return/);
+  assert.match(auth, /validTerms\(\) \? run\(\(\) => fb\.signInWithGoogle/);
+});
+
+test('the terms say the handicap is an estimate', () => {
+  assert.match(plain(legalHTML('terms')), /not an official Handicap Index/);
+});
+
+// The notice says these things about the code. If one of these fails, the notice has to change as well.
+test('what the notice says about the code is still true', () => {
+  const firebase = read('js/firebase.js');
+  const app = read('js/app.js');
+  const everything = read('index.html') + firebase + app + read('js/game-firebase.js') + read('js/course-data.js');
+  assert.doesNotMatch(everything, /firebase-analytics|googletagmanager|google-analytics|document\.cookie/);
+  assert.match(read('js/profile.js'), /DEFAULT_LEVEL = 'mixed'/);
+  // signing out leaves the copy on the device
+  assert.doesNotMatch(everything, /clearIndexedDbPersistence/);
+  // left behind by deleting an account
+  const deleting = firebase.slice(firebase.indexOf('export async function deleteAccount'), firebase.indexOf('const ERROR_MESSAGES'));
+  assert.doesNotMatch(deleting, /dailyScores|'courses'/);
+  // not in a backup
+  const backup = app.slice(app.indexOf('function currentBackup'), app.indexOf('const legacyKey'));
+  assert.doesNotMatch(backup, /friends|lifetime|myCourses|cards/);
+});
+
+test('the legal pages are linked from the sign-in screen, Account, Settings and Help', () => {
+  const html = read('index.html');
+  const part = (start, end) => html.slice(html.indexOf(start), html.indexOf(end, html.indexOf(start)));
+  for (const where of [part('id="authForms"', 'id="authStatus"'), part('id="account"', 'id="settings"'), part('id="settings"', 'id="guide"'), part('id="guide"', 'id="legal"')])
+    for (const page of ['privacy', 'terms']) assert.match(where, new RegExp(`href="#${page}"`));
+});

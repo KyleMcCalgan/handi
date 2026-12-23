@@ -1,8 +1,8 @@
 // The "Install Handi" panel in Settings: a button where the browser offers one, otherwise short steps for this
 // device (js/install.js), and whether Handi is saved here yet, so it is safe to go without signal.
 
-import { installHelp } from './install.js?v=20261223-7';
-import { isInstalled, offlineSupported, offlineReady, VERSION } from './offline.js?v=20261223-7';
+import { installHelp } from './install.js?v=20261223-10';
+import { isInstalled, offlineSupported, offlineReady, VERSION } from './offline.js?v=20261223-10';
 
 const $ = (id) => document.getElementById(id);
 let prompt = null; // the browser's own install question, kept until the button is pressed

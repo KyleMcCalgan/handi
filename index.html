@@ -12,8 +12,8 @@
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%23d6edcc'/%3E%3Cg fill='none' stroke='%2320533c' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M30 82V20'/%3E%3Cpath d='M32 22h40L58 36l14 14H32'/%3E%3Cpath d='M20 82h60'/%3E%3C/g%3E%3C/svg%3E"
     />
-    <link rel="stylesheet" href="css/styles.css?v=20261223-7" />
-    <link rel="stylesheet" href="game/game.css?v=20261223-7" />
+    <link rel="stylesheet" href="css/styles.css?v=20261223-10" />
+    <link rel="stylesheet" href="game/game.css?v=20261223-10" />
   </head>
   <body>
     <div class="auth" id="authScreen">
@@ -70,10 +70,15 @@
                   <div class="auth-field-hint" id="authPasswordHint" hidden>Use at least 6 characters.</div>
                   <div class="auth-field-error" id="authPasswordError" role="alert"></div>
                 </div>
+                <div class="auth-field" id="authTermsField" hidden>
+                  <label class="auth-terms"><input type="checkbox" id="authTerms" aria-describedby="authTermsError" /><span>I accept the <a href="#terms">terms of use</a> and have read the <a href="#privacy">privacy notice</a></span></label>
+                  <div class="auth-field-error" id="authTermsError" role="alert"></div>
+                </div>
                 <div class="auth-error" id="authError" role="alert"></div>
                 <button class="btn primary wide auth-submit" type="submit" id="authSubmit"><span class="spinner" aria-hidden="true"></span><span id="authSubmitText">Sign in</span></button>
                 <button class="link-btn auth-forgot" type="button" id="authForgot">Forgot your password?</button>
               </form>
+              <p class="legal-links"><a href="#privacy">Privacy notice</a><a href="#terms">Terms of use</a></p>
             </div>
             <div id="authStatus" hidden>
               <div class="auth-status-row"><span class="spinner dark" id="authSpinner" aria-hidden="true"></span><p class="auth-message" id="authMessage" role="status"></p></div>
@@ -82,6 +87,10 @@
           </div>
         </main>
       </div>
+    </div>
+    <div class="public-page" id="publicPage" hidden>
+      <header><div class="auth-brand"><span class="brandmark"><svg viewBox="0 0 16 16" width="60%" height="60%" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14V2.5"></path><path d="M4.5 3H12L9.6 5.2 12 7.4H4.5"></path><path d="M2.5 14h11"></path></svg></span> Handi</div><a class="btn" href="#home">Back to sign in</a></header>
+      <main class="settings" id="publicBody"></main>
     </div>
     <div class="shell" hidden>
       <aside class="sidebar" id="sidebar">
@@ -104,6 +113,7 @@
           <div class="nav-bottom">
             <div class="account-menu" id="accountMenu" hidden>
               <div class="save-hint" id="accountStatus"></div>
+              <button class="nav" type="button" data-view="account"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="5.4" r="2.7"></circle><path d="M2.8 13.8c.5-2.8 2.6-4.3 5.2-4.3s4.7 1.5 5.2 4.3"></path></svg></span>Account</button>
               <button class="nav" type="button" data-view="settings"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 5h6M11.5 5h2M2.5 11h2M7.5 11h6"></path><circle cx="10" cy="5" r="1.5"></circle><circle cx="6" cy="11" r="1.5"></circle></svg></span>Settings</button>
               <div id="adminNavGroup" hidden><button class="nav" type="button" data-view="admin"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.8l5 2v3.6c0 3-2.1 5.2-5 6.8-2.9-1.6-5-3.8-5-6.8V3.8z"></path><path d="M5.8 8l1.6 1.6 3-3.2"></path></svg></span>Course admin</button></div>
               <button class="nav" type="button" data-view="guide"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6"></circle><path d="M8 7.2v4"></path><circle cx="8" cy="4.8" r=".45" fill="currentColor" stroke="none"></circle></svg></span>Help</button>
@@ -136,6 +146,10 @@
 
         <section id="dashboard" class="view active">
           <div id="liveHome"></div>
+          <div class="panel stack terms-notice" id="termsNotice" hidden>
+            <p>Handi has <a href="#terms">terms of use</a> and a <a href="#privacy">privacy notice</a>. By using it you accept the terms.</p>
+            <button type="button" class="btn small" id="termsOk">Accept</button>
+          </div>
           <div id="homeWelcome"></div>
           <div class="hm-top" id="homeTop">
             <div id="kpis"></div>
@@ -353,38 +367,124 @@
         <section id="friends" class="view">
           <div id="friendsPage"></div>
         </section>
-        <section id="settings" class="view">
+        <section id="account" class="view">
           <div class="settings">
             <div class="panel">
-              <div class="panel-head">
-                <div>
-                  <h2>Profile</h2>
-                  <p>How you appear to friends and on the Daily leaderboard.</p>
-                </div>
-              </div>
+              <div class="panel-head"><div><h2>Profile</h2></div></div>
               <form id="nameForm" class="set-block" novalidate>
                 <label for="setName">Display name</label>
                 <div class="set-inline">
-                  <input id="setName" type="text" maxlength="24" autocomplete="nickname" aria-describedby="nameMsg" />
+                  <input id="setName" type="text" maxlength="24" autocomplete="nickname" aria-describedby="nameHint nameMsg" />
                   <button class="btn primary" type="submit" id="nameSave">Save</button>
                 </div>
+                <div class="hint" id="nameHint">Other players can find you by this name, and see it on courses you add.</div>
                 <div class="set-msg" id="nameMsg" role="status" aria-live="polite"></div>
               </form>
               <div class="set-block">
-                <label id="codeLabel">Your friend code</label>
+                <label id="codeLabel">Friend code</label>
                 <div class="set-inline">
                   <output class="friend-code" id="setCode" aria-labelledby="codeLabel">…</output>
                   <button class="btn" type="button" id="copyCode">Copy</button>
                 </div>
-                <div class="hint">Share it so people can send you a friend request. Nothing is shared until you accept.</div>
+                <div class="hint">Send it to somebody so they can ask to be your friend.</div>
+              </div>
+              <div class="cl-list">
+                <a class="cl-row" href="#friends"><span class="cl-main"><strong>What friends can see</strong><span class="cl-line" id="shareLevelLine"></span></span><span class="cl-go" aria-hidden="true">›</span></a>
               </div>
             </div>
 
+            <div class="panel">
+              <div class="panel-head"><div><h2>Signing in</h2></div></div>
+              <dl class="ac-rows">
+                <div><dt>Email</dt><dd id="accountEmail"></dd></div>
+                <div><dt>You sign in with</dt><dd id="accountMethod"></dd></div>
+              </dl>
+              <p class="hint" id="googleNote" hidden>Your password is managed by your Google account.</p>
+              <details class="fold" id="pwFold" hidden>
+                <summary>Change password</summary>
+                <form id="pwForm" class="fold-body" novalidate>
+                  <div class="set-fields">
+                    <div class="formfield">
+                      <label for="pwCurrent">Current password</label>
+                      <input id="pwCurrent" type="password" autocomplete="current-password" />
+                    </div>
+                    <div class="formfield">
+                      <label for="pwNew">New password</label>
+                      <input id="pwNew" type="password" autocomplete="new-password" minlength="6" />
+                    </div>
+                    <div class="formfield">
+                      <label for="pwConfirm">New password again</label>
+                      <input id="pwConfirm" type="password" autocomplete="new-password" minlength="6" />
+                    </div>
+                  </div>
+                  <div class="set-inline">
+                    <button class="btn primary" type="submit" id="pwSave">Update password</button>
+                  </div>
+                  <div class="set-msg" id="pwMsg" role="status" aria-live="polite"></div>
+                </form>
+              </details>
+              <div class="set-actions ac-out">
+                <button class="btn" type="button" id="accountSignOut">Sign out</button>
+              </div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2>Backup</h2>
+                  <p>A file with your rounds, yardage book, own ratings and settings. Scorecards, starred courses, friends and Handi Golf are not in it.</p>
+                </div>
+              </div>
+              <div class="set-actions">
+                <button class="btn" type="button" id="exportBtn">Export backup</button>
+                <button class="btn" type="button" id="importBtn">Import backup…</button>
+                <input type="file" id="importFile" accept=".json,application/json" hidden />
+              </div>
+              <div class="import-preview" id="importPreview" hidden></div>
+              <div class="set-msg" id="dataMsg" role="status" aria-live="polite"></div>
+            </div>
+
+            <div class="panel danger-zone">
+              <details class="fold" id="deleteFold">
+                <summary>Delete account</summary>
+                <form id="deleteForm" class="fold-body" novalidate>
+                  <p>
+                    Deletes your sign-in, profile, rounds, yardage book, starred courses, own ratings, settings, friendships, the
+                    scorecards you scored and your Handi Golf statistics. This cannot be undone.
+                  </p>
+                  <p>
+                    What you added to the shared courses stays, with your name, because other players use it. So do your name and
+                    scores on cards other people scored, and your Daily results, which no other player can open. The
+                    <a href="#privacy">privacy notice</a> has the details.
+                  </p>
+                  <div class="set-fields">
+                    <div class="formfield">
+                      <label for="deleteConfirm">Type <strong>DELETE</strong> to confirm</label>
+                      <input id="deleteConfirm" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" />
+                    </div>
+                    <div class="formfield" id="deletePwField">
+                      <label for="deletePassword">Your password</label>
+                      <input id="deletePassword" type="password" autocomplete="current-password" />
+                    </div>
+                  </div>
+                  <div class="set-inline">
+                    <button class="btn danger" type="submit" id="deleteBtn" disabled>Delete my account</button>
+                  </div>
+                  <div class="set-msg error" id="deleteMsg" role="alert"></div>
+                </form>
+              </details>
+            </div>
+            <p class="legal-links"><a href="#privacy">Privacy notice</a><a href="#terms">Terms of use</a></p>
+          </div>
+        </section>
+
+        <section id="settings" class="view">
+          <div class="settings">
             <div class="panel" id="calcSettings">
               <div class="panel-head">
                 <div>
                   <h2>Handicap calculation</h2>
-                  <p>How every handicap and chart in the app is worked out.</p>
+                  <p>Used for every handicap and chart.</p>
                 </div>
               </div>
               <div class="set-block">
@@ -418,6 +518,16 @@
               </div>
             </div>
 
+            <div class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2>Distances</h2>
+                  <p>For your yardage book and What do I hit?</p>
+                </div>
+              </div>
+              <div class="seg" id="settingsUnit" role="group" aria-label="Distances in"></div>
+            </div>
+
             <div class="panel" id="installPanel">
               <div class="panel-head">
                 <div>
@@ -433,395 +543,338 @@
               <div class="hint set-status" id="offlineStatus" role="status"></div>
             </div>
 
-            <div class="panel">
-              <div class="panel-head">
-                <div>
-                  <h2>Your data</h2>
-                  <p>Download a backup of your rounds, yardage book and settings, or restore from one.</p>
-                </div>
-              </div>
-              <div class="set-actions">
-                <button class="btn" type="button" id="exportBtn">Export backup</button>
-                <button class="btn" type="button" id="importBtn">Import backup…</button>
-                <input type="file" id="importFile" accept=".json,application/json" hidden />
-              </div>
-              <div class="import-preview" id="importPreview" hidden></div>
-              <div class="set-msg" id="dataMsg" role="status" aria-live="polite"></div>
-            </div>
-
-            <div class="panel">
-              <div class="panel-head">
-                <div>
-                  <h2>Account</h2>
-                  <p id="accountLine">Signed in.</p>
-                </div>
-              </div>
-              <form id="pwForm" class="set-block" novalidate hidden>
-                <h3 class="set-sub">Change password</h3>
-                <div class="set-fields">
-                  <div class="formfield">
-                    <label for="pwCurrent">Current password</label>
-                    <input id="pwCurrent" type="password" autocomplete="current-password" />
-                  </div>
-                  <div class="formfield">
-                    <label for="pwNew">New password</label>
-                    <input id="pwNew" type="password" autocomplete="new-password" minlength="6" />
-                  </div>
-                  <div class="formfield">
-                    <label for="pwConfirm">Confirm new password</label>
-                    <input id="pwConfirm" type="password" autocomplete="new-password" minlength="6" />
-                  </div>
-                </div>
-                <div class="set-inline">
-                  <button class="btn primary" type="submit" id="pwSave">Update password</button>
-                </div>
-                <div class="set-msg" id="pwMsg" role="status" aria-live="polite"></div>
-              </form>
-              <div class="set-block" id="googleNote" hidden>
-                <div class="hint">You sign in with Google, so your password is managed by your Google account.</div>
-              </div>
-              <div class="set-actions">
-                <button class="btn" type="button" id="settingsSignOut">Sign out</button>
-              </div>
-            </div>
-
-            <div class="panel danger-zone">
-              <div class="panel-head">
-                <div>
-                  <h2>Delete account</h2>
-                  <p>
-                    Permanently deletes your rounds, yardage book, starred courses, personal ratings, settings, profile, friendships, shared-round scores and Handi Golf stats.
-                    This cannot be undone. Courses and ratings you added to the shared library stay, because other golfers' rounds
-                    use them.
-                  </p>
-                </div>
-              </div>
-              <form id="deleteForm" class="set-block" novalidate>
-                <div class="set-fields">
-                  <div class="formfield">
-                    <label for="deleteConfirm">Type <strong>DELETE</strong> to confirm</label>
-                    <input id="deleteConfirm" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" />
-                  </div>
-                  <div class="formfield" id="deletePwField">
-                    <label for="deletePassword">Your password</label>
-                    <input id="deletePassword" type="password" autocomplete="current-password" />
-                  </div>
-                </div>
-                <div class="set-inline">
-                  <button class="btn danger" type="submit" id="deleteBtn" disabled>Delete my account</button>
-                </div>
-                <div class="set-msg error" id="deleteMsg" role="alert"></div>
-              </form>
+            <div class="panel ac-links">
+              <a class="cl-row" href="#account"><span class="cl-main"><strong>Account</strong><span class="cl-line">Name, friend code, password, backup and deleting your account</span></span><span class="cl-go" aria-hidden="true">›</span></a>
+              <a class="cl-row" href="#help"><span class="cl-main"><strong>Help</strong></span><span class="cl-go" aria-hidden="true">›</span></a>
+              <a class="cl-row" href="#privacy"><span class="cl-main"><strong>Privacy notice</strong></span><span class="cl-go" aria-hidden="true">›</span></a>
+              <a class="cl-row" href="#terms"><span class="cl-main"><strong>Terms of use</strong></span><span class="cl-go" aria-hidden="true">›</span></a>
             </div>
           </div>
         </section>
         <section id="guide" class="view">
-          <div class="guide-hero single">
-            <div class="panel guide-panel guide-intro">
-              <h2>How your estimate works</h2>
-              <p>
-                Handi is a personal tracker: it averages your best recent scores. An official Handicap Index comes from a
-                golf association or club, and includes adjustments this app leaves out.
-              </p>
-            </div>
+          <div class="help">
+            <input id="helpSearch" class="field search" type="search" placeholder="Search help" aria-label="Search help" autocomplete="off" />
+            <p class="hint" id="helpFound" role="status"></p>
+
+            <section class="help-group">
+              <h2>Getting started</h2>
+              <div class="panel help-list">
+                <details class="fold" open data-words="new record score enter">
+                  <summary>Add your first round</summary>
+                  <div class="guide-content fold-body">
+                    <ol class="guide-steps">
+                      <li><span>1</span><div>Press <strong>Add round</strong>, or the <strong>+</strong> at the bottom of a phone.</div></li>
+                      <li><span>2</span><div>Search for the course and choose the tees you played. If it is not there, you can add it.</div></li>
+                      <li><span>3</span><div>Enter the date and your score. Hole-by-hole scores, putts and fairways are optional.</div></li>
+                      <li><span>4</span><div>Leave <strong>Include in handicap calculation</strong> on for a normal 18-hole round, check it and save.</div></li>
+                    </ol>
+                    <p>The first time, you choose men's or women's ratings. You can change that in <a href="#settings">Settings</a>.</p>
+                  </div>
+                </details>
+                <details class="fold" data-words="nothing missing no">
+                  <summary>When do I get a handicap?</summary>
+                  <div class="guide-content fold-body">
+                    <p>
+                      After three 18-hole rounds that count. With <strong>Rating + slope</strong>, each one also needs a rating for the
+                      tees you played. If a round is left out for that reason, a message says so and lets you add the rating.
+                    </p>
+                  </div>
+                </details>
+                <details class="fold" data-words="dashboard shortcuts form low drop trend tiles">
+                  <summary>What is on Home?</summary>
+                  <div class="guide-content fold-body">
+                    <ul>
+                      <li><strong>Your handicap</strong>, with a switch between Over par and Rating + slope. Your goal is on the same card.</li>
+                      <li><strong>Shortcuts</strong> to score a round live, find the right club, try out a score and play the Daily hole.</li>
+                      <li><strong>What do I need to shoot?</strong> gives the score that reaches a handicap you choose.</li>
+                      <li><strong>Recent form</strong>, <strong>Your low</strong> and <strong>Next to drop off</strong>. Tap one to see more.</li>
+                      <li>Your handicap over time, and your latest rounds.</li>
+                    </ul>
+                    <p>Tap a small <strong>i</strong> anywhere for a short explanation of what is beside it.</p>
+                  </div>
+                </details>
+                <details class="fold" data-words="offline signal iphone android home screen icon download app sync">
+                  <summary>Put it on my phone, and use it without signal</summary>
+                  <div class="guide-content fold-body">
+                    <p>
+                      <a href="#settings">Settings</a> has <strong>Install Handi</strong>, with the steps for your phone. Open it once with signal
+                      and it then works without. Rounds you add are kept on the phone and sent when the signal returns.
+                    </p>
+                  </div>
+                </details>
+              </div>
+            </section>
+
+            <section class="help-group">
+              <h2>Your handicap</h2>
+              <div class="panel help-list">
+                <details class="fold" data-words="calculated formula average estimate">
+                  <summary>How is my handicap worked out?</summary>
+                  <div class="guide-content fold-body">
+                    <p>
+                      It is the average of your best scores from your latest 20 rounds that count. Once you have 20, the best 8 are used;
+                      with fewer rounds, fewer scores are used. A new round pushes out the oldest one.
+                    </p>
+                    <p>9-hole rounds, and rounds you chose not to count, are kept in your history but do not change it.</p>
+                  </div>
+                </details>
+                <details class="fold" data-words="mode differential formula 113 difference hard">
+                  <summary>Over par or Rating + slope: which should I use?</summary>
+                  <div class="guide-content fold-body">
+                    <p><strong>Over par</strong> is your score minus par. It is simple, and works at any course.</p>
+                    <p>
+                      <strong>Rating + slope</strong> also allows for how hard the tees are, so it is fairer if you play different courses, and closer
+                      to an official handicap. <strong>Course Rating</strong> is the score expected of a scratch golfer.
+                      <strong>Slope</strong> is how much harder the tees are for everybody else; 113 is average.
+                    </p>
+                    <div class="guide-formula">(score − Course Rating) × 113 ÷ Slope</div>
+                    <p>A 90 on tees rated 72.0 with a slope of 120 counts as 17.0. On a par 72, over par calls it +18.</p>
+                    <p>
+                      Switch on Home or in <a href="#settings">Settings</a>. Nothing is lost: both are worked out from the same rounds. The WHS
+                      explains <a href="https://www.whs.com/articles/2019/course-slope-rating.html" target="_blank" rel="noopener noreferrer">Course Rating and Slope</a>.
+                    </p>
+                  </div>
+                </details>
+                <details class="fold" data-words="target reach lower need to shoot">
+                  <summary>Set a goal, and see what I need to shoot</summary>
+                  <div class="guide-content fold-body">
+                    <p>
+                      Tap <strong>Set a goal</strong> on the handicap card. A bar shows how far you have come, and the chart shows a dashed
+                      line. Over par and Rating + slope each have their own goal.
+                    </p>
+                    <p>
+                      <strong>What do I need to shoot?</strong> starts on your goal. Change the handicap, and choose your next round, 3 or 5. It
+                      shows the score you need at the courses you play most, and <strong>Another course</strong> adds any other.
+                    </p>
+                    <p><strong>What if I shoot?</strong> works the other way: enter a score and see what your handicap would become.</p>
+                  </div>
+                </details>
+                <details class="fold" data-words="schedule whs table adjustment how many counted window">
+                  <summary>How many scores count?</summary>
+                  <div class="guide-content fold-body">
+                    <div class="guide-table-wrap">
+                      <table class="table guide-table">
+                        <thead><tr><th>Rounds you have</th><th>Best scores used</th><th>Adjustment</th></tr></thead>
+                        <tbody>
+                          <tr><td>3</td><td>1</td><td>−2.0</td></tr>
+                          <tr><td>4</td><td>1</td><td>−1.0</td></tr>
+                          <tr><td>5</td><td>1</td><td></td></tr>
+                          <tr><td>6</td><td>2</td><td>−1.0</td></tr>
+                          <tr><td>7–8</td><td>2</td><td></td></tr>
+                          <tr><td>9–11</td><td>3</td><td></td></tr>
+                          <tr><td>12–14</td><td>4</td><td></td></tr>
+                          <tr><td>15–16</td><td>5</td><td></td></tr>
+                          <tr><td>17–18</td><td>6</td><td></td></tr>
+                          <tr><td>19</td><td>7</td><td></td></tr>
+                          <tr><td>20</td><td>8</td><td></td></tr>
+                        </tbody>
+                      </table>
+                    </div>
+                    <p>This is the World Handicap System's schedule. The adjustment is only used with Rating + slope.</p>
+                    <p>
+                      To choose your own, turn on <strong>Use my own best X of Y</strong> in <a href="#settings">Settings</a>: for example, the best 5 of
+                      your latest 12. There is then no adjustment.
+                    </p>
+                  </div>
+                </details>
+                <details class="fold" data-words="official index whs club caps pcc net double bogey leaves out different">
+                  <summary>Why is it different from my official handicap?</summary>
+                  <div class="guide-content fold-body">
+                    <p>
+                      This is a personal estimate. An official Handicap Index comes from a golf association or club, and also includes things
+                      that are left out here:
+                    </p>
+                    <ul>
+                      <li>A limit on very high scores on a single hole (net double bogey).</li>
+                      <li>A correction for the day's weather and course conditions (PCC).</li>
+                      <li>Caps on how fast it can rise, reductions for exceptional scores, and changes made by a committee.</li>
+                      <li>Allowances for a particular game or format.</li>
+                    </ul>
+                    <p>
+                      The full method is in the
+                      <a href="https://www.randa.org/roh/the-rules-of-handicapping/rule-5" target="_blank" rel="noopener noreferrer">R&amp;A Rules of Handicapping, Rule 5</a>.
+                    </p>
+                  </div>
+                </details>
+              </div>
+            </section>
+
+            <section class="help-group">
+              <h2>Rounds and courses</h2>
+              <div class="panel help-list">
+                <details class="fold" data-words="edit delete change undo mistake wrong">
+                  <summary>Change or delete a round</summary>
+                  <div class="guide-content fold-body">
+                    <p>Open <strong>Rounds</strong>, tap the round, then <strong>Edit</strong> or <strong>Delete</strong>. You can undo a delete for a few seconds.</p>
+                  </div>
+                </details>
+                <details class="fold" data-words="library missing search new tee star favourite">
+                  <summary>Find a course, or add one</summary>
+                  <div class="guide-content fold-body">
+                    <p>
+                      <strong>Courses</strong> lists the ones you play. <strong>Find courses</strong> searches all of them by name, town or short forms
+                      such as “pmb”. Search first: if a course is there, you can use it straight away.
+                    </p>
+                    <p>
+                      Tap a course for its own page. <strong>My stats</strong> has your record there and your hardest and easiest holes.
+                      <strong>Tees</strong> has the ratings, and <strong>Scorecard</strong> the par and stroke index of each hole.
+                    </p>
+                  </div>
+                </details>
+                <details class="fold" data-words="wrong incorrect official community ai found confirm flag own slope">
+                  <summary>A rating looks wrong, or is missing</summary>
+                  <div class="guide-content fold-body">
+                    <p>Open the course, then <strong>Tees</strong>, and tap the tees.</p>
+                    <ul>
+                      <li>Anybody can fill in a missing rating. It is shared with every player.</li>
+                      <li>Press <strong>This looks wrong</strong> to report one, or <strong>This is right</strong> to confirm it.</li>
+                      <li>Save your own rating to use it for yourself only.</li>
+                    </ul>
+                    <p>
+                      <strong>Handi official</strong> ratings come from the administrator or somebody they trust, and <strong>Community</strong> ratings
+                      from other players. <strong>AI found</strong> ones were read from published lists and still have to be checked.
+                    </p>
+                    <p>A round keeps the rating it was saved with, unless you choose to apply a new one.</p>
+                  </div>
+                </details>
+                <details class="fold" data-words="statistics greens regulation gir hole analysis">
+                  <summary>Keep track of putts, fairways and greens</summary>
+                  <div class="guide-content fold-body">
+                    <p>
+                      Fill them in under <strong>Hole by hole</strong> when you add or edit an 18-hole round, or while you score it live. The numbers are
+                      in <strong>Analysis → Statistics</strong>, and for one course under <strong>My stats</strong> on its page.
+                    </p>
+                    <p>
+                      A hole you leave empty is left out, never counted as zero. Comparisons start after three rounds. Greens in regulation are worked
+                      out from your score and putts, so they need both.
+                    </p>
+                  </div>
+                </details>
+              </div>
+            </section>
+
+            <section class="help-group">
+              <h2>On the course</h2>
+              <div class="panel help-list">
+                <details class="fold" data-words="live scorecard keep score hole by hole players phone">
+                  <summary>Score a round as I play</summary>
+                  <div class="guide-content fold-body">
+                    <p>
+                      <strong>Score it live</strong> on Home keeps the score for up to four players. The first tap on − or + fills in par. Swipe to change
+                      hole, and turn the phone on its side for the whole card.
+                    </p>
+                    <p>
+                      Every tap is saved on your phone, so it works without signal. With signal, a copy is sent every three holes, and
+                      another phone signed in to your account can carry on from it.
+                    </p>
+                    <p>At the end your score is added to your rounds and the card is kept under <strong>Scorecards</strong>.</p>
+                  </div>
+                </details>
+                <details class="fold" data-words="invite code link share picture friends group">
+                  <summary>Let the others see the scorecard</summary>
+                  <div class="guide-content fold-body">
+                    <p>
+                      Tap <strong>Add a player</strong> and pick a friend to invite them. Anybody else can join with the card's link or code, by typing the
+                      code under <strong>Scorecards</strong>. They see the whole card, and can add their score to their own rounds when you finish.
+                    </p>
+                    <p>
+                      <strong>Share picture</strong> on a finished card makes a picture to send, with the link. You can remove somebody, or change or turn off
+                      the code, on the scorecard.
+                    </p>
+                  </div>
+                </details>
+                <details class="fold" data-words="edit fix mistake">
+                  <summary>Correct a finished scorecard</summary>
+                  <div class="guide-content fold-body">
+                    <p>Open it under <strong>Scorecards</strong> and correct it there; your round is updated too. Editing the round does not change the card.</p>
+                  </div>
+                </details>
+                <details class="fold" data-words="yardage book club distance carry wind metres yards hit">
+                  <summary>Which club do I hit?</summary>
+                  <div class="guide-content fold-body">
+                    <p>
+                      Enter how far you carry each club in the <strong>Yardage book</strong>. <strong>What do I hit?</strong>, there and on Home, then finds the
+                      closest club and swing for a distance. <strong>Calculate carry</strong> works out a distance from a few shots.
+                    </p>
+                    <p>Wind and height are rules of thumb, so treat the answer as a guide. Choose metres or yards in <a href="#settings">Settings</a>.</p>
+                  </div>
+                </details>
+              </div>
+            </section>
+
+            <section class="help-group">
+              <h2>Friends and Handi Golf</h2>
+              <div class="panel help-list">
+                <details class="fold" data-words="request code search accept remove">
+                  <summary>Add a friend</summary>
+                  <div class="guide-content fold-body">
+                    <p>On <a href="#friends">Friends</a>, search for their display name or enter their friend code. They have to accept first. Your own code is there and on your <a href="#account">Account</a> page.</p>
+                  </div>
+                </details>
+                <details class="fold" data-words="privacy private share sharing level none mixed full notes">
+                  <summary>What can friends see?</summary>
+                  <div class="guide-content fold-body">
+                    <p>
+                      You choose, under <strong>What friends can see</strong> on the <a href="#friends">Friends</a> page. You start on <strong>Mixed</strong>: your handicap,
+                      number of rounds, best round, last five rounds and Handi Golf statistics. <strong>Full</strong> adds every round, and
+                      <strong>None</strong> shows only your name.
+                    </p>
+                    <p>Friends always see your result in the Daily game. They never see your notes, yardage book or email address.</p>
+                  </div>
+                </details>
+                <details class="fold" data-words="game daily play minigame seed endless rounds leaderboard streak">
+                  <summary>What is Handi Golf?</summary>
+                  <div class="guide-content fold-body">
+                    <p>
+                      A small golf game under <strong>Play</strong>. The Daily has the same three holes for everybody, with one try a day. In Endless you play as
+                      many holes as you like, and in Rounds you play nine holes against friends. It has nothing to do with your handicap.
+                    </p>
+                  </div>
+                </details>
+              </div>
+            </section>
+
+            <section class="help-group">
+              <h2>Your account</h2>
+              <div class="panel help-list">
+                <details class="fold" data-words="rename email forgot reset sign in login">
+                  <summary>Change my name or password</summary>
+                  <div class="guide-content fold-body">
+                    <p>
+                      Both are on the <a href="#account">Account</a> page. If you sign in with Google, your password is in your Google account. If you forgot your
+                      password, sign out and choose <strong>Forgot your password?</strong>
+                    </p>
+                  </div>
+                </details>
+                <details class="fold" data-words="export import restore download file data move">
+                  <summary>Back up my rounds</summary>
+                  <div class="guide-content fold-body">
+                    <p>
+                      Your rounds are saved to your account, so they are there on any device you sign in on. For a copy of your own, use
+                      <strong>Export backup</strong> on the <a href="#account">Account</a> page. <strong>Import backup</strong> puts them back. It replaces rounds you still have and deletes none.
+                    </p>
+                  </div>
+                </details>
+                <details class="fold" data-words="remove close leave data gdpr popia">
+                  <summary>Delete my account</summary>
+                  <div class="guide-content fold-body">
+                    <p>At the bottom of the <a href="#account">Account</a> page. It says there what is deleted and what stays. Export a backup first if you want to keep your rounds.</p>
+                  </div>
+                </details>
+                <details class="fold" data-words="data stored popia gdpr legal cookies tracking adverts who">
+                  <summary>What is kept about me?</summary>
+                  <div class="guide-content fold-body">
+                    <p>The <a href="#privacy">privacy notice</a> says what is kept, where, and who can see it.</p>
+                  </div>
+                </details>
+              </div>
+            </section>
+            <p class="legal-links"><a href="#privacy">Privacy notice</a><a href="#terms">Terms of use</a></p>
           </div>
-          <div class="guide-grid">
-            <div class="panel guide-panel">
-              <div class="panel-head">
-                <div><h2>How the estimate is built</h2></div>
-              </div>
-              <div class="guide-content">
-                <ol class="guide-steps">
-                  <li>
-                    <span>1</span>
-                    <div>
-                      <strong>Record a round</strong>
-                      <p>Only rounds marked as qualifying enter the handicap window.</p>
-                    </div>
-                  </li>
-                  <li>
-                    <span>2</span>
-                    <div>
-                      <strong>Compare its value</strong>
-                      <p>
-                        Over Par mode uses gross score minus par. Rating + Slope mode converts the entered gross score
-                        to an estimated differential.
-                      </p>
-                    </div>
-                  </li>
-                  <li>
-                    <span>3</span>
-                    <div>
-                      <strong>Use the lower values</strong>
-                      <p>
-                        The default score-count schedule selects the lowest available values from your latest
-                        qualifying-round window, then averages them.
-                      </p>
-                    </div>
-                  </li>
-                  <li>
-                    <span>4</span>
-                    <div>
-                      <strong>Let the window roll</strong>
-                      <p>
-                        Each new qualifying round moves the window forward. The oldest round in that window leaves
-                        first; non-qualifying rounds do not move it.
-                      </p>
-                    </div>
-                  </li>
-                </ol>
-              </div>
-            </div>
-            <div class="panel guide-panel">
-              <div class="panel-head">
-                <div><h2>Course Rating and Slope</h2></div>
-              </div>
-              <div class="guide-content">
-                <p>
-                  <strong>Course Rating</strong> is the expected score for a scratch golfer on a particular set of tees
-                  under normal conditions. <strong>Slope Rating</strong> describes how much harder those tees play for a
-                  bogey golfer relative to a scratch golfer. A slope of 113 is the standard reference point.
-                </p>
-                <div class="guide-formula">App differential = (gross score - Course Rating) x 113 / Slope Rating</div>
-                <p>
-                  For example, a gross 90 on tees rated 72.0 with a slope of 120 gives an app differential of 17.0. The
-                  official WHS calculation starts from an adjusted gross score and may include a Playing Conditions
-                  Calculation (PCC).
-                </p>
-                <a
-                  href="https://www.whs.com/articles/2019/course-slope-rating.html"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  >WHS: Course Rating and Slope Rating</a
-                >
-              </div>
-            </div>
-            <div class="panel guide-panel">
-              <div class="panel-head">
-                <div><h2>Default WHS score-count schedule</h2></div>
-              </div>
-              <div class="guide-content">
-                <p>
-                  The app uses this count schedule when custom best X of Y is off. The early-record adjustment is
-                  applied only in Rating + Slope mode.
-                </p>
-                <div class="guide-table-wrap">
-                  <table class="table guide-table">
-                    <thead>
-                      <tr>
-                        <th>Usable scores</th>
-                        <th>Lowest values averaged</th>
-                        <th>Adjustment*</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      <tr>
-                        <td>3</td>
-                        <td>1</td>
-                        <td>-2.0</td>
-                      </tr>
-                      <tr>
-                        <td>4</td>
-                        <td>1</td>
-                        <td>-1.0</td>
-                      </tr>
-                      <tr>
-                        <td>5</td>
-                        <td>1</td>
-                        <td>0.0</td>
-                      </tr>
-                      <tr>
-                        <td>6</td>
-                        <td>2</td>
-                        <td>-1.0</td>
-                      </tr>
-                      <tr>
-                        <td>7-8</td>
-                        <td>2</td>
-                        <td>0.0</td>
-                      </tr>
-                      <tr>
-                        <td>9-11</td>
-                        <td>3</td>
-                        <td>0.0</td>
-                      </tr>
-                      <tr>
-                        <td>12-14</td>
-                        <td>4</td>
-                        <td>0.0</td>
-                      </tr>
-                      <tr>
-                        <td>15-16</td>
-                        <td>5</td>
-                        <td>0.0</td>
-                      </tr>
-                      <tr>
-                        <td>17-18</td>
-                        <td>6</td>
-                        <td>0.0</td>
-                      </tr>
-                      <tr>
-                        <td>19</td>
-                        <td>7</td>
-                        <td>0.0</td>
-                      </tr>
-                      <tr>
-                        <td>20</td>
-                        <td>8</td>
-                        <td>0.0</td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
-                <p>
-                  *The adjustment is applied to the average. With fewer than 3 usable values, the default mode shows no
-                  estimate.
-                </p>
-              </div>
-            </div>
-            <div class="panel guide-panel">
-              <div class="panel-head">
-                <div><h2>Custom score selection</h2></div>
-              </div>
-              <div class="guide-content">
-                <p>
-                  Turn on <strong>Use my own best X of Y</strong> in Settings to choose how many of your lowest
-                  values count and how many recent qualifying rounds form the window. For example, best 5 of latest 12
-                  uses up to five lowest available values from those 12 qualifying rounds.
-                </p>
-                <p>
-                  Custom selection replaces the default count schedule and does not apply the early-record adjustment.
-                  Rounds without a saved course profile do not provide a differential while Rating + Slope mode is
-                  active.
-                </p>
-              </div>
-            </div>
-            <div class="panel guide-panel">
-              <div class="panel-head">
-                <div><h2>What the app leaves out</h2></div>
-              </div>
-              <div class="guide-content">
-                <ul>
-                  <li>Hole-by-hole net double bogey limits used to create an adjusted gross score.</li>
-                  <li>The daily Playing Conditions Calculation.</li>
-                  <li>Low Handicap Index caps, exceptional-score reductions, and committee adjustments.</li>
-                  <li>Playing Handicap allowances for a particular game or format. The course handicap shown on tees is a guide based on this estimate.</li>
-                </ul>
-                <p>These details can make an official Handicap Index differ from the app's estimate.</p>
-                <a
-                  href="https://www.randa.org/roh/the-rules-of-handicapping/rule-5"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  >The R&amp;A Rules of Handicapping: Rule 5</a
-                >
-              </div>
-            </div>
-            <div class="panel guide-panel">
-              <div class="panel-head">
-                <div><h2>Your yardage book</h2></div>
-              </div>
-              <div class="guide-content">
-                <p>
-                  The <strong>Yardage book</strong> page holds how far you carry each club with a 50%, 75% and full
-                  swing, in metres or yards. Enter the distance to your target there, or use <strong>What do I hit?</strong> on Home, to see the closest
-                  club and swing. <strong>Calculate carry</strong> works out a distance from a few shots.
-                </p>
-                <p>
-                  Wind and height are allowed for with rules of thumb, so treat them as a guide. Your distances are not
-                  used in your handicap and friends cannot see them.
-                </p>
-              </div>
-            </div>
-            <div class="panel guide-panel">
-              <div class="panel-head">
-                <div><h2>Putts, fairways and greens</h2></div>
-              </div>
-              <div class="guide-content">
-                <p>
-                  Record putts and where each tee shot finished under <strong>Hole by hole</strong> when you add or edit an
-                  18-hole round, or while you score it live. Your numbers are then in <strong>Analysis</strong>, under
-                  <strong>Statistics</strong>: putting, off the tee, greens in regulation, and how each changes.
-                </p>
-                <p>
-                  On the <strong>Courses</strong> page, open a course: <strong>My stats</strong> compares it with your usual
-                  numbers and shows your hardest and easiest holes and every hole. A hole you left empty is left out, never
-                  counted as zero, and each number says how many rounds or holes it is based on.
-                </p>
-                <p>
-                  Better or worse, and the hardest and easiest holes, wait for three rounds. Add the course's scorecard if it
-                  has none: without the pars, a tee shot on a par 3 may be counted as a fairway.
-                </p>
-              </div>
-            </div>
-            <div class="panel guide-panel">
-              <div class="panel-head">
-                <div><h2>Entering course values and saving data</h2></div>
-              </div>
-              <div class="guide-content">
-                <p>
-                  Courses are shared. Search the <strong>Courses</strong> page or the Add Round sheet before creating one:
-                  if it is already in the library you can use it straight away. Each course has one or more tee sets, and
-                  each tee set has its own Course Rating, Slope Rating and par for men and for women.
-                </p>
-                <p>
-                  Every course and rating is tagged with where it came from. <strong>Handi official</strong> values
-                  were entered by the app's administrator or a course adder they trust. <strong>Community</strong>
-                  values were entered by other golfers: use them, and tell others whether they look right with “This is
-                  right” or “This looks wrong”. Anyone can fill in a missing rating; only an official source can replace
-                  an existing one, and what it replaced is kept in the history.
-                </p>
-                <p>
-                  If a value is wrong for you, save your own: it applies only to your account. Each round remembers the
-                  rating it was scored with, so a later correction never changes your past rounds unless you choose to
-                  apply it.
-                </p>
-                <p>
-                  Choose the tee set you played for every round, and use the 9-hole option for short rounds: these are
-                  recorded but do not count towards the estimate yet.
-                </p>
-                <p>
-                  Your rounds, courses and settings are saved to your account, so they are there whenever you sign in.
-                  Export and import under Your Data remain available as backups.
-                </p>
-                <p>
-                  Handi also opens without signal once it has been opened on a device with signal. Rounds you add are
-                  kept there and sent when the signal returns. To put it on your phone's Home Screen, see
-                  <strong>Install Handi</strong> in Settings.
-                </p>
-              </div>
-            </div>
-            <div class="panel guide-panel">
-              <div class="panel-head">
-                <div><h2>Scoring a round live</h2></div>
-              </div>
-              <div class="guide-content">
-                <p>
-                  <strong>Score it live</strong> on Home keeps the score hole by hole for up to four players. The first
-                  tap on − or + fills in par. Swipe to change hole, and turn the phone on its side for the whole card. If the
-                  course has no scorecard, enter each hole's par as you reach it; the stroke index is optional.
-                </p>
-                <p>
-                  Every tap is saved on your phone, so it works without signal. With signal a copy is sent after every
-                  three holes, and another phone signed in to your account can carry on from it. The first phone then stops.
-                </p>
-                <p>
-                  At the end your own score is added to your rounds, and the card is kept under
-                  <strong>Scorecards</strong>. Correcting a card there updates your round too. Editing a round never
-                  changes the card.
-                </p>
-                <p>
-                  <strong>The others can join.</strong> Tap <strong>Add a player</strong> and pick a friend, and they are invited. Anybody
-                  else joins with the card's link or code, during the round or later, by typing the code under
-                  <strong>Scorecards</strong>. They see the whole card, and when you finish they can add their own score to
-                  their rounds. You can remove somebody, and change or turn off the code, on the scorecard.
-                </p>
-                <p>
-                  <strong>Share picture</strong> on a finished scorecard makes a picture of it to send, with the link.
-                  Somebody without Handi can create an account from that link and goes straight to the scorecard.
-                </p>
-              </div>
-            </div>
-          </div>
+        </section>
+
+        <section id="legal" class="view">
+          <div class="settings" id="legalBody"></div>
         </section>
       </main>
       <nav class="bottomnav" id="bottomNav" aria-label="Main">
@@ -922,6 +975,6 @@
       </div>
     </div>
     <div id="toast" class="toast" role="status"></div>
-    <script type="module" src="js/app.js?v=20261223-7"></script>
+    <script type="module" src="js/app.js?v=20261223-10"></script>
   </body>
 </html>

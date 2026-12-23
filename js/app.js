@@ -1,5 +1,5 @@
-import * as fb from './firebase.js?v=20261223-7';
-import * as cd from './course-data.js?v=20261223-7';
+import * as fb from './firebase.js?v=20261223-10';
+import * as cd from './course-data.js?v=20261223-10';
 import {
   teeKey,
   myRatingKey,
@@ -14,44 +14,46 @@ import {
   sourceLabel,
   sourceClass,
   cardFor,
-} from './courses.js?v=20261223-7';
-import { createRoundSheet } from './round-sheet.js?v=20261223-7';
-import { createLibrary } from './course-library.js?v=20261223-7';
-import { createCoursePage } from './course-page.js?v=20261223-7';
-import { createAdmin } from './admin.js?v=20261223-7';
-import { showPlay, hidePlay, resetPlay } from './play.js?v=20261223-7';
-import { initAuth, showAuth, showApp, showInvite } from './auth-ui.js?v=20261223-7';
-import { startSocial, stopSocial, subscribeFriends, getFriends, updateRounds, pausePublishing, resumePublishing, getProfile, getBackend, subscribeProfile } from './social.js?v=20261223-7';
-import { initFriends, setFriends, showFriends, resetFriends, renderFriends } from './friends.js?v=20261223-7';
-import { initSettings, renderSettings, resetSettings } from './settings.js?v=20261223-7';
-import { renderStats, initStats } from './insights.js?v=20261223-7';
-import { createEstimator } from './estimator.js?v=20261223-7';
-import { roundList, roundGroups } from './round-list.js?v=20261223-7';
-import { roundDetailHTML } from './round-detail.js?v=20261223-7';
-import * as hc from './handicap.js?v=20261223-7';
-import { scoreRecord } from './stats.js?v=20261223-7';
-import { createHome } from './home.js?v=20261223-7';
-import { normalizeGoals, goalMode, usualCourses } from './home-stats.js?v=20261223-7';
-import { initPopover } from './popover.js?v=20261223-7';
-import { helpFor } from './help.js?v=20261223-7';
-import { modeSwitch } from './mode-switch.js?v=20261223-7';
-import { validHoleScores, holesMatchScore } from './prince.js?v=20261223-7';
-import { validPutts, validFairways, puttsProblem, roundHoleStats } from './hole-stats.js?v=20261223-7';
-import { createConnection, barText, savedText, backText } from './connection.js?v=20261223-7';
-import { scorecardTable } from './scorecard.js?v=20261223-7';
-import { isScorecardFile, planScorecards } from './scorecard-import.js?v=20261223-7';
-import { initPrince, renderPrince } from './prince-view.js?v=20261223-7';
-import { initYardage, renderYardage, resetYardage } from './yardage-view.js?v=20261223-7';
-import { normalizeClub, validUnit, MAX_CLUBS } from './yardage.js?v=20261223-7';
-import { createLive } from './live-view.js?v=20261223-7';
-import { readCode } from './joining.js?v=20261223-7';
-import { createPlayerPicker } from './player-picker.js?v=20261223-7';
-import { createJoining } from './join-view.js?v=20261223-7';
-import { initScorecards, showScorecards, renderScorecards } from './scorecards-view.js?v=20261223-7';
-import { initMobile, showBottomNav, showPanel } from './mobile.js?v=20261223-7';
-import { initOffline } from './offline.js?v=20261223-7';
-import { initInstall } from './install-view.js?v=20261223-7';
-import { showToast, confirmDialog, alertDialog, withUndo } from './dialog.js?v=20261223-7';
+} from './courses.js?v=20261223-10';
+import { createRoundSheet } from './round-sheet.js?v=20261223-10';
+import { createLibrary } from './course-library.js?v=20261223-10';
+import { createCoursePage } from './course-page.js?v=20261223-10';
+import { createAdmin } from './admin.js?v=20261223-10';
+import { showPlay, hidePlay, resetPlay } from './play.js?v=20261223-10';
+import { initAuth, showAuth, showApp, showInvite } from './auth-ui.js?v=20261223-10';
+import { startSocial, stopSocial, subscribeFriends, getFriends, updateRounds, pausePublishing, resumePublishing, getProfile, getBackend, subscribeProfile } from './social.js?v=20261223-10';
+import { initFriends, setFriends, showFriends, resetFriends, renderFriends } from './friends.js?v=20261223-10';
+import { initAccount, renderAccountPage, resetAccount } from './account.js?v=20261223-10';
+import { acceptTerms, askTerms, showLegal, showSignedOutLegal } from './legal-view.js?v=20261223-10';
+import { initHelpPage } from './help-page.js?v=20261223-10';
+import { renderStats, initStats } from './insights.js?v=20261223-10';
+import { createEstimator } from './estimator.js?v=20261223-10';
+import { roundList, roundGroups } from './round-list.js?v=20261223-10';
+import { roundDetailHTML } from './round-detail.js?v=20261223-10';
+import * as hc from './handicap.js?v=20261223-10';
+import { scoreRecord } from './stats.js?v=20261223-10';
+import { createHome } from './home.js?v=20261223-10';
+import { normalizeGoals, goalMode, usualCourses } from './home-stats.js?v=20261223-10';
+import { initPopover } from './popover.js?v=20261223-10';
+import { helpFor } from './help.js?v=20261223-10';
+import { modeSwitch } from './mode-switch.js?v=20261223-10';
+import { validHoleScores, holesMatchScore } from './prince.js?v=20261223-10';
+import { validPutts, validFairways, puttsProblem, roundHoleStats } from './hole-stats.js?v=20261223-10';
+import { createConnection, barText, savedText, backText } from './connection.js?v=20261223-10';
+import { scorecardTable } from './scorecard.js?v=20261223-10';
+import { isScorecardFile, planScorecards } from './scorecard-import.js?v=20261223-10';
+import { initPrince, renderPrince } from './prince-view.js?v=20261223-10';
+import { initYardage, renderYardage, resetYardage } from './yardage-view.js?v=20261223-10';
+import { normalizeClub, validUnit, UNIT_NAMES, MAX_CLUBS } from './yardage.js?v=20261223-10';
+import { createLive } from './live-view.js?v=20261223-10';
+import { readCode } from './joining.js?v=20261223-10';
+import { createPlayerPicker } from './player-picker.js?v=20261223-10';
+import { createJoining } from './join-view.js?v=20261223-10';
+import { initScorecards, showScorecards, renderScorecards } from './scorecards-view.js?v=20261223-10';
+import { initMobile, showBottomNav, showPanel } from './mobile.js?v=20261223-10';
+import { initOffline } from './offline.js?v=20261223-10';
+import { initInstall } from './install-view.js?v=20261223-10';
+import { showToast, confirmDialog, alertDialog, withUndo } from './dialog.js?v=20261223-10';
 
 let rounds = []; // derived: this user's rounds
 let settings = {
@@ -263,10 +265,14 @@ function setAccountMenu(open) {
   $('accountMenu').hidden = !open;
   $('accountToggle').setAttribute('aria-expanded', String(open));
 }
+$('termsOk').onclick = () => session && acceptTerms(session.uid);
 function startSession(user) {
   if (session?.uid === user.uid) return;
   stopSession();
+  signedOut = false;
+  showSignedOutLegal('');
   session = { uid: user.uid, email: user.email || user.displayName || 'your account', user, stop: null };
+  askTerms(user.uid);
   showAuth('loading');
   startSocial(user);
   stopFriendsWatch = subscribeFriends((list) => {
@@ -334,7 +340,7 @@ function stopSession() {
   stopFriendsWatch = null;
   stopSocial();
   resetFriends();
-  resetSettings();
+  resetAccount();
   session?.stop?.();
   session = null;
   sessionReady = false;
@@ -361,6 +367,7 @@ function stopSession() {
 }
 // A scorecard link opened while signed out. The address keeps it through signing in or up on the same page; this copy is
 // for somebody who closes the page on the way (to read an email, say) and opens Handi again within a day.
+let signedOut = false; // known to be signed out, not still finding out
 const JOIN_KEY = 'handi.join';
 const JOIN_KEPT_MS = 24 * 60 * 60 * 1000;
 const joinCode = () => {
@@ -396,7 +403,14 @@ function endSession() {
     forgetJoin();
   }
   stopSession();
+  signedOut = true;
   showAuth('signedOut');
+  showSignedOutPage();
+}
+// The sign-in screen, or the privacy notice or terms when the address asks for one. A link can change it at any time.
+function showSignedOutPage() {
+  const { view } = routeFromHash();
+  showSignedOutLegal(isLegal(view) ? view : '');
   showInvite(waitingJoin());
 }
 // Fire-and-forget: Firestore resolves a write only when the server confirms it (never, while offline),
@@ -953,6 +967,8 @@ function renderPrinceTab() {
 }
 // ---- Yardage book ------------------------------------------------------------
 function renderYardageBook() {
+  const unit = settings.distanceUnit || 'm';
+  $('settingsUnit').innerHTML = Object.entries(UNIT_NAMES).map(([key, name]) => `<button type="button" data-distance-unit="${key}" class="${key === unit ? 'on' : ''}" aria-pressed="${key === unit}">${name}</button>`).join('');
   if (sessionReady) renderYardage({ clubs, failed: clubsFailed, unit: settings.distanceUnit || 'm', esc: escapeHTML });
 }
 function setDistanceUnit(unit) {
@@ -1008,6 +1024,7 @@ function renderAll() {
 //   #scorecards[/<id>]    the scorecards of live rounds, and one of them
 //   #join/<code>          joining somebody else's scorecard
 //   #friends/<uid>[/<round>]   a friend's profile and one of their rounds
+//   #privacy  #terms      the legal pages, which also open while signed out
 const ROUTES = {
   dashboard: 'home',
   rounds: 'rounds',
@@ -1018,8 +1035,11 @@ const ROUTES = {
   prince: 'analysis/prince',
   play: 'play',
   friends: 'friends',
+  account: 'account',
   settings: 'settings',
   guide: 'help',
+  privacy: 'privacy',
+  terms: 'terms',
   admin: 'admin',
   roundDetail: 'rounds',
   courseDetail: 'courses',
@@ -1038,8 +1058,11 @@ const TITLES = {
   prince: 'Analysis',
   play: 'Handi Golf',
   friends: 'Friends',
+  account: 'Account',
   settings: 'Settings',
   guide: 'Help',
+  privacy: 'Privacy and terms',
+  terms: 'Privacy and terms',
   admin: 'Course admin',
   roundDetail: 'Round',
   courseDetail: 'Course',
@@ -1059,6 +1082,7 @@ const PAGE_ACTIONS = {
   forecast: ['addTop'],
   prince: ['addTop'],
 };
+const isLegal = (v) => v === 'privacy' || v === 'terms';
 const FLOW_STEPS = ['course', 'score', 'review'];
 const hashFor = (v, param) => {
   if (v === 'roundDetail') return `rounds/${encodeURIComponent(param?.id || '')}`;
@@ -1117,7 +1141,7 @@ function switchView(v, { history: record = 'push', param = null } = {}) {
     param = courseAt;
     if (currentView === 'courses') coursesScroll = window.scrollY;
   }
-  const section = v === 'forecast' || v === 'insights' || v === 'prince' ? 'analysis' : v;
+  const section = v === 'forecast' || v === 'insights' || v === 'prince' ? 'analysis' : isLegal(v) ? 'legal' : v;
   if (section === 'analysis') analysisTab = v;
   setMobileMenu(false);
   setAccountMenu(false);
@@ -1152,7 +1176,8 @@ function switchView(v, { history: record = 'push', param = null } = {}) {
   });
   else hidePlay();
   if (v === 'friends' && session) showFriends(param);
-  if (v === 'settings') renderSettings();
+  if (v === 'account') renderAccountPage();
+  if (isLegal(v)) showLegal(v);
   if (v === 'dashboard' && session) home.refreshDaily();
   if (v === 'courses') library?.refresh();
   if (v === 'admin') admin?.show();
@@ -1328,7 +1353,7 @@ window.addEventListener('resize', () => {
 });
 // Back and forward. With a window open, Back just closes it and stays on the page.
 window.addEventListener('popstate', () => {
-  if (!session && joinCode()) showInvite(waitingJoin()); // a link opened over the sign-in screen
+  if (signedOut) showSignedOutPage(); // the legal pages, or a scorecard link opened over the sign-in screen
   if (!sessionReady) return;
   const openModals = document.querySelectorAll('.modal-backdrop.show');
   if (openModals.length) {
@@ -1342,6 +1367,7 @@ document.addEventListener('click', (evt) => {
   const hit = (selector) => evt.target.closest(selector);
   let el;
   if ((el = hit('[data-mode]'))) setHandicapMode(el.dataset.mode === 'rating');
+  else if ((el = hit('[data-distance-unit]'))) setDistanceUnit(el.dataset.distanceUnit);
   else if ((el = hit('[data-rate]'))) rateRoundTee(el.dataset.rate);
   else if ((el = hit('[data-edit]'))) editRound(el.dataset.edit);
   else if ((el = hit('[data-delete-round]'))) deleteRoundById(el.dataset.deleteRound);
@@ -1402,7 +1428,7 @@ $('signOutNav').onclick = () => {
   fb.logOut();
 };
 
-// ---- Backup import (the Settings page drives the screens; see js/settings.js) ---------
+// ---- Backup import (the Account page drives the screens; see js/account.js) ----------
 // Reads a backup file and works out what importing it would do, without changing anything.
 // `commit()` then performs the import.
 async function prepareImport(file) {
@@ -1591,7 +1617,8 @@ function boot() {
   for (const name of ['online', 'offline']) window.addEventListener(name, () => connection.browser(name === 'online'));
   initInstall();
   initAuth();
-  initSettings({
+  initHelpPage();
+  initAccount({
     exportBackup: exportJSON,
     prepareImport,
     toast: showToast,
@@ -1601,7 +1628,7 @@ function boot() {
   });
   initFriends({
     toast: showToast,
-    goSettings: () => switchView('settings'),
+    goAccount: () => switchView('account'),
     go: (param) => switchView('friends', { param }),
     getMine: () => ({
       handicap: calc(eligible()).handicap,

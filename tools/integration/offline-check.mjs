@@ -2,7 +2,8 @@
 // live site, with Firebase pointed at the emulators. See README.md in this folder.
 //   BROWSER=msedge|chrome   which installed browser to use (default msedge)
 //   SCREEN=phone|desktop    only one of the two, so they can run side by side (each with its own ports)
-//   PART=offline|joining|stats|home   only the checks of joining a scorecard, of putts and fairways, of Home, or all the others
+//   PART=offline|joining|stats|home|pages   only the checks of joining a scorecard, of putts and fairways, of Home, of Account, Settings, Help and
+//                           the legal pages, or all the others
 //   SHOTS=folder            saves screenshots at phone and desktop widths
 import { createServer } from 'node:http';
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
@@ -80,7 +81,7 @@ const sitePort = server.address().port;
 let passed = 0;
 const failures = [];
 async function t(name, fn) {
-  if (process.env.PART && !/signing in and saving|no script errors/.test(name) && (name.match(/: (joining|stats|home)/)?.[1] || 'offline') !== process.env.PART) return;
+  if (process.env.PART && !/signing in and saving|no script errors/.test(name) && (name.match(/: (joining|stats|home|pages)/)?.[1] || 'offline') !== process.env.PART) return;
   try {
     const note = await fn();
     passed++;
@@ -97,6 +98,13 @@ const SCREENS = {
 };
 const appShown = (page, timeout = 30000) => page.waitForSelector('.shell:not([hidden]) #recentRounds .round-row', { timeout });
 const versionOf = (page) => page.evaluate(() => document.querySelector('script[src*="app.js"]').src.split('v=')[1]);
+/** What is wider than the page, or cut off, inside `root`. */
+const tooWide = (page, root) =>
+  page.evaluate((within) => {
+    const wide = document.documentElement.scrollWidth - document.documentElement.clientWidth;
+    const cut = [...document.querySelectorAll(`${within} button:not(.info-trigger), ${within} a, ${within} dd, ${within} summary, ${within} .panel`)].filter((x) => x.offsetParent && getComputedStyle(x).display !== 'inline' && x.scrollWidth > x.clientWidth + 1);
+    return [...(wide > 0 ? ['page ' + wide] : []), ...cut.map((x) => `${x.className || x.tagName}: ${x.textContent.trim().slice(0, 40)}`)];
+  }, root);
 const shot = async (page, name) => {
   if (!process.env.SHOTS) return;
   mkdirSync(process.env.SHOTS, { recursive: true });
@@ -498,9 +506,11 @@ for (const [screen, options] of Object.entries(SCREENS)) {
       await p.goto(url + hash);
       await p.fill('#authEmail', mail);
       await p.fill('#authPassword', 'secret1');
-      await p.click('#authSubmit');
+      if (!hash) await p.click('#authSubmit');
       if (hash) {
         // a link starts on Create account, and finds out that this person has one
+        await p.check('#authTerms');
+        await p.click('#authSubmit');
         await text(p, '#authError', /already have an account/);
         await p.click('#authSubmit');
       }
@@ -681,6 +691,7 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     await p.waitForSelector('#authInvite:not([hidden])', { timeout: 30000 });
     await p.fill('#authEmail', `new-${screen}-${Date.now()}@example.com`);
     await p.fill('#authPassword', 'secret1');
+    await p.check('#authTerms');
     await p.click('#authSubmit');
     await p.click('.jn-tile:last-child', { timeout: 30000 }); // everybody who played has joined already
     await p.click('#joinPage [data-join=go]');
@@ -861,6 +872,141 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     await page.waitForSelector('.hm-set-goal');
     assert.equal(await page.evaluate(() => document.activeElement.dataset.mode), 'overPar', 'the switch keeps the focus');
     await shot(page, screen + '-over-par');
+  });
+
+  await t(`${screen}: pages: Account, Settings, Help and the legal pages fit, and folds open`, async () => {
+    if (!(await page.isVisible('.shell'))) await appShown(page);
+    for (const width of screen === 'phone' ? [320, 360, 412] : [760, 1000, 1280]) {
+      await page.setViewportSize({ width, height: 860 });
+      for (const name of ['account', 'settings', 'help', 'privacy', 'terms']) {
+        await page.evaluate((h) => (location.hash = '#' + h), name);
+        await page.waitForTimeout(150);
+        await page.evaluate((h) => { if (h === 'account' || h === 'help') document.querySelectorAll('.view.active details').forEach((d) => (d.open = true)); }, name);
+        assert.deepEqual(await tooWide(page, '.view.active'), [], `${name} at ${width}`);
+        if (process.env.SHOTS) {
+          await page.waitForTimeout(200);
+          await page.screenshot({ path: join(process.env.SHOTS, `${screen}-${width}-${name}.png`), fullPage: true });
+        }
+        await page.evaluate(() => document.querySelectorAll('.view.active details').forEach((d) => (d.open = false)));
+      }
+    }
+    await page.setViewportSize(options.viewport);
+  });
+
+  await t(`${screen}: pages: Account is in the menu, and changes the name and password`, async () => {
+    await page.evaluate(() => (location.hash = '#home'));
+    await page.click(screen === 'phone' ? '#moreToggle' : '#accountToggle');
+    if (screen === 'phone' && !(await page.isVisible('#accountMenu'))) await page.click('#accountToggle');
+    await page.waitForTimeout(300);
+    await shot(page, screen + '-menu');
+    await page.click('#accountMenu [data-view=account]');
+    await page.waitForFunction((e) => document.getElementById('accountEmail').textContent === e, email);
+    assert.equal(await page.textContent('#accountMethod'), 'Email and password');
+    await page.waitForFunction(() => /^Mixed/.test(document.getElementById('shareLevelLine').textContent) && /^[A-Z0-9]{8}$/.test(document.getElementById('setCode').textContent));
+    await shot(page, screen + '-account');
+    await page.fill('#setName', 'Thandi');
+    await page.click('#nameSave');
+    await page.waitForFunction(() => /Saved/.test(document.getElementById('nameMsg').textContent));
+    for (const next of ['secret2', 'secret1']) {
+      if (next === 'secret2') await page.click('#pwFold summary');
+      await page.fill('#pwCurrent', next === 'secret2' ? 'secret1' : 'secret2');
+      await page.fill('#pwNew', next);
+      await page.fill('#pwConfirm', next);
+      await page.click('#pwSave');
+      await page.waitForFunction(() => /Password updated/.test(document.getElementById('pwMsg').textContent) && !document.getElementById('pwCurrent').value);
+    }
+    await page.goto(url + '#friends');
+    await page.click('#friendsPage [data-go-account]');
+    await page.waitForFunction(() => location.hash === '#account');
+  });
+
+  await t(`${screen}: pages: the legal pages open before anybody has an account, and lead back to signing in`, async () => {
+    const guest = await browser.newContext(options);
+    const p = await guest.newPage();
+    watch(p);
+    await p.goto(url);
+    await p.waitForSelector('#authForms:not([hidden])');
+    await p.fill('#authEmail', 'new@example.com');
+    for (const width of screen === 'phone' ? [320, 360, 412] : [760, 1280]) {
+      await p.setViewportSize({ width, height: 860 });
+      assert.deepEqual(await tooWide(p, '#authScreen'), [], 'the sign-in page at ' + width);
+      await p.waitForTimeout(150);
+      if (process.env.SHOTS) await p.screenshot({ path: join(process.env.SHOTS, `${screen}-${width}-signin.png`), fullPage: true });
+      await p.click('#authForms .legal-links a[href="#privacy"]');
+      await p.waitForSelector('#publicPage:not([hidden]) h2');
+      assert.match(await p.textContent('#publicBody h2'), /Privacy notice/);
+      assert.equal(await p.isVisible('#authScreen'), false);
+      assert.deepEqual(await tooWide(p, '#publicPage'), [], 'the privacy notice at ' + width);
+      if (process.env.SHOTS) await p.screenshot({ path: join(process.env.SHOTS, `${screen}-${width}-public-privacy.png`), fullPage: true });
+      await p.click('#publicBody a[href="#terms"]');
+      await p.waitForFunction(() => /Terms of use/.test(document.querySelector('#publicBody h2').textContent));
+      await p.click('#publicPage header a');
+      await p.waitForSelector('#authForms', { state: 'visible' });
+    }
+    assert.equal(await p.inputValue('#authEmail'), 'new@example.com', 'what was typed is still there');
+    // straight to the address, then an account made from there
+    await p.goto('about:blank');
+    await p.goto(url + '#terms');
+    await p.waitForSelector('#publicPage:not([hidden])');
+    await p.reload();
+    await p.waitForSelector('#publicPage:not([hidden])');
+    await p.click('#publicPage header a');
+    await p.click('[data-auth-mode=signup]');
+    await p.fill('#authEmail', `pages-${screen}-${Date.now()}@example.com`);
+    await p.fill('#authPassword', 'secret1');
+    // neither way of making an account works before the terms are accepted
+    for (const button of ['#authSubmit', '#authGoogle']) {
+      await p.click(button);
+      assert.match(await p.textContent('#authTermsError'), /Tick the box/);
+      assert.equal(await p.evaluate(() => document.activeElement.id), 'authTerms');
+    }
+    if (process.env.SHOTS) await p.screenshot({ path: join(process.env.SHOTS, `${screen}-signup-terms.png`), fullPage: true });
+    for (const width of screen === 'phone' ? [320, 412] : [760, 1280]) {
+      await p.setViewportSize({ width, height: 860 });
+      assert.deepEqual(await tooWide(p, '#authScreen'), [], 'Create account at ' + width);
+    }
+    await p.click('#authTermsField a[href="#terms"]'); // reading them does not tick the box or lose what was typed
+    await p.waitForSelector('#publicPage:not([hidden])');
+    await p.click('#publicPage header a');
+    await p.waitForSelector('#authForms', { state: 'visible' });
+    assert.equal(await p.isChecked('#authTerms'), false);
+    await p.check('#authTerms');
+    assert.equal(await p.textContent('#authTermsError'), '');
+    await p.click('#authSubmit');
+    await p.waitForSelector('.shell:not([hidden])', { timeout: 30000 });
+    assert.equal(await p.isHidden('#termsNotice'), true, 'accepted already');
+    // somebody who has not accepted them on this device is asked once
+    await p.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('handi.terms.')).forEach((k) => localStorage.removeItem(k)));
+    await p.goto('about:blank');
+    await p.goto(url + '#home');
+    await p.waitForSelector('#termsNotice', { state: 'visible', timeout: 30000 });
+    assert.deepEqual(await tooWide(p, '#termsNotice'), []);
+    if (process.env.SHOTS) await p.screenshot({ path: join(process.env.SHOTS, `${screen}-terms-notice.png`) });
+    await p.click('#termsOk');
+    assert.equal(await p.isHidden('#termsNotice'), true);
+    await p.reload();
+    await p.waitForSelector('.shell:not([hidden])', { timeout: 30000 });
+    assert.equal(await p.isHidden('#termsNotice'), true, 'not asked again');
+    // and that account can be deleted on the Account page
+    const mine = await p.evaluate(async () => (await import(document.querySelector('script[src*="app.js"]').src.replace('app.js', 'firebase.js'))).accountInfo().uid);
+    await p.evaluate(() => (location.hash = '#account'));
+    await p.waitForFunction(() => /^[A-Z0-9]{8}$/.test(document.getElementById('setCode').textContent));
+    const code = await p.textContent('#setCode');
+    assert.ok(await at('friendCodes/' + code));
+    await p.click('#deleteFold summary');
+    assert.ok(await p.isDisabled('#deleteBtn'));
+    await p.fill('#deleteConfirm', 'delete');
+    await p.fill('#deletePassword', 'wrong-one');
+    await p.click('#deleteBtn');
+    await p.waitForFunction(() => document.getElementById('deleteMsg').textContent && !document.getElementById('deleteBtn').disabled);
+    assert.ok(await at('friendCodes/' + code), 'a wrong password deletes nothing');
+    await p.fill('#deletePassword', 'secret1');
+    await p.click('#deleteBtn');
+    await p.waitForSelector('#authForms', { state: 'visible', timeout: 30000 });
+    assert.equal(await at('friendCodes/' + code), undefined);
+    assert.equal(await at('playerDirectory/' + mine), undefined);
+    assert.equal(await at(`users/${mine}/game/profile`), undefined);
+    await guest.close();
   });
 
   await t(`${screen}: no script errors`, async () => assert.deepEqual(errors, []));

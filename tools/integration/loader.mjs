@@ -12,7 +12,7 @@ const stubs = {
   'auth-ui.js': new URL('./stub-misc.mjs', HERE).href,
   'social.js': new URL('./stub-misc.mjs', HERE).href,
   'friends.js': new URL('./stub-misc.mjs', HERE).href,
-  'settings.js': new URL('./stub-misc.mjs', HERE).href,
+  'account.js': new URL('./stub-misc.mjs', HERE).href,
 };
 
 export async function resolve(specifier, context, next) {

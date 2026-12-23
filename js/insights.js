@@ -15,9 +15,9 @@
 import {
   summarize, rolling, recentVsPrevious, handicapRange, beatRate, streaks, personalBests, byCategory, monthOf,
   weekdayOf, monthCounts, activity, qualifyingSplit, groupByCourse, MONTHS, WEEKDAYS,
-} from './stats.js?v=20261223-7';
-import { lineChart, barChart } from './charts.js?v=20261223-7';
-import { renderShots, initShots } from './shot-panel.js?v=20261223-7';
+} from './stats.js?v=20261223-10';
+import { lineChart, barChart } from './charts.js?v=20261223-10';
+import { renderShots, initShots } from './shot-panel.js?v=20261223-10';
 
 const $ = (id) => document.getElementById(id);
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);

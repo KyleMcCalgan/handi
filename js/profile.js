@@ -4,12 +4,12 @@
 // What is shared lives in one document, sharedStats/{uid}, which only the owner
 // can write and only the owner and accepted friends can read (firestore.rules).
 // The owner's browser builds it with buildShared(); anything the owner has
-// switched off in Settings is simply not written, so it cannot leak. Notes,
+// switched off on the Friends page is simply not written, so it cannot leak. Notes,
 // course ratings and email addresses are never part of it.
 //
 // No DOM and no Firebase here, so tests/profile.test.js covers it in Node.
 
-import { dayNumber } from './stats.js?v=20261223-7';
+import { dayNumber } from './stats.js?v=20261223-10';
 
 // How much a player shows accepted friends, in three levels.
 //   none   friends see your name and nothing else

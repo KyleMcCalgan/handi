@@ -16,13 +16,12 @@
 // until Save, and data arriving from another device never redraws the form underneath it.
 
 import {
-  SWINGS, DISTANCES, MISSES, CLUB_NAMES, STARTER_SET, MAX_CLUBS, RULES_CLUBS, MAX_NAME, MAX_NOTES, MAX_DISTANCE,
+  UNIT_NAMES, SWINGS, DISTANCES, MISSES, CLUB_NAMES, STARTER_SET, MAX_CLUBS, RULES_CLUBS, MAX_NAME, MAX_NOTES, MAX_DISTANCE,
   MIN_SHOTS, MAX_SHOTS, fromMetres, toMetres, sortClubs, readClubs, clubChanges, fullGaps, carryFrom, withCarry,
-} from './yardage.js?v=20261223-7';
-import { createClubFinder } from './club-finder.js?v=20261223-7';
+} from './yardage.js?v=20261223-10';
+import { createClubFinder } from './club-finder.js?v=20261223-10';
 
 const $ = (id) => document.getElementById(id);
-const UNIT_NAMES = { m: 'Metres', yd: 'Yards' };
 const newId = () => 'c-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
 
 let ctx = null;

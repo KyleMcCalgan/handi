@@ -1,0 +1,164 @@
+// The privacy notice and the terms of use (pure; no DOM, so tests/legal.test.js covers it in Node).
+//
+// DRAFT, to be reviewed by a legal professional. The owner's details go in js/legal-details.js and nowhere else.
+//
+// Every statement about data was read from the code. When one of these changes, change the text and UPDATED too:
+//   what is stored        js/firebase.js, js/course-data.js, js/game-firebase.js, js/rounds-firebase.js, js/scorecards-firebase.js
+//   who can read it       firestore.rules, and the sharing levels in js/profile.js
+//   what deleting leaves  deleteAccount() in js/firebase.js
+//   what a backup holds   currentBackup() in js/app.js
+//   on the device         js/live-store.js, sw.js, and every use of localStorage
+
+import { APP_NAME, OWNER, UPDATED } from './legal-details.js?v=20261223-10';
+
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const link = (href, text) => `<a href="${esc(href)}"${/^https:/.test(href) ? ' target="_blank" rel="noopener noreferrer"' : ''}>${text}</a>`;
+const list = (items) => `<ul>${items.map((x) => `<li>${x}</li>`).join('')}</ul>`;
+const rows = (items) => `<dl class="lg-rows">${items.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
+const section = (title, ...body) => `<section><h3>${title}</h3>${body.filter(Boolean).join('')}</section>`;
+const p = (text) => `<p>${text}</p>`;
+
+const UNDER_18 = 'Anybody can have an account. If you are under 18, a parent or guardian has to agree to it first.';
+const contactLink = (o) => (/^[^\s@]+@[^\s@]+$/.test(o.contact) ? link(`mailto:${o.contact}`, esc(o.contact)) : esc(o.contact));
+
+function privacy(app, o) {
+  return [
+    list([
+      `${app} keeps what you enter so that it can work out your handicap and show it wherever you sign in.`,
+      'Your rounds are private. Friends you have accepted see a summary of them, and you choose how much.',
+      `${app} has no adverts, and no analytics or tracking tools.`,
+      'You can download your rounds, and delete your account, at any time.',
+    ]),
+    section(
+      'Who is responsible',
+      o.legalName
+        ? p(`${esc(o.legalName)} runs ${app} (“we”) and is the responsible party for your information under South Africa’s Protection of Personal Information Act (POPIA).`)
+        : p(`“We” means whoever runs ${app}, the responsible party under South Africa’s Protection of Personal Information Act (POPIA). Their name and contact details still have to be added to this page.`),
+      o.informationOfficer && p(`Information officer: ${esc(o.informationOfficer)}.`),
+      o.address && p(`Address: ${esc(o.address)}.`),
+      o.contact && p(`Questions and requests: ${contactLink(o)}.`),
+    ),
+    section(
+      'What is kept',
+      rows([
+        ['Your account', `Your email address, and when you signed up and last signed in. If you use Google, also the name and picture address on your Google account. Passwords are handled by Google’s sign-in service; ${app} does not store them.`],
+        ['Your profile', 'Your display name and friend code. The name starts as the one on your Google account, or the part of your email address before the @, until you change it.'],
+        ['Your golf', 'Rounds (date, course, tees, score, notes, and any hole scores, putts and fairways), your yardage book, starred courses, your own ratings, goals and settings.'],
+        ['Scorecards', 'The course, date, names and scores of everybody on a card you score live, up to four people. This includes names you type for people who have no account.'],
+        ['Friends', 'Friend requests, friendships, and how much you share.'],
+        ['Handi Golf', 'Your results, progress, statistics and game settings.'],
+        ['Shared courses', 'Courses, tees, ratings and scorecards you add, with your account number, and in most cases your display name. Also whether you marked a rating right or wrong, and any note you wrote about it.'],
+      ]),
+      p('Only the email address is required. You choose what else to enter, but without rounds there is no handicap to show.'),
+    ),
+    section('What it is used for', p(`To provide the parts of ${app} you use: signing in, your handicap and statistics, sharing with friends, scorecards, the course library and Handi Golf. ${app} does not send it to advertisers or anybody else beyond the services named below.`)),
+    section(
+      'Who can see it',
+      rows([
+        ['Only you', 'Your settings, notes, putts, fairways, hole scores, yardage book, starred courses and own ratings. Hole scores, putts and fairways on a live scorecard are also seen by the people on that card.'],
+        ['Friends you accepted', 'You choose the level on the Friends page. <strong>None</strong>: your name. <strong>Mixed</strong>, which is what you start with: also your handicap, number of rounds, best round, last five rounds and Handi Golf statistics. <strong>Full</strong>: also every round, with its date, course, tees, score and rating. At every level, friends can see your result in the Daily game.'],
+        ['Everybody signed in', 'Your display name, which can be searched. What you added to the shared courses. The number of players on each Daily score, without names.'],
+        ['People on a scorecard', 'Everybody who joins a card sees all of it. Somebody signed in who has its code or link can first see the course, the date, who is scoring and the players’ names, and can then join. The scorer sees who joined, and can change or turn off the code.'],
+        ['Players in a nine-hole round', 'In Handi Golf rounds you are invited to, the other players see your name and finished scorecard.'],
+        ['Us', `Whoever runs ${app} can open its database to keep it working, answer a request or fix a problem.`],
+      ]),
+    ),
+    section(
+      'Where it is kept',
+      rows([
+        ['Google', `Accounts and data are kept in Google’s Firebase service${o.dataLocation ? `. The database is ${esc(o.dataLocation)}` : ''}. Google can also handle your information outside South Africa, for example when you sign in. See ${link('https://firebase.google.com/support/privacy', 'privacy and security in Firebase')}.`],
+        ['GitHub', `The app’s own files come from GitHub Pages. Your golf data does not go there. See ${link('https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement', 'GitHub’s privacy statement')}.`],
+        ['Your device', `A copy of your data stays in your browser so that ${app} opens without signal. <strong>Signing out does not remove it.</strong> On a device you share, sign out and then clear this site’s data in the browser’s settings.`],
+      ]),
+      p(`Like any website, Google and GitHub receive your internet address and browser type when your device connects to them. ${app} sets no cookies of its own; Google’s sign-in window may set some of Google’s.`),
+      p('The connection is encrypted, and the database checks who is asking before it answers. No system is completely safe, so use a password you do not use anywhere else.'),
+    ),
+    section(
+      'How long it is kept',
+      p('Until you delete it. Deleting a round or a scorecard removes it from the database. Changing your level to None or Mixed removes the list of all your rounds that friends on Full could see.'),
+      p('<strong>Deleting your account</strong> removes your sign-in, profile, rounds, yardage book, settings, own ratings, starred courses, rating checks, friendships, what friends could see, scorecards you scored, your Handi Golf statistics and your scores in nine-hole rounds. These stay:'),
+      list([
+        'Courses, tees, ratings and scorecards you added to the shared library, with your account number and the display name you had then. Other players’ rounds use them.',
+        'Your name and scores on scorecards other people scored.',
+        'Your results in the Daily game, with your name and account number. No other player can open them once your friendships are gone.',
+        'The title of nine-hole rounds you set up for others, with your account number.',
+        'The copy on your own devices, until you clear it there.',
+      ]),
+    ),
+    section(
+      'Your rights',
+      list([
+        `<strong>See it and take a copy.</strong> Most of it is on screen in ${app}. Account → Export backup downloads your rounds, yardage book, own ratings and settings. Scorecards, starred courses, friends and Handi Golf are not in that file.`,
+        '<strong>Correct it.</strong> Change your name on the Account page, and edit or delete rounds, clubs and scorecards where they are shown.',
+        '<strong>Delete it.</strong> Account → Delete account.',
+        '<strong>Share less, or object.</strong> Change what friends can see, or remove a friend, on the Friends page.',
+        `<strong>Ask us</strong> for anything the app does not let you do yourself, including the things that stay after an account is deleted${o.contact ? `: ${contactLink(o)}` : ''}.`,
+        `<strong>Complain</strong> to South Africa’s ${link('https://inforegulator.org.za/', 'Information Regulator')}.`,
+      ]),
+      p('If the privacy law of another country applies to you, such as the GDPR, you may have similar rights under it.'),
+    ),
+    section(
+      'If your name is on somebody else’s scorecard',
+      p('The person who scored it can correct the scores or delete the card, but cannot change a name on it yet. If you joined it with an account, you can also take yourself off it, but your name and scores stay on the card.'),
+    ),
+    section('Age', p(o.minimumAge > 0 ? `You must be at least ${Number(o.minimumAge)} to have an account.` : UNDER_18)),
+    section('Changes', p('If this notice changes, the date at the top changes with it.')),
+  ];
+}
+
+function terms(app, o) {
+  return [
+    p(`These terms are between you and ${o.legalName ? `${esc(o.legalName)}, who runs ${app}` : `whoever runs ${app}`} (“we”).`),
+    section(
+      'Your handicap is an estimate',
+      p(`${app} works out a personal estimate from the scores you enter. It is <strong>not an official Handicap Index</strong>, and does not come from a golf association or club. Do not give it as an official handicap where one is required.`),
+    ),
+    section(
+      'Check what matters',
+      p(`Ratings, slopes and pars are often entered by other players and can be wrong or out of date. Distances, wind and height in What do I hit? are rules of thumb. Go by the course’s own scorecard, its rules and what you see in front of you.`),
+    ),
+    section(
+      'Your account',
+      list([
+        'Use an email address that is yours, and keep your password to yourself.',
+        o.minimumAge > 0 ? `You must be at least ${Number(o.minimumAge)}.` : UNDER_18,
+        'You can delete your account at any time on the Account page.',
+      ]),
+    ),
+    section(
+      'What you add',
+      list([
+        'Your rounds, notes and yardage book are yours.',
+        'Courses, tees, ratings and scorecards you add are shared with every player, who can use them in their own rounds. They stay when you delete your account.',
+        'Only add course details you believe are right, from a source you may use.',
+        'Tell people before you put their names on a scorecard or share its code.',
+        'Do not use offensive names, or put other people’s private details in names, titles or notes others can see.',
+      ]),
+    ),
+    section(
+      'Fair use',
+      p(`Do not try to open other people’s data, get around ${app}’s limits, copy its data in bulk, or do anything that stops it working for others.`),
+      p('We may remove shared content or an account that breaks these terms.'),
+    ),
+    section(
+      'No guarantee',
+      p(`${app} is provided as it is. It can have mistakes, be unavailable, change or stop, so export a backup from the Account page now and then. Nothing here takes away rights the law gives you.`),
+    ),
+    section('Privacy', p(`The ${link('#privacy', 'privacy notice')} says what is kept and who can see it.`)),
+    o.governingLaw && section('Law', p(`The law of ${esc(o.governingLaw)} applies to these terms.`)),
+    section('Changes', p(`If these terms change, the date at the top changes with them.${o.contact ? ` Questions: ${contactLink(o)}.` : ''}`)),
+  ];
+}
+
+export const LEGAL_PAGES = { privacy: 'Privacy notice', terms: 'Terms of use' };
+
+/** One legal page with the switch between the two. `owner` and `app` are only passed by the tests. */
+export function legalHTML(page, { owner = OWNER, app = APP_NAME } = {}) {
+  const name = LEGAL_PAGES[page] ? page : 'privacy';
+  const tabs = Object.entries(LEGAL_PAGES)
+    .map(([key, title]) => `<a href="#${key}"${key === name ? ' class="active" aria-current="page"' : ''}>${title}</a>`)
+    .join('');
+  const body = (name === 'terms' ? terms : privacy)(esc(app), owner).filter(Boolean).join('');
+  return `<nav class="tabbar lg-tabs" aria-label="Privacy and terms">${tabs}</nav>
+    <article class="panel lg-text"><h2>${LEGAL_PAGES[name]}</h2><p class="hint">Last updated ${esc(UPDATED)}</p>${body}</article>`;
+}

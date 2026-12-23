@@ -1,4 +1,4 @@
-// No-op stand-ins for the Play, Friends, Settings, auth and social modules.
+// No-op stand-ins for the Play, Friends, Account, auth and social modules.
 export const showPlay = () => {};
 export const hidePlay = () => {};
 export const resetPlay = () => {};
@@ -32,8 +32,8 @@ export const showFriends = () => {};
 export const renderFriends = () => {};
 export const resetFriends = () => {};
 export const showFriendProfile = () => {};
-export const initSettings = (host) => {
-  globalThis.__settingsHost = host;
+export const initAccount = (host) => {
+  globalThis.__accountHost = host;
 };
-export const renderSettings = () => {};
-export const resetSettings = () => {};
+export const renderAccountPage = () => {};
+export const resetAccount = () => {};

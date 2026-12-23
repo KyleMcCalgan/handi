@@ -237,15 +237,60 @@ await t('every page has its own address, and Back returns to the page before', a
   await until(() => q('.view.active').id === 'courses', 'Courses again');
 });
 
-await t('the account menu holds Settings, Help and Sign out', async () => {
+await t('the account menu holds Account, Settings, Help and Sign out', async () => {
   assert.equal($('accountMenu').hidden, true);
   click($('accountToggle'));
   assert.equal($('accountMenu').hidden, false);
-  assert.ok(q('#accountMenu [data-view=settings]') && q('#accountMenu [data-view=guide]') && q('#accountMenu #signOutNav'));
+  assert.ok(q('#accountMenu [data-view=account]') && q('#accountMenu [data-view=settings]') && q('#accountMenu [data-view=guide]') && q('#accountMenu #signOutNav'));
   click(q('#accountMenu [data-view=settings]'));
   assert.equal($('accountMenu').hidden, true);
   assert.equal(q('.view.active').id, 'settings');
   assert.ok($('estimateTop').hidden && $('addTop').hidden, 'no round buttons on Settings');
+  click(q('#accountMenu [data-view=account]'));
+  assert.equal(window.location.hash, '#account');
+  assert.equal(q('.view.active').id, 'account');
+  assert.equal(text($('pageTitle')), 'Account');
+});
+
+await t('nothing was lost between Settings and Account, and neither repeats the other', async () => {
+  const has = (page, ids) => ids.forEach((id) => assert.ok(q('#' + id, $(page)), id + ' is on ' + page));
+  has('settings', ['settingsSwitch', 'ratingSetChoices', 'customSelectionToggle', 'saveCustomSelection', 'settingsUnit', 'installPanel', 'offlineStatus']);
+  has('account', ['nameForm', 'setCode', 'accountEmail', 'accountMethod', 'pwForm', 'accountSignOut', 'exportBtn', 'importBtn', 'importPreview', 'deleteForm']);
+  assert.equal(q('.settings > :nth-last-child(2)', $('account')).contains($('deleteForm')), true, 'deleting the account comes last');
+  for (const page of ['account', 'help', 'privacy', 'terms']) assert.ok(q(`a[href="#${page}"]`, $('settings')), 'Settings leads to ' + page);
+});
+
+await t('Settings changes the distances of the yardage book, and says which is chosen', async () => {
+  const unit = async () => (await getDoc(doc(globalThis.__db, 'users/u1'))).data().distanceUnit;
+  click(q('#settingsUnit [data-distance-unit=yd]'));
+  await until(async () => (await unit()) === 'yd', 'yards');
+  assert.equal(q('#settingsUnit .on').dataset.distanceUnit, 'yd');
+  click(q('#settingsUnit [data-distance-unit=m]'));
+  await until(async () => (await unit()) === 'm', 'metres');
+});
+
+await t('Help finds answers by what somebody would type', async () => {
+  click(q('#accountMenu [data-view=guide]'));
+  const shown = () => qa('#guide details').filter((x) => !x.hidden && !x.closest('.help-group').hidden);
+  const all = shown().length;
+  type($('helpSearch'), 'password');
+  assert.ok(shown().some((x) => /name or password/.test(text(x))), 'password');
+  type($('helpSearch'), 'offline');
+  assert.match(text(shown()[0]), /without signal/);
+  type($('helpSearch'), 'zzzz');
+  assert.equal(shown().length, 0);
+  assert.match(text($('helpFound')), /Nothing found/);
+  type($('helpSearch'), '');
+  assert.equal(shown().length, all);
+});
+
+await t('the privacy notice and terms open in the app, from their own addresses', async () => {
+  window.location.hash = '#privacy';
+  await until(() => q('.view.active').id === 'legal' && /Privacy notice/.test(text(q('#legalBody h2'))), 'the privacy notice');
+  window.location.hash = '#terms';
+  await until(() => /Terms of use/.test(text(q('#legalBody h2'))), 'the terms');
+  assert.equal(window.location.hash, '#terms');
+  assert.ok($('publicPage').hidden);
 });
 
 await t('one estimator: the Forecast tab and the pop-up give the same answer', async () => {
@@ -966,7 +1011,7 @@ await t('importing an older backup files the rounds under White tees and shares 
     courseRatings: { 'brand new club': { rating: 70.2, slope: 124 }, 'royal durban golf club': { rating: 70, slope: 120 }, 'zululand golf estate': { rating: 69, slope: 118 } },
     settings: base,
   };
-  const prepared = await globalThis.__settingsHost.prepareImport({ name: 'old.json', text: async () => JSON.stringify(backup) });
+  const prepared = await globalThis.__accountHost.prepareImport({ name: 'old.json', text: async () => JSON.stringify(backup) });
   assert.deepEqual([prepared.summary.rounds, prepared.summary.courses, prepared.summary.newCourses], [3, 3, 1]);
   await prepared.commit();
   const db = globalThis.__db;
@@ -1195,7 +1240,7 @@ await t('a scorecard file adds hole scores to a round already there, and the cou
   };
   await seed((db) => setDoc(doc(db, 'users/u1/rounds/sc1'), { date: '2027-02-01', courseId: 'maccauvlei', teeId: 'white', courseName: 'Maccauvlei', teeName: 'White', holes: 18, ratingSet: 'men', score: 90, par: 71, qualifying: true, notes: 'keep me' }));
   await until(() => qa('#historyTable .round-row[data-round=sc1]').length, 'the seeded round');
-  const prepared = await globalThis.__settingsHost.prepareImport({ name: 'cards.json', text: async () => JSON.stringify(file) });
+  const prepared = await globalThis.__accountHost.prepareImport({ name: 'cards.json', text: async () => JSON.stringify(file) });
   assert.equal(prepared.summary.kind, 'scorecards');
   assert.match(prepared.summary.lines[0], /par changes from 71 to 72/);
   await prepared.commit();
@@ -1332,7 +1377,7 @@ await t('yardage book: data arriving does not disturb the form, and Cancel chang
 
 await t('yardage book: clubs come in with a backup, even one without rounds', async () => {
   const file = { format: 'handi-backup', version: 3, rounds: [], settings: base, clubs: [{ id: 'imp', name: '2 iron', notes: '', half: null, threeQuarter: null, full: 180 }, { name: 'no id' }] };
-  const prepared = await globalThis.__settingsHost.prepareImport({ name: 'b.json', text: async () => JSON.stringify(file) });
+  const prepared = await globalThis.__accountHost.prepareImport({ name: 'b.json', text: async () => JSON.stringify(file) });
   assert.equal(prepared.summary.clubs, 1);
   await prepared.commit();
   assert.deepEqual((await myClubs()).find((c) => c.id === 'imp'), { id: 'imp', name: '2 iron', notes: '', full: 180 });

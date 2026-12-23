@@ -1,16 +1,17 @@
-// The Settings view: profile, your data (export / import),
-// the account (password, sign out) and account deletion.
+// The Account page: profile, signing in (password, sign out), backup (export / import) and account deletion.
+// Settings, which is how the app works, is wired in js/app.js.
 //
 // The app (js/app.js) owns the rounds data, so it passes in the few things this
-// view needs through `initSettings`:
+// view needs through `initAccount`:
 //   exportBackup()        downloads the backup file
 //   prepareImport(file)   reads a backup and returns { file, summary, commit }
 //   beforeDelete()        stop anything that writes to the account (listeners, publishing)
 //   afterDeleteFailed()   undo that if deleting did not go through
 //   toast(text)
 
-import * as fb from './firebase.js?v=20261223-7';
-import { subscribeProfile, getProfile, renameSelf } from './social.js?v=20261223-7';
+import * as fb from './firebase.js?v=20261223-10';
+import { subscribeProfile, getProfile, getPrivacy, isPrivacyReady, renameSelf } from './social.js?v=20261223-10';
+import { LEVEL_INFO } from './profile.js?v=20261223-10';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) =>
@@ -42,18 +43,20 @@ function busy(button, on, label) {
 
 /* ---------------------------------------------------------------- render */
 
-export function renderSettings() {
+export function renderAccountPage() {
   const profile = getProfile();
   if (!nameDirty && document.activeElement !== $('setName')) $('setName').value = profile ? profile.name : '';
   $('nameSave').disabled = !profile;
   $('setCode').textContent = profile ? profile.code || 'Unavailable' : '…';
   $('copyCode').disabled = !(profile && profile.code);
+  const level = LEVEL_INFO[getPrivacy().level];
+  $('shareLevelLine').textContent = isPrivacyReady() ? `${level.name}: ${level.summary}` : '';
 
   const info = fb.accountInfo();
   if (info) {
-    $('accountLine').textContent =
-      'Signed in as ' + info.email + (info.hasPassword ? ' with email and password.' : info.hasGoogle ? ' with Google.' : '.');
-    $('pwForm').hidden = !info.hasPassword;
+    $('accountEmail').textContent = info.email || 'None';
+    $('accountMethod').textContent = [info.hasPassword && 'Email and password', info.hasGoogle && 'Google'].filter(Boolean).join(', or ') || 'Email';
+    $('pwFold').hidden = !info.hasPassword;
     $('googleNote').hidden = info.hasPassword;
     $('deletePwField').hidden = !info.hasPassword;
   }
@@ -234,7 +237,7 @@ async function onDelete(evt) {
 
 /* ------------------------------------------------------------------ wire */
 
-export function initSettings(callbacks) {
+export function initAccount(callbacks) {
   host = callbacks;
   if (wired) return;
   wired = true;
@@ -245,19 +248,20 @@ export function initSettings(callbacks) {
   $('importBtn').addEventListener('click', () => $('importFile').click());
   $('importFile').addEventListener('change', onPickFile);
   $('pwForm').addEventListener('submit', onChangePassword);
-  $('settingsSignOut').addEventListener('click', () => fb.logOut());
+  $('accountSignOut').addEventListener('click', () => fb.logOut());
   $('deleteConfirm').addEventListener('input', syncDeleteButton);
   $('deleteForm').addEventListener('submit', onDelete);
-  subscribeProfile(renderSettings);
+  subscribeProfile(renderAccountPage);
 }
 
 /** Called when the view is opened or the user changes, so nothing from a previous account lingers. */
-export function resetSettings() {
+export function resetAccount() {
   pendingImport = null;
   nameDirty = false;
   renderImportPreview();
   $('deleteForm').reset();
   $('pwForm').reset();
+  $('deleteFold').open = $('pwFold').open = false;
   ['nameMsg', 'dataMsg', 'pwMsg', 'deleteMsg'].forEach((id) => say(id, ''));
   syncDeleteButton();
 }

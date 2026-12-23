@@ -40,6 +40,7 @@ const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 
 /* ----------------------------------------------------------------- units */
 
+export const UNIT_NAMES = { m: 'Metres', yd: 'Yards' };
 export const validUnit = (unit) => (unit === 'm' || unit === 'yd' ? unit : null);
 export const toMetres = (n, unit) => (unit === 'yd' ? Math.round(n * METRES_PER_YARD * 100) / 100 : n);
 /** Metres as a whole number of the player's unit. */

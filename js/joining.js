@@ -4,8 +4,8 @@
 // player, joined, done?, code? }. `player` is their place on the card, 1 to 3, or 0 when they did not play. `joined` is
 // false while it is an invite. `done` means Home need not offer the score again.
 
-import { cleanCode, codeText } from './codes.js?v=20261223-7';
-import { scoreFields } from './live.js?v=20261223-7';
+import { cleanCode, codeText } from './codes.js?v=20261223-10';
+import { scoreFields } from './live.js?v=20261223-10';
 
 /** The code in what somebody typed or pasted, a whole link included, or '' when there is none. */
 export function readCode(text) {

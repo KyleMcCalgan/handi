@@ -6,7 +6,8 @@ A personal handicap tracker that runs entirely in the browser. It is a static si
 
 ## Features
 
-- Accounts: email + password or Google, with password reset, profile settings and account deletion.
+- Accounts: email + password or Google, with password reset. The **Account** page has your name, friend code, sign-in, password, backup, sign out and account deletion; **Settings** has how the app works (calculation, rating table, distances, install).
+- **Help** is searchable, with each answer folded under its question. A **privacy notice** and **terms of use** (`#privacy`, `#terms`) are linked from Account, Settings, Help and the sign-in screen, and open while signed out. **Both are drafts that no legal professional has reviewed.** The owner's details go in `js/legal-details.js`; anything left empty there is left out of the pages.
 - Friends: find players by display name or add by code, accept or decline requests. On the Friends page, **What friends can see** has three levels: **None** (your name only), **Mixed** (handicap, rounds played, best round, last five rounds, Handi Golf stats) and **Full** (all of that plus every round with its tees, score, differential and rating, a course-by-course view and a handicap trend, each round on a page of its own). Round notes are never shared. Display names are searchable by signed-in players; existing players appear after they next sign in.
 - Rounds: grouped by month as separate cards, with search and filters behind a Filter button; tap one to open its own page (what it counted as, the rating that scored it, how it compares at that course, the handicap after it) with Edit and Delete there. Adding a round is a short run of pages with dots showing where you are (course and tees, score, check and save), each with its own address; editing is one page. Deleting asks in the app's own dialog and offers Undo for a few seconds. Mark rounds as qualifying or not. Each round records the course, the tee set you played, 9 or 18 holes, and the rating it was scored with (9-hole rounds are recorded but not counted yet).
 - **Putts and fairways** (optional): next to the hole-by-hole scores on Add round and Edit round, record putts and where each tee shot finished (left, centre or right) on 18-hole rounds. The round's page shows the totals and greens in regulation, worked out from the strokes and putts. Private to you, and part of the JSON backup.
@@ -22,7 +23,7 @@ A personal handicap tracker that runs entirely in the browser. It is a static si
 - **Putts, fairways and greens** (Analysis → Statistics): putts a round and on greens hit, one-putts and three-putts, fairways hit and the side you miss, greens in regulation after a hit and a missed fairway, and a chart of each over time. **My stats** on a course's page (from Courses, or By course in Statistics) has your record there, those numbers beside your usual ones, your hardest and easiest holes, and every hole. Only holes you recorded are used, and each number says how many it is based on.
 - Course handicap (how many shots you get) on each rated tee set.
 - **Course scorecards**: each course can hold the par and stroke index of every hole, shared by all its tee sets and all players (Courses page, or Course admin). Anyone can add a missing one; only official users can change it. It shows beside the hole-by-hole entry and on a round's page.
-- **Scorecard files**: Settings → Import backup also takes a `handi-scorecards` file (see `js/scorecard-import.js`), which adds hole scores to rounds you already have.
+- **Scorecard files**: Account → Import backup also takes a `handi-scorecards` file (see `js/scorecard-import.js`), which adds hole scores to rounds you already have.
 - Phone layout with a bottom bar; each page has its own address, so Back works.
 - Shared course library: courses have tee sets, and each tee set has its own Course Rating, Slope Rating and par for men and for women. Search for a course when adding a round, or add it yourself. Search runs in the browser over a cached list of every course (name and town), so it finds a word from inside a name ("maritzburg" finds Pietermaritzburg), the town, a slip in spelling ("durbn"), short forms such as "pmb" and initials such as "rdgc". The Courses page is a plain list: My courses (starred first, then A to Z, or another order) and Find courses, which browses the whole library A-Z a page at a time and can be narrowed by source. Every course and rating is tagged **Handi official**, **Community** or **AI found** (read by an AI from the official GolfRSA lists, waiting for an admin to review) and shows who added it. Anyone can fill a missing rating and confirm or flag one; only official users can replace one (the old value is kept in history). Tap a course for its own page, with **My stats**, **Tees** and **Scorecard**; tap a tee set there to change, confirm or flag its rating. If a value is wrong for you, save your own: it applies only to your account.
 - Rating table: choose men's or women's ratings in Settings; it decides which published rating scores your rounds.
@@ -181,6 +182,10 @@ Importing adds courses to the shared catalogue when they are new, reuses ones th
 │   ├── course-page.js    One course's page: My stats, Tees, Scorecard
 │   ├── course-tees.js    Its tees and scorecard tabs, and the page of one tee set
 │   ├── course-forms.js   Course form pieces the list and that page share
+│   ├── account.js        The Account page
+│   ├── help-page.js      Searching the Help page (its text is in index.html)
+│   ├── legal.js          The privacy notice and terms (draft); legal-details.js holds what only the owner can supply
+│   ├── legal-view.js     Shows them in the app and while signed out
 │   ├── offline.js        Registers sw.js and looks for new versions
 │   ├── install-view.js   "Install Handi" in Settings; install.js picks the help for the device
 │   ├── firebase.js       Sign-in and the player's own Firestore data

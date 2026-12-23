@@ -209,6 +209,33 @@ Built and checked. Adds `goals` to a player's settings: **publish the Firestore 
 - [ ] Tap Your low: Statistics opens with Handicap history unfolded.
 - [ ] Play the Daily, then go to Home: the tile says it is played.
 
+### Account, Settings, Help and legal pages (23 December 2026)
+
+Built and checked. No change to the Firestore rules.
+
+| Area | What exists now |
+| --- | --- |
+| Account | `#account`, first in the account menu and under More. Profile and friend code, a link to What friends can see, signing in and password, backup, sign out, and Delete account last. `js/account.js` (was `js/settings.js`). |
+| Settings | Handicap calculation, rating table, which scores count, distances (also still on the Yardage book) and Install, then links to Account, Help and the legal pages. |
+| Help | Questions in six groups, each folded, with a search. Text in `index.html`, search in `js/help-page.js`; `data-words` holds extra words to find an answer by. |
+| Privacy notice and terms | `#privacy` and `#terms`, also while signed out. Text in `js/legal.js`; `tests/legal.test.js` fails when some of the code it describes changes. |
+
+**Before relying on the legal pages**
+
+- [ ] Fill in the rest of `js/legal-details.js`: who is responsible, a contact address and the information officer. (The database is in `africa-south1`, Johannesburg; South African law applies; there is no minimum age, and under 18 a parent or guardian has to agree.)
+- [ ] Decide whether accepting the terms should be recorded on the server. Now it is a tick box on Create account and a notice on Home, remembered on the device (`js/legal-view.js`).
+- [ ] Full account deletion: also remove what now stays behind (decided; it is listed in the privacy notice under How long it is kept).
+- [ ] Have both pages reviewed by a legal professional. They are drafts.
+- [ ] Change `UPDATED` in `js/legal-details.js` whenever the text changes.
+
+**Known gaps in how data is handled** (the notice says so where it matters)
+
+- The first display name is the Google account name or the part of the email address before the @, and it is searchable by every signed-in player before anybody has seen it.
+- "None" on the Friends page says friends see only a name, but accepted friends can still read Daily results.
+- Signing out, and deleting an account, leaves the offline copy in the browser.
+- Deleting an account leaves the name on shared courses and other people's cards, and leaves Daily results and the documents of nine-hole rounds the player set up.
+- The backup leaves out scorecards, starred courses, friends and Handi Golf.
+
 ## Still to do
 
 ### 1. Josh's handicap against 18Birdies

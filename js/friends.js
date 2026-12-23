@@ -12,13 +12,13 @@
 // app: getMine() -> { handicap, mode } | null, toast(text) and go(param), which moves to a friend's
 // profile or round by its address.
 
-import * as social from './social.js?v=20261223-7';
-import { confirmDialog } from './dialog.js?v=20261223-7';
-import { avatarColors, initial, timeAgo, liveDailyStreak, signedOver, comparable, SHARE_LEVELS, LEVEL_INFO, fromShared } from './profile.js?v=20261223-7';
-import { roundGroups } from './round-list.js?v=20261223-7';
-import { roundDetailHTML } from './round-detail.js?v=20261223-7';
-import { scoreRecord } from './stats.js?v=20261223-7';
-import { lineChart } from './charts.js?v=20261223-7';
+import * as social from './social.js?v=20261223-10';
+import { confirmDialog } from './dialog.js?v=20261223-10';
+import { avatarColors, initial, timeAgo, liveDailyStreak, signedOver, comparable, SHARE_LEVELS, LEVEL_INFO, fromShared } from './profile.js?v=20261223-10';
+import { roundGroups } from './round-list.js?v=20261223-10';
+import { roundDetailHTML } from './round-detail.js?v=20261223-10';
+import { scoreRecord } from './stats.js?v=20261223-10';
+import { lineChart } from './charts.js?v=20261223-10';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) =>
@@ -181,7 +181,7 @@ function listHTML() {
         ${profile && profile.code
           ? `<div class="set-inline"><output class="friend-code">${esc(profile.code)}</output><button class="btn" type="button" data-act="copy">Copy</button></div>`
           : '<div class="hint">Setting up your profile…</div>'}
-        <div class="hint" style="margin-top:10px">Change your display name in <button class="link-btn" type="button" data-go-settings>Settings</button>.</div>
+        <div class="hint" style="margin-top:10px">Change your display name in <button class="link-btn" type="button" data-go-account>Account</button>.</div>
         <div class="hint friend-section">Signed-in players can find you by your display name${profile && social.getBackend() ? `, ${esc(profile.name)} #${esc(social.getBackend().uid.slice(-6))}` : ''}. Your stats stay private until you accept a request.</div>
       </div>
     </div>
@@ -449,7 +449,7 @@ function setMessage(text, error = false) {
 /* --------------------------------------------------------------- actions */
 
 async function onClick(evt) {
-  if (evt.target.closest('[data-go-settings]')) return host.goSettings();
+  if (evt.target.closest('[data-go-account]')) return host.goAccount();
   const open = evt.target.closest('[data-open]');
   if (open) {
     host.go({ friend: open.dataset.open });

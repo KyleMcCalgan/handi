@@ -6,9 +6,10 @@
 //   showApp()                 hides the sign-in screen and shows the app
 //   initAuth()                wires the form once, at start-up
 
-import * as fb from './firebase.js?v=20261223-7';
-import { codeText } from './codes.js?v=20261223-7';
-import { holeArt } from './auth-art.js?v=20261223-7';
+import * as fb from './firebase.js?v=20261223-10';
+import { codeText } from './codes.js?v=20261223-10';
+import { termsTicked } from './legal-view.js?v=20261223-10';
+import { holeArt } from './auth-art.js?v=20261223-10';
 
 const $ = (id) => document.getElementById(id);
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -52,6 +53,20 @@ function clearErrors() {
   setFormError('');
   setFieldError('email', '');
   setFieldError('password', '');
+  setTermsError('');
+}
+
+function setTermsError(message) {
+  $('authTermsError').textContent = message;
+  if (message) $('authTerms').setAttribute('aria-invalid', 'true');
+  else $('authTerms').removeAttribute('aria-invalid');
+}
+
+/** Only somebody creating an account has to tick the box. */
+function validTerms() {
+  const ok = mode !== 'signup' || $('authTerms').checked;
+  setTermsError(ok ? '' : 'Tick the box to create an account.');
+  return ok;
 }
 
 function validEmail() {
@@ -88,6 +103,7 @@ function setMode(next) {
   $('authPassword').autocomplete = mode === 'signin' ? 'current-password' : 'new-password';
   $('authForgot').hidden = mode !== 'signin';
   $('authPasswordHint').hidden = mode !== 'signup';
+  $('authTermsField').hidden = mode !== 'signup';
   clearErrors();
 }
 
@@ -147,9 +163,11 @@ async function run(action) {
   if (busy) return;
   clearErrors();
   setBusy(true);
+  termsTicked(mode === 'signup'); // nobody gets here from Create account without the tick
   try {
     await action();
   } catch (error) {
+    termsTicked(false);
     const field = FIELD_FOR[error && error.code];
     if (error?.code === 'auth/email-already-in-use') {
       // a scorecard link starts on Create account, also for people who have one
@@ -172,8 +190,10 @@ function onSubmit(evt) {
   evt.preventDefault();
   const okEmail = validEmail();
   const okPassword = validPassword();
+  const okTerms = validTerms();
   if (!okEmail) return $('authEmail').focus();
   if (!okPassword) return $('authPassword').focus();
+  if (!okTerms) return $('authTerms').focus();
   const email = $('authEmail').value.trim();
   const password = $('authPassword').value;
   run(() => (mode === 'signin' ? fb.signInWithEmail(email, password) : fb.createAccount(email, password)));
@@ -209,7 +229,8 @@ export function initAuth() {
   }
   document.querySelectorAll('[data-auth-mode]').forEach((b) => (b.onclick = () => setMode(b.dataset.authMode)));
   $('authForm').addEventListener('submit', onSubmit);
-  $('authGoogle').onclick = () => run(() => fb.signInWithGoogle());
+  $('authGoogle').onclick = () => (validTerms() ? run(() => fb.signInWithGoogle()) : $('authTerms').focus());
+  $('authTerms').addEventListener('change', () => $('authTermsError').textContent && validTerms());
   $('authForgot').onclick = onForgot;
   $('authPeek').onclick = onPeek;
   $('authSignOut').onclick = () => fb.logOut();
