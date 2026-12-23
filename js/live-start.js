@@ -10,14 +10,14 @@
 //   shared(uid)    what a friend shares, { handicap, mode } or null; it may fail, or never answer
 //   cancel()
 
-import * as cd from './course-data.js?v=20261223-15';
-import { cleanName, docId, teeKey, myRatingKey, cardFor, effectiveRating, courseHandicap, shotsText } from './courses.js?v=20261223-15';
-import { createCourseSearch, courseListHTML, playedTees } from './course-picker.js?v=20261223-15';
-import { MAX_PLAYERS } from './live.js?v=20261223-15';
-import { friendsFirst } from './joining.js?v=20261223-15';
-import { isInstalled } from './offline.js?v=20261223-15';
-import { fits, formatOf, inPairs, mayPair } from './formats.js?v=20261223-15';
-import { buildFormat, handicapText, listed, shotsOnTee, withoutShots } from './format-picker.js?v=20261223-15';
+import * as cd from './course-data.js?v=20261223-16';
+import { cleanName, docId, teeKey, myRatingKey, cardFor, effectiveRating, courseHandicap, shotsText } from './courses.js?v=20261223-16';
+import { createCourseSearch, courseListHTML, playedTees } from './course-picker.js?v=20261223-16';
+import { MAX_PLAYERS } from './live.js?v=20261223-16';
+import { friendsFirst } from './joining.js?v=20261223-16';
+import { isInstalled } from './offline.js?v=20261223-16';
+import { fits, formatOf, inPairs, mayPair } from './formats.js?v=20261223-16';
+import { buildFormat, handicapText, listed, shotsOnTee, withoutShots } from './format-picker.js?v=20261223-16';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -179,7 +179,7 @@ export function createLiveStart(root, host) {
   /** Fills in a friend's handicap. It can come late or never, and gives way to anything typed since. */
   async function askHandicap(x) {
     const uid = x.friend;
-    const got = await host.shared(uid).catch(() => null);
+    const got = await host.shared(uid, { force: true }).catch(() => null); // they may have shared it a moment ago
     if (!Number.isFinite(got?.handicap) || x.friend !== uid || x.typed || !s.others.includes(x)) return;
     Object.assign(x, { handicap: handicapText(got.handicap), mode: got.mode === 'overPar' ? 'overPar' : 'differential' });
     paintGame();

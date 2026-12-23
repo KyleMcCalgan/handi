@@ -13,9 +13,10 @@
 // The Daily draft (the round in progress) stays in this browser's localStorage:
 // it changes after every shot, and Daily is an honour-system game anyway.
 
-import { getDb } from './firebase.js?v=20261223-15';
-import { newCode, cleanCode } from './codes.js?v=20261223-15';
-import { normalizePrivacy, nameSearchKey } from './profile.js?v=20261223-15';
+import { getDb } from './firebase.js?v=20261223-16';
+import { listenAgain, askAgain } from './connection.js?v=20261223-16';
+import { newCode, cleanCode } from './codes.js?v=20261223-16';
+import { normalizePrivacy, nameSearchKey } from './profile.js?v=20261223-16';
 import {
   doc,
   getDoc,
@@ -47,7 +48,8 @@ const plain = (x) => JSON.parse(JSON.stringify(x));
 const withTimeout = (promise, ms) =>
   Promise.race([promise, new Promise((resolve) => setTimeout(() => resolve('timeout'), ms))]);
 
-export function createGameBackend(user) {
+/** `wanted`: whether this player is still signed in. */
+export function createGameBackend(user, wanted) {
   const db = getDb();
   const uid = user.uid;
   const fallbackName = cleanName(user.displayName || (user.email || '').split('@')[0]) || 'Golfer';
@@ -57,17 +59,12 @@ export function createGameBackend(user) {
   /* ------------------------------------------------------------ profile */
 
   let profileP = null;
-  // Loads (or creates) { name, code }. The code is how friends find you.
-  function profile() {
+  // Loads (or creates) { name, code }. The code is how friends find you. Rejects when it cannot be read.
+  function loadProfile() {
     if (!profileP) {
       profileP = (async () => {
-        try {
-          const snap = await getDoc(gameDoc('profile'));
-          if (snap.exists() && snap.data().code) return snap.data();
-        } catch (e) {
-          console.warn('could not read the game profile', e);
-          return { name: fallbackName, code: null };
-        }
+        const snap = await getDoc(gameDoc('profile'));
+        if (snap.exists() && snap.data().code) return snap.data();
         for (let attempt = 0; attempt < 4; attempt++) {
           const code = newCode();
           const data = { name: fallbackName, code };
@@ -83,9 +80,16 @@ export function createGameBackend(user) {
         }
         return { name: fallbackName, code: null };
       })();
+      profileP.catch(() => (profileP = null)); // so the next one asks again
     }
     return profileP;
   }
+  /** The same for whoever only needs a name: a stand-in when it cannot be read. */
+  const profile = () =>
+    loadProfile().catch((e) => {
+      console.warn('could not read the game profile', e);
+      return { name: fallbackName, code: null };
+    });
 
   async function setName(name) {
     const clean = cleanName(name);
@@ -105,7 +109,7 @@ export function createGameBackend(user) {
 
   const storage = {
     async loadLifetime() {
-      const s = await getDoc(gameDoc('lifetime'));
+      const s = await askAgain(() => getDoc(gameDoc('lifetime')), wanted);
       return s.exists() ? s.data() : null;
     },
     saveLifetime(stats) {
@@ -238,20 +242,17 @@ export function createGameBackend(user) {
 
   // Calls back with [{ id, uid, name, status: 'friend' | 'incoming' | 'outgoing' }] on every change.
   function watchFriends(callback, onError) {
-    return onSnapshot(
-      query(collection(db, 'friendships'), where('users', 'array-contains', uid)),
-      (snap) => {
-        const list = snap.docs.map((d) => {
-          const f = d.data();
-          const other = f.users.find((u) => u !== uid);
-          const status = f.status === 'accepted' ? 'friend' : f.requestedBy === uid ? 'outgoing' : 'incoming';
-          return { id: d.id, uid: other, name: (f.names && f.names[other]) || 'Friend', status };
-        });
-        list.sort((a, b) => a.name.localeCompare(b.name));
-        callback(list);
-      },
-      onError,
-    );
+    const changed = (snap) => {
+      const list = snap.docs.map((d) => {
+        const f = d.data();
+        const other = f.users.find((u) => u !== uid);
+        const status = f.status === 'accepted' ? 'friend' : f.requestedBy === uid ? 'outgoing' : 'incoming';
+        return { id: d.id, uid: other, name: (f.names && f.names[other]) || 'Friend', status };
+      });
+      list.sort((a, b) => a.name.localeCompare(b.name));
+      callback(list);
+    };
+    return listenAgain((refused) => onSnapshot(query(collection(db, 'friendships'), where('users', 'array-contains', uid)), changed, refused), onError);
   }
 
   async function addPlayer(other) {
@@ -339,7 +340,7 @@ export function createGameBackend(user) {
     }
   }
 
-  // A friend's summary, or null if they have not published one (or you may not read it).
+  // A friend's summary, or null if they have not published one. Undefined when it could not be read, which is not the same.
   async function fetchShared(friendUid) {
     try {
       const s = await getDoc(sharedRef(friendUid));
@@ -348,16 +349,16 @@ export function createGameBackend(user) {
       return { ...d, updatedAtMs: d.updatedAt && d.updatedAt.toMillis ? d.updatedAt.toMillis() : null };
     } catch (e) {
       console.warn('could not read a friend profile', e);
-      return null;
+      return undefined;
     }
   }
 
   // Lifetime Handi Golf stats; fires again whenever the game saves them.
   const watchLifetime = (callback, onError) =>
-    onSnapshot(gameDoc('lifetime'), (s) => callback(s.exists() ? s.data() : null), onError);
+    listenAgain((refused) => onSnapshot(gameDoc('lifetime'), (s) => callback(s.exists() ? s.data() : null), refused), onError);
 
   return {
-    uid, storage, daily, profile, setName, watchFriends, addByCode, addPlayer, searchPlayers, addByUser, publishDirectory, accept, remove,
+    uid, fallbackName, storage, daily, loadProfile, profile, setName, watchFriends, addByCode, addPlayer, searchPlayers, addByUser, publishDirectory, accept, remove,
     loadPrivacy, savePrivacy, publishShared, fetchShared, publishSharedRounds, clearSharedRounds, fetchSharedRounds, watchLifetime,
   };
 }

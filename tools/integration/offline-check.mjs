@@ -2,8 +2,10 @@
 // live site, with Firebase pointed at the emulators. See README.md in this folder.
 //   BROWSER=msedge|chrome   which installed browser to use (default msedge)
 //   SCREEN=phone|desktop    only one of the two, so they can run side by side (each with its own ports)
-//   PART=offline|joining|games|stats|home|pages   only the checks of joining a scorecard, of games on a live round, of putts and fairways, of Home, of Account, Settings, Help and
-//                           the legal pages, or all the others
+//   PART=offline|joining|games|stats|home|pages|tabs   only the checks of joining a scorecard, of games on a live round, of putts and fairways, of Home, of Account, Settings, Help and
+//                           the legal pages, of signing in again with another tab open, or all the others
+//   CASE=text               only the checks with this in their name
+//   SIDE=3                  how many runs of a repeated check (PART=tabs) go side by side
 //   SHOTS=folder            saves screenshots at phone and desktop widths
 import { createServer } from 'node:http';
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
@@ -13,6 +15,7 @@ import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
 import { doc, getDoc, getDocs, setDoc, deleteDoc, collection } from 'firebase/firestore';
 import { chromium } from 'playwright-core';
 import { ROOT } from '../bump-version.mjs';
+import { newCard, toDocument } from '../../js/live.js';
 
 const [host, port] = (process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8080').split(':');
 const authHost = process.env.FIREBASE_AUTH_EMULATOR_HOST || '127.0.0.1:9099';
@@ -56,10 +59,10 @@ await env.withSecurityRulesDisabled(async (c) => {
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 const stamp = readFileSync(join(ROOT, 'sw.js'), 'utf8').match(/VERSION = '([^']+)'/)[1];
 let version = stamp; // changing it is a deploy
-const server = createServer((req, res) => {
-  const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
-  const file = path.startsWith('/handi/') ? join(ROOT, path.slice(7) + (path.endsWith('/') ? 'index.html' : '')) : '';
-  if (!file || !existsSync(file)) return res.writeHead(404).end();
+const fileFor = (path) => (path.startsWith('/handi/') ? join(ROOT, path.slice(7) + (path.endsWith('/') ? 'index.html' : '')) : '');
+/** What the site answers for one of its files. */
+function bodyOf(path) {
+  const file = fileFor(path);
   let body = readFileSync(file);
   if (/\.(html|js)$/.test(file)) {
     let text = body.toString('utf8').replaceAll(stamp, version);
@@ -72,6 +75,13 @@ const server = createServer((req, res) => {
     }
     body = Buffer.from(text);
   }
+  return body;
+}
+const server = createServer((req, res) => {
+  const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  const file = fileFor(path);
+  if (!file || !existsSync(file)) return res.writeHead(404).end();
+  const body = bodyOf(path);
   res.writeHead(200, { 'content-type': TYPES[extname(file)] || 'application/octet-stream', 'cache-control': 'max-age=600' }).end(body);
 });
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
@@ -81,7 +91,8 @@ const sitePort = server.address().port;
 let passed = 0;
 const failures = [];
 async function t(name, fn) {
-  if (process.env.PART && !/signing in and saving|no script errors/.test(name) && (name.match(/: (joining|games|stats|home|pages)/)?.[1] || 'offline') !== process.env.PART) return;
+  if (process.env.CASE && !/signing in and saving|no script errors/.test(name) && !name.includes(process.env.CASE)) return;
+  if (process.env.PART && !/signing in and saving|no script errors/.test(name) && (name.match(/: (joining|games|stats|home|pages|tabs)/)?.[1] || 'offline') !== process.env.PART) return;
   try {
     const note = await fn();
     passed++;
@@ -137,6 +148,13 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     await page.click('#authSubmit');
     await appShown(page);
     await page.evaluate(() => navigator.serviceWorker.ready);
+    // the tees are fetched after the rounds show, and the checks without a network need them on the device
+    const tees = await page.evaluate(async () => {
+      const cd = await import(document.querySelector('script[src*="app.js"]').src.replace('app.js', 'course-data.js'));
+      for (let i = 0; i < 100 && !cd.getTees('royaldurban').length; i++) await new Promise((r) => setTimeout(r, 100));
+      return cd.getTees('royaldurban').length;
+    });
+    assert.ok(tees, 'the tees are on the device');
     await page.evaluate(() => (location.hash = '#settings'));
     await page.waitForFunction(() => /saved on this device/.test(document.getElementById('offlineStatus').textContent));
     await page.locator('#installPanel').scrollIntoViewIfNeeded();
@@ -490,7 +508,10 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     throw new Error('timed out waiting for ' + what);
   };
   const text = (p, sel, re, timeout = 20000) => p.waitForFunction(([s, r]) => new RegExp(r).test(document.querySelector(s)?.textContent.replace(/\s+/g, ' ')), [sel, re.source], { timeout });
-  const person = async (name) => {
+  const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+  /** Gives one page its own version of a file. The context must not have a service worker, which would answer first. */
+  const servedAs = (p, file, change) => p.route((u) => u.pathname === '/handi/js/' + file, (route) => route.fulfill({ contentType: 'text/javascript', body: change(String(bodyOf('/handi/js/' + file))) }));
+  const person = async (name, extra = {}) => {
     const mail = `${name.toLowerCase()}-${screen}-${Date.now()}@example.com`;
     const id = await signUp(mail);
     const code = (name + screen + 'ABCDEFGH').toUpperCase().slice(0, 8);
@@ -499,7 +520,7 @@ for (const [screen, options] of Object.entries(SCREENS)) {
       await setDoc(doc(db, 'users', id, 'game/profile'), { name, code });
       await setDoc(doc(db, 'friendCodes', code), { uid: id, name });
     });
-    const mine = await browser.newContext(options);
+    const mine = await browser.newContext({ ...options, ...extra });
     const p = await mine.newPage();
     watch(p);
     return { id, name, context: mine, page: p, open: async (hash = '') => {
@@ -729,6 +750,116 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     for (const path of [`scorecards/hers${screen}`, `users/${uid}/scorecards/hers${screen}`, `scorecards/hers${screen}/people/${uid}`, `scorecards/hers${screen}/claimed/1`, `users/${ann.id}/scorecards/${joinedId}`, `scorecards/${joinedId}/people/${ann.id}`]) assert.equal(await at(path), undefined, path);
     assert.equal((await list('scorecardCodes')).length, codes);
     await Promise.all([ann.context.close(), guy.context.close()]);
+  });
+
+  /* A friend's handicap in the window for a game, from what their own phone published. */
+  const SCORES = [92, 90, 88, 95, 86];
+  const friendOf = async (name, extra) => {
+    const p = await person(name, extra);
+    await env.withSecurityRulesDisabled(async (c) => {
+      const pair = [uid, p.id].sort();
+      await setDoc(doc(c.firestore(), 'friendships', pair.join('_')), { users: pair, requestedBy: uid, status: 'accepted', names: { [uid]: 'Kyle', [p.id]: name } });
+    });
+    return p;
+  };
+  const giveRounds = (id, scores) => env.withSecurityRulesDisabled(async (c) => {
+    const db = c.firestore();
+    await setDoc(doc(db, 'users', id), { useCourseRatings: false, useCustomSelection: false, customBestCount: 8, customWindowCount: 20, ratingSet: 'men' });
+    for (const [i, score] of scores.entries()) await setDoc(doc(db, 'users', id, 'rounds', 'r' + i), { date: `2026-10-0${i + 1}`, courseId: 'royaldurban', teeId: 'white', courseName: 'Royal Durban', teeName: 'White', holes: 18, ratingSet: 'men', score, par: 72, qualifying: true, notes: '' });
+  });
+  const shares = (p) => at('sharedStats/' + p.id);
+  const publishes = (p) => wait(async () => typeof (await shares(p))?.handicap === 'number', p.name + '\'s handicap to be published');
+  /** Opens the window for a game on the start page; what the friend's handicap says after `ms`, or as soon as it has one. */
+  const handicapShown = async (ms = 3000) => {
+    await page.click('#livePage [data-live-game]');
+    await page.click('#formatBody [data-format=match]');
+    if (!(await page.isChecked('#formatBody [data-format-switch]'))) await page.click('#formatBody [data-format-switch]');
+    await page.waitForFunction(() => document.getElementById('fpHandicap1').value !== '', null, { timeout: ms }).catch(() => {});
+    const shown = await page.inputValue('#fpHandicap1');
+    await page.click('#formatOverlay [data-close]');
+    return shown;
+  };
+  const pick = async (p) => {
+    await page.evaluate(() => (location.hash = '#live'));
+    await page.waitForSelector('#livePage .live-start');
+    while (await page.$('#livePage [data-live-drop]')) await page.click('#livePage [data-live-drop]');
+    if (await page.$('#livePage [data-live-course]')) await page.click('#livePage [data-live-course]'); // kept from the last time
+    await page.click('#livePage [data-pick-mine]');
+    await page.waitForSelector('#livePage input[name=lvTee]:checked');
+    await page.click('#livePage [data-live-add]');
+    await page.click(`#playerBody [data-pick-friend="${p.id}"]`);
+    await page.click('#playerBody [data-pick-done]');
+  };
+  const leaveStart = () => page.click('#livePage [data-live-cancel]');
+
+  await t(`${screen}: joining: a friend's handicap shows as soon as they have published it`, async () => {
+    const p = await friendOf('Bob');
+    await giveRounds(p.id, SCORES);
+    await pick(p);
+    assert.equal(await handicapShown(1500), '', 'nothing published yet');
+    await p.open();
+    await publishes(p);
+    assert.match(await handicapShown(), /^[0-9.]+$/);
+    await leaveStart();
+    await p.context.close();
+  });
+
+  await t(`${screen}: joining: a friend picked with no signal gets their handicap when it is back`, async () => {
+    const p = await friendOf('Cyd');
+    await giveRounds(p.id, SCORES);
+    await p.open();
+    await publishes(p);
+    await page.evaluate(() => (location.hash = '#live'));
+    await page.waitForSelector('#livePage .live-start');
+    await wait(() => page.evaluate(async (id) => (await import(document.querySelector('script[src*="app.js"]').src.replace('app.js', 'social.js'))).getFriends().some((f) => f.uid === id), p.id), 'the friend');
+    await context.setOffline(true);
+    await pick(p);
+    assert.equal(await handicapShown(1500), '');
+    // the same question from Friends, which takes an answer from the last minute
+    const asked = () => page.evaluate(async (id) => (await import(document.querySelector('script[src*="app.js"]').src.replace('app.js', 'social.js'))).fetchShared(id), p.id);
+    assert.equal(await asked(), null);
+    await context.setOffline(false);
+    const began = Date.now();
+    await wait(asked, 'an answer');
+    assert.ok(Date.now() - began < 20000, 'a failed request was kept as an answer');
+    assert.match(await handicapShown(), /^[0-9.]+$/);
+    await leaveStart();
+    await p.context.close();
+  });
+
+  await t(`${screen}: joining: a friend who opened Handi with no signal publishes their handicap when it is back`, async () => {
+    const p = await friendOf('Eve');
+    await giveRounds(p.id, SCORES.slice(0, 1));
+    await p.open();
+    await wait(() => shares(p), 'publishing');
+    await p.page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+    await p.context.setOffline(true);
+    await p.page.reload();
+    await p.page.waitForSelector('.shell:not([hidden])', { timeout: 30000 });
+    await pause(3000);
+    await p.context.setOffline(false);
+    await giveRounds(p.id, SCORES);
+    await publishes(p);
+    await p.context.close();
+  });
+
+  await t(`${screen}: joining: while the name cannot be read, nothing is published under a stand-in`, async () => {
+    const p = await friendOf('Zed', { serviceWorkers: 'block' });
+    await giveRounds(p.id, SCORES);
+    await p.page.addInitScript(() => (window.unread = true));
+    await servedAs(p.page, 'game-firebase.js', (text) => {
+      const changed = text.replace("const snap = await getDoc(gameDoc('profile'));", "if (window.unread) throw Object.assign(new Error('no signal'), { code: 'unavailable' });\n$&");
+      assert.notEqual(changed, text);
+      return changed;
+    });
+    await p.open();
+    await pause(7000); // it is published two seconds after the last thing has loaded
+    assert.equal((await shares(p))?.name, undefined);
+    assert.equal(await at('playerDirectory/' + p.id), undefined);
+    await p.page.evaluate(() => (window.unread = false));
+    await publishes(p);
+    assert.equal((await shares(p)).name, 'Zed');
+    await p.context.close();
   });
 
   /* Games on a live round: the page signed in above scores, Cat is a friend. */
@@ -1173,6 +1304,340 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     assert.equal(await at('playerDirectory/' + mine), undefined);
     assert.equal(await at(`users/${mine}/game/profile`), undefined);
     await guest.close();
+  });
+
+  /* Signing in again while another tab of the same browser is open. All tabs share one connection to the database, and one
+     of them runs it (see js/firebase.js), so this is a race: every case runs several times, with different pauses. */
+  const REPEATS = 6;
+  /** Runs `one` for 0 to n - 1, a few side by side, and says which went wrong. */
+  const repeat = async (one, n = REPEATS) => {
+    const wrong = [];
+    const took = [];
+    let next = 0;
+    const worker = async () => {
+      while (next < n) {
+        const i = next++;
+        await one(i).then((ms) => took.push(ms), (e) => wrong.push(`run ${i + 1}: ${String(e.message || e).split('\n')[0]}`));
+      }
+    };
+    await Promise.all(Array.from({ length: Number(process.env.SIDE) || 3 }, worker));
+    assert.ok(!wrong.length, `${wrong.length} of ${n} runs went wrong\n      ${wrong.join('\n      ')}`);
+    return `${n} of ${n} runs, ${took.map((ms) => (ms / 1000).toFixed(1)).join(', ')} s after signing in`;
+  };
+  let made = 0;
+  /** An account with a name and friend code. */
+  const account = async (name) => {
+    const n = ++made;
+    const mail = `${name.toLowerCase()}-tabs-${screen}-${n}-${Date.now()}@example.com`;
+    const id = await signUp(mail);
+    const code = `T${screen[0]}${String(n).padStart(6, '2')}`.toUpperCase();
+    await env.withSecurityRulesDisabled(async (c) => {
+      const db = c.firestore();
+      await setDoc(doc(db, 'users', id, 'game/profile'), { name, code });
+      await setDoc(doc(db, 'friendCodes', code), { uid: id, name });
+    });
+    return { id, mail, name };
+  };
+  /** A card of the first player's with somebody called Sam on it, and its code. */
+  const sharedCard = async () => {
+    const id = `tabs-${screen}-${++made}`;
+    const code = `${screen === 'phone' ? 'PH' : 'DE'}${String(made).padStart(6, '2')}`;
+    const card = newCard({ ownerUid: uid, course: { id: 'royaldurban', name: 'Royal Durban' }, libraryCard: { pars: PARS, strokeIndex: PARS.map((_, i) => i + 1) }, date: '2026-12-23', startedAt: Date.now(), device: 'd', players: ['Kyle', 'Sam'].map((name) => ({ name, teeId: 'white', teeName: 'White' })) });
+    await env.withSecurityRulesDisabled(async (c) => {
+      const db = c.firestore();
+      await setDoc(doc(db, 'scorecards', id), toDocument(card));
+      await setDoc(doc(db, 'scorecardCodes', code), { cardId: id, ownerUid: uid, ownerName: 'Kyle', courseName: card.courseName, date: card.date, players: ['Kyle', 'Sam'] });
+    });
+    return { id, code };
+  };
+  const signInOn = async (p, mail) => {
+    await p.waitForSelector('#authForms:not([hidden])', { timeout: 30000 });
+    await p.click('[data-auth-mode=signin]');
+    await p.fill('#authEmail', mail);
+    await p.fill('#authPassword', 'secret1');
+    await p.click('#authSubmit');
+  };
+  /** Where a page that was opened with a link has got to: '' while it is still on its way. */
+  const whereIs = (p) =>
+    p.evaluate(() => {
+      const shown = (id) => document.getElementById(id)?.getClientRects().length > 0;
+      if (shown('authStatus') && document.getElementById('authSpinner').hidden) return 'the error screen: ' + document.getElementById('authMessage').textContent;
+      if (shown('joinPage') && document.querySelector('#joinPage [data-join=retry]')) return 'an error on the Join page: ' + document.getElementById('joinPage').textContent;
+      if (shown('joinPage') && /Which player are you/.test(document.getElementById('joinPage').textContent)) return 'choose';
+      if (shown('scorecardsBody') && /You are Sam/.test(document.getElementById('scorecardsBody').textContent)) return 'card';
+      return '';
+    }).catch(() => ''); // it is reloading
+  const arrives = async (p, wanted, ms = 30000) => {
+    for (const end = Date.now() + ms; Date.now() < end; await pause(100)) {
+      const at = await whereIs(p);
+      if (/error/.test(at)) throw new Error('ended on ' + at);
+      if (wanted.includes(at)) return;
+    }
+    throw new Error('still at: ' + (await p.evaluate(() => document.body.innerText.replace(/\s+/g, ' ').slice(0, 160)).catch(String)));
+  };
+  /** The page before signing out makes it start afresh: what an old version of the site does in a tab still open. */
+  const withoutReload = (text) => {
+    const without = text.replace('if (signedIn && !user) startAfresh();', '');
+    assert.notEqual(without, text);
+    return without;
+  };
+
+  /**
+   * Joins from a link, signs out after `leave` and leaves that tab open; then opens the link in a new tab and signs in.
+   */
+  const again = async (i, { leave = '', other = false, freeze = 0, oldVersion = false, wanted = ['choose'] } = {}) => {
+    const [sam, card] = await Promise.all([account('Sam'), sharedCard()]);
+    const mine = await browser.newContext({ ...options, serviceWorkers: oldVersion || i % 2 ? 'block' : 'allow' });
+    try {
+      const old = await mine.newPage();
+      watch(old);
+      if (oldVersion) await servedAs(old, 'firebase.js', withoutReload);
+      await old.goto(url + '#join/' + card.code);
+      await signInOn(old, sam.mail);
+      await arrives(old, ['choose']);
+      await old.click('.jn-tile:first-child');
+      await old.click('#joinPage [data-join=go]');
+      await arrives(old, ['card']);
+      if (leave === 'left') {
+        await old.click('#scorecardsBody [data-join=leave]');
+        await old.click('.dlg [data-dlg=ok]');
+      } else if (leave === 'removed') {
+        await env.withSecurityRulesDisabled(async (c) => {
+          const db = c.firestore();
+          for (const path of [`users/${sam.id}/scorecards/${card.id}`, `scorecards/${card.id}/people/${sam.id}`, `scorecards/${card.id}/claimed/1`]) await deleteDoc(doc(db, path));
+        });
+        if (i % 3) await pause(300 * (i % 3));
+      }
+      const next = other ? await account('Olive') : sam;
+      await old.evaluate(() => document.getElementById('signOutNav').click());
+      await pause([0, 1500, 300, 3000, 800, 150][i % 6]);
+      const link = await mine.newPage();
+      watch(link);
+      await link.goto(url + '#join/' + card.code);
+      await link.waitForSelector('#authForms:not([hidden])', { timeout: 30000 });
+      let thaw = null;
+      if (freeze) {
+        const cdp = await mine.newCDPSession(old);
+        await cdp.send('Debugger.enable');
+        await cdp.send('Debugger.pause'); // stops its scripts and its timers
+        old.evaluate(() => 1).catch(() => {}); // which happens at the next script
+        thaw = pause(freeze).then(() => cdp.send('Debugger.resume')).then(() => cdp.detach()).catch(() => {});
+      }
+      const began = Date.now();
+      await signInOn(link, next.mail);
+      await arrives(link, wanted);
+      const took = Date.now() - began;
+      await thaw;
+      // and it stays there: a refusal may still be on its way
+      await pause(1500);
+      await arrives(link, wanted, 2000);
+      return took;
+    } finally {
+      await mine.close();
+    }
+  };
+
+  await t(`${screen}: tabs: signed out only, then the link in a new tab`, () => repeat((i) => again(i, { wanted: ['card'] })));
+  await t(`${screen}: tabs: removed the scorecard and signed out at once, then the link in a new tab`, () => repeat((i) => again(i, { leave: 'left', wanted: ['choose', 'card'] })));
+  await t(`${screen}: tabs: taken off by the owner and signed out, then the link in a new tab`, () => repeat((i) => again(i, { leave: 'removed' })));
+  await t(`${screen}: tabs: another account in the new tab`, () => repeat((i) => again(i, { leave: i % 2 ? 'left' : 'removed', other: true })));
+  await t(`${screen}: tabs: the old tab is frozen for five seconds`, () => repeat((i) => again(i, { freeze: 5000, wanted: ['card'] })));
+  await t(`${screen}: tabs: the old tab is of a version that stays connected`, () => repeat((i) => again(i, { oldVersion: true, wanted: ['card'] })));
+  await t(`${screen}: tabs: the old tab is of that version and frozen, for five or twelve seconds`, () => repeat((i) => again(i, { oldVersion: true, freeze: i % 3 === 2 ? 12000 : 5000, wanted: ['card'] })));
+
+  /** Signs in from a link on a page the database refuses everything for its first `loads` loads, as if it were somebody else's. */
+  const refusedFor = async (loads) => {
+    const [sam, card] = await Promise.all([account('Sam'), sharedCard()]);
+    const mine = await browser.newContext({ ...options, serviceWorkers: 'block' });
+    const p = await mine.newPage();
+    watch(p);
+    await servedAs(p, 'firebase.js', (text) => {
+      const wrong = text.replace(/connectFirestoreEmulator\(db, ([^)]*)\);/, `const load = Number(sessionStorage.loads || 0) + 1;
+        sessionStorage.loads = load;
+        connectFirestoreEmulator(db, $1, load <= ${loads} ? { mockUserToken: { sub: 'somebody-else' } } : {});`);
+      assert.notEqual(wrong, text);
+      return wrong;
+    });
+    await p.goto(url + '#join/' + card.code);
+    const began = Date.now();
+    await signInOn(p, sam.mail);
+    const loaded = () => p.evaluate(() => [Number(sessionStorage.loads), sessionStorage.getItem('handi.freshStart')]).catch(() => []);
+    return { p, mine, began, loaded };
+  };
+
+  await t(`${screen}: tabs: refused until the page starts afresh, which it does by itself, once`, async () => {
+    const { p, mine, began, loaded } = await refusedFor(1);
+    await pause(5000);
+    assert.equal(await p.textContent('#authMessage'), 'Loading your rounds…');
+    assert.equal(await p.isVisible('#authStatus .btn'), false);
+    await arrives(p, ['choose']);
+    const ms = Date.now() - began;
+    await wait(async () => (await loaded())[1] === null, 'it to be forgotten');
+    assert.equal((await loaded())[0], 2);
+    await mine.close();
+    return (ms / 1000).toFixed(1) + ' s';
+  });
+
+  await t(`${screen}: tabs: refused for good ends on the error screen, and Try again opens the link`, async () => {
+    const { p, mine, began, loaded } = await refusedFor(2);
+    await p.waitForSelector('#authRetry', { state: 'visible', timeout: 40000 });
+    const ms = Date.now() - began;
+    assert.equal(await p.textContent('#authMessage'), 'We could not load your data. Close other Handi tabs and try again.');
+    await pause(12000);
+    assert.equal((await loaded())[0], 2, 'it started afresh once, and no more');
+    for (const width of screen === 'phone' ? [320, 390] : [1280]) {
+      await p.setViewportSize({ width, height: 780 });
+      assert.deepEqual(await tooWide(p, '#authScreen'), []);
+      await shot(p, `${screen}-${width}-refused`);
+    }
+    await p.click('#authRetry');
+    await arrives(p, ['choose']);
+    await wait(async () => (await loaded())[1] === null, 'it to be forgotten');
+    await mine.close();
+    return (ms / 1000).toFixed(1) + ' s';
+  });
+
+  await t(`${screen}: tabs: a refused code is asked for again, and only no signal is called that`, async () => {
+    const [sam, card] = await Promise.all([account('Sam'), sharedCard()]);
+    const mine = await browser.newContext({ ...options, serviceWorkers: 'block' });
+    const p = await mine.newPage();
+    watch(p);
+    await servedAs(p, 'scorecards-firebase.js', (text) => {
+      const start = 'export async function openCode(code) {';
+      assert.ok(text.includes(start));
+      return text.replace(start, start + "\n  window.refusals ??= 2;\n  if (window.refusals-- > 0) throw Object.assign(new Error('refused'), { code: 'permission-denied' });");
+    });
+    await p.goto(url + '#join/' + card.code);
+    await signInOn(p, sam.mail);
+    await arrives(p, ['choose']);
+    assert.ok((await p.evaluate(() => window.refusals)) < 0, 'it was refused twice first');
+    const openAgain = async (refusals) => {
+      await p.evaluate((n) => { window.refusals = n; location.hash = '#home'; }, refusals);
+      await p.waitForFunction(() => document.querySelector('#dashboard.active'));
+      await p.evaluate((c) => (location.hash = '#join/' + c), card.code);
+    };
+    await openAgain(1000);
+    await text(p, '#joinPage', /Opening the scorecard/);
+    await text(p, '#joinPage', /Could not open the scorecard ?Close other Handi tabs and try again/);
+    await fits('a refused code', p);
+    await shot(p, screen + '-join-refused');
+    await p.evaluate(() => (window.refusals = 0));
+    await p.click('#joinPage [data-join=retry]');
+    await arrives(p, ['choose']);
+    await mine.setOffline(true);
+    await openAgain(0);
+    await text(p, '#joinPage', /Joining needs signal/);
+    await mine.setOffline(false);
+    await mine.close();
+  });
+
+  const signedOutAfresh = (p) => p.evaluate(() => !window.before && !document.getElementById('authForms').hidden).catch(() => false);
+
+  await t(`${screen}: tabs: signing out starts every tab afresh, unconnected, and what was not sent goes up at the next sign-in`, async () => {
+    const [sam, card] = await Promise.all([account('Sam'), sharedCard()]);
+    await giveRounds(sam.id, [90]);
+    const mine = await browser.newContext(options);
+    const one = await mine.newPage();
+    watch(one);
+    await one.goto(url);
+    await signInOn(one, sam.mail);
+    await appShown(one);
+    await one.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+    const two = await mine.newPage();
+    watch(two);
+    await two.goto(url);
+    await appShown(two);
+    await one.reload(); // now the service worker serves it
+    await appShown(one);
+
+    await mine.setOffline(true);
+    await one.evaluate(async (id) => {
+      const fb = await import(document.querySelector('script[src*="app.js"]').src.replace('app.js', 'firebase.js'));
+      fb.saveSettings(id, { useCourseRatings: false, useCustomSelection: false, customBestCount: 8, customWindowCount: 17, ratingSet: 'men' });
+    }, sam.id);
+    await one.evaluate(() => (location.hash = '#live'));
+    await one.click('#livePage [data-pick-mine]');
+    await one.waitForSelector('#livePage input[name=lvTee]:checked');
+    await one.click('#livePage [data-live-start]');
+    await one.click('#livePage [data-live-strokes="0"][data-by="1"]');
+
+    /** What a page has asked the database for since it was loaded. */
+    const asked = (p) => p.evaluate((x) => performance.getEntriesByType('resource').map((e) => e.name).filter((name) => new URL(name).port === x), String(port));
+    for (const p of [one, two]) await p.evaluate(() => (window.before = true));
+    await one.evaluate(() => document.getElementById('signOutNav').click());
+    for (const p of [one, two]) await wait(() => signedOutAfresh(p), 'a fresh sign-in screen');
+    await mine.setOffline(false);
+
+    // none of these starts the page afresh or connects it: the legal pages, a scorecard link, a wrong password
+    for (const name of ['privacy', 'terms']) {
+      await two.evaluate((x) => (location.hash = '#' + x), name);
+      await two.waitForSelector('#publicPage:not([hidden])');
+      await two.reload();
+      await two.waitForSelector('#publicPage:not([hidden]) h2');
+    }
+    await two.evaluate((c) => (location.hash = '#join/' + c), card.code);
+    await two.waitForSelector('#authInvite:not([hidden])');
+    for (const p of [one, two]) await p.evaluate(() => (window.before = true));
+    await one.fill('#authEmail', sam.mail);
+    await one.fill('#authPassword', 'not-this');
+    await one.click('#authSubmit');
+    await one.waitForFunction(() => document.getElementById('authError').textContent, null, { timeout: 20000 });
+    await pause(1500);
+    for (const p of [one, two]) {
+      assert.equal(await p.evaluate(() => window.before), true, 'the page stayed');
+      assert.deepEqual(await asked(p), [], 'signed out, nothing is asked of the database');
+    }
+    assert.equal((await at('users/' + sam.id)).customWindowCount, 20, 'the change has not been sent');
+
+    await signInOn(two, sam.mail);
+    await arrives(two, ['choose']);
+    await wait(async () => (await at('users/' + sam.id)).customWindowCount === 17, 'the change made with no signal');
+    assert.notEqual((await asked(one)).length + (await asked(two)).length, 0, 'signed in, something is');
+    await two.evaluate(() => (location.hash = '#home'));
+    await text(two, '#liveHome', /Round in progress/);
+    await two.click('#liveHome [data-live-continue]');
+    await two.waitForSelector('#livePage .lv-hole');
+    await two.waitForFunction(() => /[1-9]/.test(document.querySelector('#livePage [data-live-strokes="0"]').parentElement.textContent));
+
+    // a tab that hears of signing out late leaves a link opened since then alone
+    await one.waitForSelector('.shell:not([hidden])', { timeout: 20000 });
+    const cdp = await mine.newCDPSession(one);
+    await cdp.send('Debugger.enable');
+    await cdp.send('Debugger.pause');
+    one.evaluate(() => 1).catch(() => {});
+    await two.evaluate(() => { window.before = true; document.getElementById('signOutNav').click(); });
+    await wait(() => signedOutAfresh(two), 'signing out');
+    await two.evaluate((c) => (location.hash = '#join/' + c), card.code);
+    await two.waitForSelector('#authInvite:not([hidden])');
+    await cdp.send('Debugger.resume');
+    await cdp.detach();
+    await wait(() => signedOutAfresh(one), 'the other tab to hear of it');
+    await pause(1000);
+    assert.equal(await one.evaluate(() => JSON.parse(localStorage.getItem('handi.join'))?.code), card.code);
+    await mine.close();
+  });
+
+  await t(`${screen}: tabs: deleting the account leaves every tab at the sign-in screen`, async () => {
+    const sam = await account('Sam');
+    const mine = await browser.newContext(options);
+    const [one, two] = [await mine.newPage(), await mine.newPage()];
+    for (const p of [one, two]) watch(p);
+    await one.goto(url);
+    await signInOn(one, sam.mail);
+    await one.waitForSelector('.shell:not([hidden])', { timeout: 30000 });
+    await two.goto(url);
+    await two.waitForSelector('.shell:not([hidden])', { timeout: 30000 });
+    await wait(() => at('sharedStats/' + sam.id), 'publishing');
+    for (const p of [one, two]) await p.evaluate(() => (window.before = true));
+    await one.evaluate(() => (location.hash = '#account'));
+    await one.click('#deleteFold summary');
+    await one.fill('#deleteConfirm', 'delete');
+    await one.fill('#deletePassword', 'secret1');
+    await one.click('#deleteBtn');
+    for (const p of [one, two]) await wait(() => signedOutAfresh(p), 'a fresh sign-in screen');
+    await pause(3000); // longer than the wait before publishing
+    for (const path of ['users/' + sam.id, `users/${sam.id}/game/profile`, 'playerDirectory/' + sam.id, 'sharedStats/' + sam.id]) assert.equal(await at(path), undefined, path);
+    await mine.close();
   });
 
   await t(`${screen}: no script errors`, async () => assert.deepEqual(errors, []));

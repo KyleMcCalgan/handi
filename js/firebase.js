@@ -14,8 +14,9 @@
  *                                      also describes users/{uid}/scorecards and scorecardCodes
  *   courses/...  roles/...             the shared library and roles: see js/course-data.js and js/courses.js
  */
-import { deletePlayerData } from './delete-account.js?v=20261223-15';
-import { firebaseConfig } from './firebase-config.js?v=20261223-15';
+import { deletePlayerData } from './delete-account.js?v=20261223-16';
+import { firebaseConfig } from './firebase-config.js?v=20261223-16';
+import { listenAgain } from './connection.js?v=20261223-16';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import {
   getAuth,
@@ -83,10 +84,26 @@ function rememberSignedIn(on) {
   }
 }
 
+/**
+ * Lets go of the database after signing out, in every open tab. They share one connection, and a tab that stays signed out
+ * would ask for the next player's data as nobody. Changes that were not sent yet stay on this device until their player
+ * signs in again. With no signal, and the site not saved here yet, there would be no page to come back to, so it waits.
+ */
+function startAfresh() {
+  const go = () => !auth.currentUser && window.location.reload();
+  if (navigator.onLine === false && !navigator.serviceWorker?.controller) window.addEventListener('online', go, { once: true });
+  else setTimeout(go);
+}
+
 function startAuth(app) {
   if (!wasSignedIn()) {
     const normal = getAuth(app);
-    onAuthStateChanged(normal, (user) => rememberSignedIn(Boolean(user)));
+    let signedIn = false;
+    onAuthStateChanged(normal, (user) => {
+      rememberSignedIn(Boolean(user));
+      if (signedIn && !user) startAfresh();
+      signedIn = Boolean(user);
+    });
     return normal;
   }
   const quick = initializeAuth(app, { persistence: [indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence] });
@@ -97,7 +114,7 @@ function startAuth(app) {
   onAuthStateChanged(quick, (user) => {
     rememberSignedIn(Boolean(user));
     // The sign-in screen needs the helper loaded before Google is tapped, or Safari blocks the pop-up: start afresh.
-    if (!user) setTimeout(() => window.location.reload());
+    if (!user) startAfresh();
   });
   return quick;
 }
@@ -200,8 +217,8 @@ const ERROR_MESSAGES = {
   'auth/requires-recent-login': 'For your security, please sign in again and then retry.',
   'auth/user-mismatch': 'That does not match the account you are signed in with.',
   'auth/no-current-user': 'You are signed out. Sign in again and retry.',
-  'permission-denied':
-    'Permission denied. The Firestore security rules may not be published yet (see the README).',
+  // Shown after what it was about: "We could not load your data.", "Could not send the request".
+  'permission-denied': 'Close other Handi tabs and try again.',
 };
 
 /** Turns a Firebase error into a message a person can act on. */
@@ -234,27 +251,60 @@ const settingsDoc = (settings) => {
  * The yardage book reports its own failure (`clubsError`), so a problem there never keeps the player out of the app.
  * `connection` hears, whenever it changes, whether the rounds are only this device's copy and which are not yet confirmed
  * by the server: { fromCache, pending: [id], all: [id] } (see js/connection.js).
+ * `loaded` is called once the server itself has answered for everything but the yardage book.
+ * A refusal is tried again first (listenAgain in js/connection.js), so `error` and `clubsError` are only for one that lasts.
  * (The shared course library is not subscribed to as a whole: it is read on demand, see js/course-data.js.)
  */
-export function watchUserData(uid, { settings, rounds, myCourses, myRatings, clubs, clubsError, connection, error }) {
+export function watchUserData(uid, { settings, rounds, myCourses, myRatings, clubs, clubsError, connection, loaded, error }) {
   const idMap = (snapshot) => new Map(snapshot.docs.map((d) => [d.id, d.data()]));
-  let first = true;
+  const unheard = new Set(['settings', 'rounds', 'myCourses', 'myRatings']);
+  const heard = (name, { metadata }) => {
+    if (!metadata.fromCache && unheard.delete(name) && !unheard.size) loaded();
+  };
+  // Asks for the metadata too, to know when the server has answered. `changed` only hears the first answer and real changes.
+  const watch = (name, from, changed, always = () => {}) =>
+    listenAgain((refused) => {
+      let first = true;
+      return onSnapshot(
+        from,
+        { includeMetadataChanges: true },
+        (s) => {
+          if (first || s.docChanges().length) changed(s);
+          first = false;
+          always(s);
+          heard(name, s);
+        },
+        refused,
+      );
+    }, error);
+  const mine = (name) => collection(db, 'users', uid, name);
+  let lastSettings = null;
   const stops = [
-    onSnapshot(settingsRef(uid), (s) => settings(s.exists() ? s.data() : {}), error),
-    onSnapshot(
-      collection(db, 'users', uid, 'rounds'),
-      { includeMetadataChanges: true },
-      (s) => {
-        // The first answer, or a change to a round; the rest only says how things stand with the server.
-        if (first || s.docChanges().length) rounds(s.docs.map((d) => ({ id: d.id, ...d.data() })));
-        first = false;
-        connection({ fromCache: s.metadata.fromCache, pending: s.docs.filter((d) => d.metadata.hasPendingWrites).map((d) => d.id), all: s.docs.map((d) => d.id) });
-      },
+    listenAgain(
+      (refused) =>
+        onSnapshot(
+          settingsRef(uid),
+          { includeMetadataChanges: true },
+          (s) => {
+            const data = s.exists() ? s.data() : {};
+            const text = JSON.stringify(data);
+            if (text !== lastSettings) settings(data);
+            lastSettings = text;
+            heard('settings', s);
+          },
+          refused,
+        ),
       error,
     ),
-    onSnapshot(collection(db, 'users', uid, 'myCourses'), (s) => myCourses(idMap(s)), error),
-    onSnapshot(collection(db, 'users', uid, 'myRatings'), (s) => myRatings(idMap(s)), error),
-    onSnapshot(collection(db, 'users', uid, 'clubs'), (s) => clubs(s.docs.map((d) => ({ id: d.id, ...d.data() }))), clubsError),
+    watch(
+      'rounds',
+      mine('rounds'),
+      (s) => rounds(s.docs.map((d) => ({ id: d.id, ...d.data() }))),
+      (s) => connection({ fromCache: s.metadata.fromCache, pending: s.docs.filter((d) => d.metadata.hasPendingWrites).map((d) => d.id), all: s.docs.map((d) => d.id) }),
+    ),
+    watch('myCourses', mine('myCourses'), (s) => myCourses(idMap(s))),
+    watch('myRatings', mine('myRatings'), (s) => myRatings(idMap(s))),
+    listenAgain((refused) => onSnapshot(mine('clubs'), (s) => clubs(s.docs.map((d) => ({ id: d.id, ...d.data() }))), refused), clubsError),
   ];
   return () => stops.forEach((stop) => stop());
 }

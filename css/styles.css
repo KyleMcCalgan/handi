@@ -1524,6 +1524,11 @@ button:disabled {
   gap: 12px;
   margin-bottom: 14px;
 }
+.auth-status-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 .auth-tabs {
   width: 100%;
   margin-bottom: 16px;

@@ -3,10 +3,10 @@
 // js/formats.js, whose texts hold the players' names: everything that comes out of it is escaped here.
 // js/live-view.js hears the buttons: data-live-card, data-live-go, data-live-game, data-live-wolf, data-live-bingo.
 
-import { standing, gaps, gameNames, fullNames, shotsOn, wolfOn, formatOf } from './formats.js?v=20261223-15';
-import { holeNumber } from './live.js?v=20261223-15';
-import { avatar } from './live-start.js?v=20261223-15';
-import { listed, helpButton } from './format-picker.js?v=20261223-15';
+import { standing, gaps, gameNames, fullNames, shotsOn, wolfOn, formatOf } from './formats.js?v=20261223-16';
+import { holeNumber } from './live.js?v=20261223-16';
+import { avatar } from './live-start.js?v=20261223-16';
+import { listed, helpButton } from './format-picker.js?v=20261223-16';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);

@@ -12,13 +12,13 @@
 // app: getMine() -> { handicap, mode } | null, toast(text) and go(param), which moves to a friend's
 // profile or round by its address.
 
-import * as social from './social.js?v=20261223-15';
-import { confirmDialog } from './dialog.js?v=20261223-15';
-import { avatarColors, initial, timeAgo, liveDailyStreak, signedOver, comparable, SHARE_LEVELS, LEVEL_INFO, fromShared } from './profile.js?v=20261223-15';
-import { roundGroups } from './round-list.js?v=20261223-15';
-import { roundDetailHTML } from './round-detail.js?v=20261223-15';
-import { scoreRecord } from './stats.js?v=20261223-15';
-import { lineChart } from './charts.js?v=20261223-15';
+import * as social from './social.js?v=20261223-16';
+import { confirmDialog } from './dialog.js?v=20261223-16';
+import { avatarColors, initial, timeAgo, liveDailyStreak, signedOver, comparable, SHARE_LEVELS, LEVEL_INFO, fromShared } from './profile.js?v=20261223-16';
+import { roundGroups } from './round-list.js?v=20261223-16';
+import { roundDetailHTML } from './round-detail.js?v=20261223-16';
+import { scoreRecord } from './stats.js?v=20261223-16';
+import { lineChart } from './charts.js?v=20261223-16';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) =>

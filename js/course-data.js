@@ -13,7 +13,7 @@
 // Like every Firestore write, a batch resolves only when the server confirms it, so screens should not wait
 // on it; the `cache*` helpers below put the result in the cache straight away.
 
-import { getDb } from './firebase.js?v=20261223-15';
+import { getDb } from './firebase.js?v=20261223-16';
 import {
   doc,
   collection,
@@ -32,9 +32,10 @@ import {
   serverTimestamp,
   deleteField,
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
-import { validHoleScores } from './prince.js?v=20261223-15';
-import { validPutts, validFairways } from './hole-stats.js?v=20261223-15';
-import { cleanName, docId, nameTokens, checkId, myRatingKey, effectiveRating, RATING_SETS, prepareVenue, searchPrepared } from './courses.js?v=20261223-15';
+import { validHoleScores } from './prince.js?v=20261223-16';
+import { askAgain } from './connection.js?v=20261223-16';
+import { validPutts, validFairways } from './hole-stats.js?v=20261223-16';
+import { cleanName, docId, nameTokens, checkId, myRatingKey, effectiveRating, RATING_SETS, prepareVenue, searchPrepared } from './courses.js?v=20261223-16';
 
 const db = () => getDb();
 
@@ -81,7 +82,7 @@ export function ratingOn(courseId, teeId, { ratingSet, myRatings }) {
 
 async function fetchVenue(id) {
   if (venues.has(id)) return venues.get(id);
-  const snap = await getDoc(doc(db(), 'courses', id));
+  const snap = await askAgain(() => getDoc(doc(db(), 'courses', id)));
   const v = snap.exists() ? withId(snap) : null;
   venues.set(id, v);
   return v;
@@ -104,7 +105,7 @@ export async function loadTees(venueId, { force = false } = {}) {
   const v = await loadVenue(venueId);
   if (!v) return [];
   if (!force && teeLists.has(v.id)) return teeLists.get(v.id);
-  const snap = await getDocs(collection(db(), 'courses', v.id, 'tees'));
+  const snap = await askAgain(() => getDocs(collection(db(), 'courses', v.id, 'tees')));
   const list = snap.docs.map((d) => ({ ...withId(d), venueId: v.id })).sort(byName);
   teeLists.set(v.id, list);
   notify();
@@ -529,8 +530,9 @@ const roleIn = (snap) => {
 /**
  * Calls `found` with the role saved on this device, if there is one, then with the server's answer. Opening the app
  * waits for a role, and with a weak signal the server can take many seconds to answer or give up.
+ * `wanted`: whether this player is still signed in.
  */
-export async function watchMyRole(uid, found) {
+export async function watchMyRole(uid, found, wanted) {
   const ref = doc(db(), 'roles', uid);
   let known = false;
   try {
@@ -540,7 +542,7 @@ export async function watchMyRole(uid, found) {
     /* never read on this device: wait for the server */
   }
   try {
-    found(roleIn(await getDocFromServer(ref)));
+    found(roleIn(await askAgain(() => getDocFromServer(ref), wanted)));
   } catch (e) {
     console.warn('could not check your course role', e);
     if (!known) found('none');

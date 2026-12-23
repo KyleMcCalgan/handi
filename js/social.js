@@ -11,8 +11,9 @@
 //
 // No DOM in here. The views call these functions and render the results.
 
-import { createGameBackend } from './game-firebase.js?v=20261223-15';
-import { buildShared, buildSharedRounds, signature, normalizePrivacy } from './profile.js?v=20261223-15';
+import { createGameBackend } from './game-firebase.js?v=20261223-16';
+import { askAgain, isRefused } from './connection.js?v=20261223-16';
+import { buildShared, buildSharedRounds, signature, normalizePrivacy } from './profile.js?v=20261223-16';
 
 const PUBLISH_DELAY_MS = 2000;
 const SHARED_TTL_MS = 60 * 1000;
@@ -30,6 +31,7 @@ let lastSignature = null;
 let lastRoundsSignature = null;
 let clearedRounds = false; // a stale full-level rounds document has been looked for and removed this session
 let timer = null;
+const retries = {}; // the timers of what is asked again: { profile, privacy }
 let paused = false;
 const friendListeners = new Set();
 const profileListeners = new Set();
@@ -43,26 +45,35 @@ const notifyProfile = () => profileListeners.forEach((fn) => fn(profile));
 export function startSocial(user) {
   if (backend && backend.uid === user.uid) return backend;
   stopSocial();
-  backend = createGameBackend(user);
-  const mine = backend;
+  const mine = createGameBackend(user, () => backend === mine);
+  backend = mine;
 
-  mine.profile().then((p) => {
-    if (backend !== mine) return;
+  // Asked again until they load: what friends see is never published with a stand-in name, or with the default choices
+  // while the saved ones are not known.
+  const load = (name, ask, found) =>
+    askAgain(ask, () => backend === mine, { keepOn: () => true, later: (fn, ms) => (retries[name] = setTimeout(fn, ms)) })
+      .then((x) => backend === mine && found(x))
+      .catch((e) => console.warn('could not load your ' + name, e));
+  const askProfile = () =>
+    mine.loadProfile().catch((e) => {
+      if (backend === mine && !profile && !isRefused(e)) {
+        profile = { name: mine.fallbackName, code: null }; // to show meanwhile
+        notifyProfile();
+      }
+      throw e;
+    });
+  load('profile', askProfile, (p) => {
     profile = p;
     ready.profile = true;
     if (p.code) mine.publishDirectory(p.name).catch((e) => console.warn('could not publish name for search', e));
     notifyProfile();
     schedulePublish();
   });
-  mine.loadPrivacy().then((p) => {
-    if (backend !== mine) return;
+  load('privacy', mine.loadPrivacy, (p) => {
     privacy = p;
     ready.privacy = true;
     notifyProfile();
     schedulePublish();
-  }).catch((e) => {
-    // Never publish defaults when the saved privacy choices could not be read.
-    console.warn('could not load sharing choices', e);
   });
   stopLifetime = mine.watchLifetime(
     (l) => {
@@ -89,6 +100,7 @@ export function stopSocial() {
   stopFriends = stopLifetime = null;
   clearTimeout(timer);
   timer = null;
+  Object.values(retries).forEach(clearTimeout);
   backend = null;
   friends = [];
   profile = null;
@@ -232,8 +244,8 @@ export async function fetchShared(friendUid, { force = false } = {}) {
   if (hit && !force && Date.now() - hit.at < SHARED_TTL_MS) return hit.data;
   const mine = backend;
   const data = await mine.fetchShared(friendUid);
-  if (backend === mine) sharedCache.set(friendUid, { data, at: Date.now() });
-  return data;
+  if (backend === mine && data !== undefined) sharedCache.set(friendUid, { data, at: Date.now() }); // a failed request is not an answer
+  return data ?? null;
 }
 
 /** A friend's rounds (only there when they share at the full level), cached for a minute. Resolves null if none. */

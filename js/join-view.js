@@ -13,22 +13,23 @@
 // Sharing is shown in three places, so it is drawn into any element with data-card-share="<card id>" and drawn again
 // there when something changes. Buttons anywhere with data-join="<action>" are heard here.
 
-import * as cd from './course-data.js?v=20261223-15';
-import * as sc from './scorecards-firebase.js?v=20261223-15';
-import * as jn from './joining.js?v=20261223-15';
-import { pictureOf, drawPicture, captionFor, pictureName } from './scorecard-image.js?v=20261223-15';
-import { newCode } from './codes.js?v=20261223-15';
-import { playerRound, roundIdFor, saveKind } from './live.js?v=20261223-15';
-import { describeError } from './firebase.js?v=20261223-15';
-import { avatar } from './live-start.js?v=20261223-15';
-import { showToast, confirmDialog, alertDialog } from './dialog.js?v=20261223-15';
-import { savedText } from './connection.js?v=20261223-15';
+import * as cd from './course-data.js?v=20261223-16';
+import * as sc from './scorecards-firebase.js?v=20261223-16';
+import * as jn from './joining.js?v=20261223-16';
+import { pictureOf, drawPicture, captionFor, pictureName } from './scorecard-image.js?v=20261223-16';
+import { newCode } from './codes.js?v=20261223-16';
+import { playerRound, roundIdFor, saveKind } from './live.js?v=20261223-16';
+import { describeError } from './firebase.js?v=20261223-16';
+import { avatar } from './live-start.js?v=20261223-16';
+import { showToast, confirmDialog, alertDialog } from './dialog.js?v=20261223-16';
+import { savedText, askAgain } from './connection.js?v=20261223-16';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const day = (d) => String(d).split('-').reverse().join('/');
 const RETRY = 2500;
 const WAIT = 12000; // a request on a signal that never answers
+const KEEP_ON = 20000; // the same for opening a code: another tab that holds the connection can take a while to let go
 
 const byTouch = () => Boolean(window.matchMedia?.('(pointer: coarse)').matches);
 
@@ -516,8 +517,9 @@ export function createJoining(root, host) {
   async function look(code) {
     const mine = (page = { code, state: 'loading', found: null, player: null, error: '' });
     renderPage();
+    const until = Date.now() + KEEP_ON;
     try {
-      const found = await within(sc.openCode(code));
+      const found = await askAgain(() => within(sc.openCode(code), until - Date.now()), () => page === mine, { keepOn: () => navigator.onLine !== false && Date.now() < until });
       if (page !== mine) return;
       if (!found) mine.state = 'missing';
       else if (found.ownerUid === uid || entryOf(found.cardId)?.joined) return host.openCard(found.cardId, 'replace');
@@ -525,7 +527,7 @@ export function createJoining(root, host) {
     } catch (e) {
       console.warn('could not open the code', e);
       if (page !== mine) return;
-      mine.state = 'failed';
+      mine.state = e.code === 'unavailable' ? 'offline' : 'failed';
     }
     renderPage();
   }
@@ -571,7 +573,10 @@ export function createJoining(root, host) {
     if (state === 'enter') root.innerHTML = `<div class="panel stack">${boxHTML()}<p class="hint">Whoever scores the round finds the code on the scorecard.</p></div>`;
     else if (state === 'loading') root.innerHTML = '<div class="panel stack"><p class="hint">Opening the scorecard…</p></div>';
     else if (state === 'missing') root.innerHTML = message('That code does not open a scorecard', 'It may have been changed or turned off, or the phone keeping the score has had no signal yet.', boxHTML(jn.codeText(code)));
-    else if (state === 'failed') root.innerHTML = message('Joining needs signal', 'Try again when you have some.', '<button type="button" class="btn primary" data-join="retry">Try again</button>');
+    else if (state === 'offline' || state === 'failed') {
+      const again = '<button type="button" class="btn primary" data-join="retry">Try again</button>';
+      root.innerHTML = state === 'offline' ? message('Joining needs signal', 'Try again when you have some.', again) : message('Could not open the scorecard', 'Close other Handi tabs and try again.', again);
+    }
     else {
       const invited = entryOf(found.cardId);
       const free = jn.freePlayers(found.players, found.taken);

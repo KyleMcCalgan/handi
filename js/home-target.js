@@ -3,11 +3,11 @@
 //
 // host: { context(), resolve(venueId, teeId) -> { venueId, teeId, name, tee, par, rating, slope } or null, open(id), close(id) }
 
-import * as cd from './course-data.js?v=20261223-15';
-import * as hc from './handicap.js?v=20261223-15';
-import { createCourseSearch, courseListHTML } from './course-picker.js?v=20261223-15';
-import { teeKey } from './courses.js?v=20261223-15';
-import { valueToReach, scoreFor, bestValue, goalMode, goalProblem } from './home-stats.js?v=20261223-15';
+import * as cd from './course-data.js?v=20261223-16';
+import * as hc from './handicap.js?v=20261223-16';
+import { createCourseSearch, courseListHTML } from './course-picker.js?v=20261223-16';
+import { teeKey } from './courses.js?v=20261223-16';
+import { valueToReach, scoreFor, bestValue, goalMode, goalProblem } from './home-stats.js?v=20261223-16';
 
 const $ = (id) => document.getElementById(id);
 const COUNTS = [1, 3, 5];

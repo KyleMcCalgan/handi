@@ -6,10 +6,11 @@
 //   scorecardCodes/{code}          { cardId, ownerUid, ownerName, courseName, date, players }
 // Writes resolve only when the server confirms them, and wait on the phone while there is no connection.
 
-import { getDb } from './firebase.js?v=20261223-15';
-import { roundData } from './course-data.js?v=20261223-15';
+import { getDb } from './firebase.js?v=20261223-16';
+import { listenAgain } from './connection.js?v=20261223-16';
+import { roundData } from './course-data.js?v=20261223-16';
 import { doc, collection, query, where, onSnapshot, getDocs, getDocFromServer, getDocsFromServer, setDoc, updateDoc, writeBatch, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
-import { readCard, toDocument } from './live.js?v=20261223-15';
+import { readCard, toDocument } from './live.js?v=20261223-16';
 
 const cardRef = (id) => doc(getDb(), 'scorecards', id);
 const entryRef = (uid, id) => doc(getDb(), 'users', uid, 'scorecards', id);
@@ -25,22 +26,19 @@ export const newCardId = () => doc(collection(getDb(), 'scorecards')).id;
  * Calls `changed` with your cards, newest first: [{ id, waiting, ...card }], and { fromCache }.
  * `waiting`: a change to the card is not confirmed by the server. `fromCache`: the list may be out of date. */
 export function watchCards(uid, changed, failed) {
-  return onSnapshot(
-    query(collection(getDb(), 'scorecards'), where('ownerUid', '==', uid)),
-    { includeMetadataChanges: true },
-    (s) =>
-      changed(
-        s.docs
-          .map((d) => {
-            const card = readCard(d.data());
-            return card && { ...card, id: d.id, waiting: d.metadata.hasPendingWrites };
-          })
-          .filter(Boolean)
-          .sort((a, b) => b.date.localeCompare(a.date) || b.startedAt - a.startedAt),
-        { fromCache: s.metadata.fromCache },
-      ),
-    failed,
-  );
+  const heard = (s) =>
+    changed(
+      s.docs
+        .map((d) => {
+          const card = readCard(d.data());
+          return card && { ...card, id: d.id, waiting: d.metadata.hasPendingWrites };
+        })
+        .filter(Boolean)
+        .sort((a, b) => b.date.localeCompare(a.date) || b.startedAt - a.startedAt),
+      { fromCache: s.metadata.fromCache },
+    );
+  const mine = query(collection(getDb(), 'scorecards'), where('ownerUid', '==', uid));
+  return listenAgain((refused) => onSnapshot(mine, { includeMetadataChanges: true }, heard, refused), failed);
 }
 
 /** Sends the whole card. The server refuses it when another phone has taken the round over since. */
@@ -105,10 +103,14 @@ export function setCode(ownerUid, ownerName, id, card, code, old = []) {
 
 /** Calls `changed` with the codes of your cards: [{ code, cardId, waiting }]. */
 export const watchCodes = (uid, changed, failed) =>
-  onSnapshot(
-    query(collection(getDb(), 'scorecardCodes'), where('ownerUid', '==', uid)),
-    { includeMetadataChanges: true },
-    (s) => changed(s.docs.map((d) => ({ code: d.id, cardId: d.data().cardId, waiting: d.metadata.hasPendingWrites }))),
+  listenAgain(
+    (refused) =>
+      onSnapshot(
+        query(collection(getDb(), 'scorecardCodes'), where('ownerUid', '==', uid)),
+        { includeMetadataChanges: true },
+        (s) => changed(s.docs.map((d) => ({ code: d.id, cardId: d.data().cardId, waiting: d.metadata.hasPendingWrites }))),
+        refused,
+      ),
     failed,
   );
 
@@ -125,10 +127,14 @@ export function watchPeople(id, changed, failed) {
 
 /** Calls `changed` with your entries, newest first: [{ id, waiting, ...entry }]. */
 export const watchEntries = (uid, changed, failed) =>
-  onSnapshot(
-    collection(getDb(), 'users', uid, 'scorecards'),
-    { includeMetadataChanges: true },
-    (s) => changed(s.docs.map((d) => ({ ...d.data(), id: d.id, waiting: d.metadata.hasPendingWrites })).sort((a, b) => b.date.localeCompare(a.date))),
+  listenAgain(
+    (refused) =>
+      onSnapshot(
+        collection(getDb(), 'users', uid, 'scorecards'),
+        { includeMetadataChanges: true },
+        (s) => changed(s.docs.map((d) => ({ ...d.data(), id: d.id, waiting: d.metadata.hasPendingWrites })).sort((a, b) => b.date.localeCompare(a.date))),
+        refused,
+      ),
     failed,
   );
 
