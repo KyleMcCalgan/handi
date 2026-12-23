@@ -1,26 +1,25 @@
 // The picture of a finished scorecard, drawn on the phone and never uploaded. It has to be readable in a chat, so it
-// holds only the course, date, pars, short names, strokes and totals, and the code to join with and where.
+// holds only the course, date, pars, short names, strokes and totals, the game and its result, and the code to join with
+// and where. Never the handicap shots.
 //   pictureOf(card, code, site)   what goes on it (pure, tests/scorecard-image.test.js)
 //   drawPicture(picture)          a Promise of a PNG Blob
 //   captionFor(card, link)        the text sent with it
 
-import { totals, holeNumber } from './live.js?v=20261223-13';
-import { codeText } from './codes.js?v=20261223-13';
+import { totals, holeNumber } from './live.js?v=20261223-14';
+import { codeText } from './codes.js?v=20261223-14';
+import { shortNames, standing } from './formats.js?v=20261223-14';
 
-const LONGEST = 12;
+export { shortNames };
+
 const signed = (n) => (n === 0 ? 'level' : n > 0 ? '+' + n : String(n));
 const range = (from, to) => Array.from({ length: to - from }, (_, i) => from + i);
 const known = (list) => (list.some((v) => v !== null) ? list.reduce((s, v) => s + (v ?? 0), 0) : null);
 
-/** Names of at most 12 letters: the first name alone when that tells the players apart, or cut short. */
-export function shortNames(names) {
-  return names.map((name, i) => {
-    const letters = [...name];
-    if (letters.length <= LONGEST) return name;
-    const first = name.split(/\s+/)[0];
-    const alone = !names.some((x, j) => j !== i && x.split(/\s+/)[0].toLowerCase() === first.toLowerCase());
-    return alone && [...first].length <= LONGEST ? first : letters.slice(0, LONGEST - 1).join('').trimEnd() + '…';
-  });
+/** The game's name and how it ended, or how it stands if the holes did not all count. Both '' without one to tell. */
+function gameOf(card) {
+  const game = standing({ ...card, status: 'finished' });
+  const result = game ? (game.done ? game.result : game.headline) : '';
+  return { name: result ? game.name : '', result };
 }
 
 export function pictureOf(card, code = '', site = '') {
@@ -34,6 +33,7 @@ export function pictureOf(card, code = '', site = '') {
       const part = t.holes && t.holes < card.holes ? `${t.holes} holes` : '';
       return { name, total: t.holes ? String(t.strokes) : '–', note: [t.toPar === null ? '' : signed(t.toPar), part].filter(Boolean).join(' · ') };
     }),
+    game: gameOf(card),
     nines: nines.map((holes, n) => ({
       end: card.holes === 18 ? ['Out', 'In'][n] : 'Total',
       holes: holes.map((i) => holeNumber(card, i)),
@@ -46,8 +46,11 @@ export function pictureOf(card, code = '', site = '') {
   };
 }
 
-export const captionFor = (card, link) =>
-  `${card.players.length > 1 ? 'Our' : 'My'} round at ${card.courseName}.${link ? ` Join Handi to see the full scorecard and add your score to your rounds: ${link}` : ''}`;
+export function captionFor(card, link) {
+  const { name, result } = gameOf(card);
+  const said = result ? ` ${name}: ${result}${/[.…]$/.test(result) ? '' : '.'}` : '';
+  return `${card.players.length > 1 ? 'Our' : 'My'} round at ${card.courseName}.${said}${link ? ` Join Handi to see the full scorecard and add your score to your rounds: ${link}` : ''}`;
+}
 
 export const pictureName = (card) => `${card.courseName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'scorecard'}-${card.date}.png`;
 
@@ -60,14 +63,15 @@ const FACES = [['#215a42', '#fff'], ['#f6dfb4', '#6f4a10'], ['#cfdff3', '#28507f
 const ROW = 64;
 const PLAYER = 92;
 const HEAD = 224;
+const BAND = 136;
 const FOOT = 196;
 
 export function drawPicture(picture) {
-  const { players, nines, code } = picture;
+  const { players, game, nines, code } = picture;
   const table = ROW * (2 + players.length);
   const canvas = document.createElement('canvas');
   canvas.width = WIDE;
-  canvas.height = HEAD + 32 + PLAYER * players.length + 24 + nines.length * (table + 32) + (code ? FOOT : 72);
+  canvas.height = HEAD + 32 + PLAYER * players.length + 24 + (game.result ? BAND + 32 : 0) + nines.length * (table + 32) + (code ? FOOT : 72);
   const g = canvas.getContext('2d');
   const box = (x, y, w, h, r) => {
     g.beginPath();
@@ -135,6 +139,15 @@ export function drawPicture(picture) {
     y += PLAYER;
   });
   y += 24;
+
+  if (game.result) {
+    g.fillStyle = '#e7f2e9';
+    box(EDGE, y, WIDE - 2 * EDGE, BAND, 20);
+    g.fill();
+    text(game.name, EDGE + 32, y + 40, { size: 28, weight: 700, colour: '#215a42' });
+    text(game.result, EDGE + 32, y + 90, { size: 44, weight: 800, most: WIDE - 2 * EDGE - 64 });
+    y += BAND + 32;
+  }
 
   // a table per nine
   const first = 236;

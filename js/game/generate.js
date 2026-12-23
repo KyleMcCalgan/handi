@@ -1,16 +1,16 @@
 // Hole generation pipeline (docs/game.md 5). Pure: the hole is a function of
 // (GEN_VERSION, seed, options) and nothing else.
 
-import { GEN, GEN_VERSION } from './constants.js?v=20261223-13';
-import { makeRng } from './rng.js?v=20261223-13';
-import { pow1625 } from './math.js?v=20261223-13';
-import { buildCenterline, clHeading } from './centerline.js?v=20261223-13';
-import { buildCorridor, buildTee } from './corridor.js?v=20261223-13';
-import { buildGreen, shortSideCup } from './green.js?v=20261223-13';
-import { buildWater } from './water.js?v=20261223-13';
-import { buildBunkers } from './bunkers.js?v=20261223-13';
-import { roundCoord, polyDist } from './geometry.js?v=20261223-13';
-import { validateHole } from './validate.js?v=20261223-13';
+import { GEN, GEN_VERSION } from './constants.js?v=20261223-14';
+import { makeRng } from './rng.js?v=20261223-14';
+import { pow1625 } from './math.js?v=20261223-14';
+import { buildCenterline, clHeading } from './centerline.js?v=20261223-14';
+import { buildCorridor, buildTee } from './corridor.js?v=20261223-14';
+import { buildGreen, shortSideCup } from './green.js?v=20261223-14';
+import { buildWater } from './water.js?v=20261223-14';
+import { buildBunkers } from './bunkers.js?v=20261223-14';
+import { roundCoord, polyDist } from './geometry.js?v=20261223-14';
+import { validateHole } from './validate.js?v=20261223-14';
 
 function buildWind(rng, flavour) {
   const W = GEN.wind;

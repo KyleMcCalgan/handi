@@ -13,16 +13,16 @@
 // Sharing is shown in three places, so it is drawn into any element with data-card-share="<card id>" and drawn again
 // there when something changes. Buttons anywhere with data-join="<action>" are heard here.
 
-import * as cd from './course-data.js?v=20261223-13';
-import * as sc from './scorecards-firebase.js?v=20261223-13';
-import * as jn from './joining.js?v=20261223-13';
-import { pictureOf, drawPicture, captionFor, pictureName } from './scorecard-image.js?v=20261223-13';
-import { newCode } from './codes.js?v=20261223-13';
-import { playerRound, roundIdFor, saveKind } from './live.js?v=20261223-13';
-import { describeError } from './firebase.js?v=20261223-13';
-import { avatar } from './live-start.js?v=20261223-13';
-import { showToast, confirmDialog, alertDialog } from './dialog.js?v=20261223-13';
-import { savedText } from './connection.js?v=20261223-13';
+import * as cd from './course-data.js?v=20261223-14';
+import * as sc from './scorecards-firebase.js?v=20261223-14';
+import * as jn from './joining.js?v=20261223-14';
+import { pictureOf, drawPicture, captionFor, pictureName } from './scorecard-image.js?v=20261223-14';
+import { newCode } from './codes.js?v=20261223-14';
+import { playerRound, roundIdFor, saveKind } from './live.js?v=20261223-14';
+import { describeError } from './firebase.js?v=20261223-14';
+import { avatar } from './live-start.js?v=20261223-14';
+import { showToast, confirmDialog, alertDialog } from './dialog.js?v=20261223-14';
+import { savedText } from './connection.js?v=20261223-14';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -580,7 +580,7 @@ export function createJoining(root, host) {
         ? `<p class="jn-held">${esc(found.ownerName)} added you as <strong>${esc(found.players[invited.player])}</strong>.</p>`
         : `<section class="lv-part"><h4>Which player are you?</h4>${free.length ? '' : '<p class="hint">Every player on this card has been taken.</p>'}<div class="jn-tiles">${free.map((x) => tile(x.player, x.name, '', avatar(x.name, x.player))).join('')}${tile(0, 'I did not play', 'Just show me the card', avatar('–', 'x'))}</div></section>`;
       root.innerHTML = `<div class="jn-page"><section class="lv-hero lv-course"><div><span>${esc(found.ownerName)}'s scorecard</span><h3>${esc(found.courseName)}</h3><span>${day(found.date)}</span></div></section>${choose}
-        <p class="hint">Your name and scores show to everybody on the card, including people who are not your friends. Your handicap and notes never do.</p>
+        <p class="hint">Your name and scores show to everybody on the card, including people who are not your friends. In a game with handicap shots, so do the shots you get. Your handicap and notes never do.</p>
         ${error ? `<div class="rs-error" role="alert">${esc(error)}</div>` : ''}<button type="button" class="btn primary jn-go" data-join="go"${busy.has('join') ? ' disabled' : ''}>${busy.has('join') ? 'Joining…' : 'Join scorecard'}</button></div>`;
     }
   }

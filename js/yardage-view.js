@@ -18,8 +18,8 @@
 import {
   UNIT_NAMES, SWINGS, DISTANCES, MISSES, CLUB_NAMES, STARTER_SET, MAX_CLUBS, RULES_CLUBS, MAX_NAME, MAX_NOTES, MAX_DISTANCE,
   MIN_SHOTS, MAX_SHOTS, fromMetres, toMetres, sortClubs, readClubs, clubChanges, fullGaps, carryFrom, withCarry,
-} from './yardage.js?v=20261223-13';
-import { createClubFinder } from './club-finder.js?v=20261223-13';
+} from './yardage.js?v=20261223-14';
+import { createClubFinder } from './club-finder.js?v=20261223-14';
 
 const $ = (id) => document.getElementById(id);
 const newId = () => 'c-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);

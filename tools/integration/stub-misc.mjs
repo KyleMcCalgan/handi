@@ -15,6 +15,9 @@ export const stopSocial = () => {};
 // Set globalThis.__friends to [{ uid, name, status }] before signing in.
 export const getFriends = () => globalThis.__friends || [];
 export const subscribeFriends = (fn) => (fn(getFriends()), () => {});
+// Set globalThis.__shared to { uid: { handicap, mode } } for what friends share.
+export const fetchShared = async (uid) => globalThis.__shared?.[uid] ?? null;
+export const peekShared = (uid) => globalThis.__shared?.[uid];
 export const updateRounds = (input) => {
   globalThis.__published = input;
 };

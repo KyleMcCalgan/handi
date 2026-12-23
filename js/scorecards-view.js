@@ -7,8 +7,9 @@
 //   esc, signed, dateShort
 // Its buttons (data-live-continue, data-live-correct, data-card-delete, data-round-go) are heard by js/app.js.
 
-import { totals, holeNumber, lastHolePlayed, roundIdFor } from './live.js?v=20261223-13';
-import { greensHit } from './hole-stats.js?v=20261223-13';
+import { totals, holeNumber, lastHolePlayed, roundIdFor } from './live.js?v=20261223-14';
+import { greensHit } from './hole-stats.js?v=20261223-14';
+import { gameHTML, gameName } from './format-view.js?v=20261223-14';
 
 const SHOWS = [['strokes', 'Strokes'], ['putts', 'Putts'], ['fairways', 'Fairways']];
 let host = null;
@@ -81,7 +82,7 @@ function listHTML(cards) {
   if (!cards.length) return `${top}<div class="panel stack welcome"><h2>No scorecards yet</h2><p>Score a round live, for up to four players, and its card is kept here.</p>${start}</div>`;
   const rows = cards.map((c) => {
     const pills = [c.status === 'playing' ? `<span class="pill">${e(stateText(c))}</span>` : '', waitingPill(c)].filter(Boolean).join('');
-    return `<button type="button" class="rs-row" data-scorecard="${e(c.id)}"><span><strong>${e(c.courseName)}</strong><span class="hint">${e(host.dateShort(c.date))} · ${c.holes} holes · ${e(c.players.map((x) => x.name).join(', '))}${c.entry ? ` · scored by ${e(c.entry.ownerName)}` : ''}</span>${pills ? `<span class="rr-tags">${pills}</span>` : ''}</span><span aria-hidden="true">›</span></button>`;
+    return `<button type="button" class="rs-row" data-scorecard="${e(c.id)}"><span><strong>${e(c.courseName)}</strong><span class="hint">${e(host.dateShort(c.date))} · ${c.holes} holes · ${c.format ? `${e(gameName(c))} · ` : ''}${e(c.players.map((x) => x.name).join(', '))}${c.entry ? ` · scored by ${e(c.entry.ownerName)}` : ''}</span>${pills ? `<span class="rr-tags">${pills}</span>` : ''}</span><span aria-hidden="true">›</span></button>`;
   });
   return `${top}<div class="rounds-bar"><div class="hint">${cards.length} ${cards.length === 1 ? 'scorecard' : 'scorecards'}</div>${start}</div><div class="card-list">${rows.join('')}</div>`;
 }
@@ -100,7 +101,7 @@ function cardHTML(card) {
   return `<div class="rd">${back}<div class="rd-actions">${actions.join('')}</div></div>${entry ? host.joining.mineHTML(card.id) : ''}
     <section class="panel"><h2 class="rd-course">${e(card.courseName)}</h2>
       <div class="hint">${e([host.dateShort(card.date), card.holes === 9 ? (card.first === 10 ? 'back nine' : '9 holes') : '18 holes', stateText(card), entry ? `Scored by ${entry.ownerName}` : ''].filter(Boolean).join(' · '))}</div>${waitingPill(card)}
-      ${showSwitch(card, show)}${cardTable(card, { ...host, chosen: card.extras ? show : 'strokes' })}</section>
+      ${gameHTML(card)}${showSwitch(card, show)}${cardTable(card, { ...host, chosen: card.extras ? show : 'strokes' })}</section>
     ${entry ? '' : `<section class="panel">${host.joining.share(card.id)}</section>`}${entry && !entry.joined ? '' : `<div class="rd-danger">${foot}</div>`}</div>`;
 }
 

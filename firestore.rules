@@ -299,10 +299,25 @@ service cloud.firestore {
       return players.size() <= i || (validLivePlayer(players[i]) && !('uid' in players[i]));
     }
 
+    // The game the group plays (js/formats.js), if any. Only what keeps it small and free of other text: the reader
+    // checks the rest, and leaves out a game that is not right.
+    function validFormat(f, d) {
+      return f.keys().hasOnly(['type', 'sides', 'shots', 'nineIndex', 'marks'])
+        && f.type in ['match', 'stableford', 'skins', 'stroke', 'nassau', 'bestball', 'sixes', 'highlow', 'vegas', 'wolf',
+                      'nines', 'bingo', 'rabbit', 'par']
+        && (!('sides' in f) || (f.sides.size() == d.players.size() && f.sides.hasOnly([0, 1])))
+        && (!('shots' in f) || (f.shots.size() == d.players.size()
+          && f.shots.hasOnly([-10, -9, -8, -7, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
+              16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39,
+              40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54])))
+        && f.get('nineIndex', true) == true
+        && (!('marks' in f) || (f.marks.size() == d.holes && f.marks.join('').matches('^[-x0-3]{0,54}$')));
+    }
+
     function validScorecard(d) {
       return d.keys().hasOnly(['ownerUid', 'courseId', 'courseName', 'date', 'startedAt', 'status', 'holes', 'first', 'pars',
                                'strokeIndex', 'typed', 'extras', 'hole', 'turn', 'device', 'players', 'strokes', 'putts',
-                               'fairways', 'updatedAt'])
+                               'fairways', 'updatedAt', 'format'])
         && d.ownerUid == request.auth.uid
         && d.updatedAt == request.time
         && validName2(d.courseId, 1, 200)
@@ -330,7 +345,8 @@ service cloud.firestore {
         && validLivePlayer(d.players[0]) && d.players[0].uid == request.auth.uid
         && validOtherPlayer(d.players, 1)
         && validOtherPlayer(d.players, 2)
-        && validOtherPlayer(d.players, 3);
+        && validOtherPlayer(d.players, 3)
+        && (!('format' in d) || validFormat(d.format, d));
     }
 
     function sameScorer(d, old) {

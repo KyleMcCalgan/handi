@@ -5,6 +5,7 @@
 
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebase/rules-unit-testing';
+import { FORMATS, newFormat } from '../js/formats.js';
 import { doc, setDoc, updateDoc, getDoc, getDocs, deleteDoc, collection, collectionGroup, query, where, writeBatch, serverTimestamp, Timestamp } from 'firebase/firestore';
 
 const [host, port] = (process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8080').split(':');
@@ -423,6 +424,19 @@ await check('a scorecard holds one to four players with sensible scores and noth
     batch.set(doc(batch._firestore, 'users/u1/rounds/sc-four'), round({ scorecardId: 'four', holeScores: Array(18).fill(1), putts: Array(18).fill(2), fairways: Array(18).fill('left') }));
     await ok(batch.commit());
   }
+  // and the same with the longest names and the largest game (no game has every field, so this is more than any card holds)
+  const long = (n, extra) => livePlayer(n.repeat(40), { teeId: 't'.repeat(200), teeName: 'T'.repeat(30), save: 'front', ...extra });
+  const largest = {
+    ...four, courseId: 'c'.repeat(200), courseName: 'C'.repeat(80), device: 'd'.repeat(40),
+    players: [long('A', { uid: 'u1' }), long('B'), long('C'), long('D')],
+    format: { type: 'par', sides: [0, 1, 0, 1], shots: [-10, 54, 54, 54], nineIndex: true, marks: Array(18).fill('333') },
+  };
+  for (const status of ['playing', 'finished']) {
+    const batch = writeBatch(as('u1'));
+    batch.set(doc(batch._firestore, 'scorecards/largest'), { ...largest, status });
+    batch.set(doc(batch._firestore, 'users/u1/rounds/sc-largest'), round({ scorecardId: 'largest', holeScores: Array(18).fill(1), putts: Array(18).fill(2), fairways: Array(18).fill('left') }));
+    await ok(batch.commit());
+  }
   await ok(setDoc(liveRef('u1', 'nine'), live('u1', { holes: 9, first: 10, pars: none(9), strokeIndex: none(9), typed: 'card', players: [me], ...scores(1, 9) })));
   await bad({ players: [], ...scores(0) });
   await bad({ players: [me, ...Array(4).fill(livePlayer('X'))], ...scores(5) });
@@ -442,6 +456,32 @@ await check('a scorecard holds one to four players with sensible scores and noth
   await bad({ hole: 18 });
   await bad({ extra: 1 });
   await bad({ updatedAt: Timestamp.fromMillis(1) });
+});
+await check('a scorecard can have a game, which can be changed and taken off', async () => {
+  const save = (extra, id = 'game') => setDoc(liveRef('u1', id), live('u1', extra));
+  const format = (type, players = 2, holes = 18, more = {}) => ({ format: { ...newFormat(type, { players, holes }), ...more } });
+  const group = (n, holes = 18) => ({ players: [livePlayer('U1', { uid: 'u1' }), ...Array(n - 1).fill(livePlayer('Dave'))], ...scores(n, holes), ...(holes === 9 ? { holes, pars: none(9), strokeIndex: none(9), typed: 'card' } : {}) });
+  await ok(save({}));
+  for (const { type, players, holes, shots } of FORMATS) {
+    const [n, h] = [players.at(-1), holes[0]];
+    await ok(save({ ...group(n, h), ...format(type, n, h, { ...(shots ? { shots: [-10, -1, 0, 54].slice(-n) } : {}), nineIndex: true }) }));
+  }
+  await ok(save(format('match')));
+  await ok(save(format('match', 2, 18, { shots: [0, 9] })));
+  await ok(save(format('bingo', 2, 18, { marks: ['01-', '---', ...Array(16).fill('')] })));
+  await ok(save({ ...group(3), ...format('wolf', 3, 18, { shots: [10, 49, 50], marks: ['1', 'x', ...Array(16).fill('')] }) }));
+  await ok(save({}));
+});
+await check('a game on a scorecard holds nothing else', async () => {
+  const bad = (format) => no(setDoc(liveRef('u1', 'bad'), live('u1', { format })));
+  await ok(setDoc(liveRef('u1', 'bad'), live('u1', { format: { type: 'bingo', marks: Array(18).fill('') } })));
+  for (const format of [null, 'match', [], {}, { type: 'golf' }, { type: null }, { type: ['match'] }]) await bad(format);
+  await bad({ type: 'match', name: 'Ann' });
+  await bad({ type: 'match', nineIndex: false });
+  await bad({ type: 'match', nineIndex: 'Ann' });
+  for (const sides of [[], [0], [0, 0, 1, 1], [0, 2], ['0', '1'], ['Ann', 1], 'ab', null]) await bad({ type: 'match', sides });
+  for (const shots of [[], [0], [0, 1, 2], [0, 55], [-11, 0], [0, 100], [0, 1.5], [0, null], ['Ann', 0], 'ab', null]) await bad({ type: 'match', shots });
+  for (const marks of [[], Array(17).fill(''), Array(19).fill(''), ['Ann', ...Array(17).fill('')], ['0'.repeat(55), ...Array(17).fill('')], [{ a: 1 }, ...Array(17).fill('')], 'x'.repeat(18), null]) await bad({ type: 'bingo', marks });
 });
 await check('a round can point at its scorecard', async () => {
   await ok(setDoc(doc(as('u1'), 'users/u1/rounds/sc-s1'), round({ scorecardId: 's1' })));
@@ -639,12 +679,16 @@ async function seedLeaver() {
     await setDoc(doc(db, 'gameRounds/g'), nine);
     await setDoc(doc(db, 'users/u2/gameRounds/g'), { hostUid: 'u1' });
     await setDoc(doc(db, 'scorecards/c'), { ownerUid: 'u2', players: [{ name: 'U2', uid: 'u2' }, { name: 'U1' }, { name: 'U3' }] });
+    await setDoc(doc(db, 'scorecards/g'), { ownerUid: 'u2', players: [{ name: 'U2', uid: 'u2' }, { name: 'U1' }, { name: 'U3' }], format: GAME });
+    await setDoc(doc(db, 'users/u1/scorecards/g'), { ownerUid: 'u2', player: 1, joined: true });
+    await setDoc(doc(db, 'users/u4/scorecards/g'), { ownerUid: 'u2', player: 0, joined: true });
     await setDoc(doc(db, 'scorecardCodes/ABCD2345'), { cardId: 'c', ownerUid: 'u2', players: ['U2', 'U1', 'U3'] });
     await setDoc(doc(db, 'users/u1/scorecards/c'), { ownerUid: 'u2', player: 1, joined: true });
     await setDoc(doc(db, 'users/u4/scorecards/c'), { ownerUid: 'u2', player: 0, joined: true });
   });
 }
 const names = (...x) => ({ players: x.map((name, i) => (i ? { name } : { name, uid: 'u2' })) });
+const GAME = { type: 'skins', shots: [0, 5, 9] };
 const TAKEN_OUT = [
   ['courses/royaldurban', { createdBy: '', 'card.addedBy': '', 'card.addedByName': GONE }],
   ['courses/royaldurban/tees/white', { createdBy: '', 'men.addedBy': '', 'men.addedByName': GONE }],
@@ -653,6 +697,7 @@ const TAKEN_OUT = [
   ['gameRounds/g', { title: 'Nine-hole round', hostUid: '' }],
   ['users/u2/gameRounds/g', { hostUid: '' }],
   ['scorecards/c', names('U2', GONE, 'U3')],
+  ['scorecards/g', names('U2', GONE, 'U3')],
   ['scorecardCodes/ABCD2345', { players: ['U2', GONE, 'U3'] }],
 ];
 for (const [path, data] of TAKEN_OUT) {
@@ -680,6 +725,9 @@ for (const [what, path, data] of [
   ['two names', 'scorecards/c', names('U2', GONE, GONE)],
   ['a player fewer', 'scorecards/c', names('U2', GONE)],
   ['the scores', 'scorecards/c', { ...names('U2', GONE, 'U3'), strokes: [] }],
+  ['the shots of the game', 'scorecards/g', { ...names('U2', GONE, 'U3'), 'format.shots': [0, 5, 10] }],
+  ['the game', 'scorecards/g', { ...names('U2', GONE, 'U3'), format: { type: 'nines' } }],
+  ['a card without a game', 'scorecards/c', { ...names('U2', GONE, 'U3'), format: GAME }],
   ['another player\'s name in the code', 'scorecardCodes/ABCD2345', { players: ['U2', GONE, GONE] }],
   ['the card of the code', 'scorecardCodes/ABCD2345', { players: ['U2', GONE, 'U3'], cardId: 'x' }],
   ['a title of their own', 'gameRounds/g', { title: 'Something else', hostUid: '' }],

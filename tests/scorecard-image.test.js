@@ -32,6 +32,31 @@ test('nine holes make one table, with the numbers of the back nine', () => {
   assert.deepEqual([p.nines.length, p.nines[0].end, p.nines[0].holes[0], p.code], [1, 'Total', 10, '']);
 });
 
+test('a game adds its name and result, never the shots', () => {
+  const c = card();
+  c.players[1].strokes = [...c.pars];
+  c.players[2].strokes = c.pars.map((p) => p + 2);
+  c.format = { type: 'stroke', shots: [0, 18, 36] }; // whole rounds of shots, so no stroke index is needed
+  const { game } = pictureOf(c);
+  assert.equal(game.name, 'Strokeplay');
+  assert.match(game.result, / won by 18 strokes$/);
+  assert.doesNotMatch(JSON.stringify(pictureOf(c)), /shots/);
+  assert.equal(captionFor(c, ''), `Our round at St. Francis' Links. Strokeplay: ${game.result}.`);
+  assert.match(captionFor(c, 'https://x.test/'), /\. Strokeplay: .+\. Join Handi .+ https:\/\/x\.test\/$/);
+});
+
+test('an unfinished game says how it stands, and says nothing before a hole counts', () => {
+  const c = { ...card(), format: { type: 'stroke' } };
+  assert.deepEqual(pictureOf(c).game, { name: '', result: '' }); // Sam has no score
+  assert.equal(captionFor(c, ''), "Our round at St. Francis' Links.");
+  c.players[2].strokes = c.pars.map((p, i) => (i < 5 ? p + 2 : null));
+  assert.deepEqual(pictureOf(c).game, { name: 'Strokeplay', result: 'Bartholomew… leads by 5 strokes' });
+});
+
+test('without a game there is nothing to draw', () => {
+  assert.deepEqual(pictureOf(card()).game, { name: '', result: '' });
+});
+
 test('the caption carries the link only when there is one', () => {
   assert.equal(captionFor(card(), 'https://x.test/#join/ABCD2345'), "Our round at St. Francis' Links. Join Handi to see the full scorecard and add your score to your rounds: https://x.test/#join/ABCD2345");
   assert.equal(captionFor({ ...card(), players: [{}] }, ''), "My round at St. Francis' Links.");

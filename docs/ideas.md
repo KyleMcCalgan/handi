@@ -10,6 +10,8 @@ three ideas in section 1 are still to be worked out.
 
 ### Game formats on the live scorecard
 
+**Built and published on 23 December 2026; see [`game-formats-plan.md`](game-formats-plan.md).** The original notes:
+
 - Matchplay, Stableford, skins, wolf and any other good ones (Nassau, fourball), for 2, 3 and 4 players, singles and pairs.
 - Pick a format when starting a round, see how the game stands on the hole screen, and see the result on the finished card
   and the shared picture.
@@ -26,7 +28,8 @@ three ideas in section 1 are still to be worked out.
 
 ### Things to think through
 
-- **Handicaps** are never on a shared card, on purpose. Net games need them, so players need a way to agree to share theirs.
+- **Handicaps** are never on a shared card, on purpose. A game with handicap shots puts only the shots on it. Golf day
+  has to keep to that.
 - **Stroke index** is optional and many courses have none. Decide what each format does without it.
 - **A card** has at most four players, and only its owner scores it. It has to keep working with no signal.
 - **Firestore rules** may take 1,000 steps per write, and the largest card already uses 700 to 800.
@@ -55,6 +58,13 @@ No feature code until the plan is agreed.
   need this.
 - ★ Net score and Stableford points on rounds, from the par and stroke index on course scorecards (S). Overlaps with game formats.
 - Tournaments: one event over several rounds, with net and gross results (L). Related to golf day.
+
+- Game formats, second version (M):
+  - Handicap shots that can be set up fully: a percentage for each game or player, the most shots a hole, the usual allowances as a
+    starting point. The first version always gives the full handicap.
+  - House rules: skins with or without carry-over, points for each Stableford result, wolf points and last holes.
+  - Two games at once, such as matchplay and skins.
+- Team games with one ball: scramble, foursomes and greensomes (L). Needs a card that scores teams.
 
 ### Friends and groups
 

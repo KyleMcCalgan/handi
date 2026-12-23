@@ -31,6 +31,8 @@ function snap(name) {
 let passed = 0;
 const failures = [];
 async function t(name, fn) {
+  // PART=games runs only the games on a live round, PART=rest everything else, so they can run side by side
+  if (process.env.PART && (process.env.PART === 'games') !== name.startsWith('games:')) return;
   try {
     await fn();
     await sleep(200);
@@ -1958,6 +1960,295 @@ await t('stats: the row on the Courses page leads there, and a course with no sc
   assert.equal(window.location.hash, '#courses/statsother/scorecard');
   window.location.hash = '#courses/nosuchcourse';
   await until(() => /Course not found/.test(text(page)), 'the empty page');
+});
+
+/* ---------------------------- games on a live round: g1 scores, g2 is a friend, the others are typed */
+const { standing, FORMATS } = await import(new URL('../../js/formats.js', import.meta.url).href);
+const lv = await import(new URL('../../js/live.js', import.meta.url).href);
+const GPARS = [4, 5, 3, 4, 4, 4, 3, 5, 4, 4, 4, 3, 5, 4, 4, 3, 4, 5]; // 72
+const F = $('formatBody');
+const myCard = async (id = cardId) => (await cardsOf('g1')).find((c) => c.id === id);
+const flip = (el, on) => { el.checked = on; el.dispatchEvent(new window.Event('change', { bubbles: true })); };
+const pickGame = (type) => { tap('[data-live-game]'); click(q(`[data-format="${type}"]`, F)); };
+const gameDone = () => { click(q('[data-format-done]', F)); assert.ok(!$('formatOverlay').classList.contains('show'), text($('fpError'))); };
+/** Gives every player this score on the hole shown. */
+const scoreHole = (scores) => scores.forEach((v, p) => {
+  const now = () => text(qa('.lv-main output', L)[p]);
+  for (let n = 0; n < 20 && now() !== String(v); n++) tap(`[data-live-strokes="${p}"][data-by="${now() !== '–' && Number(now()) > v ? -1 : 1}"]`);
+  assert.equal(now(), String(v));
+});
+const newCardFrom = async (had) => (await until(async () => (await cardsOf('g1')).find((c) => !had.has(c.id)), 'the card')).id;
+const knownCards = async () => new Set((await cardsOf('g1')).map((c) => c.id));
+async function startAt(course) {
+  goTo('#live');
+  click(await until(() => q(`[data-pick-mine^=${course}]`, L), 'the course'));
+  await until(() => q('input[name=lvTee]:checked', L) && q('#lvGame', L), 'the tees');
+}
+
+await t('games: a friend\'s handicap is filled in, the shots follow the tees, and only the shots are on the card', async () => {
+  await seed(async (db) => {
+    const by = { source: 'official', createdBy: 'admin1', createdAt: ts };
+    const course = async (id, name, card, tees) => {
+      await setDoc(doc(db, 'courses', id), { name, nameLower: name.toLowerCase(), nameTokens: [], ...by, card: { ...card, addedBy: 'admin1', addedByName: 'K', addedAt: ts } });
+      for (const [tee, data] of Object.entries(tees)) await setDoc(doc(db, 'courses', id, 'tees', tee), { name: tee[0].toUpperCase() + tee.slice(1), holes: 18, ...by, ...data });
+    };
+    await course('gamelinks', 'Game Links', { pars: GPARS, strokeIndex: GPARS.map((_, i) => i + 1) }, { white: { men: block(71.2, 128, 72) }, red: { women: block(70, 120, 72) } });
+    await course('ninelinks', 'Nine Links', { pars: GPARS.slice(0, 9), strokeIndex: [1, 2, 3, 4, 5, 6, 7, 8, 9] }, { white: { holes: 9, men: block(71, 113, 36) } });
+    await setDoc(doc(db, 'users/g1'), { ...base, ratingSet: 'men' });
+    await setDoc(doc(db, 'users/g2'), { ...base, ratingSet: 'men' });
+    await setDoc(doc(db, 'friendships/g1_g2'), { users: ['g1', 'g2'], requestedBy: 'g1', status: 'accepted', names: {} });
+    for (let i = 0; i < 5; i++) await setDoc(doc(db, 'users/g1/rounds/g' + i), { date: `2026-10-0${i + 1}`, courseId: i ? 'gamelinks' : 'ninelinks', teeId: 'white', courseName: i ? 'Game Links' : 'Nine Links', teeName: 'White', holes: 18, ratingSet: 'men', score: 90 + i, par: 72, qualifying: true, notes: '', rating: 71.2, slope: 128, ratingSource: 'official' });
+  });
+  globalThis.__shared = { g2: { handicap: 12.4, mode: 'differential' } };
+  await swap('g1', 'Gus', [{ id: 'g1_g2', uid: 'g2', name: 'Ann', status: 'friend' }]);
+  await startAt('gamelinks');
+  assert.match(text($('lvGame')), /^Just score$/);
+  tap('[data-live-add]');
+  click(q('#playerBody [data-pick-friend=g2]'));
+  addNamed('Dave <b>');
+  addNamed('Sam');
+  click(q('#playerBody [data-pick-done]'));
+  select(q('[data-live-tee="1"]', L), 'red');
+  q('[data-live-tee="1"]', L).dispatchEvent(new window.Event('input', { bubbles: true }));
+  pickGame('match');
+  assert.equal(qa('[data-format-side]', F).length, 4);
+  assert.ok(q('.fp-others [data-format=nines]', F).disabled);
+  flip(q('[data-format-switch]', F), true);
+  const out = () => qa('[data-format-out]', F).map(text);
+  await until(() => $('fpHandicap1').value === '12.4', 'the handicap of the friend');
+  assert.ok(Number($('fpHandicap0').value) > 0, 'your own handicap');
+  click(q('[data-format-done]', F));
+  assert.match(text($('fpError')), /Dave <b> and Sam/);
+  type($('fpHandicap2'), '18');
+  type($('fpHandicap3'), '+2'); // two below 0, as golfers write it
+  const mine = Math.round(Number($('fpHandicap0').value) * 128 / 113 + 71.2 - 72);
+  // 12.4 x 128/113 - 0.8 = 13; on the red tees, with only a women's rating, 18 x 120/113 - 2 = 17; -2 gives 3 back
+  assert.deepEqual(out(), [String(mine), '13', '17', '-3']);
+  gameDone();
+  assert.match(text($('lvGame')), /Matchplay.*Gus and Ann v Dave <b> and Sam/);
+  assert.ok(!q('#lvGame b', L), 'names are text');
+  const had = await knownCards();
+  tap('[data-live-start]');
+  cardId = await newCardFrom(had);
+  const { format } = await myCard();
+  assert.deepEqual(format, { type: 'match', sides: [0, 0, 1, 1], shots: [mine, 13, 17, -3] });
+  const whole = JSON.stringify(await myCard());
+  assert.ok(!whole.includes('12.4') && !whole.includes('g2'), 'no handicap and no account of anybody else');
+  // against each other: Sam plays with none, Dave gets 20, so two on the first hole
+  assert.deepEqual([2, 3].map((p) => qa(`[data-dots="${p}"] i`, L).length), [2, 0]);
+});
+
+await t('games: the line follows the scores, a missing hole stops it, and an early hole can be corrected', async () => {
+  const sides = [[4, 5, 6, 4], [5, 5, 5, 5], [3, 4, 5, 3], [4, 4, 4, 6], [4, 4, 7, 6], [4, 5, 6, 5]];
+  const line = () => text(q('.gm-line', L));
+  for (const [i, scores] of sides.entries()) {
+    if (i !== 2) scoreHole(scores);
+    if (i < 5) tap('[data-live-step="1"]');
+  }
+  assert.match(line(), /16 to play/, 'it stops at the hole without scores');
+  click(q('.lv-missing [data-live-go="3"]', L));
+  scoreHole(sides[2]);
+  assert.match(line(), /12 to play/);
+  await until(async () => (await myCard()).strokes[0] !== null, 'the copy');
+  tap('.gm-line');
+  assert.equal(window.location.hash, '#live/card');
+  const card = lv.readCard(await myCard());
+  assert.equal(card.format.type, 'match');
+  tap('.card-wide [data-live-hole="0"] button');
+  scoreHole([9, 9, 6, 4]);
+  const corrected = line();
+  assert.match(corrected, /12 to play/);
+  scoreHole([4, 5, 6, 4]);
+  assert.notEqual(line(), corrected);
+});
+
+await t('games: changing to wolf after six holes asks for the picks, and one that was forgotten is pointed out', async () => {
+  tap('[data-live-card]');
+  tap('.gm-panel [data-live-game]');
+  assert.equal($('fpHandicap1').value, '', 'a handicap is not on the card');
+  click(q('[data-format=wolf]', F));
+  gameDone();
+  assert.match(text(q('.gm-panel', L)), /pick is missing on 1, 2, 3, 4, 5, 6/);
+  await until(async () => (await myCard()).format.type === 'wolf', 'the others to see it');
+  // Undo of a change does not take a pick made since along
+  tap('.gm-panel [data-live-game]');
+  click(q('[data-format-shots="1"][data-by="1"]', F));
+  gameDone();
+  click(q('.gm-panel [data-live-go="1"]', L));
+  tap('[data-live-wolf="2"]');
+  click(q('#toast button'));
+  assert.equal(q('[data-live-wolf="2"]', L).getAttribute('aria-pressed'), 'true', 'the pick stays');
+  tap('[data-live-wolf="2"]');
+  tap('[data-live-card]');
+  const { shots } = (await myCard()).format;
+  assert.equal(shots.length, 4, 'the shots stay');
+  click(q('.gm-panel [data-live-go="1"]', L));
+  assert.match(text(q('.gm-wolf', L)), /Gus is the wolf/);
+  assert.ok(!q('[data-live-wolf="0"]', L), 'the wolf is no partner');
+  for (const pick of ['1', 'x', '0']) {
+    tap(`[data-live-wolf="${pick}"]`);
+    tap('[data-live-step="1"]');
+  }
+  tap('[data-live-step="1"]'); // hole 4 is forgotten
+  tap('[data-live-wolf="2"]');
+  assert.match(text(q('.gm-wait', L)), /Wolf needs a pick on hole 4/);
+  tap('.gm-wait');
+  assert.equal(holeTitle(), 'Hole 4');
+  tap('[data-live-wolf="x"]');
+  tap('[data-live-wolf="x"]');
+  assert.equal(q('[data-live-wolf="x"]', L).getAttribute('aria-pressed'), 'false', 'a second tap takes it off');
+  tap('[data-live-wolf="1"]');
+  tap('[data-live-clear]');
+  assert.equal(q('[data-live-wolf="1"]', L).getAttribute('aria-pressed'), 'false');
+  click(q('#toast button'));
+  assert.equal(q('[data-live-wolf="1"]', L).getAttribute('aria-pressed'), 'true', 'Undo brings the pick back');
+  snap('game-wolf');
+  for (let i = 4; i < 18; i++) {
+    tap('[data-live-step="1"]');
+    tap('[data-live-wolf="x"]');
+    if (i < 6) continue; // scored before
+    scoreHole([4, 5, 4, 5]);
+  }
+});
+
+await t('games: removing it leaves the scores, and Undo brings it back', async () => {
+  tap('[data-live-card]');
+  const { strokes } = await myCard();
+  pickGame('');
+  gameDone();
+  assert.ok(!q('.gm-panel', L) && q('.gm-add', L));
+  await until(async () => !('format' in (await myCard())), 'the card without a game');
+  assert.deepEqual((await myCard()).strokes.slice(0, 6), strokes.slice(0, 6));
+  click(q('#toast button'));
+  assert.match(text(q('.gm-panel', L)), /Wolf/);
+  await until(async () => (await myCard()).format?.marks?.[3] === '1', 'the game with its picks');
+});
+
+let said = '';
+await t('games: another phone carries on with the game', async () => {
+  const before = (await myCard()).format;
+  await seed(async (db) => { const { id, ...data } = await myCard(); await setDoc(doc(db, 'scorecards', id), { ...data, turn: 2, device: 'other-phone' }); });
+  await until(() => /moved to another phone/.test(text(L)), 'being told');
+  tap('[data-live-continue]');
+  click(await until(() => q('.dlg [data-dlg=ok]'), 'the question'));
+  await until(async () => (await myCard()).turn === 3, 'taking it back');
+  assert.deepEqual((await myCard()).format, before);
+});
+
+await t('games: the finish page has the result, and the round is what it would be without a game', async () => {
+  tap('[data-live-card]');
+  tap('[data-live-finish]');
+  const result = text(q('.gm-result', L));
+  assert.match(result, /Wolf.*(won|tied) with \d+ points/);
+  tap('[data-live-done]');
+  await until(async () => (await myCard()).status === 'finished', 'the finished card');
+  const { id, ...data } = await myCard();
+  const card = lv.readCard(data);
+  const round = await until(async () => (await getDoc(doc(globalThis.__db, 'users/g1/rounds/sc-' + cardId))).data(), 'the round');
+  const rating = { rating: 71.2, slope: 128, source: 'official' };
+  const plain = (c) => { const { id: _, ...rest } = lv.playerRound(cardId, c, 0, { ratingSet: 'men', rating }); return rest; };
+  assert.deepEqual(plain(card), plain(lv.setFormat(card, null)));
+  for (const [key, value] of Object.entries(plain(card))) assert.deepEqual(round[key], value, key);
+  assert.ok(!('format' in round) && !JSON.stringify(round).includes('shots'));
+  const now = standing(card);
+  assert.ok(result.includes(now.result) && now.done);
+  said = await until(() => q('.gm-panel', S) && text(q('.gm-said', S)), 'the panel');
+  assert.equal(said, now.result);
+  assert.ok(!q('.gm-panel [data-live-game]', S), 'it is changed while correcting');
+  goTo('#scorecards');
+  assert.match(text(q('.card-list', S)), /18 holes · Wolf · Gus/);
+});
+
+await t('games: the friend sees the same standing, and nobody\'s handicap', async () => {
+  await swap('g2', 'Ann');
+  goTo('#scorecards');
+  click(await until(() => q('[data-join=accept]'), 'the invite'));
+  await until(() => q('.gm-panel', S), 'the card');
+  assert.equal(text(q('.gm-said', S)), said);
+  assert.ok(!q('[data-live-game]', S) && !q('.gm-panel b b', S));
+  assert.ok(!text(S).includes('12.4'));
+});
+
+await t('games: correcting a score works the game out again, and the game can be changed there', async () => {
+  await swap('g1', 'Gus');
+  goTo('#scorecards/' + cardId);
+  click(await until(() => q('[data-live-correct]', S), 'Correct scores'));
+  pickGame('skins');
+  gameDone();
+  tap('[data-live-close]');
+  click(await until(() => q('.dlg [data-dlg=cancel]'), 'the warning about leaving'));
+  tap('.card-wide [data-live-hole="17"] button');
+  scoreHole([1, 5, 5, 5]);
+  tap('[data-live-finish]');
+  assert.match(text(q('.gm-result', L)), /Skins/);
+  tap('[data-live-done]');
+  await until(async () => (await myCard()).format.type === 'skins', 'the correction');
+  const { id, ...data } = await myCard();
+  assert.equal(text(q('.gm-said', S)), standing(lv.readCard(data)).result);
+  assert.ok(!('marks' in data.format));
+  assert.equal(data.strokes[17], 1);
+});
+
+await t('games: three players at a nine-hole course, whose stroke indexes and ratings are for nine', async () => {
+  await startAt('ninelinks');
+  addNamed('Bea');
+  addNamed('Cat');
+  click(q('#playerBody [data-pick-done]'));
+  pickGame('nines');
+  flip(q('[data-format-switch]', F), true);
+  type($('fpHandicap0'), '0');
+  type($('fpHandicap1'), '5');
+  type($('fpHandicap2'), '19');
+  // a rating of 71 against twice par 36 is one less than the handicap on a slope of 113
+  assert.deepEqual(qa('[data-format-out]', F).map(text), ['-1', '4', '18']);
+  gameDone();
+  const had = await knownCards();
+  tap('[data-live-start]');
+  const id = await newCardFrom(had);
+  assert.deepEqual((await myCard(id)).format, { type: 'nines', shots: [-1, 4, 18], nineIndex: true });
+  // Bea gets 5: indexes 1, 2 and 3 of nine count as 1, 3 and 5. Cat gets 19: one everywhere, and a second on the first
+  const dots = [];
+  for (let i = 0; i < 9; i++) {
+    dots.push([0, 1, 2].map((p) => qa(`[data-dots="${p}"] i`, L).length).join(''));
+    scoreHole([4, 5, 6]);
+    if (i < 8) tap('[data-live-step="1"]');
+  }
+  assert.deepEqual(dots, ['012', '011', '011', ...Array(6).fill('001')]);
+  // 4 4 4, then 4 4 5 twice, then 4 5 5 six times
+  tap('[data-live-finish]');
+  assert.match(text(q('.gm-result', L)), /Nines ?Gus won with 41 points/);
+  tap('[data-live-card]');
+  tap('[data-live-game]');
+  assert.ok(q('.fp-others [data-format=nassau]', F).disabled);
+  click(q('[data-close=formatOverlay]'));
+  tap('[data-live-finish]');
+  tap('[data-live-discard]');
+  click(await until(() => q('.dlg [data-dlg=ok]'), 'the question'));
+  await until(async () => !(await myCard(id)), 'the card to go');
+});
+
+await t('games: a game that no longer fits goes back to Just score, and a card with a broken one is just a card', async () => {
+  await startAt('gamelinks');
+  addNamed('Bea');
+  click(q('#playerBody [data-pick-done]'));
+  pickGame('nassau');
+  gameDone();
+  tap('[data-live-first="10"]');
+  assert.match(text($('lvGame')), /Just score.*Nassau needs 2 or 4 players, 18 holes/);
+  tap('[data-live-holes="18"]');
+  pickGame('match');
+  gameDone();
+  tap('[data-live-drop="0"]');
+  assert.match(text($('lvGame')), /Matchplay needs 2 or 4 players/);
+  addNamed('Bea');
+  click(q('#playerBody [data-pick-done]'));
+  assert.equal(text($('lvGame')), 'Just score', 'the reason goes once it is no longer true');
+  tap('[data-live-cancel]');
+  await seed(async (db) => { const { id, ...data } = await myCard(); await setDoc(doc(db, 'scorecards/broken'), { ...data, format: { type: 'wolf', marks: 'x', shots: ['<img>'] } }); });
+  goTo('#scorecards/broken');
+  await until(() => q('.full-card', S), 'the card');
+  assert.ok(!q('.gm-panel', S));
+  assert.equal(FORMATS.length, 14);
 });
 
 await env.cleanup();

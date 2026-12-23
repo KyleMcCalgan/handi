@@ -13,6 +13,7 @@ A personal handicap tracker that runs entirely in the browser. It is a static si
 - **Putts and fairways** (optional): next to the hole-by-hole scores on Add round and Edit round, record putts and where each tee shot finished (left, centre or right) on 18-hole rounds. The round's page shows the totals and greens in regulation, worked out from the strokes and putts. Private to you, and part of the JSON backup.
 - **Score it live**: score a round hole by hole for up to four players, with putts and fairways if you want them. Every tap is saved on the phone, a copy goes to your account after every three holes, and another phone can carry on from it. Turn the phone on its side for the whole card. If the course has no scorecard, enter each hole's par (and optionally its stroke index) as you reach it, and save it for everybody at the end. Finishing adds your score to your rounds and works without signal. Cards are kept on the **Scorecards** page, where correcting one updates your round.
 - **Join a scorecard**: **Add a player** opens a window with your friends on one tab, who are invited, and anybody else by name on the other; anybody else joins with the card's link or code (Scorecards → *Got a code?*), as one of the players or only to look. Everyone who joined sees the whole card, up to the last copy while it is being played, and adds their own score to their own rounds when it is finished. The owner sees who joined, can remove them, and can change or turn off the code. See `docs/live-round-plan.md`.
+- **Games**: a live round can also be one of fourteen games, such as matchplay, Stableford, skins or wolf, with or without handicap shots. The hole screen says how it stands, and the finished card and the shared picture show the result. It never changes anybody's strokes, rounds or handicap. With shots on, everybody on the card sees each player's shots, never the handicap. See `docs/game-formats-plan.md`.
 - **Share picture**: a finished scorecard becomes a picture to send, with the link and the code. It is drawn on the phone and not uploaded. Somebody without an account signs up from the link and goes straight to the scorecard.
 - Handicap estimate in two modes: over par, or course differential `(score − Course Rating) × 113 / Slope Rating`.
 - WHS score-count schedule, or a custom "best X of latest Y" window.
@@ -51,7 +52,7 @@ The scorecard is shared with everyone invited to that round; shot-by-shot progre
 | `courseChecks/{id}`                | "This rating is right" / "looks wrong"                            | Any signed-in user      |
 | `users/{uid}`                      | Your settings                                                     | Only you                |
 | `users/{uid}/rounds/{roundId}`     | Your rounds: course, tee set, holes, the rating used, and (optional) `holeScores`: 18 whole numbers, each hole against par; `putts` and `fairways` (`left`, `centre` or `right`): 18 entries, null where not recorded; `scorecardId` when it came from a live round | Only you |
-| `scorecards/{id}`                  | A live round's card: course, pars, players and every score (its shape is in `js/live.js`) | The player who scored it (its owner), who alone can write it, and everybody with an entry for it |
+| `scorecards/{id}`                  | A live round's card: course, pars, players and every score, and the game with each player's handicap shots (its shape is in `js/live.js`) | The player who scored it (its owner), who alone can write it, and everybody with an entry for it |
 | `users/{uid}/scorecards/{id}`      | Your entry for somebody else's card: an invite, or made with its code | You; the owner of the card can create it for a friend and remove it |
 | `scorecards/{id}/people/{uid}`     | The name of somebody who joined, and which player they are       | The owner of the card, and that person |
 | `scorecards/{id}/claimed/{1-3}`    | Which account a player on the card belongs to                    | Signed-in players who know the card's id |
@@ -198,6 +199,9 @@ Importing adds courses to the shared catalogue when they are new, reuses ones th
 │   ├── live-store.js    The live round's copy on the phone
 │   ├── live-start.js    Starting a live round
 │   ├── live-view.js     Scoring, checking, finishing and correcting it
+│   ├── formats.js       The games and handicap shots on a live round (pure)
+│   ├── format-picker.js The window to choose and set up a game
+│   ├── format-view.js   How the game stands, on every page that shows it
 │   ├── scorecards-firebase.js Firestore for scorecards and joining them
 │   ├── joining.js       Who may join as whom, codes and links (pure)
 │   ├── join-view.js     Invites, the Join page, the link and code, Add to my rounds

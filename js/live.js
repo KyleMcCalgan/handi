@@ -11,11 +11,13 @@
 //   turn, device                  who is scoring: carrying on with another phone adds one to `turn` (see firestore.rules)
 //   players                       1 to 4, the owner first: { name, uid? (owner), teeId, teeName, strokes, putts,
 //                                 fairways, save? }. `save` is set at the end: 'full' | 'front' | 'back' | 'none'
+//   format                        the game the group plays, described in formats.js. Not there: just scoring
 // Every function returns a new card and leaves the one it was given alone.
 
-import { validHoleScores } from './prince.js?v=20261223-13';
-import { MOST_PUTTS, validPutts, validFairways } from './hole-stats.js?v=20261223-13';
-import { validHolePars, validStrokeIndex } from './courses.js?v=20261223-13';
+import { validHoleScores } from './prince.js?v=20261223-14';
+import { MOST_PUTTS, validPutts, validFairways } from './hole-stats.js?v=20261223-14';
+import { validHolePars, validStrokeIndex } from './courses.js?v=20261223-14';
+import { readFormat } from './formats.js?v=20261223-14';
 
 export const MAX_PLAYERS = 4;
 export const MOST_STROKES = 15;
@@ -95,6 +97,15 @@ export function strokeIndexClash(card, i, value) {
   return value !== null && at >= 0 ? holeNumber(card, at) : 0;
 }
 export const setStrokeIndex = (card, i, value) => ({ ...card, strokeIndex: put(card.strokeIndex, i, value) });
+
+/** Plays `format` (formats.js) on this card from now on, or no game with null. The scores stay. */
+export function setFormat(card, format) {
+  const { format: _, ...rest } = card;
+  return format ? { ...rest, format } : rest;
+}
+/** What a game needs marked on a hole, such as the wolf's partner. '' takes it off. */
+export const setMark = (card, i, mark) =>
+  card.format?.marks ? { ...card, format: { ...card.format, marks: put(card.format.marks, i, mark) } } : card;
 
 /* ----------------------------------------------------------------- sums */
 
@@ -230,11 +241,12 @@ export function toDocument(card) {
 
 const listOr = (a, n) => (Array.isArray(a) && a.length === n ? a : empty(n));
 
-/** The card in a document, with anything missing filled in, or null when it is not one. */
+/** The card in a document, with anything missing filled in, or null when it is not one. A game that is not right is left out. */
 export function readCard(d) {
   if (!d || ![9, 18].includes(d.holes) || !Array.isArray(d.players) || !d.players.length) return null;
   const n = d.holes;
-  const { strokes, putts, fairways, ...rest } = d;
+  const { strokes, putts, fairways, format: stored, ...rest } = d;
+  const format = readFormat(stored, { players: d.players.length, holes: n });
   const part = (list, p) => listOr(Array.isArray(list) ? list.slice(p * n, (p + 1) * n) : null, n);
   return {
     ...rest,
@@ -244,5 +256,6 @@ export function readCard(d) {
     typed: d.typed || '',
     hole: clamp(Number(d.hole) || 0, 0, n - 1),
     players: d.players.map((x, p) => ({ ...x, strokes: part(strokes, p), putts: part(putts, p), fairways: part(fairways, p) })),
+    ...(format ? { format } : {}),
   };
 }

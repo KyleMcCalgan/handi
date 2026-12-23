@@ -1,6 +1,6 @@
 # Live round and shared scorecards: draft plan
 
-Status: **steps 1 to 5 built** (22 December 2026; see `status-and-next-steps.md`). Step 6 is a list of ideas for later.
+Status: **steps 1 to 5 built** (22 December 2026; see `status-and-next-steps.md`). Step 6 is a list of ideas for later; its games are built (23 December 2026; see `game-formats-plan.md`).
 
 One person, the **owner**, creates a scorecard and scores the round on their phone for up to four players. Everyone who
 joins sees the same full scorecard on a new Scorecards page and can add their own score to their rounds.
@@ -159,7 +159,8 @@ After the round, **Share picture** opens the phone's own share menu (WhatsApp an
 - If they do nothing, they still have the picture.
 - The picture is a PNG drawn on the phone, so it is not uploaded anywhere. To stay readable in a chat it holds only the
   course, date, pars, names (shortened to about 12 letters), strokes per hole, and out, in and total. Putts, fairways,
-  stroke indexes and tees are left out. It also has each player's score against par, the code and Handi's address.
+  stroke indexes, tees and handicap shots are left out. With a game it also has the game's name and result, and the caption
+  says the result. It also has each player's score against par, the code and Handi's address.
 - On a computer it downloads the picture and copies the caption. Some apps drop the caption when a picture is attached, so
   there is also a **Send link** button, and the code is printed on the picture itself.
 - On an iPhone links open in Safari, not the installed app. Joining there still works, because it is saved to the account.
@@ -191,7 +192,7 @@ that **the page itself cannot open without signal**.
 
 | Path | Contents | Who |
 | --- | --- | --- |
-| `scorecards/{id}` | Owner, course, date, pars, stroke indexes, `playing` or `finished`, last hole, and up to four players with name, tees, strokes, putts and fairways | Owner writes; anyone holding an entry below reads |
+| `scorecards/{id}` | Owner, course, date, pars, stroke indexes, `playing` or `finished`, last hole, and up to four players with name, tees, strokes, putts and fairways. Optional `format`: the game and, with handicap shots, each player's shots | Owner writes; anyone holding an entry below reads |
 | `users/{uid}/scorecards/{id}` | Your access to a card: owner, course, date, which player you are (or none), and whether you have joined | Created by the owner for a friend invite, or by you with the code. The owner can remove it |
 | `scorecards/{id}/people/{uid}` | Name of somebody who joined, and which player they are | Added in the same step as joining; the owner reads it and removes people |
 | `scorecards/{id}/claimed/{player}` | Who has claimed a player, so it can happen only once | Added in the same step, or by the owner with an invite, so a friend's place is held until they answer; removed by the owner to free it |
@@ -217,7 +218,8 @@ that **the page itself cannot open without signal**.
 ### Privacy
 
 - Joining a card shows your name and scores to everybody on it, including people who are not your friends. The Join screen
-  says so. Handicaps and round notes are never on a card.
+  says so. Handicaps and round notes are never on a card. In a game with handicap shots, each player's shots are, and
+  everybody on the card sees them.
 - Anybody given the link can open the card, so the owner can change it or turn it off. People who have joined stay.
 - "No thanks" adds nothing. The card keeps the scores the owner entered.
 - Deleting an account deletes the cards that person owned. On other people's cards their name becomes "Deleted player" and the scores stay.
@@ -259,7 +261,7 @@ About **25** at most in all, against a free allowance of 20,000 a day. Every tap
 | 3 | **Live round and Scorecards page**, owner only: holes, landscape card, copies, continue on another phone, linked round | A round scored in flight mode is submitted later, and one can be continued on a second phone |
 | 4 | **Joining:** friend invites, link and code, Add to my rounds | A friend and somebody who is not a friend both join late, see the same card and add their rounds |
 | 5 | **Picture:** drawing, sharing, sign-up from the link | Someone with no account goes from the picture to having the round |
-| 6 | **Later:** putting and fairway statistics, net score, Stableford, matchplay and skins | |
+| 6 | **Later:** putting and fairway statistics, net score, Stableford, matchplay and skins (the games: built, see `game-formats-plan.md`) | |
 
 Each step can go live by itself, with rules published before the site.
 

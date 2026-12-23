@@ -2,18 +2,22 @@
 // owns the page and is told when the form is complete:
 //   context()   { uid, who, ratingSet, handicap, rounds, myRatings }
 //   chooseRatingSet(set)
-//   start({ course, tee, libraryCard, courseHoles, holes, first, extras, players })
+//   start({ course, tee, libraryCard, courseHoles, holes, first, extras, players, format })
 //   playedWith()   names from your earlier scorecards, latest first
 //   picker         the window to choose players in, see js/player-picker.js
 //   friends()      [{ uid, name, status }], see js/social.js; one who is picked is invited (`friend` on the player)
+//   formatPicker   the window to choose a game in, see js/format-picker.js
+//   shared(uid)    what a friend shares, { handicap, mode } or null; it may fail, or never answer
 //   cancel()
 
-import * as cd from './course-data.js?v=20261223-13';
-import { cleanName, docId, teeKey, myRatingKey, cardFor, effectiveRating, courseHandicap, shotsText } from './courses.js?v=20261223-13';
-import { createCourseSearch, courseListHTML, playedTees } from './course-picker.js?v=20261223-13';
-import { MAX_PLAYERS } from './live.js?v=20261223-13';
-import { friendsFirst } from './joining.js?v=20261223-13';
-import { isInstalled } from './offline.js?v=20261223-13';
+import * as cd from './course-data.js?v=20261223-14';
+import { cleanName, docId, teeKey, myRatingKey, cardFor, effectiveRating, courseHandicap, shotsText } from './courses.js?v=20261223-14';
+import { createCourseSearch, courseListHTML, playedTees } from './course-picker.js?v=20261223-14';
+import { MAX_PLAYERS } from './live.js?v=20261223-14';
+import { friendsFirst } from './joining.js?v=20261223-14';
+import { isInstalled } from './offline.js?v=20261223-14';
+import { fits, formatOf, inPairs, mayPair } from './formats.js?v=20261223-14';
+import { buildFormat, handicapText, listed, shotsOnTee, withoutShots } from './format-picker.js?v=20261223-14';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -27,7 +31,10 @@ const TEE_COLOURS = { white: '#fff', yellow: '#f2c230', gold: '#c99a2e', red: '#
 const teeDot = (name) => `<i class="lv-dot" style="background:${TEE_COLOURS[String(name || '').toLowerCase().split(/[^a-z]+/).find((w) => TEE_COLOURS[w])] || '#93a399'}"></i>`;
 
 export function createLiveStart(root, host) {
-  const fresh = () => ({ venue: null, isNew: false, tees: [], loading: false, teeId: '', teeName: '', holes: 18, first: 1, extras: true, others: [], error: '' });
+  const fresh = () => ({ venue: null, isNew: false, tees: [], loading: false, teeId: '', teeName: '', holes: 18, first: 1, extras: true, me: { ...empty }, others: [], game: null, gameNote: '', dropped: '', droppedAt: 0, error: '' });
+  // What a player brings to the game (see the seats in js/format-picker.js). It is kept with the player, so removing
+  // somebody never gives their shots or side to another.
+  const empty = { handicap: '', mode: 'differential', typed: false, shots: null, byHand: false, side: null };
   let s = fresh();
   const $ = (id) => document.getElementById(id);
   const search = createCourseSearch({ context: host.context, changed: showResults });
@@ -99,10 +106,90 @@ export function createLiveStart(root, host) {
 </section>`;
   }
 
+  /* ---------------------------------------------------------------- game */
+
+  /** Everybody who will be on the card, in its order. A row without a name is nobody yet. */
+  function seats() {
+    const { who, mine } = host.context();
+    if (!s.me.typed) Object.assign(s.me, { handicap: handicapText(mine.handicap), mode: mine.mode });
+    s.me.name = who.slice(0, 40);
+    return [s.me, ...s.others.filter((x) => x.name.trim())];
+  }
+
+  /** The shots a player's handicap gives on their own tees. The first seat is the owner's. */
+  function shotsFor(x, place) {
+    const { ratingSet, myRatings } = host.context();
+    const tee = s.tees.find((t) => t.id === (x.teeId || s.teeId)) || s.tees.find((t) => t.id === s.teeId);
+    return shotsOnTee(x, tee, { ratingSet, owner: !place, mine: (tee && ratingSet && myRatings.get(myRatingKey(s.venue.id, tee.id, ratingSet))) || null });
+  }
+
+  const nineIndex = () => s.holes === 9 && (card()?.pars.length === 9 || s.tees.find((t) => t.id === s.teeId)?.holes === 9);
+  const theFormat = () => buildFormat(s.game, seats(), { holes: s.holes, nineIndex: nineIndex(), shotsFor });
+
+  /** The game stays while it fits the players and holes; otherwise it is just scoring again, and the page says why. */
+  function keepGame() {
+    const at = { players: seats().length, holes: s.holes };
+    if (!s.game) {
+      if (s.gameNote && fits(s.dropped, at) === true) s.gameNote = ''; // no longer true
+      return;
+    }
+    const ok = fits(s.game.type, at);
+    if (ok !== true) {
+      s.gameNote = `${formatOf(s.game.type).name} needs ${ok}.`;
+      s.dropped = s.game.type;
+      s.game = null;
+    } else if (!mayPair(s.game.type, at.players)) s.game.pairs = false;
+  }
+
+  function gameNowHTML() {
+    if (!s.game) return `<strong>Just score</strong>${s.gameNote ? `<small class="lv-missing" role="status">${esc(s.gameNote)}</small>` : ''}`;
+    const list = seats();
+    const format = theFormat();
+    const missing = withoutShots(s.game, list, shotsFor);
+    const side = (n) => listed(list.filter((_, p) => format?.sides[p] === n).map((x) => x.name.trim()));
+    const facts = [format?.sides ? `${side(0)} v ${side(1)}` : '', s.game.on ? 'With handicap shots' : ''].filter(Boolean);
+    return `<strong>${esc(formatOf(s.game.type).name)}</strong>${facts.map((x) => `<small>${esc(x)}</small>`).join('')}${missing.length ? `<small class="lv-missing">Shots missing for ${esc(listed(missing))}</small>` : ''}`;
+  }
+  const gameHTML = () => `<section class="lv-part"><h4>Game</h4><div class="gm-choice"><div id="lvGame">${gameNowHTML()}</div><button type="button" class="btn" data-live-game aria-label="Change the game">Change</button></div></section>`;
+
+  /** Only the words, so that the button being tapped at this moment is still there. */
+  function paintGame() {
+    keepGame();
+    if ($('lvGame')) $('lvGame').innerHTML = gameNowHTML();
+    host.formatPicker.refresh();
+  }
+
+  function chooseGame() {
+    for (const x of s.others) if (x.friend && !x.typed && !x.handicap) askHandicap(x); // perhaps there is signal now
+    host.formatPicker.show({
+      game: s.game,
+      seats: seats(),
+      holes: s.holes,
+      shotsFor,
+      done(game) {
+        s.game = game;
+        s.droppedAt = 0;
+        s.gameNote = s.error = '';
+        render();
+        root.querySelector('[data-live-game]')?.focus({ preventScroll: true });
+      },
+    });
+  }
+
+  /** Fills in a friend's handicap. It can come late or never, and gives way to anything typed since. */
+  async function askHandicap(x) {
+    const uid = x.friend;
+    const got = await host.shared(uid).catch(() => null);
+    if (!Number.isFinite(got?.handicap) || x.friend !== uid || x.typed || !s.others.includes(x)) return;
+    Object.assign(x, { handicap: handicapText(got.handicap), mode: got.mode === 'overPar' ? 'overPar' : 'differential' });
+    paintGame();
+  }
+
   const extrasHTML = () =>
     `<section class="lv-part"><h4>What to record</h4><div class="rs-seg lv-wide" role="group" aria-label="What to record">${[[false, 'Score only'], [true, 'Score, putts, fairways']].map(([v, label]) => `<button type="button" class="${s.extras === v ? 'on' : ''}" aria-pressed="${s.extras === v}" data-live-extras="${v ? 1 : ''}">${label}</button>`).join('')}</div></section>`;
 
   function render() {
+    if (!document.activeElement?.dataset.liveName) keepGame(); // a name may be empty for a moment while it is changed
     const focus = document.activeElement?.id;
     const { ratingSet } = host.context();
     const ask = ratingSet
@@ -111,7 +198,7 @@ export function createLiveStart(root, host) {
     const install = isInstalled() ? '' : '<p class="hint">Best with Handi installed, so your phone keeps the round safe. See Install Handi in Settings.</p>';
     root.innerHTML = `<div class="flow live live-start"><header class="flow-head"><div class="flow-title"><h2>Score it live</h2><span class="hint">Works without signal</span></div>
         <button class="iconbtn" type="button" data-live-cancel aria-label="Close">×</button></header>
-      <div class="flow-body">${ask}${s.venue ? courseHTML() + teesHTML() + holesHTML() + playersHTML() + extrasHTML() + install : searchHTML()}
+      <div class="flow-body">${ask}${s.venue ? courseHTML() + teesHTML() + holesHTML() + playersHTML() + gameHTML() + extrasHTML() + install : searchHTML()}
         ${s.error ? `<div class="rs-error" role="alert">${esc(s.error)}</div>` : ''}</div>
       ${s.venue ? '<footer class="flow-foot"><div class="flow-actions"><button type="button" class="btn primary" data-live-start>Start round</button></div></footer>' : ''}</div>`;
     showResults();
@@ -142,13 +229,16 @@ export function createLiveStart(root, host) {
     if (!s.tees.some((t) => t.id === s.teeId)) s.teeId = s.tees.length === 1 ? s.tees[0].id : '';
     if (s.tees.find((t) => t.id === s.teeId)?.holes === 9) s.holes = 9;
     render();
+    host.formatPicker.refresh(); // it may be open already, with shots worked out without these tees
   }
 
   /** Adds a player who was picked, in the first empty place if there is one. */
   function put(player) {
     const blank = s.others.find((x) => !x.name.trim());
-    if (blank) Object.assign(blank, player);
-    else s.others.push({ teeId: '', ...player });
+    const x = blank || { teeId: '' };
+    Object.assign(x, empty, player);
+    if (!blank) s.others.push(x);
+    if (x.friend) askHandicap(x);
     render();
   }
 
@@ -195,6 +285,12 @@ export function createLiveStart(root, host) {
       const own = s.tees.find((t) => t.id === x.teeId);
       return { name: cleanName(x.name).slice(0, 24), ...(x.friend ? { friend: x.friend } : {}), ...(own ? { teeId: own.id, teeName: own.name } : tee) };
     });
+    // a name left empty with this very tap can end the game: say so before the round starts
+    const had = s.game || Date.now() - s.droppedAt < 1000;
+    keepGame();
+    if (had && !s.game) return fail(s.gameNote);
+    const missing = withoutShots(s.game, seats(), shotsFor);
+    if (missing.length) return fail(`Enter a handicap or the shots for ${listed(missing.map((x) => x.trim()))} under Game.`);
     host.start({
       course: { id: s.isNew ? docId(name) : s.venue.id, name },
       libraryCard: card(),
@@ -203,6 +299,7 @@ export function createLiveStart(root, host) {
       first: s.first,
       extras: s.extras,
       players: [{ name: c.who.slice(0, 40), ...tee }, ...others],
+      format: theFormat(),
     });
   }
 
@@ -229,6 +326,7 @@ export function createLiveStart(root, host) {
       s.extras = Boolean(el.dataset.liveExtras);
       render();
     } else if (t.closest('[data-live-add]')) choosePlayers();
+    else if (t.closest('[data-live-game]')) chooseGame();
     else if ((el = t.closest('[data-live-drop]'))) {
       s.others.splice(Number(el.dataset.liveDrop), 1);
       render();
@@ -261,6 +359,13 @@ export function createLiveStart(root, host) {
     render,
     onClick,
     onInput,
+    /** A name is finished: the game may need another number of players now. */
+    onChange(t) {
+      if (!t.dataset.liveName) return;
+      const had = s.game;
+      paintGame();
+      if (had && !s.game) s.droppedAt = Date.now();
+    },
     /** Enter in a name puts the keyboard away. */
     onKey(evt) {
       if (evt.key === 'Enter' && evt.target.dataset.liveName) evt.target.blur();

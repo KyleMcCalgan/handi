@@ -2,7 +2,7 @@
 // live site, with Firebase pointed at the emulators. See README.md in this folder.
 //   BROWSER=msedge|chrome   which installed browser to use (default msedge)
 //   SCREEN=phone|desktop    only one of the two, so they can run side by side (each with its own ports)
-//   PART=offline|joining|stats|home|pages   only the checks of joining a scorecard, of putts and fairways, of Home, of Account, Settings, Help and
+//   PART=offline|joining|games|stats|home|pages   only the checks of joining a scorecard, of games on a live round, of putts and fairways, of Home, of Account, Settings, Help and
 //                           the legal pages, or all the others
 //   SHOTS=folder            saves screenshots at phone and desktop widths
 import { createServer } from 'node:http';
@@ -10,7 +10,7 @@ import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { join, extname } from 'node:path';
 import assert from 'node:assert/strict';
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
-import { doc, getDoc, getDocs, setDoc, collection } from 'firebase/firestore';
+import { doc, getDoc, getDocs, setDoc, deleteDoc, collection } from 'firebase/firestore';
 import { chromium } from 'playwright-core';
 import { ROOT } from '../bump-version.mjs';
 
@@ -81,7 +81,7 @@ const sitePort = server.address().port;
 let passed = 0;
 const failures = [];
 async function t(name, fn) {
-  if (process.env.PART && !/signing in and saving|no script errors/.test(name) && (name.match(/: (joining|stats|home|pages)/)?.[1] || 'offline') !== process.env.PART) return;
+  if (process.env.PART && !/signing in and saving|no script errors/.test(name) && (name.match(/: (joining|games|stats|home|pages)/)?.[1] || 'offline') !== process.env.PART) return;
   try {
     const note = await fn();
     passed++;
@@ -729,6 +729,161 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     for (const path of [`scorecards/hers${screen}`, `users/${uid}/scorecards/hers${screen}`, `scorecards/hers${screen}/people/${uid}`, `scorecards/hers${screen}/claimed/1`, `users/${ann.id}/scorecards/${joinedId}`, `scorecards/${joinedId}/people/${ann.id}`]) assert.equal(await at(path), undefined, path);
     assert.equal((await list('scorecardCodes')).length, codes);
     await Promise.all([ann.context.close(), guy.context.close()]);
+  });
+
+  /* Games on a live round: the page signed in above scores, Cat is a friend. */
+  let cat, gameId;
+  const gameText = (p, sel) => p.evaluate((x) => document.querySelector(x)?.textContent.replace(/\s+/g, ' ').trim() ?? '', sel);
+  /** Do the score buttons show without scrolling on the smallest phone, above the bar at the bottom? */
+  const inReach = async (what) => {
+    if (screen !== 'phone') return;
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const [bottom, foot] = await page.evaluate(() => [document.querySelector('[data-live-strokes="0"]').getBoundingClientRect().bottom, document.querySelector('#livePage .flow-foot').getBoundingClientRect().top]);
+    assert.ok(bottom <= foot, `${what}: the first score button ends at ${bottom}, the bar starts at ${foot}`);
+    await page.setViewportSize(options.viewport);
+  };
+
+  await t(`${screen}: games: wolf with shots and no signal, with a pick that was forgotten, and the friend sees the same`, async () => {
+    const tap = (sel) => page.click('#livePage ' + sel);
+    cat = await person('Cat');
+    const pair = [uid, cat.id].sort();
+    await env.withSecurityRulesDisabled(async (c) => {
+      const db = c.firestore();
+      await setDoc(doc(db, 'friendships', pair.join('_')), { users: pair, requestedBy: uid, status: 'accepted', names: { [cat.id]: 'Cat', [uid]: 'Kyle' } });
+      await setDoc(doc(db, 'sharedStats', cat.id), { name: 'Cat', level: 'mixed', handicap: 7.4, mode: 'overPar', updatedAt: new Date() });
+    });
+    const had = new Set((await list('scorecards')).map((c) => c.id));
+    await context.setOffline(false);
+    await page.evaluate(() => (location.hash = '#live'));
+    await page.click('#livePage [data-pick-mine^=royaldurban]');
+    await page.waitForSelector('#livePage input[name=lvTee]:checked');
+    await tap('[data-live-add]');
+    await page.click(`#playerBody [data-pick-friend="${cat.id}"]`);
+    await page.click('#playerBody [data-pick-tab=other]');
+    await page.fill('#pkName', 'Bartholomew-James');
+    await page.click('#playerBody [data-pick-done]');
+    await tap('[data-live-game]');
+    await page.click('#formatBody [data-format=wolf]');
+    await page.click('#formatBody [data-format-switch]');
+    await page.waitForFunction(() => document.getElementById('fpHandicap1').value === '7.4');
+    assert.equal(await gameText(page, '[data-format-out="1"]'), '7', 'a handicap over par is strokes already');
+    await page.fill('#fpHandicap0', '10');
+    await context.setOffline(true);
+    await page.fill('#fpHandicap2', '20');
+    await fits('the window for games');
+    await shot(page, screen + '-game-window');
+    await page.click('#formatBody [data-format-done]');
+    await fits('the start page with a game');
+    await tap('[data-live-start]');
+    await page.waitForSelector('#livePage .gm-line');
+    for (let i = 0; i < 18; i++) {
+      if (i !== 4) await tap(`[data-live-wolf="${i % 2 ? 'x' : (i + 1) % 3}"]`);
+      for (let p = 0; p < 3; p++) for (let n = 0; n <= (i + p) % 3; n++) await tap(`[data-live-strokes="${p}"][data-by="1"]`);
+      if (i === 6) {
+        assert.match(await gameText(page, '.gm-wait'), /Wolf needs a pick on hole 5/);
+        await fits('a hole of wolf');
+        await inReach('wolf');
+        await shot(page, screen + '-game-wolf');
+      }
+      if (i < 17) await tap('[data-live-step="1"]');
+    }
+    await tap('[data-live-finish]');
+    assert.match(await gameText(page, '.gm-result'), /pick is missing on 5/);
+    await fits('finish with something missing');
+    await shot(page, screen + '-game-missing');
+    await tap('.gm-result [data-live-go="5"]');
+    await tap('[data-live-wolf="x"]');
+    await tap('[data-live-card]');
+    await fits('the card with a game');
+    await tap('[data-live-finish]');
+    await shot(page, screen + '-game-finish');
+    await tap('[data-live-done]');
+    await page.waitForSelector('#scorecardsBody .gm-panel');
+    const said = await gameText(page, '#scorecardsBody .gm-said');
+    assert.match(said, /(won|tied) with \d+ points/);
+    assert.equal((await list('scorecards')).length, had.size, 'nothing has been sent');
+    await startAgain('#scorecards');
+    await text(page, '#scorecardsBody', /18 holes · Wolf/, 30000);
+    await context.setOffline(false);
+    gameId = (await wait(async () => (await list('scorecards')).find((c) => !had.has(c.id) && c.status === 'finished'), 'the card')).id;
+    const { format } = await at('scorecards/' + gameId);
+    assert.deepEqual([Object.keys(format).sort(), format.shots[1], format.marks[4]], [['marks', 'shots', 'type'], 7, 'x']);
+    await wait(() => at(`users/${cat.id}/scorecards/${gameId}`), 'the invite');
+    await cat.open();
+    await cat.page.click('#liveHome [data-join=accept]');
+    await cat.page.waitForSelector('#scorecardsBody .gm-panel');
+    assert.equal(await gameText(cat.page, '#scorecardsBody .gm-said'), said);
+    assert.equal(await gameText(cat.page, '#scorecardsBody .gm-rows'), await (async () => { await page.click('#scorecardsBody [data-scorecard]'); await page.waitForSelector('#scorecardsBody .gm-rows'); return gameText(page, '#scorecardsBody .gm-rows'); })());
+    await cat.page.click('.gm-holes summary');
+    await fits('the friend\'s card', cat.page);
+    await shot(cat.page, screen + '-game-friend');
+    await cat.context.close();
+  });
+
+  await t(`${screen}: games: the result is on the picture and in the caption, and the shots are not`, async () => {
+    await page.evaluate(() => { navigator.canShare = () => true; navigator.share = async (x) => (window.shared = { text: x.text }); });
+    await page.click('#scorecardsBody [data-join=picture]');
+    await page.waitForFunction(() => document.querySelector('#pictureBody img')?.naturalWidth === 1080);
+    const image = await page.evaluate(async () => {
+      const bytes = new Uint8Array(await (await fetch(document.querySelector('#pictureBody img').src)).arrayBuffer());
+      return btoa(bytes.reduce((s, b) => s + String.fromCharCode(b), ''));
+    });
+    if (process.env.SHOTS) writeFileSync(join(process.env.SHOTS, screen + '-game-picture.png'), Buffer.from(image, 'base64'));
+    if (options.hasTouch) {
+      await page.click('#pictureBody [data-join=picture-share]');
+      const sent = await page.waitForFunction(() => window.shared).then((x) => x.jsonValue());
+      assert.match(sent.text, /^Our round at Royal Durban\. Wolf: .+ points\. Join Handi/);
+      assert.doesNotMatch(sent.text, /shots/);
+    } else await page.click('#pictureOverlay [data-close]');
+    await page.waitForFunction(() => !document.querySelector('#pictureOverlay.show'));
+  });
+
+  await t(`${screen}: games: every game fits with the longest names, on the finished card and on a hole`, async () => {
+    const { FORMATS, newFormat, inPairs } = await import('../../js/formats.js');
+    const names = ['Maximiliana-Constantinopoulou-Wetherby', 'Bartholomew Featherstone', 'Wilhelmina McGillicuddy-', 'Christophermaximilianvii'];
+    const tee = { teeId: 'championshipblue', teeName: 'Championship Blue' };
+    const cards = [];
+    await env.withSecurityRulesDisabled(async (c) => {
+      const db = c.firestore();
+      for (const [n, { type, players: can }] of FORMATS.entries()) {
+        const count = Math.max(...can);
+        const all = (fn) => Array.from({ length: count }, (_, p) => PARS.map((par, i) => fn(par, i, p))).flat();
+        const format = newFormat(type, { players: count });
+        if (!['bingo'].includes(type)) format.shots = [5, 23, 40, -2].slice(0, count);
+        if (format.marks) format.marks = format.marks.map((_, i) => (type === 'wolf' ? (i % 2 ? 'x' : String((i + 1) % count)) : `${i % count}${(i + 1) % count}${(i + 2) % count}`));
+        assert.equal(Boolean(format.sides), Boolean(inPairs(type, count)));
+        const id = `fit-${screen}-${type}`;
+        cards.push([id, type]);
+        await setDoc(doc(db, 'scorecards', id), {
+          ownerUid: uid, courseId: 'royaldurban', courseName: 'Royal Durban', date: '2026-12-22', startedAt: n, status: 'finished', holes: 18, first: 1,
+          pars: PARS, strokeIndex: PARS.map((_, i) => i + 1), typed: '', extras: true, hole: 17, turn: 1, device: 'x', updatedAt: new Date(), format,
+          players: names.slice(0, count).map((name, p) => ({ name, ...tee, ...(p ? {} : { uid }), save: 'full' })),
+          strokes: all((par, i, p) => par + ((i * 7 + p * 5) % 4)), putts: all(() => 2), fairways: all(() => null),
+        });
+      }
+    });
+    for (const [id, type] of cards) {
+      await page.evaluate((x) => (location.hash = '#scorecards/' + x), id);
+      await page.waitForSelector('#scorecardsBody .gm-panel');
+      if (await page.evaluate(() => !document.querySelector('.gm-holes').open)) await page.click('#scorecardsBody .gm-holes summary');
+      assert.match(await gameText(page, '#scorecardsBody .gm-said'), /\S/, type);
+      await fits(type + ' on the card');
+      if (process.env.SHOTS) {
+        await page.setViewportSize({ width: screen === 'phone' ? 320 : 1280, height: 780 });
+        await page.locator('#scorecardsBody .gm-panel').screenshot({ path: join(process.env.SHOTS, `${screen}-game-fit-${type}.png`) });
+        await page.setViewportSize(options.viewport);
+      }
+      await page.click('#scorecardsBody [data-live-correct]');
+      await page.evaluate(() => (location.hash = '#live/7'));
+      await page.waitForSelector('#livePage .gm-line');
+      await fits(type + ' on a hole');
+      if (type !== 'wolf' && type !== 'bingo') await inReach(type);
+      if (type === 'bingo' || type === 'nassau') await shot(page, `${screen}-game-hole-${type}`);
+      await page.click('#livePage [data-live-close]');
+      await page.waitForSelector('#scorecardsBody [data-live-correct]');
+    }
+    await env.withSecurityRulesDisabled(async (c) => { const db = c.firestore(); await Promise.all(cards.map(([id]) => deleteDoc(doc(db, 'scorecards', id)))); });
   });
 
   await t(`${screen}: stats: putts and fairways fit in Statistics and on a course's page`, async () => {

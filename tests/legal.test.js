@@ -48,6 +48,13 @@ test('an account cannot be created before the terms are accepted', () => {
   assert.match(auth, /validTerms\(\) \? run\(\(\) => fb\.signInWithGoogle/);
 });
 
+test('the notice says who sees handicap shots on a scorecard', () => {
+  const text = plain(legalHTML('privacy', { owner: EMPTY }));
+  assert.match(text, /handicap shots on, how many each player gets/);
+  assert.match(text, /everybody on the card sees how many each player gets/);
+  assert.match(text, /work these out from the handicap a friend shares/);
+});
+
 test('the terms say the handicap is an estimate', () => {
   assert.match(plain(legalHTML('terms')), /not an official Handicap Index/);
 });

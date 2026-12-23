@@ -152,3 +152,27 @@ test('a card held on this phone drops the name of a player who deleted their acc
   const done = lv.withoutGone(card, theirs);
   assert.equal(lv.withoutGone(done, theirs), done);
 });
+
+test('a game is put on a card, changed and taken off, and the scores stay', () => {
+  const plain = score(card(), 0, 0, 3);
+  const bingo = { type: 'bingo', marks: Array(18).fill('') };
+  const c = lv.setFormat(plain, bingo);
+  assert.deepEqual(c, { ...plain, format: bingo });
+  const marked = lv.setMark(c, 2, '01-');
+  assert.deepEqual([marked.format.marks[2], c.format.marks[2]], ['01-', '']);
+  assert.deepEqual(lv.setFormat(marked, { type: 'match' }).format, { type: 'match' });
+  assert.deepEqual(lv.setFormat(marked, null), plain);
+  assert.ok(!('format' in lv.setFormat(marked, null)));
+  assert.equal(lv.setMark(plain, 2, '1'), plain, 'nothing to mark');
+  const match = lv.setFormat(plain, { type: 'match' });
+  assert.equal(lv.setMark(match, 2, '1'), match);
+  assert.deepEqual(lv.playerRound('a', lv.setFormat(score(card(), 0, 0, 18), bingo), 0, { ratingSet: 'men' }), lv.playerRound('a', score(card(), 0, 0, 18), 0, { ratingSet: 'men' }));
+});
+
+test('a game comes back from the database, and a bad one is left out', () => {
+  const c = lv.setFormat(score(card(), 0, 0, 3), { type: 'match', shots: [0, 12] });
+  assert.deepEqual(lv.readCard(lv.toDocument(c)), c);
+  const read = (format) => lv.readCard({ ...lv.toDocument(card()), format });
+  for (const format of [null, undefined, 'match', {}, { type: 'nines' }, { type: 'match', shots: [0] }, { type: 'wolf', marks: [] }]) assert.deepEqual(read(format), card());
+  assert.deepEqual(read({ type: 'match', extra: 1 }).format, { type: 'match' });
+});

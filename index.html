@@ -12,8 +12,8 @@
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%23d6edcc'/%3E%3Cg fill='none' stroke='%2320533c' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M30 82V20'/%3E%3Cpath d='M32 22h40L58 36l14 14H32'/%3E%3Cpath d='M20 82h60'/%3E%3C/g%3E%3C/svg%3E"
     />
-    <link rel="stylesheet" href="css/styles.css?v=20261223-13" />
-    <link rel="stylesheet" href="game/game.css?v=20261223-13" />
+    <link rel="stylesheet" href="css/styles.css?v=20261223-14" />
+    <link rel="stylesheet" href="game/game.css?v=20261223-14" />
   </head>
   <body>
     <div class="auth" id="authScreen">
@@ -782,6 +782,33 @@
                     </p>
                   </div>
                 </details>
+                <details class="fold" data-words="game matchplay stableford skins wolf nassau nines bingo rabbit best ball vegas sixes pairs points pick up">
+                  <summary>Play a game</summary>
+                  <div class="guide-content fold-body">
+                    <p>
+                      Tap <strong>Change</strong> under <strong>Game</strong> when you start a live round. Each game has an <strong>i</strong> with its
+                      rules. The hole screen shows how it stands; tap that line to see every hole, or to change or remove the game. During a round, add
+                      one from <strong>Scorecard</strong>. A game never changes anybody's strokes, rounds or handicap.
+                    </p>
+                    <p>
+                      It is worked out hole by hole. If something is missing, it stops there and says which hole. Somebody who picks up needs a
+                      score too: the one they would most likely have made.
+                    </p>
+                  </div>
+                </details>
+                <details class="fold" data-words="game handicap shots net stroke index allowance who can see privacy dots">
+                  <summary>Handicap shots in a game</summary>
+                  <div class="guide-content fold-body">
+                    <p>
+                      Turn on <strong>Handicap shots</strong> when you choose the game. Your handicap is filled in, and a friend's if they share it.
+                      Type anybody else's, or set the shots with − and +. A dot beside a name is a shot on that hole.
+                    </p>
+                    <p>
+                      Shots fall by stroke index. If the course has none, enter it at each hole. Everybody on the card sees each player's shots, but
+                      not their handicap.
+                    </p>
+                  </div>
+                </details>
                 <details class="fold" data-words="edit fix mistake">
                   <summary>Correct a finished scorecard</summary>
                   <div class="guide-content fold-body">
@@ -893,6 +920,15 @@
         <div id="playerBody"></div>
       </div>
     </div>
+    <div class="modal-backdrop" id="formatOverlay">
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="formatTitle">
+        <div class="modal-header">
+          <h2 id="formatTitle">Choose a game</h2>
+          <button class="iconbtn" type="button" data-close="formatOverlay" aria-label="Close">×</button>
+        </div>
+        <div id="formatBody"></div>
+      </div>
+    </div>
     <div class="modal-backdrop" id="pictureOverlay">
       <div class="modal" role="dialog" aria-modal="true" aria-labelledby="pictureTitle">
         <div class="modal-header">
@@ -974,6 +1010,6 @@
       </div>
     </div>
     <div id="toast" class="toast" role="status"></div>
-    <script type="module" src="js/app.js?v=20261223-13"></script>
+    <script type="module" src="js/app.js?v=20261223-14"></script>
   </body>
 </html>

@@ -237,6 +237,25 @@ Built and checked. No change to the Firestore rules.
 - Deleting an account leaves the name on shared courses and other people's cards, and leaves Daily results and the documents of nine-hole rounds the player set up.
 - The backup leaves out scorecards, starred courses, friends and Handi Golf.
 
+### Game formats (23 December 2026, `game-formats-plan.md`)
+
+Built, checked and published, version `20261223-14`. The Firestore rules were published first.
+
+| Area | What exists now |
+| --- | --- |
+| Choosing | A **Game** section on the start screen: Just score or one of fourteen games, with the sides for pairs and a switch for handicap shots. `js/format-picker.js`. |
+| Playing | One line on the hole screen with how it stands, a dot for each shot, and buttons for wolf and bingo bango bongo. A Game panel on the scorecard, where it can be changed or removed. `js/format-view.js`. |
+| Afterwards | The result on the Finish page, the finished card, the list, and the shared picture and its caption. |
+| The sums | `js/formats.js` (pure, `tests/formats.test.js`). Results are never stored: they are worked out from the card. |
+| Data | Optional `format` on `scorecards/{id}`. No names, account numbers or handicaps in it, only the shots. |
+| Firestore rules | `format` in `validScorecard`. |
+
+**To try on real phones**
+
+- [ ] Play matchplay with shots against a friend: their handicap is filled in, and they see the same standing on their phone.
+- [ ] Play a few holes of wolf, and miss one pick: the line says which hole.
+- [ ] Change the game after six holes, then remove it.
+
 ## Still to do
 
 ### 1. Josh's handicap against 18Birdies
