@@ -6,6 +6,7 @@
 //                           the legal pages, of signing in again with another tab open, or all the others
 //   CASE=text               only the checks with this in their name
 //   SIDE=3                  how many runs of a repeated check (PART=tabs) go side by side
+//   FULL=1                  every repeat of the checks with several tabs, and the two with a frozen tab
 //   SHOTS=folder            saves screenshots at phone and desktop widths
 import { createServer } from 'node:http';
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
@@ -90,14 +91,23 @@ const sitePort = server.address().port;
 /* ---------------------------------------------------------------- checks */
 let passed = 0;
 const failures = [];
+const broken = new Set();
+let notRun = 0;
 async function t(name, fn) {
   if (process.env.CASE && !/signing in and saving|no script errors/.test(name) && !name.includes(process.env.CASE)) return;
-  if (process.env.PART && !/signing in and saving|no script errors/.test(name) && (name.match(/: (joining|games|stats|home|pages|tabs)/)?.[1] || 'offline') !== process.env.PART) return;
+  const part = name.match(/: (joining|games|stats|home|pages|tabs)/)?.[1] || 'offline';
+  const always = /signing in and saving|no script errors/.test(name);
+  if (process.env.PART && !always && !process.env.PART.split(',').includes(part)) return;
+  // joining and games are each one round from start to finish: after a failure the rest of it can only fail too
+  const story = name.split(':')[0] + part;
+  if (broken.has(story)) return void notRun++;
+  const began = Date.now();
   try {
     const note = await fn();
     passed++;
-    console.log('  ok   ' + name + (note ? ` (${note})` : ''));
+    console.log(`  ok   ${name}${note ? ` (${note})` : ''} [${((Date.now() - began) / 1000).toFixed(1)} s]`);
   } catch (e) {
+    if (!always && (part === 'joining' || part === 'games')) broken.add(story);
     failures.push(`${name}\n      ${String(e.stack || e).split('\n').slice(0, 6).join('\n      ')}`);
   }
 }
@@ -140,6 +150,14 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     await page.goto(url + hash, { waitUntil: 'commit' });
     return began;
   };
+  // Each of these starts with the network it needs, whatever the one before it left behind.
+  const withNetwork = (on) => (name, fn) => t(name, async () => {
+    await context.unrouteAll();
+    await context.setOffline(!on);
+    return fn();
+  });
+  const online = withNetwork(true);
+  const offline = withNetwork(false);
 
   await t(`${screen}: signing in and saving the site on the device`, async () => {
     await page.goto(url);
@@ -161,7 +179,7 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     await shot(page, screen + '-install');
   });
 
-  await t(`${screen}: a reload with no network opens the app with its rounds`, async () => {
+  await offline(`${screen}: a reload with no network opens the app with its rounds`, async () => {
     await context.setOffline(true);
     server.closeAllConnections();
     const began = Date.now();
@@ -174,7 +192,7 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     return ms + ' ms';
   });
 
-  await t(`${screen}: a fresh start with no network opens on a round's own page`, async () => {
+  await offline(`${screen}: a fresh start with no network opens on a round's own page`, async () => {
     const began = await startAgain('#rounds/r4');
     await page.waitForFunction(() => /Royal Durban/.test(document.getElementById('roundDetailBody').textContent), null, { timeout: 30000 });
     const ms = Date.now() - began;
@@ -183,11 +201,11 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     return ms + ' ms';
   });
 
-  await t(`${screen}: with no network a bar says so`, async () => {
+  await offline(`${screen}: with no network a bar says so`, async () => {
     await page.waitForFunction(() => /You are offline/.test(document.getElementById('offlineBar').textContent) && !document.getElementById('offlineBar').hidden);
   });
 
-  if (options.hasTouch) await t(`${screen}: the course list in Add round moves with a swipe`, async () => {
+  if (options.hasTouch) await offline(`${screen}: the course list in Add round moves with a swipe`, async () => {
     await page.evaluate(() => document.getElementById('addFab').click());
     await page.waitForSelector('#rsResults');
     await page.evaluate(() => {
@@ -203,7 +221,7 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     await page.waitForFunction(() => window.scrollY > 100, null, { timeout: 3000 });
   });
 
-  await t(`${screen}: a round changed with no network is kept after a restart and sent when it returns`, async () => {
+  await offline(`${screen}: a round changed with no network is kept after a restart and sent when it returns`, async () => {
     const score = screen === 'phone' ? 84 : 83;
     const saved = async () => {
       let data;
@@ -249,7 +267,7 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     await page.setViewportSize(options.viewport);
   };
 
-  await t(`${screen}: a live round scored with no network survives a restart, and is sent when it returns`, async () => {
+  await offline(`${screen}: a live round scored with no network survives a restart, and is sent when it returns`, async () => {
     const cards = async () => {
       let list;
       await env.withSecurityRulesDisabled(async (c) => (list = (await getDocs(collection(c.firestore(), 'scorecards'))).docs.map((d) => ({ id: d.id, ...d.data() }))));
@@ -353,7 +371,7 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     await page.waitForFunction(() => !document.querySelector('#scorecardsBody .pill.wait'));
   });
 
-  await t(`${screen}: a second phone carries on, and the first, back from no signal, stops without overwriting`, async () => {
+  await online(`${screen}: a second phone carries on, and the first, back from no signal, stops without overwriting`, async () => {
     const start = async (p) => {
       await p.evaluate(() => (location.hash = '#live'));
       await p.click('#livePage [data-pick-mine]');
@@ -414,7 +432,9 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     await context.setOffline(true);
   });
 
-  await t(`${screen}: the install button shows when the browser offers it, and asks once`, async () => {
+  await offline(`${screen}: the install button shows when the browser offers it, and asks once`, async () => {
+    await startAgain();
+    await appShown(page);
     await page.evaluate(() => (location.hash = '#settings'));
     assert.equal(await page.isVisible('#installBtn'), false);
     await page.evaluate(() => {
@@ -429,14 +449,14 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     assert.equal(await page.isVisible('#installBtn'), false);
   });
 
-  await t(`${screen}: the game page opens with no network`, async () => {
+  await offline(`${screen}: the game page opens with no network`, async () => {
     const game = await context.newPage();
     await game.goto(url + 'game/?seed=abc');
     await game.waitForFunction(() => Boolean(window.handiGolf));
     await game.close();
   });
 
-  await t(`${screen}: a deploy never changes the open page, and the next start gets it`, async () => {
+  await online(`${screen}: a deploy never changes the open page, and the next start gets it`, async () => {
     await context.setOffline(false);
     await startAgain();
     await appShown(page);
@@ -461,7 +481,7 @@ for (const [screen, options] of Object.entries(SCREENS)) {
   });
 
   // Bars but no data: requests neither answer nor fail (see startAuth in js/firebase.js).
-  await t(`${screen}: a start on a signal that never answers still opens`, async () => {
+  await online(`${screen}: a start on a signal that never answers still opens`, async () => {
     await context.setOffline(false);
     await context.route((u) => u.host === authHost || u.host === `${host}:${port}` || /apis\.google\.com|googleapis\.com/.test(u.host), () => {});
     const began = await startAgain();
@@ -473,7 +493,7 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     return ms + ' ms';
   });
 
-  await t(`${screen}: signing out returns to a sign-in screen whose Google button opens its pop-up`, async () => {
+  await online(`${screen}: signing out returns to a sign-in screen whose Google button opens its pop-up`, async () => {
     await startAgain();
     await appShown(page);
     await page.evaluate(() => document.getElementById('signOutNav').click());
@@ -725,7 +745,7 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     await guy.page.evaluate(() => (location.hash = '#join/ABCD9999'));
     await text(guy.page, '#joinPage', /Joining needs signal/);
     await guy.context.setOffline(false);
-    await wait(async () => { await guy.page.click('[data-join=retry]').catch(() => {}); return /does not open/.test(await guy.page.textContent('#joinPage')); }, 'the answer');
+    await wait(async () => { await guy.page.click('[data-join=retry]', { timeout: 500 }).catch(() => {}); return /does not open/.test(await guy.page.textContent('#joinPage')); }, 'the answer');
     await fits('a wrong code', guy.page);
   });
 
@@ -827,7 +847,8 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     await p.context.close();
   });
 
-  await t(`${screen}: joining: a friend who opened Handi with no signal publishes their handicap when it is back`, async () => {
+  // These two mostly wait, each in a browser of its own, so they run together.
+  const wait1 = t(`${screen}: joining: a friend who opened Handi with no signal publishes their handicap when it is back`, async () => {
     const p = await friendOf('Eve');
     await giveRounds(p.id, SCORES.slice(0, 1));
     await p.open();
@@ -843,7 +864,7 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     await p.context.close();
   });
 
-  await t(`${screen}: joining: while the name cannot be read, nothing is published under a stand-in`, async () => {
+  const wait2 = t(`${screen}: joining: while the name cannot be read, nothing is published under a stand-in`, async () => {
     const p = await friendOf('Zed', { serviceWorkers: 'block' });
     await giveRounds(p.id, SCORES);
     await p.page.addInitScript(() => (window.unread = true));
@@ -861,6 +882,7 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     assert.equal((await shares(p)).name, 'Zed');
     await p.context.close();
   });
+  await Promise.all([wait1, wait2]);
 
   /* Games on a live round: the page signed in above scores, Cat is a friend. */
   let cat, gameId;
@@ -1308,7 +1330,8 @@ for (const [screen, options] of Object.entries(SCREENS)) {
 
   /* Signing in again while another tab of the same browser is open. All tabs share one connection to the database, and one
      of them runs it (see js/firebase.js), so this is a race: every case runs several times, with different pauses. */
-  const REPEATS = 6;
+  const FULL = Boolean(process.env.FULL);
+  const REPEATS = FULL ? 6 : 2;
   /** Runs `one` for 0 to n - 1, a few side by side, and says which went wrong. */
   const repeat = async (one, n = REPEATS) => {
     const wrong = [];
@@ -1441,9 +1464,9 @@ for (const [screen, options] of Object.entries(SCREENS)) {
   await t(`${screen}: tabs: removed the scorecard and signed out at once, then the link in a new tab`, () => repeat((i) => again(i, { leave: 'left', wanted: ['choose', 'card'] })));
   await t(`${screen}: tabs: taken off by the owner and signed out, then the link in a new tab`, () => repeat((i) => again(i, { leave: 'removed' })));
   await t(`${screen}: tabs: another account in the new tab`, () => repeat((i) => again(i, { leave: i % 2 ? 'left' : 'removed', other: true })));
-  await t(`${screen}: tabs: the old tab is frozen for five seconds`, () => repeat((i) => again(i, { freeze: 5000, wanted: ['card'] })));
+  if (FULL) await t(`${screen}: tabs: the old tab is frozen for five seconds`, () => repeat((i) => again(i, { freeze: 5000, wanted: ['card'] })));
   await t(`${screen}: tabs: the old tab is of a version that stays connected`, () => repeat((i) => again(i, { oldVersion: true, wanted: ['card'] })));
-  await t(`${screen}: tabs: the old tab is of that version and frozen, for five or twelve seconds`, () => repeat((i) => again(i, { oldVersion: true, freeze: i % 3 === 2 ? 12000 : 5000, wanted: ['card'] })));
+  if (FULL) await t(`${screen}: tabs: the old tab is of that version and frozen, for five or twelve seconds`, () => repeat((i) => again(i, { oldVersion: true, freeze: i % 3 === 2 ? 12000 : 5000, wanted: ['card'] })));
 
   /** Signs in from a link on a page the database refuses everything for its first `loads` loads, as if it were somebody else's. */
   const refusedFor = async (loads) => {
@@ -1465,7 +1488,8 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     return { p, mine, began, loaded };
   };
 
-  await t(`${screen}: tabs: refused until the page starts afresh, which it does by itself, once`, async () => {
+  // These mostly wait, each in a browser of its own, so they run together.
+  const wait3 = t(`${screen}: tabs: refused until the page starts afresh, which it does by itself, once`, async () => {
     const { p, mine, began, loaded } = await refusedFor(1);
     await pause(5000);
     assert.equal(await p.textContent('#authMessage'), 'Loading your rounds…');
@@ -1478,7 +1502,7 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     return (ms / 1000).toFixed(1) + ' s';
   });
 
-  await t(`${screen}: tabs: refused for good ends on the error screen, and Try again opens the link`, async () => {
+  const wait4 = t(`${screen}: tabs: refused for good ends on the error screen, and Try again opens the link`, async () => {
     const { p, mine, began, loaded } = await refusedFor(2);
     await p.waitForSelector('#authRetry', { state: 'visible', timeout: 40000 });
     const ms = Date.now() - began;
@@ -1497,7 +1521,7 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     return (ms / 1000).toFixed(1) + ' s';
   });
 
-  await t(`${screen}: tabs: a refused code is asked for again, and only no signal is called that`, async () => {
+  const wait5 = t(`${screen}: tabs: a refused code is asked for again, and only no signal is called that`, async () => {
     const [sam, card] = await Promise.all([account('Sam'), sharedCard()]);
     const mine = await browser.newContext({ ...options, serviceWorkers: 'block' });
     const p = await mine.newPage();
@@ -1533,7 +1557,7 @@ for (const [screen, options] of Object.entries(SCREENS)) {
 
   const signedOutAfresh = (p) => p.evaluate(() => !window.before && !document.getElementById('authForms').hidden).catch(() => false);
 
-  await t(`${screen}: tabs: signing out starts every tab afresh, unconnected, and what was not sent goes up at the next sign-in`, async () => {
+  const wait6 = t(`${screen}: tabs: signing out starts every tab afresh, unconnected, and what was not sent goes up at the next sign-in`, async () => {
     const [sam, card] = await Promise.all([account('Sam'), sharedCard()]);
     await giveRounds(sam.id, [90]);
     const mine = await browser.newContext(options);
@@ -1617,7 +1641,7 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     await mine.close();
   });
 
-  await t(`${screen}: tabs: deleting the account leaves every tab at the sign-in screen`, async () => {
+  const wait7 = t(`${screen}: tabs: deleting the account leaves every tab at the sign-in screen`, async () => {
     const sam = await account('Sam');
     const mine = await browser.newContext(options);
     const [one, two] = [await mine.newPage(), await mine.newPage()];
@@ -1640,6 +1664,8 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     await mine.close();
   });
 
+  await Promise.all([wait3, wait4, wait5, wait6, wait7]);
+
   await t(`${screen}: no script errors`, async () => assert.deepEqual(errors, []));
   await context.close();
 }
@@ -1647,6 +1673,6 @@ for (const [screen, options] of Object.entries(SCREENS)) {
 await browser.close();
 server.close();
 await env.cleanup();
-console.log(`${passed} checks passed, ${failures.length} failed`);
+console.log(`${passed} checks passed, ${failures.length} failed${notRun ? `, ${notRun} not run because of that` : ''}`);
 failures.forEach((f) => console.log('  FAILED ' + f));
 process.exit(failures.length ? 1 : 0);

@@ -130,7 +130,7 @@ If you used a version before tee sets existed, your courses, ratings and rounds 
 
 ## Tests
 
-`npm test` runs the unit tests and needs nothing installed.
+`npm test` runs the unit tests and needs nothing installed. `npm run check` adds the emulator and browser checks that your changes need, and `npm run check all` runs every one of them once, before publishing.
 
 Before pushing a change to the site, run `npm run bump`: it gives every script and stylesheet reference a new `?v=` stamp so browsers do not mix old and new files, and writes that version and the list of files into the service worker, `sw.js` (`npm test` checks they all agree). **Without a bump, nobody who has opened Handi before gets the change**, because their device keeps the version it saved. The security rules, the data layer and the app's main flows are also checked against the Firebase emulator; see [`tools/integration/README.md`](tools/integration/README.md).
 
@@ -216,7 +216,7 @@ Importing adds courses to the shared catalogue when they are new, reuses ones th
 │   ├── game-firebase.js  Firestore adapters and friends logic for the game
 │   └── game/             Handi Golf itself (no Firebase, no app imports)
 ├── game/                 Standalone game page, game styles, local adapters
-├── tools/  tests/        Hole gallery, balance bot, migration and import tools, emulator checks; `node --test`
+├── tools/  tests/        Hole gallery, balance bot, migration and import tools, emulator checks (`npm run check`); `node --test`
 ├── docs/game.md          How the game works
 ├── firestore.rules       Firestore security rules (publish after every change)
 └── README.md

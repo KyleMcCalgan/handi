@@ -1,6 +1,6 @@
 # Live round and shared scorecards: draft plan
 
-Status: **steps 1 to 5 built** (22 December 2026; see `status-and-next-steps.md`). Step 6 is a list of ideas for later; its games are built (23 December 2026; see `game-formats-plan.md`).
+Status: **steps 1 to 5 built** (22 December 2026; see `status-and-next-steps.md`). Step 6 is a list of ideas for later; its games are built (23 December 2026; see `game-formats-plan.md`). Joining before the round starts is planned next, in `joining-and-handicaps-plan.md`.
 
 One person, the **owner**, creates a scorecard and scores the round on their phone for up to four players. Everyone who
 joins sees the same full scorecard on a new Scorecards page and can add their own score to their rounds.

@@ -1,6 +1,6 @@
 # Status and next steps
 
-Last updated 15 December 2026, after commit `9516baf` (pushed to `main`, GitHub Pages built, Firestore rules published to `handi-golf`).
+Last updated 23 December 2026. The live site is version `20261223-16` (commit `39d460a`). The published Firestore rules match `firestore.rules`.
 
 ## Done
 
@@ -256,7 +256,32 @@ Built, checked and published, version `20261223-14`. The Firestore rules were pu
 - [ ] Play a few holes of wolf, and miss one pick: the line says which hole.
 - [ ] Change the game after six holes, then remove it.
 
+### Signing back in, and a friend's handicap (23 December 2026, `joining-and-handicaps-plan.md`)
+
+Built, checked and published, version `20261223-16`. The Firestore rules did not change.
+
+| Area | What exists now |
+| --- | --- |
+| Signing back in | A scorecard link opened after signing out opens the card, also with an old Handi tab still open. Signing out reloads every tab, and a refusal just after signing in is tried again. `js/connection.js`. |
+| Error screen | "Close other Handi tabs and try again", with a *Try again* button. The Join page says "Joining needs signal" only when there is none. |
+| A friend's handicap | Fills in as soon as they are picked for a game with handicap shots, joined or not. The scorer can type over it. |
+
+### Faster checks (23 December 2026)
+
+`npm run check` runs only what a change needs, and `npm run check all` every part once, in about 5 minutes instead of 13 to 15. See "How to run the checks" below.
+
+**Not run yet:** `npm run check full`.
+
 ## Still to do
+
+### Next: two steps for scorecards and friends
+
+The decisions, the files and the open questions are in [`joining-and-handicaps-plan.md`](joining-and-handicaps-plan.md).
+
+1. **Friends always see each other's statistics.** None, Mixed and Full go. Decided, not built.
+2. **Joining before the start.** Somebody who is not a friend can join first and agree to use their Handi handicap. Describe the screens to the owner and ask the open questions before building.
+
+Events are set aside, with their decisions and open questions in [`ideas.md`](ideas.md).
 
 ### 1. Josh's handicap against 18Birdies
 
@@ -277,7 +302,17 @@ Everything below was only covered by simulated-browser checks or stub data, not 
 - [ ] Delete dialog fits the screen; Undo toast is tappable and sits above the bottom bar.
 - [ ] Reload on `#add/score` and `#rounds/<id>`: it should return to the rounds list or the round, not a blank page.
 
+**Two phones (signing back in, version `20261223-16`)**
+
+- [ ] Close every Handi tab on both phones and open Handi again.
+- [ ] Phone A starts a live round, picks the other player as a friend and turns handicap shots on: their handicap fills in.
+- [ ] Phone B joins with the link, signs out and leaves that tab open, taps the link again and signs in: the card opens.
+- [ ] Score three holes on A: they appear on B. Finish on A, and add the score to your rounds on B.
+
 **Friends (needs two real accounts that are friends)**
+
+The first, third and fourth lines go when the levels go (step 1 above).
+
 
 - [ ] Switch your level None → Mixed → Full on the Friends page and confirm the other account sees exactly that each time.
 - [ ] At Full: the friend's round list, trend chart, course breakdown and a round page all load; "Show more rounds" works with more than 20 rounds.
@@ -323,7 +358,7 @@ Everything below was only covered by simulated-browser checks or stub data, not 
 
 ### 4. Ideas still on the list (from `ui-rework-plan.md`)
 
-The full list, with the three ideas to plan first (game formats, head to head, golf day), is in [`ideas.md`](ideas.md).
+The full list, with the three ideas to plan first (game formats, now built, head to head, and events, now set aside), is in [`ideas.md`](ideas.md).
 
 In the order agreed earlier:
 
@@ -335,14 +370,14 @@ In the order agreed earlier:
 ## How to run the checks
 
 ```sh
-npm test                       # 203 unit tests, no setup
-
-# emulator checks (need Java; firebase-tools, jsdom and the firebase SDK are already in node_modules)
-printf '{ "firestore": { "rules": "firestore.rules" }, "emulators": { "firestore": { "port": 8080 }, "ui": { "enabled": false } } }' > firebase.emulator.json
-npx firebase emulators:exec --config firebase.emulator.json --only firestore --project demo-handi "node tools/course-rules-check.mjs"
-npx firebase emulators:exec --config firebase.emulator.json --only firestore --project demo-handi "node tools/integration/data-check.mjs"
-npx firebase emulators:exec --config firebase.emulator.json --only firestore --project demo-handi "node tools/integration/app-check.mjs"
+npm test                       # the unit tests, about 8 seconds, no setup
+npm run check                  # when a change is finished: the unit tests and only the parts that the changed files need
+npm run check joining tabs     # the parts you name
+npm run check all              # once before publishing: every part, about 5 minutes
+npm run check full             # rarely: phone and desktop, with every repeat
 ```
+
+All but `npm test` need Java and the packages listed in [`tools/integration/README.md`](../tools/integration/README.md), which also says how to run one check by hand. A part that passed is done until its files change.
 
 Set `SNAP_DIR=some-folder` for the app check to save the page's HTML at key screens, which can be screenshotted with headless Chrome.
 

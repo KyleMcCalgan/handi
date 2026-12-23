@@ -12,3 +12,4 @@ node_modules/
 # Firebase emulator logs
 *-debug.log
 firebase.emulator.json
+firebase.check-*.json
