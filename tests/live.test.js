@@ -143,3 +143,12 @@ test('a damaged card is refused or filled in', () => {
   assert.equal(c.hole, 17);
   assert.equal(c.players[0].strokes.length, 18);
 });
+
+test('a card held on this phone drops the name of a player who deleted their account, and nothing else', () => {
+  const card = { hole: 3, players: [{ name: 'Ann', strokes: [4] }, { name: 'Guy', strokes: [5] }] };
+  const theirs = { hole: 2, players: [{ name: 'Ann', strokes: [null] }, { name: lv.GONE, strokes: [null] }] };
+  assert.deepEqual(lv.withoutGone(card, theirs), { hole: 3, players: [{ name: 'Ann', strokes: [4] }, { name: lv.GONE, strokes: [5] }] });
+  assert.equal(lv.withoutGone(card, { players: [{ name: 'Ann' }, { name: 'Gus' }] }), card);
+  const done = lv.withoutGone(card, theirs);
+  assert.equal(lv.withoutGone(done, theirs), done);
+});

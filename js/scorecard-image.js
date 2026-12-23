@@ -4,8 +4,8 @@
 //   drawPicture(picture)          a Promise of a PNG Blob
 //   captionFor(card, link)        the text sent with it
 
-import { totals, holeNumber } from './live.js?v=20261223-10';
-import { codeText } from './codes.js?v=20261223-10';
+import { totals, holeNumber } from './live.js?v=20261223-13';
+import { codeText } from './codes.js?v=20261223-13';
 
 const LONGEST = 12;
 const signed = (n) => (n === 0 ? 'level' : n > 0 ? '+' + n : String(n));

@@ -14,7 +14,8 @@
  *                                      also describes users/{uid}/scorecards and scorecardCodes
  *   courses/...  roles/...             the shared library and roles: see js/course-data.js and js/courses.js
  */
-import { firebaseConfig } from './firebase-config.js?v=20261223-10';
+import { deletePlayerData } from './delete-account.js?v=20261223-13';
+import { firebaseConfig } from './firebase-config.js?v=20261223-13';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import {
   getAuth,
@@ -43,10 +44,6 @@ import {
   persistentMultipleTabManager,
   doc,
   collection,
-  getDoc,
-  getDocs,
-  query,
-  where,
   onSnapshot,
   writeBatch,
   deleteDoc,
@@ -170,20 +167,9 @@ export async function changePassword(currentPassword, newPassword) {
   await updatePassword(auth.currentUser, newPassword);
 }
 
-async function deleteAll(refs) {
-  for (let i = 0; i < refs.length; i += 400) {
-    const batch = writeBatch(db);
-    refs.slice(i, i + 400).forEach((ref) => batch.delete(ref));
-    await batch.commit();
-  }
-}
-
 /**
- * Deletes everything the signed-in user owns, then the account itself. Call reauthenticate()
- * first so a "needs recent sign-in" failure happens before any data is touched.
- *
- * Left behind on purpose: courses and ratings this user added (other people's rounds point at them), and
- * Daily results, which are create-only. Once the friendships are gone nobody can read those results.
+ * Deletes everything kept about the signed-in player (js/delete-account.js), then the account itself. Call
+ * reauthenticate() first so a "needs recent sign-in" failure happens before any data is touched.
  */
 export async function deleteAccount() {
   const user = auth.currentUser;
@@ -191,53 +177,7 @@ export async function deleteAccount() {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
     throw new Error('You need to be online to delete your account.');
   }
-  const uid = user.uid;
-
-  // If this read fails, stop before deleting anything; otherwise a friend code
-  // could be left behind pointing at a deleted account.
-  const profile = await getDoc(doc(db, 'users', uid, 'game', 'profile'));
-  const code = profile.exists() ? profile.data().code || null : null;
-
-  const refs = [];
-  for (const name of ['rounds', 'myCourses', 'myRatings', 'clubs', 'game']) {
-    const snap = await getDocs(collection(db, 'users', uid, name));
-    snap.docs.forEach((d) => refs.push(d.ref));
-  }
-  const checks = await getDocs(query(collection(db, 'courseChecks'), where('uid', '==', uid)));
-  checks.docs.forEach((d) => refs.push(d.ref));
-  const scorecards = await getDocs(query(collection(db, 'scorecards'), where('ownerUid', '==', uid)));
-  const codes = await getDocs(query(collection(db, 'scorecardCodes'), where('ownerUid', '==', uid)));
-  codes.docs.forEach((d) => refs.push(d.ref));
-  // Each card goes in a batch of its own with everybody's way in to it, because the rules look at the card for each of
-  // those and may only look at so many documents in one batch.
-  const cards = [];
-  for (const { id, ref } of scorecards.docs) {
-    const people = await getDocs(collection(ref, 'people'));
-    const claimed = await getDocs(collection(ref, 'claimed'));
-    const uids = new Set([...people.docs.map((d) => d.id), ...claimed.docs.map((d) => d.data().uid)]);
-    cards.push([...[...uids].map((who) => doc(db, 'users', who, 'scorecards', id)), ...people.docs.map((d) => d.ref), ...claimed.docs.map((d) => d.ref), ref]);
-  }
-  // Other people's cards keep this player's name and scores as plain text.
-  const joined = await getDocs(collection(db, 'users', uid, 'scorecards'));
-  for (const { id, ref, data } of joined.docs.map((d) => ({ id: d.id, ref: d.ref, data: d.data() }))) {
-    cards.push([ref, doc(db, 'scorecards', id, 'people', uid), ...(data.player ? [doc(db, 'scorecards', id, 'claimed', String(data.player))] : [])]);
-  }
-  const friendships = await getDocs(query(collection(db, 'friendships'), where('users', 'array-contains', uid)));
-  friendships.docs.forEach((d) => refs.push(d.ref));
-  // Remove this player's round data before their invitation, which grants
-  // access to the private progress and shared score documents.
-  const roundInvites = await getDocs(collection(db, 'users', uid, 'gameRounds'));
-  for (const invitation of roundInvites.docs) {
-    refs.push(doc(db, 'gameRounds', invitation.id, 'progress', uid));
-    refs.push(doc(db, 'gameRounds', invitation.id, 'scores', uid));
-    refs.push(doc(db, 'gameRounds', invitation.id, 'members', uid));
-  }
-  roundInvites.docs.forEach((d) => refs.push(d.ref));
-  if (code) refs.push(doc(db, 'friendCodes', code));
-  refs.push(doc(db, 'playerDirectory', uid), doc(db, 'sharedStats', uid), doc(db, 'sharedRounds', uid), doc(db, 'roles', uid), doc(db, 'users', uid));
-
-  for (const card of cards) await deleteAll(card);
-  await deleteAll(refs);
+  await deletePlayerData(db, user.uid);
   await deleteUser(user);
 }
 

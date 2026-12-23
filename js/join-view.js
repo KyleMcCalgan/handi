@@ -13,16 +13,16 @@
 // Sharing is shown in three places, so it is drawn into any element with data-card-share="<card id>" and drawn again
 // there when something changes. Buttons anywhere with data-join="<action>" are heard here.
 
-import * as cd from './course-data.js?v=20261223-10';
-import * as sc from './scorecards-firebase.js?v=20261223-10';
-import * as jn from './joining.js?v=20261223-10';
-import { pictureOf, drawPicture, captionFor, pictureName } from './scorecard-image.js?v=20261223-10';
-import { newCode } from './codes.js?v=20261223-10';
-import { playerRound, roundIdFor, saveKind } from './live.js?v=20261223-10';
-import { describeError } from './firebase.js?v=20261223-10';
-import { avatar } from './live-start.js?v=20261223-10';
-import { showToast, confirmDialog, alertDialog } from './dialog.js?v=20261223-10';
-import { savedText } from './connection.js?v=20261223-10';
+import * as cd from './course-data.js?v=20261223-13';
+import * as sc from './scorecards-firebase.js?v=20261223-13';
+import * as jn from './joining.js?v=20261223-13';
+import { pictureOf, drawPicture, captionFor, pictureName } from './scorecard-image.js?v=20261223-13';
+import { newCode } from './codes.js?v=20261223-13';
+import { playerRound, roundIdFor, saveKind } from './live.js?v=20261223-13';
+import { describeError } from './firebase.js?v=20261223-13';
+import { avatar } from './live-start.js?v=20261223-13';
+import { showToast, confirmDialog, alertDialog } from './dialog.js?v=20261223-13';
+import { savedText } from './connection.js?v=20261223-13';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);

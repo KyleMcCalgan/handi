@@ -5,11 +5,11 @@
 // Every statement about data was read from the code. When one of these changes, change the text and UPDATED too:
 //   what is stored        js/firebase.js, js/course-data.js, js/game-firebase.js, js/rounds-firebase.js, js/scorecards-firebase.js
 //   who can read it       firestore.rules, and the sharing levels in js/profile.js
-//   what deleting leaves  deleteAccount() in js/firebase.js
+//   what deleting leaves  js/delete-account.js
 //   what a backup holds   currentBackup() in js/app.js
 //   on the device         js/live-store.js, sw.js, and every use of localStorage
 
-import { APP_NAME, OWNER, UPDATED } from './legal-details.js?v=20261223-10';
+import { APP_NAME, OWNER, UPDATED } from './legal-details.js?v=20261223-13';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const link = (href, text) => `<a href="${esc(href)}"${/^https:/.test(href) ? ' target="_blank" rel="noopener noreferrer"' : ''}>${text}</a>`;
@@ -76,12 +76,15 @@ function privacy(app, o) {
     section(
       'How long it is kept',
       p('Until you delete it. Deleting a round or a scorecard removes it from the database. Changing your level to None or Mixed removes the list of all your rounds that friends on Full could see.'),
-      p('<strong>Deleting your account</strong> removes your sign-in, profile, rounds, yardage book, settings, own ratings, starred courses, rating checks, friendships, what friends could see, scorecards you scored, your Handi Golf statistics and your scores in nine-hole rounds. These stay:'),
+      p('<strong>Deleting your account</strong> removes your sign-in, profile, rounds, yardage book, settings, own ratings, starred courses, rating checks, friendships, what friends could see, scorecards you scored, and your Handi Golf results and statistics. These stay, without your name or account number:'),
       list([
-        'Courses, tees, ratings and scorecards you added to the shared library, with your account number and the display name you had then. Other players’ rounds use them.',
-        'Your name and scores on scorecards other people scored.',
-        'Your results in the Daily game, with your name and account number. No other player can open them once your friendships are gone.',
-        'The title of nine-hole rounds you set up for others, with your account number.',
+        'Courses, tees, ratings and scorecards you added to the shared library, because other players’ rounds use them.',
+        'Your scores on other people’s scorecards you were on with your account.',
+        'Nine-hole rounds you set up for others, without the title you gave them.',
+      ]),
+      p('These are not changed:'),
+      list([
+        'A name somebody typed on a scorecard you were not on with your account. Nothing links it to you, so ask the person who scored it, or us.',
         'The copy on your own devices, until you clear it there.',
       ]),
     ),
@@ -92,7 +95,7 @@ function privacy(app, o) {
         '<strong>Correct it.</strong> Change your name on the Account page, and edit or delete rounds, clubs and scorecards where they are shown.',
         '<strong>Delete it.</strong> Account → Delete account.',
         '<strong>Share less, or object.</strong> Change what friends can see, or remove a friend, on the Friends page.',
-        `<strong>Ask us</strong> for anything the app does not let you do yourself, including the things that stay after an account is deleted${o.contact ? `: ${contactLink(o)}` : ''}.`,
+        `<strong>Ask us</strong> for anything the app does not let you do yourself, including anything that stays after an account is deleted${o.contact ? `: ${contactLink(o)}` : ''}.`,
         `<strong>Complain</strong> to South Africa’s ${link('https://inforegulator.org.za/', 'Information Regulator')}.`,
       ]),
       p('If the privacy law of another country applies to you, such as the GDPR, you may have similar rights under it.'),
@@ -129,7 +132,7 @@ function terms(app, o) {
       'What you add',
       list([
         'Your rounds, notes and yardage book are yours.',
-        'Courses, tees, ratings and scorecards you add are shared with every player, who can use them in their own rounds. They stay when you delete your account.',
+        'Courses, tees, ratings and scorecards you add are shared with every player, who can use them in their own rounds. They stay, without your name, when you delete your account.',
         'Only add course details you believe are right, from a source you may use.',
         'Tell people before you put their names on a scorecard or share its code.',
         'Do not use offensive names, or put other people’s private details in names, titles or notes others can see.',

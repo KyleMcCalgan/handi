@@ -13,9 +13,9 @@
 //                                 fairways, save? }. `save` is set at the end: 'full' | 'front' | 'back' | 'none'
 // Every function returns a new card and leaves the one it was given alone.
 
-import { validHoleScores } from './prince.js?v=20261223-10';
-import { MOST_PUTTS, validPutts, validFairways } from './hole-stats.js?v=20261223-10';
-import { validHolePars, validStrokeIndex } from './courses.js?v=20261223-10';
+import { validHoleScores } from './prince.js?v=20261223-13';
+import { MOST_PUTTS, validPutts, validFairways } from './hole-stats.js?v=20261223-13';
+import { validHolePars, validStrokeIndex } from './courses.js?v=20261223-13';
 
 export const MAX_PLAYERS = 4;
 export const MOST_STROKES = 15;
@@ -52,6 +52,15 @@ export function newCard({ ownerUid, course, libraryCard = null, date, startedAt,
 export const holeNumber = (card, i) => card.first + i;
 
 /* -------------------------------------------------------------- changes */
+
+/** In place of the name of somebody who deleted their account. firestore.rules has it as well. */
+export const GONE = 'Deleted player';
+
+/** `card` as this phone has it, without the names of players who have deleted their account since. */
+export const withoutGone = (card, theirs) =>
+  theirs.players.some((x, i) => x.name === GONE && card.players[i] && card.players[i].name !== GONE)
+    ? { ...card, players: card.players.map((x, i) => (theirs.players[i]?.name === GONE ? { ...x, name: GONE } : x)) }
+    : card;
 
 const withPlayer = (card, p, change) => ({ ...card, players: card.players.map((x, i) => (i === p ? { ...x, ...change(x) } : x)) });
 

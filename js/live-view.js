@@ -14,16 +14,16 @@
 //   leave(), openCard(id, history)
 //   begun(id, card, friends), share(id, kind), friends(), picker   joining (js/join-view.js)
 
-import * as cd from './course-data.js?v=20261223-10';
-import * as sc from './scorecards-firebase.js?v=20261223-10';
-import * as lv from './live.js?v=20261223-10';
-import { describeError } from './firebase.js?v=20261223-10';
-import { cardFor } from './courses.js?v=20261223-10';
-import { readKept, keep, deviceId } from './live-store.js?v=20261223-10';
-import { createLiveStart, avatar } from './live-start.js?v=20261223-10';
-import { cardTable, showSwitch } from './scorecards-view.js?v=20261223-10';
-import { showToast, confirmDialog, alertDialog, withUndo } from './dialog.js?v=20261223-10';
-import { savedText } from './connection.js?v=20261223-10';
+import * as cd from './course-data.js?v=20261223-13';
+import * as sc from './scorecards-firebase.js?v=20261223-13';
+import * as lv from './live.js?v=20261223-13';
+import { describeError } from './firebase.js?v=20261223-13';
+import { cardFor } from './courses.js?v=20261223-13';
+import { readKept, keep, deviceId } from './live-store.js?v=20261223-13';
+import { createLiveStart, avatar } from './live-start.js?v=20261223-13';
+import { cardTable, showSwitch } from './scorecards-view.js?v=20261223-13';
+import { showToast, confirmDialog, alertDialog, withUndo } from './dialog.js?v=20261223-13';
+import { savedText } from './connection.js?v=20261223-13';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -112,6 +112,7 @@ export function createLive(root, host) {
   /** What this phone holds against what the server has. */
   function compare() {
     if (!loaded || !fromServer) return;
+    forgetGone();
     outbox.slice().forEach(check);
     const theirs = live && cards.find((c) => c.id === live.id);
     if (!theirs || theirs.waiting || !ahead(theirs, live.card)) return;
@@ -119,6 +120,22 @@ export function createLive(root, host) {
     live = null;
     storeLive();
     if (sub !== null && !fix) host.go('', 'replace');
+  }
+
+  // Somebody on a card held here deleted their account: the next copy must not bring their name back.
+  function forgetGone() {
+    let changed = false;
+    for (const held of [live, fix, ...outbox]) {
+      const theirs = held && cards.find((c) => c.id === held.id);
+      const card = theirs && !theirs.waiting ? lv.withoutGone(held.card, theirs) : held?.card;
+      if (card === held?.card) continue;
+      held.card = card;
+      changed = true;
+    }
+    if (!changed) return;
+    storeLive();
+    storeOutbox();
+    render();
   }
 
   // One finished card against what the server has: confirmed, overtaken by another phone, or still to be sent.

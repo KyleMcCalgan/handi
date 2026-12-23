@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT } from '../tools/bump-version.mjs';
 import { legalHTML } from '../js/legal.js';
+import { GONE } from '../js/live.js';
 
 const EMPTY = { legalName: '', address: '', contact: '', informationOfficer: '', dataLocation: '', minimumAge: 0, governingLaw: '' };
 const read = (file) => readFileSync(join(ROOT, file), 'utf8');
@@ -60,9 +61,13 @@ test('what the notice says about the code is still true', () => {
   assert.match(read('js/profile.js'), /DEFAULT_LEVEL = 'mixed'/);
   // signing out leaves the copy on the device
   assert.doesNotMatch(everything, /clearIndexedDbPersistence/);
-  // left behind by deleting an account
-  const deleting = firebase.slice(firebase.indexOf('export async function deleteAccount'), firebase.indexOf('const ERROR_MESSAGES'));
-  assert.doesNotMatch(deleting, /dailyScores|'courses'/);
+  // everything that deleting an account has to look at
+  const deleting = read('js/delete-account.js');
+  for (const name of ['rounds', 'myCourses', 'myRatings', 'clubs', 'game', 'courseChecks', 'dailyScores', 'friendships', 'gameRounds', 'scorecards', 'scorecardCodes', 'friendCodes', 'playerDirectory', 'sharedStats', 'sharedRounds', 'roles', 'courses', 'tees', 'history'])
+    assert.ok(deleting.includes(`'${name}'`), name);
+  // the words in place of a name and a title are written down in the rules as well
+  const rules = read('firestore.rules');
+  assert.ok(rules.includes(`return '${GONE}'`) && rules.includes("title == '" + deleting.match(/ROUND_TITLE = '(.+?)'/)[1] + "'"));
   // not in a backup
   const backup = app.slice(app.indexOf('function currentBackup'), app.indexOf('const legacyKey'));
   assert.doesNotMatch(backup, /friends|lifetime|myCourses|cards/);

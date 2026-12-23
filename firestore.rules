@@ -27,7 +27,7 @@ rules_version = '2';
 //   sharedRounds/{uid}               every round, for players who share at the full level
 //   friendCodes/{code}               code -> { uid, name }; readable only by exact code (no listing)
 //   friendships/{uidA_uidB}          friend requests and friendships, visible to the two people
-//   dailyScores/{date_uid}           one Daily result per player per day, create-only; readable by
+//   dailyScores/{date_uid}           one Daily result per player per day, never changed; readable by
 //                                    the owner and accepted friends
 //   dailyStats/{date}                per-day score histogram for the global percentile
 //
@@ -42,6 +42,33 @@ service cloud.firestore {
 
     function isOwner(uid) {
       return signedIn() && request.auth.uid == uid;
+    }
+
+    // ---- Deleting an account (js/delete-account.js) ---------------------------
+    // Some changes are allowed only to a player who is deleting their account: in a write after which their profile is
+    // gone. What others still need stays, and loses only that player's name and account number.
+    function leaving() {
+      return signedIn() && !existsAfter(/databases/$(database)/documents/users/$(request.auth.uid)/game/profile);
+    }
+
+    function gone() {
+      return 'Deleted player';
+    }
+
+    // An account number and the name beside it: left as they were, or the writer's own, taken out.
+    function nameTakenOut(d, old, id, name) {
+      return (d.get(id, null) == old.get(id, null) && d.get(name, null) == old.get(name, null))
+        || (old.get(id, null) == request.auth.uid && d[id] == '' && d[name] == gone());
+    }
+
+    function numberTakenOut(d, old, id) {
+      return d.get(id, null) == old.get(id, null) || (old.get(id, null) == request.auth.uid && d[id] == '');
+    }
+
+    // The same inside a rating or a scorecard of the library, of which nothing else may change.
+    function blockTakenOut(d, old, k) {
+      return d.get(k, null) == old.get(k, null)
+        || (d[k].diff(old[k]).affectedKeys().hasOnly(['addedBy', 'addedByName']) && nameTakenOut(d[k], old[k], 'addedBy', 'addedByName'));
     }
 
     function validRating(value) {
@@ -350,9 +377,29 @@ service cloud.firestore {
         && d.get('done', false) is bool;
     }
 
+    // The place on somebody else's card of a player who is deleting their account.
+    function myPlace(cardId) {
+      return get(entryPath(request.auth.uid, cardId)).data.player;
+    }
+
+    function othersSame(now, old, mine) {
+      return now.size() == old.size()
+        && (mine == 0 || now[0] == old[0])
+        && (mine == 1 || now.size() < 2 || now[1] == old[1])
+        && (mine == 2 || now.size() < 3 || now[2] == old[2])
+        && (mine == 3 || now.size() < 4 || now[3] == old[3]);
+    }
+
     match /scorecardCodes/{code} {
       allow get: if signedIn();
       allow list: if signedIn() && resource.data.ownerUid == request.auth.uid;
+      // of a card this player is on, to take their name out of it
+      allow list: if signedIn() && exists(entryPath(request.auth.uid, resource.data.cardId));
+      allow update: if leaving()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['players'])
+        && myPlace(resource.data.cardId) > 0
+        && request.resource.data.players[myPlace(resource.data.cardId)] == gone()
+        && othersSame(request.resource.data.players, resource.data.players, myPlace(resource.data.cardId));
       allow create: if code.matches('^[A-Z0-9]{8}$')
         && request.resource.data.keys().hasOnly(['cardId', 'ownerUid', 'ownerName', 'courseName', 'date', 'players'])
         && request.resource.data.ownerUid == request.auth.uid
@@ -375,6 +422,12 @@ service cloud.firestore {
         && validScorecard(request.resource.data)
         && request.resource.data.startedAt == resource.data.startedAt
         && sameScorer(request.resource.data, resource.data);
+      allow update: if leaving()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['players'])
+        && myPlace(cardId) > 0
+        && request.resource.data.players[myPlace(cardId)].diff(resource.data.players[myPlace(cardId)]).affectedKeys().hasOnly(['name'])
+        && request.resource.data.players[myPlace(cardId)].name == gone()
+        && othersSame(request.resource.data.players, resource.data.players, myPlace(cardId));
 
       match /people/{who} {
         allow read: if isOwner(who) || cardOwner(cardId);
@@ -587,7 +640,8 @@ service cloud.firestore {
     //                                        may rename it, retag it or merge a duplicate into another (mergedInto).
     //   courses/{venueId}/tees/{teeId}       a set of tees, with a men's and/or women's shared rating.
     //   courses/{venueId}/tees/{teeId}/history/{id}   the value a rating had before an official user replaced it.
-    // Nothing here is ever deleted, because other people's rounds point at it.
+    // Nothing here is ever deleted, because other people's rounds point at it. Somebody who deletes their account
+    // takes their name and account number out.
     match /courses/{venueId} {
       allow read: if signedIn();
 
@@ -605,6 +659,11 @@ service cloud.firestore {
         && request.resource.data.createdAt == request.time;
 
       allow update: if signedIn() && cardWriteOk(request.resource.data, resource.data);
+
+      allow update: if leaving()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['createdBy', 'card'])
+        && numberTakenOut(request.resource.data, resource.data, 'createdBy')
+        && blockTakenOut(request.resource.data, resource.data, 'card');
 
       // An admin may also copy a card across unchanged (a merge), so it is not re-stamped here.
       allow update: if isAdmin()
@@ -645,8 +704,18 @@ service cloud.firestore {
                   && request.resource.data.holes in [9, 18]
                   && request.resource.data.source in ['official', 'community', 'ai']));
 
+        allow update: if leaving()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['createdBy', 'men', 'women'])
+          && numberTakenOut(request.resource.data, resource.data, 'createdBy')
+          && blockTakenOut(request.resource.data, resource.data, 'men')
+          && blockTakenOut(request.resource.data, resource.data, 'women');
+
         match /history/{historyId} {
           allow read: if signedIn();
+          allow update: if leaving()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['addedBy', 'addedByName', 'replacedBy', 'replacedByName'])
+            && nameTakenOut(request.resource.data, resource.data, 'addedBy', 'addedByName')
+            && nameTakenOut(request.resource.data, resource.data, 'replacedBy', 'replacedByName');
           allow create: if isOfficial()
             && request.resource.data.keys().hasOnly(['set', 'par', 'rating', 'slope', 'source', 'addedBy', 'addedByName',
                                                      'addedAt', 'sourceUrl', 'replacedBy', 'replacedByName', 'replacedAt'])
@@ -659,6 +728,14 @@ service cloud.firestore {
             && request.resource.data.replacedAt == request.time;
         }
       }
+    }
+
+    // Finding what a player added, in all courses at once. These are as open as the documents themselves.
+    match /{path=**}/tees/{teeId} {
+      allow list: if signedIn();
+    }
+    match /{path=**}/history/{historyId} {
+      allow list: if signedIn();
     }
 
     // "I checked this rating and it is right" / "this rating looks wrong". One document per person, tee and
@@ -757,12 +834,22 @@ service cloud.firestore {
           && (uid == request.auth.uid || areFriends(uid))
           && request.resource.data.keys().hasOnly(['hostUid'])
           && request.resource.data.hostUid == request.auth.uid;
+        allow update: if leaving()
+          && resource.data.hostUid == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hostUid'])
+          && request.resource.data.hostUid == '';
       }
     }
 
     // Invitation membership controls access to a round and its scorecards.
     match /gameRounds/{roundId} {
       allow get: if roundParticipant(roundId);
+      allow list: if signedIn() && resource.data.hostUid == request.auth.uid;
+      allow update: if leaving()
+        && resource.data.hostUid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'hostUid'])
+        && request.resource.data.title == 'Nine-hole round'
+        && request.resource.data.hostUid == '';
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly(['title', 'hostUid', 'genVersion', 'pars', 'createdAt'])
         && request.resource.data.keys().hasAll(['title', 'hostUid', 'genVersion', 'pars', 'createdAt'])
@@ -880,7 +967,7 @@ service cloud.firestore {
       allow delete: if signedIn() && request.auth.uid in resource.data.users;
     }
 
-    // Daily results: create-only, one per player per day. The player id is read from the path so
+    // Daily results: one per player per day, never changed. The player id is read from the path so
     // that asking for a friend who has not played yet answers "not found" instead of "denied".
     // The honour system applies: the rules check shape and arithmetic, not that the shots replay.
     match /dailyScores/{scoreId} {
@@ -889,6 +976,9 @@ service cloud.firestore {
       allow create: if signedIn()
         && scoreId == request.resource.data.date + '_' + request.auth.uid
         && validScore(request.resource.data);
+      // Only with the account: a result cannot be taken back to play the day again.
+      allow list: if signedIn() && resource.data.uid == request.auth.uid;
+      allow delete: if leaving() && resource.data.uid == request.auth.uid;
     }
 
     // Per-day histogram: { n: players, b<total>: players with that total }. A write may only add

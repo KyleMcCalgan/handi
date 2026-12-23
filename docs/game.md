@@ -820,7 +820,7 @@ The adapters add three optional members to `daily`, which the game uses when pre
 | Daily draft | localStorage on this device | changes every shot; honour system anyway |
 | Friend code | `friendCodes/{code}` = `{ uid, name }` | 8 characters; looked up by exact code only, never listed |
 | Friend request / friendship | `friendships/{uidA_uidB}` (uids sorted) | `{ users, requestedBy, status: pending or accepted, names }`; only the two people can read it; only the person asked can accept; either can delete |
-| Daily result | `dailyScores/{date_uid}` | create-only; readable by the owner and accepted friends, fetched by id (never queried) |
+| Daily result | `dailyScores/{date_uid}` | create-only until the account is deleted; readable by the owner and accepted friends. Friends fetch it by id |
 | Daily histogram | `dailyStats/{date}` = `{ n, b<total>: players }` | written in the same batch as the result; a write may only add one player to that player's own bucket |
 
 **Friends.** A player finds another by friend code (Friends button above the game), the other accepts, and each then appears on the other's Daily leaderboard with their real strokes and penalties. Everyone's code and display name are created on first visit to Play.

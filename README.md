@@ -183,6 +183,7 @@ Importing adds courses to the shared catalogue when they are new, reuses ones th
 │   ├── course-tees.js    Its tees and scorecard tabs, and the page of one tee set
 │   ├── course-forms.js   Course form pieces the list and that page share
 │   ├── account.js        The Account page
+│   ├── delete-account.js Deletes everything kept about a player, and takes their name out of what others still need
 │   ├── help-page.js      Searching the Help page (its text is in index.html)
 │   ├── legal.js          The privacy notice and terms (draft); legal-details.js holds what only the owner can supply
 │   ├── legal-view.js     Shows them in the app and while signed out

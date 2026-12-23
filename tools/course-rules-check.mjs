@@ -5,7 +5,7 @@
 
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebase/rules-unit-testing';
-import { doc, setDoc, updateDoc, getDoc, getDocs, deleteDoc, collection, query, where, writeBatch, serverTimestamp, Timestamp } from 'firebase/firestore';
+import { doc, setDoc, updateDoc, getDoc, getDocs, deleteDoc, collection, collectionGroup, query, where, writeBatch, serverTimestamp, Timestamp } from 'firebase/firestore';
 
 const [host, port] = (process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8080').split(':');
 const env = await initializeTestEnvironment({
@@ -611,6 +611,97 @@ await check('an entry left behind by a deleted card can be tidied up by its play
   await ok(deleteDoc(liveRef('u1')));
   await ok(readsCard('u3')); // there is nothing there, which is how the app finds out
   await ok(leave('u3', 'u3', 1));
+});
+
+/* --------------------------------------------------- deleting an account */
+
+const GONE = 'Deleted player';
+const profileOf = (db, uid) => doc(db, 'users', uid, 'game', 'profile');
+/** One change, by somebody who has a profile, on its own or together with deleting that profile. */
+const change = (uid, path, data, leaving) => {
+  const db = as(uid);
+  const batch = writeBatch(db);
+  if (leaving) batch.delete(profileOf(db, uid));
+  if (data) batch.update(doc(db, path), data);
+  else batch.delete(doc(db, path));
+  return batch.commit();
+};
+async function seedLeaver() {
+  await reset();
+  await seedVenue();
+  await seed(async (db) => {
+    const t = Timestamp.now();
+    const nine = { title: 'Birthday', hostUid: 'u1', genVersion: 1, pars: Array(9).fill(4), createdAt: t };
+    for (const uid of ['u1', 'u2']) await setDoc(profileOf(db, uid), { name: uid, code: 'ABCDEFGH' });
+    await updateDoc(doc(db, 'courses/royaldurban'), { card: { pars: Array(18).fill(4), addedBy: 'u1', addedByName: 'U1', addedAt: t } });
+    await setDoc(doc(db, 'courses/royaldurban/tees/white/history/h'), { set: 'men', rating: 70, slope: 120, source: 'community', addedBy: 'u1', addedByName: 'U1', replacedBy: 'u2', replacedByName: 'U2', replacedAt: t });
+    await setDoc(doc(db, 'dailyScores/2026-12-01_u1'), { date: '2026-12-01', uid: 'u1', name: 'U1' });
+    await setDoc(doc(db, 'gameRounds/g'), nine);
+    await setDoc(doc(db, 'users/u2/gameRounds/g'), { hostUid: 'u1' });
+    await setDoc(doc(db, 'scorecards/c'), { ownerUid: 'u2', players: [{ name: 'U2', uid: 'u2' }, { name: 'U1' }, { name: 'U3' }] });
+    await setDoc(doc(db, 'scorecardCodes/ABCD2345'), { cardId: 'c', ownerUid: 'u2', players: ['U2', 'U1', 'U3'] });
+    await setDoc(doc(db, 'users/u1/scorecards/c'), { ownerUid: 'u2', player: 1, joined: true });
+    await setDoc(doc(db, 'users/u4/scorecards/c'), { ownerUid: 'u2', player: 0, joined: true });
+  });
+}
+const names = (...x) => ({ players: x.map((name, i) => (i ? { name } : { name, uid: 'u2' })) });
+const TAKEN_OUT = [
+  ['courses/royaldurban', { createdBy: '', 'card.addedBy': '', 'card.addedByName': GONE }],
+  ['courses/royaldurban/tees/white', { createdBy: '', 'men.addedBy': '', 'men.addedByName': GONE }],
+  ['courses/royaldurban/tees/white/history/h', { addedBy: '', addedByName: GONE }],
+  ['dailyScores/2026-12-01_u1', null],
+  ['gameRounds/g', { title: 'Nine-hole round', hostUid: '' }],
+  ['users/u2/gameRounds/g', { hostUid: '' }],
+  ['scorecards/c', names('U2', GONE, 'U3')],
+  ['scorecardCodes/ABCD2345', { players: ['U2', GONE, 'U3'] }],
+];
+for (const [path, data] of TAKEN_OUT) {
+  await check('leaving: allowed with the account, ' + path, async () => {
+    await seedLeaver();
+    await ok(change('u1', path, data, true));
+  });
+  await check('leaving: refused while the player stays, ' + path, async () => {
+    await seedLeaver();
+    await no(change('u1', path, data, false));
+  });
+  await check('leaving: refused to somebody else who is leaving, ' + path, async () => {
+    await seedLeaver();
+    await no(change('u4', path, data, true));
+  });
+}
+for (const [what, path, data] of [
+  ['the rating as well', 'courses/royaldurban/tees/white', { 'men.addedBy': '', 'men.addedByName': GONE, 'men.rating': 60 }],
+  ['another name', 'courses/royaldurban/tees/white', { 'men.addedBy': '', 'men.addedByName': 'Somebody' }],
+  ['somebody else\'s number', 'courses/royaldurban/tees/white', { 'men.addedBy': 'u2', 'men.addedByName': GONE }],
+  ['the pars as well', 'courses/royaldurban', { 'card.addedBy': '', 'card.addedByName': GONE, 'card.pars': Array(18).fill(3) }],
+  ['the course\'s name', 'courses/royaldurban', { createdBy: '', name: 'Mine' }],
+  ['who replaced it', 'courses/royaldurban/tees/white/history/h', { replacedBy: '', replacedByName: GONE }],
+  ['another player\'s name', 'scorecards/c', names('U2', 'U1', GONE)],
+  ['two names', 'scorecards/c', names('U2', GONE, GONE)],
+  ['a player fewer', 'scorecards/c', names('U2', GONE)],
+  ['the scores', 'scorecards/c', { ...names('U2', GONE, 'U3'), strokes: [] }],
+  ['another player\'s name in the code', 'scorecardCodes/ABCD2345', { players: ['U2', GONE, GONE] }],
+  ['the card of the code', 'scorecardCodes/ABCD2345', { players: ['U2', GONE, 'U3'], cardId: 'x' }],
+  ['a title of their own', 'gameRounds/g', { title: 'Something else', hostUid: '' }],
+  ['the round\'s new host', 'gameRounds/g', { title: 'Nine-hole round', hostUid: 'u2' }],
+])
+  await check('leaving: cannot also change ' + what, async () => {
+    await seedLeaver();
+    await no(change('u1', path, data, true));
+  });
+await check('leaving: what is a player\'s own can be found, and nobody else\'s', async () => {
+  await seedLeaver();
+  const find = (uid, name, field, value) => getDocs(query(collection(as(uid), name), where(field, '==', value)));
+  await ok(find('u1', 'dailyScores', 'uid', 'u1'));
+  await no(find('u2', 'dailyScores', 'uid', 'u1'));
+  await ok(find('u1', 'gameRounds', 'hostUid', 'u1'));
+  await no(find('u2', 'gameRounds', 'hostUid', 'u1'));
+  await ok(find('u1', 'scorecardCodes', 'cardId', 'c'));
+  await no(find('u3', 'scorecardCodes', 'cardId', 'c'));
+  await no(getDocs(collection(as('u1'), 'scorecardCodes')));
+  await ok(getDocs(query(collectionGroup(as('u1'), 'tees'), where('men.addedBy', '==', 'u1'))));
+  await ok(getDocs(query(collectionGroup(as('u1'), 'history'), where('addedBy', '==', 'u1'))));
+  await no(getDocs(collectionGroup(env.unauthenticatedContext().firestore(), 'tees')));
 });
 
 await env.cleanup();

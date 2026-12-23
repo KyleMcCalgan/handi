@@ -574,7 +574,7 @@ for (const [screen, options] of Object.entries(SCREENS)) {
         await fits('an invite', ann.page);
         await shot(ann.page, screen + '-join-invite');
         // the site has to be saved on her phone first: losing signal halfway stops that until the next visit
-        await ann.page.waitForFunction(async () => Boolean((await navigator.serviceWorker.getRegistration())?.active), null, { timeout: 30000 });
+        await ann.page.evaluate(async () => { await navigator.serviceWorker.ready; }); // waitForFunction does not wait for an async answer
         await ann.context.setOffline(true);
         await ann.page.click('#liveHome [data-join=accept]');
         await text(ann.page, '#scorecardsBody', /You are Ann/);
@@ -713,7 +713,8 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     await wipe(guy.page);
     assert.equal(await at(`scorecards/${joinedId}/people/${guy.id}`), undefined);
     assert.equal(await at(`scorecards/${joinedId}/claimed/2`), undefined);
-    assert.equal((await at(`scorecards/${joinedId}`)).players[2].name, 'Bartholomew-James');
+    assert.equal((await at(`scorecards/${joinedId}`)).players[2].name, 'Deleted player');
+    await text(page, '#scorecardsBody', /Deleted player/);
     // Ann scores a card of her own, which Kyle is on
     const codes = (await list('scorecardCodes')).length;
     await env.withSecurityRulesDisabled(async (c) => {

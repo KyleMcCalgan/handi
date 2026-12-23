@@ -224,7 +224,8 @@ Built and checked. No change to the Firestore rules.
 
 - [ ] Fill in the rest of `js/legal-details.js`: who is responsible, a contact address and the information officer. (The database is in `africa-south1`, Johannesburg; South African law applies; there is no minimum age, and under 18 a parent or guardian has to agree.)
 - [ ] Decide whether accepting the terms should be recorded on the server. Now it is a tick box on Create account and a notice on Home, remembered on the device (`js/legal-view.js`).
-- [ ] Full account deletion: also remove what now stays behind (decided; it is listed in the privacy notice under How long it is kept).
+- [x] Full account deletion (`js/delete-account.js`). Daily results go. In shared courses, on other people's scorecards and in nine-hole rounds set up for others, the name becomes "Deleted player" or the title "Nine-hole round", and the account number goes. Publish the indexes and the rules before the site: `npx firebase deploy --only firestore:indexes,firestore:rules --project handi-golf`, then wait until the indexes are built.
+- [ ] Known gaps: a scorer whose phone had no signal at the time can send a card with the old name again; a name on a card the player never joined, or left, stays; an admin's account number stays on the roles they granted.
 - [ ] Have both pages reviewed by a legal professional. They are drafts.
 - [ ] Change `UPDATED` in `js/legal-details.js` whenever the text changes.
 
@@ -232,7 +233,7 @@ Built and checked. No change to the Firestore rules.
 
 - The first display name is the Google account name or the part of the email address before the @, and it is searchable by every signed-in player before anybody has seen it.
 - "None" on the Friends page says friends see only a name, but accepted friends can still read Daily results.
-- Signing out, and deleting an account, leaves the offline copy in the browser.
+- Signing out, and deleting an account, leaves the offline copy in the browser. (Deleting an account removes it only from the server.)
 - Deleting an account leaves the name on shared courses and other people's cards, and leaves Daily results and the documents of nine-hole rounds the player set up.
 - The backup leaves out scorecards, starred courses, friends and Handi Golf.
 

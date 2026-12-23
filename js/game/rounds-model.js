@@ -1,7 +1,7 @@
 // Pure rules for an asynchronous nine-hole round.
-import { GEN_VERSION } from './constants.js?v=20261223-10';
-import { generateHole } from './generate.js?v=20261223-10';
-import { isValidInput, replay } from './rules.js?v=20261223-10';
+import { GEN_VERSION } from './constants.js?v=20261223-13';
+import { generateHole } from './generate.js?v=20261223-13';
+import { isValidInput, replay } from './rules.js?v=20261223-13';
 
 export const ROUND_HOLES = 9;
 

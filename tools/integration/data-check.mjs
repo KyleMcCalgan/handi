@@ -2,7 +2,7 @@ import { register } from 'node:module';
 register('./loader.mjs', import.meta.url);
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
-import { doc, getDoc, setDoc, getDocs, collection, Timestamp } from 'firebase/firestore';
+import { doc, getDoc, setDoc, getDocs, collection, writeBatch, Timestamp } from 'firebase/firestore';
 import assert from 'node:assert/strict';
 
 const [host, port] = (process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8080').split(':');
@@ -300,6 +300,131 @@ await t('updateRoundSnapshots can change the rating and the rating set of a roun
   await cd.updateRoundSnapshots('u1', [{ id: 'r1', rating: 72, slope: 130, ratingSource: 'official', ratingSet: 'women' }]);
   const r = (await getDoc(doc(db, 'users/u1/rounds/r1'))).data();
   assert.deepEqual([r.rating, r.slope, r.ratingSource, r.ratingSet], [72, 130, 'official', 'women']);
+});
+
+/* --------------------------------------------------- deleting an account */
+
+const { deletePlayerData } = await import(new URL('../../js/delete-account.js', import.meta.url).href);
+
+// Two players with something in every place the app keeps anything. `zed` deletes the account; `pal` stays.
+async function twoPlayers() {
+  await env.clearFirestore();
+  await seed(async (db) => {
+    const put = (path, data) => setDoc(doc(db, path), data);
+    const now = Timestamp.now();
+    const block = (who) => ({ par: 72, rating: 71, slope: 120, source: 'community', addedBy: who, addedByName: who.toUpperCase() + ' NAME', addedAt: now });
+    const card = (who) => ({ pars: Array(18).fill(4), addedBy: who, addedByName: who.toUpperCase() + ' NAME', addedAt: now });
+    const course = (who) => ({ name: 'Club', nameLower: 'club', nameTokens: ['club'], source: 'community', createdBy: who, createdAt: now });
+    for (const who of ['zed', 'pal']) {
+      const name = who.toUpperCase() + ' NAME';
+      const code = who.toUpperCase() + '23456';
+      await put('users/' + who, { useCourseRatings: true, useCustomSelection: false, customBestCount: 8, customWindowCount: 20 });
+      await put(`users/${who}/rounds/r1`, { score: 90 });
+      await put(`users/${who}/myCourses/a`, { starred: true });
+      await put(`users/${who}/myRatings/a__white__men`, { rating: 70, slope: 120 });
+      await put(`users/${who}/clubs/driver`, { name: 'Driver', notes: '' });
+      for (const id of ['lifetime', 'settings', 'privacy']) await put(`users/${who}/game/${id}`, { a: 1 });
+      await put(`users/${who}/game/profile`, { name, code });
+      await put('friendCodes/' + code, { uid: who, name });
+      await put('playerDirectory/' + who, { name, nameLower: name.toLowerCase() });
+      await put('sharedStats/' + who, { name, updatedAt: now });
+      await put('sharedRounds/' + who, { rounds: [], updatedAt: now });
+      await put('roles/' + who, { role: 'adder', name, grantedBy: 'admin1', grantedAt: now });
+      for (const date of ['2026-12-01', '2026-12-02']) await put(`dailyScores/${date}_${who}`, { date, uid: who, name, total: 12 });
+      await put('courseChecks/a__white__men__' + who, { venueId: 'a', teeId: 'white', set: 'men', uid: who, kind: 'flag', rating: 71, slope: 120, at: now, note: 'by ' + who });
+      await put('courses/by-' + who, { ...course(who), card: card(who) });
+      await put(`courses/by-${who}/tees/white`, { name: 'White', holes: 18, source: 'community', createdBy: who, createdAt: now, men: block(who), women: block('pal') });
+      await put(`courses/by-${who}/tees/white/history/h`, { set: 'men', ...block(who), replacedBy: 'pal', replacedByName: 'PAL NAME', replacedAt: now });
+      await put(`courses/by-${who}/tees/white/history/h2`, { set: 'men', ...block('pal'), replacedBy: who, replacedByName: name, replacedAt: now });
+      // a nine-hole round set up by each, with the other in it
+      await put('gameRounds/g-' + who, { title: `For ${name}'s birthday`, hostUid: who, genVersion: 1, pars: Array(9).fill(4), createdAt: now });
+      for (const p of ['zed', 'pal']) {
+        await put(`users/${p}/gameRounds/g-${who}`, { hostUid: who });
+        await put(`gameRounds/g-${who}/members/${p}`, { name: p.toUpperCase() + ' NAME' });
+        await put(`gameRounds/g-${who}/scores/${p}`, { total: 40 });
+        await put(`gameRounds/g-${who}/progress/${p}`, { holes: [] });
+      }
+      // a scorecard of each: the other is player 2, Third is only a name, and the other joined
+      const other = who === 'zed' ? 'pal' : 'zed';
+      const otherName = other.toUpperCase() + ' NAME';
+      await put('scorecards/c-' + who, { ownerUid: who, players: [{ name, uid: who, teeId: 'w' }, { name: 'Third', teeId: 'w' }, { name: otherName, teeId: 'w', save: 'full' }], strokes: Array(54).fill(4), turn: 1, device: 'd' });
+      await put(`scorecardCodes/CARD${who.toUpperCase()}`, { cardId: 'c-' + who, ownerUid: who, ownerName: name, players: [name, 'Third', otherName] });
+      await put(`scorecards/c-${who}/people/${other}`, { name: otherName, player: 2 });
+      await put(`scorecards/c-${who}/claimed/2`, { uid: other });
+      await put(`users/${other}/scorecards/c-${who}`, { ownerUid: who, ownerName: name, courseName: 'Club', date: '2026-12-01', player: 2, joined: true });
+    }
+    await put('friendships/pal_zed', { users: ['pal', 'zed'], requestedBy: 'zed', status: 'accepted', names: { zed: 'ZED NAME', pal: 'PAL NAME' } });
+    await put('dailyStats/2026-12-01', { n: 2, b12: 2 });
+  });
+}
+/** Every document there is, path -> data, looking through all collections the rules know. */
+async function everything() {
+  const out = new Map();
+  await seed(async (db) => {
+    const walk = async (path) => {
+      for (const d of (await getDocs(collection(db, path))).docs) out.set(d.ref.path, d.data());
+    };
+    for (const top of ['users', 'friendCodes', 'playerDirectory', 'sharedStats', 'sharedRounds', 'roles', 'dailyScores', 'dailyStats', 'courseChecks', 'courses', 'gameRounds', 'scorecards', 'scorecardCodes', 'friendships']) await walk(top);
+    for (const who of ['zed', 'pal']) {
+      for (const sub of ['rounds', 'myCourses', 'myRatings', 'clubs', 'game', 'gameRounds', 'scorecards']) await walk(`users/${who}/${sub}`);
+      for (const sub of ['tees', 'tees/white/history']) await walk(`courses/by-${who}/${sub}`);
+      for (const sub of ['members', 'scores', 'progress']) await walk(`gameRounds/g-${who}/${sub}`);
+      for (const sub of ['people', 'claimed']) await walk(`scorecards/c-${who}/${sub}`);
+    }
+  });
+  return out;
+}
+const traces = (all) => [...all].filter(([path, data]) => /zed/i.test(path.replace(/by-zed|g-zed/g, '')) || /zed/i.test(JSON.stringify(data).replace(/by-zed|g-zed/g, ''))).map(([path]) => path);
+
+await t('deleting an account leaves nothing with the player\'s name or account number, and everybody else\'s things as they were', async () => {
+  await twoPlayers();
+  const before = await everything();
+  assert.ok(traces(before).length > 40);
+  await deletePlayerData(as('zed'), 'zed');
+  const after = await everything();
+  assert.deepEqual(traces(after), []);
+  // what others need is still there, with only the name changed
+  const c = after.get('courses/by-zed');
+  assert.deepEqual([c.name, c.createdBy, c.card.addedBy, c.card.addedByName, c.card.pars.length], ['Club', '', '', 'Deleted player', 18]);
+  const tee = after.get('courses/by-zed/tees/white');
+  assert.deepEqual([tee.men.rating, tee.men.addedByName, tee.women.addedByName], [71, 'Deleted player', 'PAL NAME']);
+  assert.equal(after.get('courses/by-zed/tees/white/history/h2').replacedByName, 'Deleted player');
+  assert.equal(after.get('courses/by-zed/tees/white/history/h2').addedByName, 'PAL NAME');
+  assert.equal(after.get('gameRounds/g-zed').title, 'Nine-hole round');
+  assert.equal(after.get('gameRounds/g-zed/scores/pal').total, 40);
+  assert.deepEqual(after.get('scorecards/c-pal').players.map((p) => p.name), ['PAL NAME', 'Third', 'Deleted player']);
+  assert.deepEqual(after.get('scorecards/c-pal').strokes, before.get('scorecards/c-pal').strokes);
+  assert.deepEqual(after.get('scorecardCodes/CARDPAL').players, ['PAL NAME', 'Third', 'Deleted player']);
+  assert.equal(after.has('scorecards/c-zed'), false);
+  assert.deepEqual(after.get('dailyStats/2026-12-01'), { n: 2, b12: 2 });
+  // nothing of the other player's changed or went, except what the two had together
+  const together = new Set(['scorecards/c-pal', 'scorecardCodes/CARDPAL', 'users/pal/gameRounds/g-zed', 'users/pal/scorecards/c-zed', 'friendships/pal_zed', 'gameRounds/g-pal/members/zed']);
+  for (const [path, data] of before) if (!traces(new Map([[path, data]])).length && !together.has(path)) assert.deepEqual(after.get(path), data, path);
+});
+
+await t('deleting an account carries on after it was interrupted, at any point', async () => {
+  let interrupted = true;
+  let stopAt = 0;
+  while (interrupted) {
+    stopAt++;
+    await twoPlayers();
+    const db = as('zed');
+    let commits = 0;
+    const batches = Object.getPrototypeOf(writeBatch(db));
+    const { commit } = batches;
+    batches.commit = function () {
+      return ++commits === stopAt ? Promise.reject(new Error('no signal')) : commit.call(this);
+    };
+    interrupted = await deletePlayerData(db, 'zed').then(() => false, () => true).finally(() => (batches.commit = commit));
+    await deletePlayerData(as('zed'), 'zed');
+    assert.deepEqual(traces(await everything()), [], 'after stopping at ' + stopAt);
+  }
+  assert.ok(stopAt > 8, 'every step was interrupted once');
+});
+
+await t('an account with nothing in it can be deleted', async () => {
+  await env.clearFirestore();
+  await deletePlayerData(as('nobody'), 'nobody');
 });
 
 await env.cleanup();

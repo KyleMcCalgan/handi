@@ -4,7 +4,7 @@
 // Everything that depends on the player's choices takes their settings:
 //   { useCourseRatings, useCustomSelection, customBestCount, customWindowCount }
 
-import { differential } from './courses.js?v=20261223-10';
+import { differential } from './courses.js?v=20261223-13';
 
 export const overPar = (r) => Number(r.score) - Number(r.par);
 

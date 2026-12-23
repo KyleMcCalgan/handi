@@ -220,7 +220,7 @@ that **the page itself cannot open without signal**.
   says so. Handicaps and round notes are never on a card.
 - Anybody given the link can open the card, so the owner can change it or turn it off. People who have joined stay.
 - "No thanks" adds nothing. The card keeps the scores the owner entered.
-- Deleting an account deletes the cards that person owned. On other people's cards the name stays, as plain text.
+- Deleting an account deletes the cards that person owned. On other people's cards their name becomes "Deleted player" and the scores stay.
 
 ### Writes
 
