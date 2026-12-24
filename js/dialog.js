@@ -3,7 +3,8 @@
 //
 //   confirmDialog({ title, message, confirmLabel, cancelLabel, danger, field }) -> Promise
 //       resolves true when confirmed (or the typed text when `field` is given), false / null when cancelled.
-//       Pass cancelLabel: null for a message with a single OK button.
+//       Pass cancelLabel: null for a message with a single OK button, and dismissValue for what Escape and a tap
+//       outside resolve to when that is not the same as cancelling.
 //   alertDialog(title, message)   a message with one OK button
 //   showToast(text, { undo, ms }) a toast; with `undo` it carries an Undo button for a few seconds
 //
@@ -58,6 +59,7 @@ export function confirmDialog({
   cancelLabel = 'Cancel',
   danger = false,
   field = null, // { label, placeholder, maxLength, optional }
+  dismissValue = field ? null : false,
 } = {}) {
   return new Promise((resolve) => {
     const previous = document.activeElement;
@@ -93,7 +95,8 @@ export function confirmDialog({
       resolve(value);
     };
     const accept = () => finish(field ? input.value.trim() : true);
-    const dismiss = () => finish(field ? null : false);
+    const refuse = () => finish(field ? null : false);
+    const dismiss = () => finish(dismissValue);
 
     function onKey(e) {
       if (e.key === 'Escape') {
@@ -114,7 +117,7 @@ export function confirmDialog({
     }
     document.addEventListener('keydown', onKey, true);
     ok.onclick = accept;
-    if (cancel) cancel.onclick = dismiss;
+    if (cancel) cancel.onclick = refuse;
     wrap.addEventListener('mousedown', (e) => {
       if (e.target === wrap && cancelLabel !== null) dismiss();
     });

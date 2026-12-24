@@ -21,7 +21,7 @@ import { createCoursePage } from './course-page.js?v=20261224-7';
 import { createAdmin } from './admin.js?v=20261224-7';
 import { showPlay, hidePlay, resetPlay } from './play.js?v=20261224-7';
 import { initAuth, showAuth, showApp, showInvite } from './auth-ui.js?v=20261224-7';
-import { startSocial, stopSocial, subscribeFriends, getFriends, updateRounds, fetchShared, pausePublishing, resumePublishing, getProfile, getBackend, subscribeProfile } from './social.js?v=20261224-7';
+import { startSocial, stopSocial, subscribeFriends, getFriends, updateRounds, fetchShared, peekShared, pausePublishing, resumePublishing, getProfile, getBackend, subscribeProfile } from './social.js?v=20261224-7';
 import { initFriends, setFriends, showFriends, resetFriends, renderFriends } from './friends.js?v=20261224-7';
 import { initAccount, renderAccountPage, resetAccount } from './account.js?v=20261224-7';
 import { acceptTerms, askTerms, showLegal, showSignedOutLegal } from './legal-view.js?v=20261224-7';
@@ -59,6 +59,10 @@ import { initMobile, showBottomNav, showPanel } from './mobile.js?v=20261224-7';
 import { initOffline } from './offline.js?v=20261224-7';
 import { initInstall } from './install-view.js?v=20261224-7';
 import { showToast, confirmDialog, alertDialog, withUndo } from './dialog.js?v=20261224-7';
+import { createSharing } from './playing-share.js?v=20261224-7';
+import { createPlayingNow } from './playing-now.js?v=20261224-7';
+import { fetchPlaying } from './playing-firebase.js?v=20261224-7';
+import { homeHTML as playingHomeHTML } from './playing.js?v=20261224-7';
 
 let rounds = []; // derived: this user's rounds
 let settings = {
@@ -275,7 +279,7 @@ function updateBadges() {
 }
 // Home's panels: the round being scored, invites to scorecards, and scores to add.
 function renderLiveHome() {
-  $('liveHome').innerHTML = live && joining ? live.homeHTML() + joining.homeHTML() : '';
+  $('liveHome').innerHTML = live && joining ? live.homeHTML() + joining.homeHTML() + playingLine() : '';
 }
 function renderAccount() {
   if (!session) return;
@@ -302,6 +306,8 @@ function startSession(user) {
     setFriends(list);
     updateFriendsBadge(list);
     joining?.paint();
+    sharing.changed();
+    lookAtFriends();
   });
   const uid = user.uid;
   const mine = session;
@@ -358,10 +364,13 @@ function startSession(user) {
   renderAccount();
   live.start(uid);
   joining.start(uid);
+  sharing.start(uid);
 }
 function stopSession() {
   live?.stop();
   joining?.stop();
+  sharing.stop();
+  playingNow.reset();
   home?.reset();
   picker?.reset();
   formatPicker?.reset();
@@ -1236,6 +1245,7 @@ function switchView(v, { history: record = 'push', param = null } = {}) {
   }
   window.scrollTo({ top: backToCourses ? coursesScroll : 0, behavior: 'instant' });
   // last, because these can go straight on to another address
+  lookAtFriends();
   if (v === 'live') live.show(param?.part);
   else live?.hide();
   if (v === 'join') joining.show(param?.code);
@@ -1260,8 +1270,53 @@ function editRound(id, openHoles = false) {
   sheet.open({ round: r, openHoles });
   switchView('roundFlow', { param: { edit: id } });
 }
+// ---- Friends who are playing now (js/playing.js) ----
+const nameOfFriend = (uid) => peekShared(uid)?.name || getFriends().find((f) => f.uid === uid)?.name || 'A friend';
+// What your friends see while you play, and what this phone sends for others on the card.
+const sharing = createSharing({
+  friends: getFriends,
+  entries: () => joining?.entries() ?? null,
+  own: () => {
+    const cards = live?.cards();
+    return cards ? Math.max(0, ...cards.filter((c) => c.status === 'playing').map((c) => c.startedAt)) : null;
+  },
+});
+const playingNow = createPlayingNow({
+  friends: () => getFriends().filter((f) => f.status === 'friend').map((f) => f.uid),
+  me: () => session?.uid || '',
+  fetch: fetchPlaying,
+});
+// Home's line about them, which is last in #liveHome.
+function playingLine() {
+  const { rows, offline, now } = playingNow.state();
+  return offline ? '' : playingHomeHTML(rows, nameOfFriend, now);
+}
+playingNow.subscribe(() => {
+  if (!sessionReady || currentView !== 'dashboard') return;
+  const old = $('liveHome').querySelector('.pn-home');
+  const html = playingLine();
+  if ((old?.outerHTML || '') === html) return;
+  const focused = old && old === document.activeElement;
+  old?.remove();
+  $('liveHome').insertAdjacentHTML('beforeend', html);
+  if (focused) $('liveHome').querySelector('.pn-home')?.focus({ preventScroll: true });
+});
+// Asked for while somebody looks: every three minutes on Friends, and now and then on Home.
+function lookAtFriends() {
+  const looking = Boolean(session) && !document.hidden;
+  playingNow.watch(looking && currentView === 'friends');
+  if (looking && currentView === 'friends') playingNow.refresh({ maxAge: 30 * 1000 });
+  else if (looking && currentView === 'dashboard') playingNow.refresh({ maxAge: 10 * 60 * 1000 });
+}
+document.addEventListener('visibilitychange', lookAtFriends);
+window.addEventListener('online', lookAtFriends);
+$('liveHome').addEventListener('click', (evt) => {
+  const el = evt.target.closest('[data-pn-open]');
+  if (el) switchView('friends', { param: el.dataset.pnOpen ? { friend: el.dataset.pnOpen } : null });
+});
 // A scorecard, an invite or a round in progress changed.
 function scorecardsChanged() {
+  sharing.changed();
   if (!sessionReady) return;
   renderLiveHome();
   home.renderTools();
@@ -1599,6 +1654,9 @@ function boot() {
     openCard: (id, how = 'push') => switchView('scorecards', { history: how, param: { id } }),
     friends: getFriends,
     begun: (...round) => joining.begun(...round),
+    scoring: sharing.scoring,
+    ended: sharing.ended,
+    handedOver: sharing.handedOver,
     share: (id, kind) => joining.share(id, kind),
     changed: scorecardsChanged,
     deleteRound: deleteRoundById,
@@ -1616,6 +1674,9 @@ function boot() {
     openStart: (how = 'push') => switchView('live', { history: how, param: { part: '' } }),
     openJoin: (code, how = 'push') => switchView('join', { history: how, param: { code } }),
     changed: scorecardsChanged,
+    waiting: sharing.waiting,
+    notWaiting: sharing.notWaiting,
+    removed: sharing.removed,
     open,
     close,
   });
@@ -1682,13 +1743,22 @@ function boot() {
     prepareImport,
     toast: showToast,
     // Stop anything that would write to the account while it is being deleted.
-    beforeDelete: pausePublishing,
-    afterDeleteFailed: resumePublishing,
+    beforeDelete: () => {
+      pausePublishing();
+      sharing.pause();
+    },
+    afterDeleteFailed: () => {
+      resumePublishing();
+      sharing.resume();
+    },
   });
   initFriends({
     toast: showToast,
     goAccount: () => switchView('account'),
     go: (param) => switchView('friends', { param }),
+    playing: playingNow,
+    sharing,
+    status: () => connection.status(),
     getMine: () => ({
       handicap: calc(eligible()).handicap,
       mode: settings.useCourseRatings ? 'differential' : 'overPar',

@@ -78,6 +78,8 @@ await seed(async (db) => {
   await setDoc(doc(db, 'users/u1/rounds/a5'), r('a5', '2026-10-29', 'Royal Durban Golf Club', 'royaldurbangolfclub', 'White', 'white', 45, 36, { holes: 9, ...rd }));
   await setDoc(doc(db, 'users/u7'), base); // no rating set chosen yet
   await setDoc(doc(db, 'users/admin1'), { ...base, ratingSet: 'men' });
+  // they have answered whether friends see when they play, so that question does not come in between
+  for (const uid of ['u1', 'u8', 'u9', 'g1', 'g2', 'l1', 'l2', 'l3', 'l4']) await setDoc(doc(db, 'users', uid, 'game/playing'), { on: true });
 });
 
 /* ----------------------------------------------------------- start the app */
@@ -2513,6 +2515,157 @@ await t('joining: before the start: Cancel invite keeps the names, and the start
   assert.equal(q('[data-live-name="0"]', L).value, 'Zoe');
   assert.ok(q('[data-live-invite]', L));
   tap('[data-live-cancel]');
+});
+
+/* ---- friends see that you play: p1 scores, p2 shares it and joined, p3 joined with sharing off, and one name is typed ---- */
+const stored = async (path) => { let d; await seed(async (db) => (d = (await getDoc(doc(db, path))).data())); return d; };
+const seen = (uid) => stored('playing/' + uid);
+const noteOf = (uid) => stored(`users/${uid}/game/playing`);
+const asks = () => /Show friends that you are playing\?/.test(text(q('.dlg')));
+const PALS = ['p2', 'p3'].map((uid) => ({ id: 'p1_' + uid, uid, name: uid === 'p2' ? 'Ann' : 'Off', status: 'friend' }));
+const nextHole = () => tap('.flow-foot [data-live-step="1"]');
+const discardNow = async () => {
+  if (q('[data-live-card]', L)) tap('[data-live-card]');
+  tap('[data-live-finish]');
+  tap('[data-live-discard]');
+  click(await until(() => q('.dlg [data-dlg=ok]'), 'the question'));
+};
+const playAt = async () => {
+  click(q('.sidebar [data-view=rounds]'));
+  click($('liveTop'));
+  click(await until(() => q('[data-pick-mine^=royaldurban]', L), 'the course'));
+  await until(() => q('input[name=lvTee]:checked', L), 'the tees');
+  for (const name of ['Ann', 'Off', 'Typed']) addNamed(name);
+  click(q('#playerBody [data-pick-done]'));
+  const had = new Set((await cardsOf('p1')).map((c) => c.id));
+  tap('[data-live-start]');
+  cardId = (await until(async () => (await cardsOf('p1')).find((c) => !had.has(c.id)), 'the card')).id;
+};
+
+await t('playing: without friends there is no question, and nothing is shared', async () => {
+  await seed(async (db) => {
+    for (const uid of ['p1', 'p2', 'p3']) await setDoc(doc(db, 'users', uid), { ...base, ratingSet: 'men' });
+    await setDoc(doc(db, 'users/p1/rounds/x1'), { date: '2026-10-01', courseId: 'royaldurbangolfclub', teeId: 'white', courseName: 'Royal Durban Golf Club', teeName: 'White', holes: 18, ratingSet: 'men', score: 99, par: 72, qualifying: true, notes: '' });
+    for (const uid of ['p2', 'p3']) await setDoc(doc(db, 'friendships/p1_' + uid), { users: ['p1', uid], requestedBy: 'p1', status: 'accepted', names: {} });
+    await setDoc(doc(db, 'users/p3/game/playing'), { on: false });
+  });
+  await swap('p1', 'Pat', []);
+  await playAt();
+  nextHole();
+  await sleep(1200);
+  assert.deepEqual([q('.dlg'), await noteOf('p1'), await seen('p1')], [null, undefined, undefined]);
+  await discardNow();
+});
+
+await t('playing: the question comes once, after the start, and nothing is shared before the answer', async () => {
+  await swap('p1', 'Pat', PALS);
+  await playAt();
+  await until(asks, 'the question');
+  assert.equal(holeTitle(), 'Hole 1', 'the round has started behind it');
+  assert.equal(await seen('p1'), undefined);
+  document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  nextHole();
+  await sleep(1200);
+  assert.deepEqual([q('.dlg'), await noteOf('p1'), await seen('p1')], [null, undefined, undefined], 'Escape is no answer');
+  await swap('p1', 'Pat', PALS); // opened again
+  click(await until(() => q('#liveHome [data-live-continue]'), 'the round'));
+  nextHole();
+  await until(asks, 'the question again');
+  click(q('.dlg [data-dlg=cancel]'));
+  await until(async () => (await noteOf('p1'))?.on === false, 'the answer');
+  assert.match(text($('toast')), /Friends will not see when you play/);
+  nextHole();
+  await sleep(1000);
+  assert.deepEqual([q('.dlg'), await seen('p1')], [null, undefined]);
+  await discardNow();
+  await seed((db) => deleteDoc(doc(db, 'users/p1/game/playing')));
+});
+
+await t('playing: a yes shares it, with everybody who joined and wants it, after every hole', async () => {
+  await seed((db) => setDoc(doc(db, 'users/p2/game/playing'), { on: true, by: 'p1', round: 'ABCD2345', at: Timestamp.now() }));
+  await swap('p1', 'Pat', PALS);
+  await playAt();
+  click(await until(() => asks() && q('.dlg [data-dlg=ok]'), 'the question'));
+  const start = await until(() => seen('p1'), 'their own summary');
+  assert.deepEqual([start.played, start.others, start.toPar, start.lastHoles, start.courseName], [0, 3, null, [], 'Royal Durban Golf Club']);
+  assert.match(start.group, /^[a-z0-9]{20}$/);
+  await seed(async (db) => {
+    for (const [i, uid] of ['p2', 'p3'].entries()) await setDoc(doc(db, 'scorecards', cardId, 'people', uid), { name: uid, player: i + 1 });
+    await setDoc(doc(db, 'scorecards', cardId, 'people/p9'), { name: 'Looks', player: 0 });
+  });
+  await until(async () => (await seen('p2'))?.group === start.group, 'Ann, as soon as she joined');
+  for (const p of [0, 1, 2]) tap(`[data-live-strokes="${p}"][data-by="1"]`);
+  tap('[data-live-strokes="1"][data-by="1"]');
+  await sleep(500);
+  assert.equal((await seen('p1')).played, 0, 'not before the hole is left');
+  nextHole();
+  await until(async () => (await seen('p1')).played === 1 && (await seen('p2')).played === 1, 'the first hole');
+  const [own, hers] = [await seen('p1'), await seen('p2')];
+  assert.deepEqual([own.lastHoles, hers.lastHoles, hers.lastStrokes[0] - own.lastStrokes[0]], [[1], [1], 1]);
+  assert.doesNotMatch(JSON.stringify([own, hers]), /Pat|Ann|Typed|p1|p2|p3/);
+  assert.deepEqual([await seen('p3'), await seen('p9')], [undefined, undefined], 'sharing off, and somebody who only looks');
+  assert.equal((await cardsOf('p1')).find((c) => c.id === cardId).status, 'playing');
+});
+
+await t('playing: only what changed is sent, and a restart neither sends it again nor makes a new group', async () => {
+  const [own, hers] = [await seen('p1'), await seen('p2')];
+  tap('[data-live-step="-1"]');
+  tap('[data-live-strokes="1"][data-by="1"]');
+  nextHole();
+  await until(async () => (await seen('p2')).lastStrokes[0] === hers.lastStrokes[0] + 1, 'the correction');
+  assert.equal((await seen('p1')).asOf.toMillis(), own.asOf.toMillis(), 'one document');
+  await swap('p1', 'Pat', PALS);
+  await sleep(700);
+  const before = await seen('p2');
+  click(await until(() => q('#liveHome [data-live-continue]'), 'the round'));
+  nextHole();
+  await sleep(700);
+  assert.equal((await seen('p2')).asOf.toMillis(), before.asOf.toMillis());
+  tap('[data-live-strokes="1"][data-by="1"]');
+  nextHole();
+  await until(async () => (await seen('p2')).played === 2, 'the next hole');
+  assert.equal((await seen('p2')).group, own.group);
+});
+
+await t('playing: the end takes it away for everybody, and a correction afterwards shows nothing', async () => {
+  await seed((db) => setDoc(doc(db, 'playing/p3'), { left: true })); // nothing the scorer may touch
+  tap('[data-live-card]');
+  tap('[data-live-finish]');
+  tap('[data-live-done]');
+  await until(async () => !(await seen('p1')) && !(await seen('p2')), 'both to go');
+  assert.ok(await seen('p3'));
+  assert.ok(!q('.dlg'), 'a refusal is not shown');
+  click(await until(() => q('#scorecardsBody [data-live-correct]'), 'the card'));
+  tap('.card-wide [data-live-hole="0"] button');
+  tap('[data-live-strokes="1"][data-by="1"]');
+  nextHole();
+  tap('[data-live-card]');
+  tap('[data-live-finish]');
+  tap('[data-live-done]');
+  await sleep(800);
+  assert.deepEqual([await seen('p1'), await seen('p2')], [undefined, undefined]);
+});
+
+await t('playing: discarding takes it away too, also a round that another phone scored', async () => {
+  await playAt();
+  await until(() => seen('p1'), 'their own summary');
+  await discardNow();
+  await until(async () => !(await seen('p1')), 'it to go');
+  await playAt();
+  await until(() => seen('p1'), 'their own summary');
+  const id = cardId;
+  await seed(async (db) => {
+    await setDoc(doc(db, 'users/p2/scorecards', id), { ownerUid: 'p1', ownerName: 'Pat', courseName: 'Royal Durban Golf Club', date: '2026-12-24', player: 1, joined: true });
+    await setDoc(doc(db, 'scorecards', id, 'people/p2'), { name: 'Ann', player: 1 });
+  });
+  await until(() => seen('p2'), 'Ann');
+  await seed((db) => updateDoc(doc(db, 'scorecards', id), { turn: 2, device: 'other-phone' }));
+  await until(() => /moved to another phone/.test(text(L)), 'the other phone');
+  assert.ok((await seen('p1')) && (await seen('p2')), 'the other phone goes on from here');
+  click(q('[data-live-view]', L));
+  click(await until(() => q(`[data-card-delete="${id}"]`), 'Discard'));
+  click(await until(() => q('.dlg [data-dlg=ok]'), 'the question'));
+  await until(async () => !(await seen('p1')) && !(await seen('p2')), 'both to go');
 });
 
 await env.cleanup();

@@ -1,0 +1,303 @@
+// Showing friends that a player is playing (js/playing.js), for the phone that scores and for the phones of those who
+// joined. Whatever goes wrong here is only noted in the console: it never holds up, or shows in, scoring a round.
+//
+// `host` is what the app provides:
+//   friends()     the friends list of js/social.js
+//   entries()     the scorecards this player joined, or null while they load (js/join-view.js)
+//   own()         when the round this player scores themselves started (ms), 0 without one, or null while that loads
+//
+// What was sent is kept on the phone (js/live-store.js, under share:{uid}), so that a restart neither sends it again nor
+// makes a new `group`.
+
+import * as fire from './playing-firebase.js?v=20261224-7';
+import { newGroup, summaryOf, maySend, noteChange } from './playing.js?v=20261224-7';
+import { readKept, keep } from './live-store.js?v=20261224-7';
+import { isRefused } from './connection.js?v=20261224-7';
+import { confirmDialog, showToast } from './dialog.js?v=20261224-7';
+
+const RETRY = 2500; // the card may not have reached the server yet
+const CLEAR_MS = 700; // between two looks at whether something else is on screen
+const REFUSED_MS = 10 * 60 * 1000; // a note the server refused is not saved again and again
+const quietly = (what) => (e) => console.warn('could not ' + what, e);
+
+/** Is nothing lying over the page: a dialog, a window, a sheet, or what the app shows by itself for a moment? */
+function nothingOnTop() {
+  if (document.querySelector('.dlg-backdrop, .modal-backdrop.show')) return false;
+  if (!document.elementFromPoint) return true;
+  const top = document.elementFromPoint(window.innerWidth / 2, window.innerHeight / 2);
+  return Boolean(top?.closest('.shell') || top === document.body || top === document.documentElement);
+}
+
+export function createSharing(host) {
+  let uid = '';
+  let note; // undefined until it is known, null when there is none
+  let stopNote = null;
+  let ready = null; // resolves when `round` has been read from the phone
+  let round = null; // { id, group, guests: [{ uid, player }], sent: { uid: text } }: '' is on its way
+  let card = null; // of that round, as it was last
+  let people = []; // who joined it: [{ uid, player }]
+  let watching = null; // { id, stop, retry }
+  let lobby = null; // { by, round }: waiting for a round that has not started
+  let paused = false;
+  let asked = false; // since the app opened
+  let refusedAt = 0;
+  const underway = new Map(); // uid -> the text that is being sent
+  const refused = new Set(); // not again before the next hole
+  const listeners = new Set();
+
+  const hasFriends = () => host.friends().some((f) => f.status === 'friend');
+  const isAsked = () => typeof note?.on === 'boolean';
+  const tell = () => listeners.forEach((fn) => fn());
+  const store = () => keep('share:' + uid, round).catch(quietly('keep what friends were sent'));
+
+  /* ---------------------------------------------------------------- the note */
+
+  function heard(next) {
+    note = next;
+    if (lobby && note?.on === true) holdPlace();
+    changed();
+    push();
+    tell();
+  }
+
+  function save(next, options) {
+    const mine = uid;
+    fire.saveNote(uid, next, options).catch((e) => {
+      if (uid === mine) refusedAt = Date.now();
+      quietly('save who may show friends that you play')(e);
+    });
+  }
+
+  /** The scorer of a round that has not started may show this player from the start. */
+  function holdPlace() {
+    if (hasStarted() || paused || (note.by === lobby.by && note.round === lobby.round) || Date.now() - refusedAt < REFUSED_MS) return;
+    save({ on: true, ...lobby });
+  }
+  /** Once the round they waited for has a card, that is what counts. */
+  function hasStarted() {
+    if (lobby && host.entries()?.some((e) => e.code === lobby.round)) lobby = null;
+    return !lobby;
+  }
+
+  /** After anything about the cards or the note changed. */
+  function changed() {
+    const entries = uid && !paused && note !== undefined ? host.entries() : null;
+    const own = entries && host.own();
+    if (!entries || own === null) return;
+    hasStarted();
+    const now = Date.now();
+    if (isAsked()) {
+      const next = noteChange(note, { entries, own, now });
+      if (next && now - refusedAt >= REFUSED_MS) save(next.note, { end: next.end });
+    } else if (noteChange({ on: true }, { entries, own, now })) ask();
+  }
+
+  /** Once, before anything is shared. The round goes on behind it, whatever the answer is. */
+  async function ask() {
+    const mine = uid;
+    const needed = () => uid === mine && !paused && note !== undefined && !isAsked() && hasFriends();
+    if (asked || !needed()) return;
+    asked = true;
+    while (document.hidden || !nothingOnTop()) {
+      await new Promise((again) => setTimeout(again, CLEAR_MS));
+      if (!needed()) return;
+    }
+    const yes = await confirmDialog({
+      title: 'Show friends that you are playing?',
+      message: 'While you play, your friends in Handi see the course, how many holes you have played, your score against par and your last three holes. They also see which of their own friends you are with. You can turn this off on the Friends page.',
+      confirmLabel: 'Show friends',
+      cancelLabel: 'Do not show me',
+      dismissValue: null,
+    });
+    if (yes === null || uid !== mine || paused || isAsked()) return;
+    setOn(yes);
+    if (!yes) showToast('Friends will not see when you play');
+  }
+
+  function setOn(on) {
+    refusedAt = 0;
+    refused.delete(uid);
+    save({ on }, { end: !on });
+  }
+
+  /* --------------------------------------------------- the scorer's phone */
+
+  function watch() {
+    if (watching?.id === round.id) return;
+    unwatch();
+    const mine = (watching = { id: round.id, stop: null, retry: 0 });
+    const listen = () => {
+      mine.stop = fire.watchJoined(
+        mine.id,
+        (now) => {
+          if (watching !== mine) return;
+          for (const { uid: who } of people) if (!now.some((p) => p.uid === who)) forget(who);
+          people = now;
+          push();
+        },
+        () => {
+          mine.stop?.();
+          clearTimeout(mine.retry);
+          if (watching === mine) mine.retry = setTimeout(listen, RETRY);
+        },
+      );
+    };
+    listen();
+  }
+  function unwatch() {
+    watching?.stop?.();
+    clearTimeout(watching?.retry);
+    watching = null;
+    people = [];
+  }
+
+  /** Somebody is no longer on the card. */
+  function forget(who) {
+    if (!round || (!(who in round.sent) && !round.guests.some((g) => g.uid === who))) return;
+    round.guests = round.guests.filter((g) => g.uid !== who);
+    delete round.sent[who];
+    store();
+  }
+
+  function leaveRound() {
+    round = card = null;
+    refused.clear();
+    unwatch();
+    store();
+  }
+
+  /** Sends what differs from last time, at most one at a time for each player: without signal that one waits. */
+  function push() {
+    if (paused || !round || !card || !maySend(card, Date.now())) return;
+    const all = new Map([...round.guests, ...people].map((x) => [x.uid, x.player]));
+    all.delete(uid);
+    if (note?.on === true && !note.by && hasFriends()) all.set(uid, 0);
+    for (const [who, player] of all) if (player < card.players.length && (player > 0 || who === uid)) send(who, player);
+  }
+
+  function send(who, player) {
+    const summary = summaryOf(card, player, round.group);
+    const text = JSON.stringify(summary);
+    if (round.sent[who] === text || underway.has(who) || refused.has(who)) return;
+    const { sent } = round;
+    const mine = uid;
+    underway.set(who, text);
+    if (!(who in sent)) {
+      sent[who] = '';
+      store();
+    }
+    const done = (ok) => {
+      if (uid !== mine || underway.get(who) !== text) return;
+      underway.delete(who);
+      if (round?.sent !== sent) return push();
+      if (ok && who in sent) sent[who] = text;
+      else if (!ok) {
+        delete sent[who];
+        // sharing is off, or this one waited too long; then a newer one may be fine
+        if (card && JSON.stringify(summaryOf(card, player, round.group)) === text) refused.add(who);
+      }
+      store();
+      push();
+    };
+    fire.sendPlaying(who, summary, Date.now()).then(() => done(true), (e) => {
+      if (!isRefused(e)) quietly('show friends that somebody plays')(e);
+      done(false);
+    });
+  }
+
+  const end = (who) => fire.endPlaying(who).catch((e) => isRefused(e) || quietly('take away what friends see')(e));
+
+  /** Runs `fn` when what was kept on the phone is known. A problem in it stays here. */
+  const later = (fn) => {
+    const mine = uid;
+    ready?.then(() => uid === mine && fn()).catch(quietly('show friends that you play'));
+  };
+
+  return {
+    start(user) {
+      uid = user;
+      ready = readKept('share:' + user).then((kept) => {
+        if (uid === user) round = kept;
+      });
+      stopNote = fire.watchNote(user, (next) => later(() => heard(next)), quietly('read whether friends may see that you play'));
+    },
+    stop() {
+      stopNote?.();
+      unwatch();
+      uid = '';
+      note = undefined;
+      stopNote = ready = round = card = lobby = null;
+      paused = asked = false;
+      refusedAt = 0;
+      underway.clear();
+      refused.clear();
+      tell();
+    },
+    /** Before the account is deleted: nothing is written any more. */
+    pause: () => (paused = true),
+    resume: () => (paused = false),
+    changed: () => later(changed),
+
+    /** This player waits for a round to start, and its scorer will write for them. */
+    waiting(by, code) {
+      later(() => {
+        lobby = { by, round: code };
+        if (note?.on === true) holdPlace();
+        else ask();
+      });
+    },
+    notWaiting(code) {
+      later(() => {
+        if (lobby?.round === code) lobby = null;
+        if (note?.on === true && note.round === code) save({ on: true });
+      });
+    },
+
+    /** The round scored here has got somewhere. `guests` joined before the start, and may not have opened Handi since. */
+    scoring(id, now, guests = []) {
+      later(() => {
+        if (round?.id !== id) {
+          leaveRound();
+          round = { id, group: newGroup(), guests: [], sent: {} };
+          lobby = null;
+          if (note?.on === true && note.by && Date.now() - refusedAt >= REFUSED_MS) save({ on: true });
+        }
+        if (guests.length) round.guests = guests;
+        card = now;
+        refused.clear();
+        store();
+        watch();
+        ask();
+        push();
+      });
+    },
+    /** Finished or discarded. `uids` are others who were on the card, when another phone scored it. */
+    ended(id, uids = []) {
+      later(() => {
+        const here = round?.id === id;
+        const all = new Set([...uids, ...(here ? Object.keys(round.sent) : [])]);
+        all.delete(uid);
+        if (note?.on === true && !note.by) all.add(uid);
+        if (here) leaveRound();
+        if (!paused) all.forEach(end);
+      });
+    },
+    /** Another phone goes on with it, and shows everybody from there. */
+    handedOver: (id) => later(() => round?.id === id && leaveRound()),
+    /** Somebody was taken off a card. */
+    removed(id, who) {
+      later(() => {
+        if (round?.id === id) forget(who);
+        end(who);
+      });
+    },
+
+    /** The switch: { known, asked, on }. It is on until the player says otherwise, but nothing is sent before they agreed. */
+    state: () => ({ known: note !== undefined, asked: isAsked(), on: note?.on !== false }),
+    setOn,
+    subscribe(fn) {
+      listeners.add(fn);
+      return () => listeners.delete(fn);
+    },
+  };
+}

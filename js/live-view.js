@@ -14,6 +14,7 @@
 //   deleteRound(id, words)    asks first; `words` replace the usual question
 //   go(sub, history)          '' | hole number | 'card' | 'finish'
 //   leave(), openCard(id, history)
+//   scoring(id, card, guests), ended(id, uids), handedOver(id)   showing friends that you play (js/playing-share.js)
 //   begun(id, card, friends, invited), share(id, kind), friends(), picker   joining (js/join-view.js)
 //   formatPicker, shared(uid)   the game the group plays (js/format-picker.js, js/live-start.js)
 
@@ -132,6 +133,7 @@ export function createLive(root, host) {
     moved = { id: theirs.id, courseName: theirs.courseName, status: theirs.status };
     live = null;
     storeLive();
+    host.handedOver(theirs.id);
     if (!fix) host.formatPicker.reset(); // it was about the round that has gone
     if (sub !== null && !fix) host.go('', 'replace');
   }
@@ -229,6 +231,7 @@ export function createLive(root, host) {
     start.reset();
     host.changed();
     host.go(lv.holeNumber(card, 0), 'replace');
+    host.scoring(live.id, card, form.players.map((x, player) => ({ uid: x.guest, player })).filter((x) => x.uid));
   }
 
   /** Opens the round on this phone, or takes over one that another phone was scoring. */
@@ -249,6 +252,7 @@ export function createLive(root, host) {
     moved = null;
     live = { id, card: { ...bare(theirs), turn: theirs.turn + 1, device: deviceId() }, copied: 0, rating: null };
     copy();
+    host.scoring(id, live.card);
     cd.loadTees(live.card.courseId).catch(() => {}); // for the rating at the end
     host.changed();
     host.go(lv.holeNumber(live.card, live.card.hole));
@@ -283,7 +287,9 @@ export function createLive(root, host) {
     }
     outbox.filter((x) => x.id === id).forEach(dropEntry);
     deleted.add(id);
-    sc.deleteCard(uid, id).catch((e) => {
+    if (here && playing) host.ended(id);
+    // scored on another phone: whoever was on it must not go on playing for their friends
+    sc.deleteCard(uid, id, (uids) => playing && !here && !live && host.ended(id, uids)).catch((e) => {
       console.error(e);
       deleted.delete(id);
       host.changed();
@@ -417,6 +423,7 @@ export function createLive(root, host) {
     else {
       live = null;
       storeLive();
+      host.ended(id);
     }
     host.changed();
     host.openCard(id, 'replace');
@@ -560,6 +567,7 @@ export function createLive(root, host) {
   function goTo(n, history = 'replace') {
     error = '';
     if (!fix && live && lv.copyDue(live.card, live.copied)) copy();
+    if (!fix && live) host.scoring(live.id, live.card);
     host.go(n, history);
   }
 
@@ -576,7 +584,10 @@ export function createLive(root, host) {
       const ok = await confirmDialog({ title: 'Leave without saving?', message: 'Your corrections are lost.', confirmLabel: 'Leave', cancelLabel: 'Keep correcting', danger: true });
       if (!ok) return;
     }
-    if (!fix) return host.leave();
+    if (!fix) {
+      if (live) host.scoring(live.id, live.card);
+      return host.leave();
+    }
     const { id } = fix;
     fix = null;
     host.openCard(id, 'replace');

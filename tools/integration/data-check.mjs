@@ -354,6 +354,9 @@ async function twoPlayers() {
       await put(`lobbies/${WAITING[who]}`, { ownerUid: who, ownerName: name, courseName: 'Club', date: '2026-12-01', players: [name], open: [], room: true });
       await put(`lobbies/${WAITING[who]}/people/${other}`, { name: otherName, as: '', look: false, handicap: 12.4, mode: 'overPar' });
       await put(`users/${other}/game/waiting`, { code: WAITING[who] });
+      // friends see that both play. Zed scores it and is not named; what Pal may keep of him is in docs/friends-playing-plan.md, section 6
+      await put('playing/' + who, { group: 'abcdefghij0123456789', courseName: 'Club', holes: 18, played: 1, toPar: 0, others: 1, lastHoles: [1], lastPars: [4], lastStrokes: [4], asOf: now });
+      await put(`users/${who}/game/playing`, { on: true, by: 'sam', round: 'c-sam', at: now });
       await put(`scorecards/c-${who}/people/${other}`, { name: otherName, player: 2 });
       await put(`scorecards/c-${who}/claimed/2`, { uid: other });
       await put(`users/${other}/scorecards/c-${who}`, { ownerUid: who, ownerName: name, courseName: 'Club', date: '2026-12-01', player: 2, joined: true });
@@ -369,7 +372,7 @@ async function everything() {
     const walk = async (path) => {
       for (const d of (await getDocs(collection(db, path))).docs) out.set(d.ref.path, d.data());
     };
-    for (const top of ['users', 'friendCodes', 'playerDirectory', 'sharedStats', 'sharedRounds', 'roles', 'dailyScores', 'dailyStats', 'courseChecks', 'courses', 'gameRounds', 'scorecards', 'scorecardCodes', 'lobbies', 'friendships']) await walk(top);
+    for (const top of ['users', 'friendCodes', 'playerDirectory', 'sharedStats', 'sharedRounds', 'playing', 'roles', 'dailyScores', 'dailyStats', 'courseChecks', 'courses', 'gameRounds', 'scorecards', 'scorecardCodes', 'lobbies', 'friendships']) await walk(top);
     for (const who of ['zed', 'pal']) {
       for (const sub of ['rounds', 'myCourses', 'myRatings', 'clubs', 'game', 'gameRounds', 'scorecards']) await walk(`users/${who}/${sub}`);
       for (const sub of ['tees', 'tees/white/history']) await walk(`courses/by-${who}/${sub}`);
@@ -389,6 +392,9 @@ await t('deleting an account leaves nothing with the player\'s name or account n
   await deletePlayerData(as('zed'), 'zed');
   const after = await everything();
   assert.deepEqual(traces(after), []);
+  assert.ok(after.has('playing/pal') && !after.has('playing/zed'));
+  await assert.rejects(setDoc(doc(as('sam'), 'playing/zed'), { ...before.get('playing/pal'), asOf: Timestamp.now() }), { code: 'permission-denied' }, 'the scorer cannot bring it back');
+  await setDoc(doc(as('sam'), 'playing/pal'), { ...before.get('playing/pal'), asOf: Timestamp.now() });
   // what others need is still there, with only the name changed
   const c = after.get('courses/by-zed');
   assert.deepEqual([c.name, c.createdBy, c.card.addedBy, c.card.addedByName, c.card.pars.length], ['Club', '', '', 'Deleted player', 18]);

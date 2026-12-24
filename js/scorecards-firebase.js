@@ -58,18 +58,19 @@ export function sendFinished(uid, id, card, round) {
   return batch.commit();
 }
 
-/** Deletes a card with its codes and everybody's way in to it. Their rounds stay. */
-export async function deleteCard(uid, id) {
+/** Deletes a card with its codes and everybody's way in to it. Their rounds stay. `found` hears which accounts were on it. */
+export async function deleteCard(uid, id, found = () => {}) {
   const all = (q) => getDocs(q).catch(() => null); // refused when the card never reached the server
-  const found = Promise.all([
+  const looking = Promise.all([
     all(collection(getDb(), 'scorecards', id, 'people')),
     all(collection(getDb(), 'scorecards', id, 'claimed')),
     all(query(collection(getDb(), 'scorecardCodes'), where('ownerUid', '==', uid))),
   ]);
   // on a poor signal the card goes by itself; whoever joined tidies up their own entry (js/join-view.js)
-  const [joined, taken, codes] = (await Promise.race([found, new Promise((resolve) => setTimeout(resolve, 2000))])) || [];
+  const [joined, taken, codes] = (await Promise.race([looking, new Promise((resolve) => setTimeout(resolve, 2000))])) || [];
   const batch = writeBatch(getDb());
   const uids = new Set([...(joined ? people(joined) : []), ...(taken ? claims(taken) : [])].map((x) => x.uid));
+  found([...uids]);
   uids.forEach((who) => batch.delete(entryRef(who, id)));
   joined?.docs.forEach((d) => batch.delete(d.ref));
   taken?.docs.forEach((d) => batch.delete(d.ref));
