@@ -91,17 +91,17 @@ test('the note: nothing changes before the player agreed, or while it is off', (
 });
 
 test('the note: a round they joined lets its scorer write, once', () => {
-  assert.deepEqual(change({ on: true }, [entry()]), { note: { on: true, by: 's1', round: ID }, end: false });
+  assert.deepEqual(change({ on: true }, [entry()]), { permit: { by: 's1', round: ID }, end: false });
   assert.equal(change({ on: true, by: 's1', round: ID, at: NOW }, [entry()]), null);
   for (const no of [entry({ joined: false }), entry({ player: 0 }), entry({ card: null }), entry({}, { status: 'finished' }), entry({}, { startedAt: NOW - 11 * HOUR })]) assert.equal(change({ on: true }, [no]), null);
   const later = entry({ id: 'another-card-that-is-new', ownerUid: 's2' }, { startedAt: NOW - MIN });
-  assert.equal(change({ on: true, by: 's1', round: ID, at: NOW }, [entry(), later]).note.by, 's2', 'the round that started last');
+  assert.equal(change({ on: true, by: 's1', round: ID, at: NOW }, [entry(), later]).permit.by, 's2', 'the round that started last');
 });
 
 test('the note: their own round takes the scorer\'s permission away', () => {
-  assert.deepEqual(change({ on: true, by: 's1', round: ID, at: NOW }, [entry()], NOW - MIN), { note: { on: true }, end: false });
+  assert.deepEqual(change({ on: true, by: 's1', round: ID, at: NOW }, [entry()], NOW - MIN), { permit: null, end: false });
   assert.equal(change({ on: true }, [entry()], NOW - MIN), null);
-  assert.equal(change({ on: true }, [entry()], NOW - 2 * HOUR).note.by, 's1', 'an own round that was left open this morning');
+  assert.equal(change({ on: true }, [entry()], NOW - 2 * HOUR).permit.by, 's1', 'an own round that was left open this morning');
 });
 
 test('the note: while they wait for a round to start, an older one does not get in between', () => {
@@ -109,18 +109,18 @@ test('the note: while they wait for a round to start, an older one does not get 
   assert.equal(change(waits), null);
   assert.equal(change(waits, [entry()]), null);
   assert.equal(change(waits, [], NOW - HOUR), null);
-  assert.equal(change(waits, [entry({ id: 'the-card-that-started', ownerUid: 's2', code: 'ABCD2345' }, { startedAt: NOW - 6 * MIN })]).note.round, 'the-card-that-started', 'also when the scorer\'s clock is behind');
-  assert.deepEqual(change(waits, [], NOW), { note: { on: true }, end: false });
+  assert.equal(change(waits, [entry({ id: 'the-card-that-started', ownerUid: 's2', code: 'ABCD2345' }, { startedAt: NOW - 6 * MIN })]).permit.round, 'the-card-that-started', 'also when the scorer\'s clock is behind');
+  assert.deepEqual(change(waits, [], NOW), { permit: null, end: false });
   // they put the phone away, and have not opened the invite to the card
   const invited = entry({ joined: false, code: 'ABCD2345' });
-  assert.equal(change({ ...waits, at: NOW - 2 * HOUR }, [invited]).note.round, ID);
+  assert.equal(change({ ...waits, at: NOW - 2 * HOUR }, [invited]).permit.round, ID);
   assert.equal(change({ on: true }, [invited]), null, 'an invite is not enough');
-  assert.equal(pn.noteChange({ on: true }, { entries: [invited], waited: 'ABCD2345', now: NOW }).note.round, ID, 'but one to a round they joined is');
+  assert.equal(pn.noteChange({ on: true }, { entries: [invited], waited: 'ABCD2345', now: NOW }).permit.round, ID, 'but one to a round they joined is');
 });
 
 test('the note: it is cleared after the round, on leaving, and after twelve hours', () => {
   const note = { on: true, by: 's1', round: ID, at: NOW - HOUR };
-  const over = { note: { on: true }, end: true };
+  const over = { permit: null, end: true };
   assert.deepEqual(change(note, []), over);
   assert.deepEqual(change(note, [entry({}, { status: 'finished' })]), over);
   assert.equal(change(note, [entry({ card: null })]), null, 'its card is still loading');
@@ -128,6 +128,23 @@ test('the note: it is cleared after the round, on leaving, and after twelve hour
   assert.deepEqual(change({ on: true, by: 's1', round: 'ABCD2345', at: NOW - 13 * HOUR }), over);
   assert.equal(change({ ...note, round: 'ABCD2345', at: undefined }), null, 'its time is not known yet');
   assert.equal(change({ on: true }), null);
+});
+
+test('the note: turned off, only a scorer that another device gave is cleared', () => {
+  assert.deepEqual(change({ on: false, by: 's1', round: ID, at: NOW }, [entry()]), { permit: null, end: true });
+  assert.equal(change({ on: false }, [entry()]), null);
+});
+
+test('the note: the device that waited and another one come to the same answer', () => {
+  const entries = [entry({ joined: false, code: 'ABCD2345' }), entry({ id: 'an-older-card-still-open', ownerUid: 's2' }, { startedAt: NOW - 9 * HOUR })];
+  let note = { on: true };
+  let changes = 0;
+  for (let i = 0; i < 10; i++)
+    for (const waited of ['ABCD2345', '']) {
+      const next = pn.noteChange(note, { entries, waited, now: NOW });
+      if (next) (note = { on: true, ...next.permit, at: NOW }), changes++;
+    }
+  assert.deepEqual([changes, note.round], [1, ID]);
 });
 
 test('the words', () => {

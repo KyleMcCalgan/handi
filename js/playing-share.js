@@ -19,6 +19,8 @@ import { confirmDialog, showToast } from './dialog.js?v=20261224-7';
 const RETRY = 2500; // the card may not have reached the server yet
 const CLEAR_MS = 700; // between two looks at whether something else is on screen
 const REFUSED_MS = 10 * 60 * 1000; // a note the server refused is not saved again and again
+const MOST = 5; // times this phone changes the scorer in the note by itself,
+const MOST_MS = 10 * 60 * 1000; // in this time: two devices that disagree must not go on for ever
 const quietly = (what) => (e) => console.warn('could not ' + what, e);
 
 /** Is nothing lying over the page: a dialog, a window, a sheet, or what the app shows by itself for a moment? */
@@ -34,7 +36,7 @@ export function createSharing(host) {
   let note; // undefined until it is known, null when there is none
   let stopNote = null;
   let ready = null; // resolves when `round` has been read from the phone
-  let round = null; // { id, group, guests: [{ uid, player }], sent: { uid: text } }: '' is on its way
+  let round = null; // { id, group, takenOver, guests: [{ uid, player }], sent: { uid: text } }: '' is on its way
   let card = null; // of that round, as it was last
   let joined = []; // who opened it: [{ uid, player }]
   let claims = []; // and whose place is held, also when they have not opened Handi yet
@@ -44,6 +46,9 @@ export function createSharing(host) {
   let paused = false;
   let asked = false; // since the app opened
   let refusedAt = 0;
+  let saves = []; // when this phone changed the scorer in the note
+  let saving = ''; // the change that is not in the note yet
+  let again = 0;
   const underway = new Map(); // uid -> the text that is being sent
   const refused = new Set(); // not again before the next hole
   const listeners = new Set();
@@ -56,25 +61,41 @@ export function createSharing(host) {
   /* ---------------------------------------------------------------- the note */
 
   function heard(next) {
+    const was = note?.on;
     note = next;
-    if (lobby && note?.on === true) holdPlace();
+    saving = '';
+    // only then: another device may wait for another round, and the later one counts
+    if (lobby && note?.on === true && was !== true) holdPlace();
     changed();
     push();
     tell();
   }
 
-  function save(next, options) {
-    const mine = uid;
-    fire.saveNote(uid, next, options).catch((e) => {
-      if (uid === mine) refusedAt = Date.now();
-      quietly('save who may show friends that you play')(e);
-    });
+  function failed(mine, what) {
+    return (e) => {
+      if (uid === mine) [refusedAt, saving] = [Date.now(), ''];
+      quietly(what)(e);
+    };
+  }
+
+  /** Who may write for this player, { by, round }, or null: what this phone changes by itself, and not too often. */
+  function permit(next, { end = false } = {}) {
+    const now = Date.now();
+    const text = JSON.stringify([next, end]);
+    if (paused || now - refusedAt < REFUSED_MS || text === saving) return;
+    saves = saves.filter((at) => now - at < MOST_MS);
+    if (saves.length >= MOST) {
+      again ||= setTimeout(() => ((again = 0), changed()), MOST_MS - (now - saves[0]));
+      return;
+    }
+    saves.push(now);
+    saving = text;
+    fire.savePermit(uid, next, { end }).catch(failed(uid, 'save who may show friends that you play'));
   }
 
   /** The scorer of a round that has not started may show this player from the start. */
   function holdPlace() {
-    if (hasStarted() || paused || (note.by === lobby.by && note.round === lobby.round) || Date.now() - refusedAt < REFUSED_MS) return;
-    save({ on: true, ...lobby });
+    if (!hasStarted() && (note.by !== lobby.by || note.round !== lobby.round)) permit(lobby);
   }
   /** Once the round they waited for has a card, that is what counts. */
   function hasStarted() {
@@ -91,7 +112,7 @@ export function createSharing(host) {
     const now = Date.now();
     if (isAsked()) {
       const next = noteChange(note, { entries, own, waited, now });
-      if (next && now - refusedAt >= REFUSED_MS) save(next.note, { end: next.end });
+      if (next) permit(next.permit, { end: next.end });
     } else if (noteChange({ on: true }, { entries, own, waited, now })) ask();
   }
 
@@ -117,10 +138,11 @@ export function createSharing(host) {
     if (!yes) showToast('Friends will not see when you play');
   }
 
+  /** The player's own answer. Nothing else may change it. */
   function setOn(on) {
     refusedAt = 0;
     refused.delete(uid);
-    save({ on }, { end: !on });
+    fire.saveAnswer(uid, on).catch(failed(uid, 'save whether friends see that you play'));
   }
 
   /* --------------------------------------------------- the scorer's phone */
@@ -177,7 +199,9 @@ export function createSharing(host) {
   /** Sends what differs from last time, at most one at a time for each player: without signal that one waits. */
   function push() {
     if (paused || !round || !card || !maySend(card, Date.now())) return;
-    const all = new Map([...round.guests, ...claims, ...joined].map((x) => [x.uid, x.player]));
+    // A held place can be an invite nobody answered. After taking over it is all this phone knows of who joined before
+    // the start and has not opened Handi since.
+    const all = new Map([...round.guests, ...(round.takenOver ? claims : []), ...joined].map((x) => [x.uid, x.player]));
     all.delete(uid);
     if (note?.on === true && !note.by && hasFriends()) all.set(uid, 0);
     for (const [who, player] of all) if (player < card.players.length && (player > 0 || who === uid)) send(who, player);
@@ -242,7 +266,10 @@ export function createSharing(host) {
       note = undefined;
       stopNote = ready = round = card = lobby = null;
       paused = asked = false;
-      refusedAt = 0;
+      clearTimeout(again);
+      refusedAt = again = 0;
+      saves = [];
+      saving = '';
       underway.clear();
       refused.clear();
       tell();
@@ -265,20 +292,23 @@ export function createSharing(host) {
       later(() => {
         if (lobby?.round === code) lobby = null;
         if (waited === code) remember('');
-        if (note?.on === true && note.round === code) save({ on: true });
+        if (note?.on === true && note.round === code) permit(null);
       });
     },
 
-    /** The round scored here has got somewhere. `guests` joined before the start, and may not have opened Handi since. */
-    scoring(id, now, guests = []) {
+    /**
+     * The round scored here has got somewhere. `guests` joined before the start, and may not have opened Handi since; only
+     * the phone that started the round knows them.
+     */
+    scoring(id, now, guests = null) {
       later(() => {
         if (round?.id !== id) {
           leaveRound();
-          round = { id, group: newGroup(), guests: [], sent: {} };
+          round = { id, group: newGroup(), takenOver: !guests, guests: [], sent: {} };
           lobby = null;
-          if (note?.on === true && note.by && Date.now() - refusedAt >= REFUSED_MS) save({ on: true });
+          if (note?.on === true && note.by) permit(null);
         }
-        if (guests.length) round.guests = guests;
+        if (guests?.length) round.guests = guests;
         card = now;
         refused.clear();
         store();
@@ -303,7 +333,10 @@ export function createSharing(host) {
     /** Somebody was taken off a card. */
     removed(id, who) {
       later(() => {
-        if (round?.id === id) forget(who);
+        if (round?.id === id) {
+          forget(who);
+          refused.add(who); // the card's lists do not say so at the same moment
+        }
         end(who);
       });
     },

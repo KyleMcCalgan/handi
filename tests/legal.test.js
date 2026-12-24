@@ -61,6 +61,7 @@ test('the notice says what friends see during a live round, and how to stop it',
   assert.match(text, /tells you before the first time, and you can turn it off/);
   assert.match(text, /no longer see it three hours after the last update/);
   assert.match(text, /If another person scores for you, that person’s phone sends it/);
+  assert.match(text, /with your account number, until they open Handi again, at the latest the first time after 12 hours/);
   assert.match(text, /turn off showing when you play there/);
   assert.doesNotMatch(text, /\$\{/);
   // and it is so: the rules and the app use the same three hours, and deleting an account removes it
