@@ -26,6 +26,7 @@ function privacy(app, o) {
     list([
       `${app} keeps what you enter so that it can work out your handicap and show it wherever you sign in.`,
       'Friends you have accepted see your handicap, every round and your Handi Golf statistics, but not your notes.',
+      `While you play a live round, friends can see how you are doing. ${app} tells you before the first time, and you can turn it off.`,
       `${app} has no adverts, and no analytics or tracking tools.`,
       'You can download your rounds, and delete your account, at any time.',
     ]),
@@ -46,7 +47,7 @@ function privacy(app, o) {
         ['Your golf', 'Rounds (date, course, tees, score, notes, and any hole scores, putts, fairways and balls lost), your yardage book, starred courses, your own ratings, goals and settings.'],
         ['Scorecards', 'The course, date, names and scores of everybody on a card you score live, up to four people. This includes names you type for people who have no account. If a game is played on the card, also which game it is and, with handicap shots on, how many each player gets. A new card also keeps the handicap each player had at the start, if it is known.'],
         ['Joining before the start', `If you join a round that has not started, your name and handicap, until the round starts or the invite is cancelled. If neither happens, they are removed when the scorer next opens ${app} on that phone after that day.`],
-        ['Friends', 'Friend requests, friendships, and a copy of your statistics and rounds for friends to see.'],
+        ['Friends', 'Friend requests, friendships, and a copy of your statistics and rounds for friends to see. While you are playing a live round and sharing is on: the course, how many holes you have played, your score against par, your last three holes and how many others play with you. Also whether sharing is on, and which scorer may send it for you.'],
         ['Handi Golf', 'Your results, progress, statistics and game settings.'],
         ['Shared courses', 'Courses, tees, ratings and scorecards you add, with your account number, and in most cases your display name. Also whether you marked a rating right or wrong, and any note you wrote about it.'],
       ]),
@@ -57,7 +58,7 @@ function privacy(app, o) {
       'Who can see it',
       rows([
         ['Only you', 'Your settings, notes, putts, fairways, balls lost, hole scores, yardage book, starred courses and own ratings. Hole scores, putts, fairways and balls lost on a live scorecard are also seen by the people on that card.'],
-        ['Friends you accepted', 'Your name, handicap and Handi Golf statistics, and every round with its date, course, tees, score, rating and differential, whether it counts, and your handicap after it. A rating you kept for yourself is left out. They also see your result in the Daily game.'],
+        ['Friends you accepted', `Your name, handicap and Handi Golf statistics, and every round with its date, course, tees, score, rating and differential, whether it counts, and your handicap after it. A rating you kept for yourself is left out. They also see your result in the Daily game. While you are playing: the course, holes played, your score against par, your last three holes, when it was updated, and how many people you are with. If somebody you are with is also their friend and shares it too, ${app} shows them that you play together. Nobody else is named. If another person scores for you, that person’s phone sends it.`],
         ['Everybody signed in', 'Your display name, which can be searched. What you added to the shared courses. The number of players on each Daily score, without names.'],
         ['People on a scorecard', 'Everybody who joins a card sees all of it. Somebody signed in who has its code or link can first see the course, the date, who is scoring and the players’ names, and can then join. The scorer sees who joined, and can change or turn off the code. In a game with handicap shots, everybody on the card sees how many each player gets. Everybody on the card also sees the handicap each player had at the start: your friends’ apps share theirs with the scorer, somebody who joins before the start brings their own, and the scorer can enter or change it. This includes people who are not your friends. Nobody’s notes are on the card. Before the start, whoever has the code sees the course, the date and the players’ names; only the scorer sees the handicaps.'],
         ['Players in a nine-hole round', 'In Handi Golf rounds you are invited to, the other players see your name and finished scorecard.'],
@@ -77,7 +78,8 @@ function privacy(app, o) {
     section(
       'How long it is kept',
       p('Until you delete it. Deleting a round or a scorecard removes it from the database. Removing a friend stops them seeing your statistics and rounds.'),
-      p('<strong>Deleting your account</strong> removes your sign-in, profile, rounds, yardage book, settings, own ratings, starred courses, rating checks, friendships, what friends could see, scorecards you scored, and your Handi Golf results and statistics. These stay, without your name or account number:'),
+      p('What friends see while you play is deleted when the round is finished or discarded. If that does not happen, friends can no longer see it three hours after the last update, and the next round replaces it.'),
+      p('<strong>Deleting your account</strong> removes your sign-in, profile, rounds, yardage book, settings, own ratings, starred courses, rating checks, friendships, what friends could see, also while you play, scorecards you scored, and your Handi Golf results and statistics. These stay, without your name or account number:'),
       list([
         'Courses, tees, ratings and scorecards you added to the shared library, because other players’ rounds use them.',
         'Your scores, and any handicap shots but not your handicap, on other people’s scorecards you were on with your account.',
@@ -87,6 +89,7 @@ function privacy(app, o) {
       list([
         'A name somebody typed on a scorecard you were not on with your account. Nothing links it to you, so ask the person who scored it, or us.',
         'The copy on your own devices, until you clear it there.',
+        `If you scored a round for somebody shortly before, a private note on their account with your account number, until they next open ${app}.`,
       ]),
     ),
     section(
@@ -95,7 +98,7 @@ function privacy(app, o) {
         `<strong>See it and take a copy.</strong> Most of it is on screen in ${app}. Account → Export backup downloads your rounds, yardage book, own ratings and settings. Scorecards, starred courses, friends and Handi Golf are not in that file.`,
         '<strong>Correct it.</strong> Change your name on the Account page, and edit or delete rounds, clubs and scorecards where they are shown.',
         '<strong>Delete it.</strong> Account → Delete account.',
-        '<strong>Stop sharing, or object.</strong> Remove a friend on the Friends page. You cannot share only a part with somebody who is your friend.',
+        '<strong>Stop sharing, or object.</strong> Remove a friend on the Friends page, or turn off showing when you play there. The rest of your statistics cannot be shared only in part with somebody who is your friend.',
         `<strong>Ask us</strong> for anything the app does not let you do yourself, including anything that stays after an account is deleted${o.contact ? `: ${contactLink(o)}` : ''}.`,
         `<strong>Complain</strong> to South Africa’s ${link('https://inforegulator.org.za/', 'Information Regulator')}.`,
       ]),

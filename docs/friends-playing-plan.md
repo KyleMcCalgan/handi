@@ -1,6 +1,6 @@
 # Plan: friends who are playing now, and a new Friends page
 
-24 December 2026. For the agent who builds it; nothing is built yet. The rules in section 3 were tried in the emulator and work.
+24 December 2026. Built. This describes what was built; section 14 lists where that differs from the first plan. `firestore.rules` has the rules of section 3.
 
 **In one paragraph.** Each player has one small document, `playing/{uid}`, that accepted friends may read. The phone that scores writes it for
 itself and for everybody who joined with their account. It may do that only while the player's own private note says so, and only the player
@@ -145,7 +145,7 @@ the card (`copyDue`) brings 80 down to about 32, by changing one condition.
 
 - One check asks for `playing/{friend}` of every accepted friend, and your own. With 10 friends that is about 21 reads (10 friendships are looked up by the rules).
 - *Friends page and a friend's page:* on opening (unless checked in the last 30 seconds), then every **3 minutes** while the page is on screen and visible, on coming
-  back to it, when the network returns, and with **Check again**. About 420 reads an hour with 10 friends, of 50,000 free a day.
+  back to it, when the network returns, and with **Check again**. Your own summary is asked for first. About 420 reads an hour with 10 friends, of 50,000 free a day.
 - *Home:* on opening Home or coming back to it, at most every **10 minutes**.
 - A refusal is an answer: not playing. Any other error, or no answer in 10 seconds, means offline: keep the last list, whose ages go on counting, and drop
   what passes 3 hours. Nothing about friends is stored on the phone by this feature. A check runs once at a time; a result that arrives after signing out, or for
@@ -176,7 +176,7 @@ the card (`copyDue`) brings 80 down to about 32, by changing one condition.
 
 ## 8. Code
 
-New files. Header comments and style as elsewhere; add the four to README's file list.
+New files. Header comments and style as elsewhere.
 
 **`js/playing.js`**: pure, no DOM or Firebase.
 ```
@@ -187,7 +187,7 @@ summaryOf(card, p, group)         the document without asOf
 maySend(card, now)                status 'playing' and now - startedAt < ROUND_MS
 readPlaying(uid, raw, now)        { uid, ...fields, asOf: ms }, or null when malformed or older than FRESH_MS
 company(row, rows, names, me)     { you, friends: [{ uid, name }], rest }
-noteChange(note, { entries, ownLive, today, now })   null | { note, end }
+noteChange(note, { entries, own, waited, now })   null | { note, end }
 scoreText(toPar), scoreSpoken(toPar), progressText(row), companyText(c), updatedText(ms, now)
 rowHTML, friendHTML, homeHTML, switchHTML            strings; every name and course escaped
 ```
@@ -196,8 +196,8 @@ rowHTML, friendHTML, homeHTML, switchHTML            strings; every name and cou
 - `company`: `rows` with the same `group` and `courseName`, other than `row` itself. The viewer's own row is `you`. `rest = max(0, others - friends - you)`.
 - `noteChange`. `entries` is `[{ id, ownerUid, date, player, joined, card | null }]`. In this order:
   1. `on` is not `true`: null.
-  2. `ownLive` (a round is being scored on this phone): `{on:true}` if there is a `by`, `end: false`; else null.
-  3. `current` is the newest (`startedAt`) entry that is joined, with `player > 0`, `date` today, and a card with status `playing`. If there is one and its id
+  2. `own` (when the round they score themselves started, on any of their phones; 0 for none) is newer than every joined round and under ROUND_MS old: `{on:true}` if there is a `by`, `end: false`; else null.
+  3. `current` is the newest (`startedAt`) entry that is joined, or an invite whose code or id they were waiting for, with `player > 0`, and a card with status `playing` that started under ROUND_MS ago. If there is one and its id
      is not `round`: `{on:true, by: ownerUid, round: id}`, `end: false`.
   4. There is a `by`, and either `at` is over PERMIT_MS old, or `round` is not an 8-character code and its entry is gone or its card is finished:
      `{on:true}`, `end: true`.
@@ -209,28 +209,28 @@ watchNote(uid, changed, failed)   with listenAgain and metadata. changed(note | 
 saveNote(uid, note, { end })      adds at: serverTimestamp() when there is a `by`; with `end` also deletes playing/{uid}, in one batch
 sendPlaying(uid, summary, asOf)   setDoc, asOf as a Timestamp
 endPlaying(uid)                   deleteDoc
-fetchPlaying(uid)                 raw | null (missing or permission-denied); throws otherwise
-watchJoined(cardId, changed, failed)   scorecards/{id}/people as [{ uid, player }]
+fetchPlaying(uid, mine)           raw | null (missing or permission-denied); throws otherwise. Your own is asked again when refused
 ```
 
-**`js/playing-share.js`**: `createSharing(host)` for the player's and the scorer's phone. `host`: `friends()`, `entries()`, `ownLive()`.
+**`js/playing-share.js`**: `createSharing(host)` for the player's and the scorer's phone. `host`: `friends()`, `entries()`, `own()`.
 ```
-start(uid), stop(), pause()       pause: before deleting the account, nothing is written any more
+start(uid), stop()
+pause(), resume()                 pause: before deleting the account, nothing is written any more; resume: it was not deleted
 changed()                         runs noteChange; not before both the note and the entries are known
 waiting(ownerUid, code), notWaiting(code)
 scoring(id, card, guests)         sends what differs; `guests` ([{ uid, player }]) only at the start
 ended(id, uids = [])              deletes for everybody in `sent`, `uids`, and yourself if your note has no `by`; forgets the round
 handedOver(id)                    forgets the round, deletes nothing
 removed(id, uid)                  endPlaying(uid), and no longer sends for them
-isOn()                            true | false | null (not known yet); true while nobody was asked
+state()                           { known, asked, on }
 setOn(on), subscribe(fn)
 ```
 - Keeps `{ id, group, guests, sent: { uid: text } }` with `js/live-store.js` under `share:{uid}`, so a restart neither resends nor changes `group`. The calls wait for it to load.
-- `watchJoined` runs while there is a round; when refused (the card is not on the server yet) it starts again after 2.5 s, like `watch()` in `join-view.js`. A new person: send. Somebody gone: drop them from `guests` and
+- `watchPeople` of `js/scorecards-firebase.js` (who joined, and whose place is held) runs while there is a round; when refused (the card is not on the server yet) it starts again after 2.5 s, like `watch()` in `join-view.js`. A new person: send. Somebody gone: drop them from `guests` and
   `sent`, delete nothing.
-- After a write resolves and the newest summary differs, send again. After a refusal, wait for the next `scoring()`.
+- After a write resolves and the newest summary differs, send again. After a refusal, a newer summary that differs is sent once; otherwise wait for the next `scoring()`. A note the server refused is not saved again for 10 minutes.
 - The dialog (`ask()`): when the note is known without an `on`, there is an accepted friend, and it was not asked since the app opened. Called
-  from `scoring()`, from `waiting()`, and from `changed()` when step 3 of `noteChange` would give a permission if `on` were true.
+  from `scoring()`, from `waiting()`, and from `changed()` when step 3 of `noteChange` would give a permission if `on` were true. It waits until nothing else lies over the page: a dialog, a sheet, or anything the app shows by itself for a moment.
 - The note is always sent before a summary that needs it, as separate writes. The rules look at the note as it was before a batch.
 
 **`js/playing-now.js`**: `createPlayingNow({ friends, fetch, me, now, later })`, the reader. Plain functions passed in, so it is unit tested.
@@ -244,8 +244,8 @@ ages change.
 | `js/live-view.js` | Four new functions on `host`, with these calls. `begin`: after `host.go`, `host.scoring(id, card, guests)` from the `form.players` with a `guest`. `carryOn` (taking over): after `copy()`. `goTo`, and `close` when not correcting: `if (!fix && live) host.scoring(...)`. `finish` when not correcting: `host.ended(id)`. `compare` when moved: `host.handedOver(id)`. `discard` of a playing card: `host.ended(id)` if it is the one here; otherwise, if no other round is live here, the `uids` that `deleteCard` found |
 | `js/scorecards-firebase.js` | `deleteCard(uid, id, found = () => {})` calls `found([...uids])` before it commits |
 | `js/join-view.js` | `waitNow` that worked, unless only looking: `host.waiting(lobby.ownerUid, code)`. `waitNoMore`: `host.notWaiting(code)`. `removePerson`: `host.removed(id, person)`. New `entries()`: all entries with their `card`, or null while they load |
-| `js/app.js` | One block: create `sharing` and `playingNow`; start and stop them with the session; `sharing.changed()` in `scorecardsChanged`; `playing.homeHTML` last in `renderLiveHome`; `watch(true)` only on `friends`; a check on Home, `visibilitychange` and `online`; `pause()` in `beforeDelete`; pass both to `initFriends` |
-| `js/friends.js` | The new page (section 9). Move the list and its pieces into `js/friends-list.js` if the file would pass 600 lines |
+| `js/app.js` | One block: create `sharing` and `playingNow`; start and stop them with the session; `sharing.changed()` in `scorecardsChanged`; `homeHTML` last in `renderLiveHome`; `watch(true)` only on `friends`; a check on Home, `visibilitychange` and `online`; `pause()` in `beforeDelete`; pass both to `initFriends` |
+| `js/friends.js` | The new page (section 9). The pieces of the list are in `js/friends-list.js` |
 | `js/dialog.js` | `confirmDialog({ dismissValue = false })`: what Escape and a tap outside resolve to |
 | `js/delete-account.js` | Both documents in the first `send` |
 | `firestore.rules`, `js/legal.js`, `js/help.js`, `index.html`, `css/styles.css`, `README.md`, `docs/status-and-next-steps.md`, `tools/check.mjs` | See the other sections. CSS prefix `pn-` (free now) |
@@ -270,7 +270,7 @@ code** and **When you play**. The order in the page is the same, so Tab follows 
 
 0. *With requests to answer:* above everything, one line "2 friend requests" (or "1 friend request") with the button **Answer**, which moves the focus to Requests.
    In the two-column layout it is hidden.
-1. **Playing now**, with the link button **Check again** on the right (disabled while it checks). Not shown without friends. For each friend, latest update first, one button the
+1. **Playing now**, with the link button **Check again** on the right (it does nothing while a check runs, but keeps the focus). Not shown without friends. For each friend, latest update first, one button the
    width of the panel that opens their page:
    ```
    (J)  Josh                                  +5   ›
@@ -288,7 +288,7 @@ code** and **When you play**. The order in the page is the same, so Tab follows 
    - *First check:* "Checking who is playing…"  *Nobody:* "None of your friends are playing now."
    - *Offline with a list:* the list, and above it "No connection. This is what Handi last heard."  *Offline without:* "Handi needs signal to see who is playing."
 2. **Friends (5)** with the "i". Cards as now (`data-open` stays), in columns on a desktop. A friend who is playing comes first, with the pill "Playing now" in place of the second line. No friends: "No friends yet. Search
-   for a name or enter a code below. Once they accept, you see each other here.", and *Add a friend* comes straight after it, above *Requests*.
+   for a name or enter a code. Once they accept, you see each other here.", and *Add a friend* comes straight after it, above *Requests*.
 3. **Requests**, only when there are any: first those to answer, with the present sentence, **Accept** and **Decline**; then, under "Sent", yours, with "Waiting" and **Cancel**. An `h3` for "Sent".
 4. **Add a friend**: a field labelled "Search by name" with **Search**, its results, then a field labelled "Or enter a friend code" with **Send request**, and the message. The ids, texts and behaviour stay as they are.
 5. **Your friend code**: as now, with **Copy**, the link to Account, and who can find you.
@@ -390,3 +390,14 @@ When publishing: rules first, then the site.
 - A phone whose clock is over 15 minutes ahead or 3 hours behind does not share. No message.
 - Friends see the course name. That is a place at this moment, which is why the notice comes first. There is no per-friend choice.
 - No push messages, no live listeners, no history of rounds in progress.
+
+## 14. What changed while building
+
+- **The newest round wins, not the one on this phone.** The first plan let any round scored on this phone win. A player with an old own card on one phone and a joined round on another would
+  have had the two phones undo each other's note without end. Now both compare start times and agree. The 10 hours of ROUND_MS replace "date today", which failed around midnight.
+- **An invite that was never opened counts, if they were waiting for it.** Somebody who joined before the start, put the phone away, and turned the switch off and on later got no permission again.
+  Their phone keeps the code they waited with (`waited:{uid}`). While they wait, an older round does not take its place.
+- **Who joined is read from `people` and `claimed`.** After taking over on another phone, players who had not opened Handi since the start were otherwise lost.
+- `waiting` is also called when the Join page is opened again, and `notWaiting` also when the scorer takes them off the list or the round never starts.
+- The friend's page has two columns from 701 px. Home and the switch leave the score out when there is no par.
+- Section 7, "new site with old rules": nobody shows as playing, but **deleting an account is refused**, because its first batch has `playing/{uid}`. So the rules must go first.
