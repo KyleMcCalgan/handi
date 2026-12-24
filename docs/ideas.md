@@ -90,7 +90,69 @@ could then count game results as well as scores.
 
 No feature code until the plan is agreed.
 
-## 2. Everything else
+## 2. Asked for on 24 December 2026
+
+Wanted by the owner and discussed briefly. Not planned in detail or started. The points under "Suggested" are not decided.
+
+### Friends page, with friends who are playing now (L)
+
+**Wanted**
+
+- A revamped Friends page that shows which friends are playing a round at the moment.
+- Tapping one shows how that friend is doing, but not the whole scorecard when they are playing with others.
+- If somebody they are playing with is also your friend, it says "Playing with …", and goes to that person's round too.
+
+**Suggested**
+
+- A "Playing now" strip at the top of Friends: picture, course, hole and score, such as "Thru 9, +5". Tapping it opens the
+  friend's page with their round on top: score so far, the last few holes, and who of your friends is with them.
+- Only name the players who are also your friend. Anybody else is "and 2 others".
+
+**To work out**
+
+- Only people on a card can read it, and that should stay so. This needs a small live summary for each player, readable by
+  their friends only, so new Firestore rules.
+- One person scores for the group, so the scorer's phone has to send the summary of everybody who joined. Typed-in players have no
+  account and do not show.
+- Copies go up every three holes, and later without signal. So say "Updated 10 minutes ago" and do not promise live scores. Sending
+  every hole is possible, but costs more writes.
+- An abandoned round must stop showing as playing, for example after a few hours without an update.
+- Privacy: friends see finished rounds now, not that somebody is on a course at this moment. Suggested: a setting to turn it off,
+  and a line in the privacy notice.
+- Which players on the card are your friends has to be worked out without giving away the accounts of the others.
+
+### Splash screen (S)
+
+**Wanted:** a simple animation when the app opens, with something about your statistics.
+
+**Suggested**
+
+- The ball rolls into the hole and the logo appears, with one line that changes: "Handicap 14.2, down 0.8 this month", "Best
+  round this year: 84", or "3 rounds to go before your 79 drops out".
+- Show it while the app loads anyway, for about a second, and let a tap skip it. It must never make opening the app slower.
+- Only on a fresh start, not each time you come back to the app, and never over a round that is being scored.
+
+**To work out:** the statistic has to be ready before the rounds load, so keep the last one on the device, and clear it on signing out.
+
+### Celebration when the handicap drops (S to M)
+
+**Wanted:** an animation with simple sounds when a round is entered and the handicap goes down.
+
+**Suggested**
+
+- The number counts down from the old handicap to the new one, with a short chime. More for a new personal low, and little for 0.1.
+- Nothing when it goes up or stays the same.
+- A sound setting. No motion when the phone asks for less motion, and the sounds are kept on the device so they work without signal.
+
+**To work out**
+
+- Which rounds count: a new one only, not an edit, an import or an old round. A round from a live scorecard should count too.
+- Web apps can only play sound after a tap. Saving the round is one, but iPhones and the silent switch need testing.
+- It could share its look with Milestones, below.
+
+**Suggested order:** the celebration, then the splash screen, then the Friends page, which needs a plan of its own first.
+
+## 3. Everything else
 
 ### Scoring and games
 
