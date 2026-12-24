@@ -2,8 +2,8 @@
 // live site, with Firebase pointed at the emulators. See README.md in this folder.
 //   BROWSER=msedge|chrome   which installed browser to use (default msedge)
 //   SCREEN=phone|desktop    only one of the two, so they can run side by side (each with its own ports)
-//   PART=offline|joining|games|stats|home|pages|tabs   only the checks of joining a scorecard, of games on a live round, of putts and fairways, of Home, of Account, Settings, Help and
-//                           the legal pages, of signing in again with another tab open, or all the others
+//   PART=offline|joining|games|stats|home|pages|friends|tabs   only the checks of joining a scorecard, of games on a live round, of putts and fairways, of Home, of Account, Settings, Help and
+//                           the legal pages, of friends who are playing now and the Friends page, of signing in again with another tab open, or all the others
 //   CASE=text               only the checks with this in their name
 //   SIDE=3                  how many runs of a repeated check (PART=tabs) go side by side
 //   FULL=1                  every repeat of the checks with several tabs, and the two with a frozen tab
@@ -48,6 +48,7 @@ await env.withSecurityRulesDisabled(async (c) => {
   const men = { par: 72, rating: 71.2, slope: 128, source: 'official', addedBy: 'admin1', addedByName: 'A', addedAt: new Date() };
   for (const name of ['White', 'Yellow', 'Championship Blue', 'Red']) await setDoc(doc(db, 'courses/royaldurban/tees', name.toLowerCase().replace(' ', '')), { name, holes: 18, men, ...by });
   await setDoc(doc(db, 'users', uid), { useCourseRatings: false, useCustomSelection: false, customBestCount: 8, customWindowCount: 20, ratingSet: 'men' });
+  await setDoc(doc(db, 'users', uid, 'game/playing'), { on: true }); // so that the question does not come in between
   for (const [i, score] of [92, 90, 88, 95, 86].entries()) {
     await setDoc(doc(db, 'users', uid, 'rounds', 'r' + i), {
       date: `2026-10-0${i + 1}`, courseId: 'royaldurban', teeId: 'white', courseName: 'Royal Durban', teeName: 'White', holes: 18,
@@ -95,10 +96,10 @@ const broken = new Set();
 let notRun = 0;
 async function t(name, fn) {
   if (process.env.CASE && !/signing in and saving|no script errors/.test(name) && !name.includes(process.env.CASE)) return;
-  const part = name.match(/: (joining|games|stats|home|pages|tabs)/)?.[1] || 'offline';
+  const part = name.match(/: (joining|games|stats|home|pages|friends|tabs)/)?.[1] || 'offline';
   const always = /signing in and saving|no script errors/.test(name);
   if (process.env.PART && !always && !process.env.PART.split(',').includes(part)) return;
-  // joining and games are each one round from start to finish: after a failure the rest of it can only fail too
+  // joining, games and friends are each one round from start to finish: after a failure the rest of it can only fail too
   const story = name.split(':')[0] + part;
   if (broken.has(story)) return void notRun++;
   const began = Date.now();
@@ -107,7 +108,7 @@ async function t(name, fn) {
     passed++;
     console.log(`  ok   ${name}${note ? ` (${note})` : ''} [${((Date.now() - began) / 1000).toFixed(1)} s]`);
   } catch (e) {
-    if (!always && (part === 'joining' || part === 'games')) broken.add(story);
+    if (!always && (part === 'joining' || part === 'games' || part === 'friends')) broken.add(story);
     failures.push(`${name}\n      ${String(e.stack || e).split('\n').slice(0, 6).join('\n      ')}`);
   }
 }
@@ -539,11 +540,12 @@ for (const [screen, options] of Object.entries(SCREENS)) {
       const db = c.firestore();
       await setDoc(doc(db, 'users', id, 'game/profile'), { name, code });
       await setDoc(doc(db, 'friendCodes', code), { uid: id, name });
+      await setDoc(doc(db, 'users', id, 'game/playing'), { on: true });
     });
     const mine = await browser.newContext({ ...options, ...extra });
     const p = await mine.newPage();
     watch(p);
-    return { id, name, context: mine, page: p, open: async (hash = '') => {
+    return { id, name, mail, context: mine, page: p, open: async (hash = '') => {
       await p.goto(url + hash);
       await p.fill('#authEmail', mail);
       await p.fill('#authPassword', 'secret1');
@@ -1599,6 +1601,252 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     }
     await fits('round');
     await p.context.close();
+  });
+
+  /* Friends who are playing now: the page signed in above looks. Sam scores and is a friend, Ann joined and is a friend,
+     Guy joined and has never met them, and Tom is only a name. */
+  let sam, sue, gil, other;
+  const F = '#friendsPage';
+  const visitFriends = async (hash = '#friends') => {
+    await page.evaluate(() => (location.hash = '#home'));
+    await page.evaluate((h) => (location.hash = h), hash);
+  };
+  const pageFits = async (what, sel = '.view.active') => {
+    for (const width of screen === 'phone' ? [320, 390] : [760, 960, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.waitForTimeout(150);
+      assert.deepEqual(await tooWide(page, sel), [], `${what} at ${width}`);
+      if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, `${screen}-playing-${what}-${width}.png`), fullPage: true });
+    }
+    await page.setViewportSize(options.viewport);
+  };
+  const checkNow = async () => {
+    await page.click(F + ' [data-act=check-playing]');
+    await page.waitForSelector(F + ' [data-act=check-playing]:not([aria-disabled])');
+  };
+  const admin = (fn) => env.withSecurityRulesDisabled((c) => fn(c.firestore()));
+  const scorer = (sel) => sam.page.click('#livePage ' + sel);
+  const holeOf = async (scores) => {
+    for (const [p, taps] of scores.entries()) for (let n = 0; n < taps; n++) await scorer(`[data-live-strokes="${p}"][data-by="1"]`);
+    await scorer('.flow-foot [data-live-step="1"]');
+  };
+
+  await t(`${screen}: friends: somebody who joined before the start and put the phone away shows once it starts, and the scorer is asked first`, async () => {
+    await context.setOffline(false);
+    // Sam's page counts what it sends
+    sam = await friendOf('Sam', { serviceWorkers: 'block' });
+    [sue, gil] = [await friendOf('Ann'), await person('Guy')];
+    await admin((db) => deleteDoc(doc(db, 'users', sam.id, 'game/playing')));
+    await servedAs(sam.page, 'playing-firebase.js', (text) => {
+      const changed = text.replace('export const sendPlaying = (uid, summary, asOf) =>', '$& (window.sent = [...(window.sent || []), uid]) &&');
+      assert.notEqual(changed, text);
+      return changed;
+    });
+    await giveRounds(sam.id, SCORES);
+    await sam.open();
+    await sam.page.waitForSelector('#recentRounds .round-row');
+    await sam.page.evaluate(() => (location.hash = '#live'));
+    await scorer('[data-pick-mine]');
+    await sam.page.waitForSelector('#livePage input[name=lvTee]:checked');
+    await scorer('[data-live-invite]');
+    const code = (await (await sam.page.waitForSelector('#livePage .jn-ticket b', { timeout: 30000 })).textContent()).replace(' ', '');
+    for (const x of [sue, gil]) {
+      await x.open('#join/' + code);
+      await x.page.click('#joinPage [data-join=wait]', { timeout: 30000 });
+      await text(x.page, '#joinPage', /Waiting for .* to start/);
+      await wait(async () => (await at(`users/${x.id}/game/playing`)).by === sam.id, x.name + ' lets the scorer show them');
+      await x.page.goto('about:blank');
+    }
+    await text(sam.page, '#livePage .lv-group', /Ann ?Joined.*Guy ?Joined/);
+    await scorer('[data-live-add]');
+    await sam.page.click('#playerBody [data-pick-tab=other]');
+    await sam.page.fill('#pkName', 'Tom');
+    await sam.page.click('#playerBody [data-pick-done]');
+    await scorer('[data-live-start]');
+    await text(sam.page, '.dlg', /Show friends that you are playing\?/);
+    await wait(() => at('playing/' + sue.id), 'Ann');
+    assert.equal(await at('playing/' + sam.id), undefined, 'nothing about Sam before the answer');
+    for (const width of screen === 'phone' ? [320, 390] : [1280]) {
+      await sam.page.setViewportSize({ width, height: 640 });
+      await shot(sam.page, `${screen}-playing-question-${width}`);
+      assert.deepEqual(await tooWide(sam.page, '.dlg'), []);
+    }
+    await sam.page.setViewportSize(options.viewport);
+    await sam.page.click('.dlg [data-dlg=ok]');
+    await wait(() => at('playing/' + sam.id), 'Sam');
+  });
+
+  await t(`${screen}: friends: the list and a friend's page show who plays with whom, and nobody who is not a friend`, async () => {
+    await holeOf([1, 2, 1, 1]);
+    await holeOf([2, 1, 3, 1]);
+    await holeOf([4, 3, 1, 1]);
+    await wait(async () => (await at('playing/' + sam.id)).played === 3, 'three holes');
+    await visitFriends();
+    await text(page, F + ' .pn-list', /Sam.*After 3 of 18 holes.*Playing with Ann and 2 others.*Updated just now/);
+    await text(page, F + ' .pn-list', /Ann.*Playing with Sam and 2 others/);
+    assert.match(await page.getAttribute(`${F} .pn-row[data-id="${sam.id}"]`, 'aria-label'), /^Sam, Royal Durban, \d over par after 3 of 18 holes, playing with Ann and 2 others, updated just now$/);
+    assert.equal(await page.$$eval(F + ' .friend-card .pn-pill', (x) => x.length), 2);
+    const seen = [await at('playing/' + sam.id), await at('playing/' + sue.id)];
+    for (const secret of ['Guy', gil.id, 'Tom']) assert.ok(!(JSON.stringify(seen) + (await page.innerHTML(F))).includes(secret), secret);
+    for (const x of [sam.id, sue.id, 'Sam', 'Ann']) assert.ok(!JSON.stringify(seen).includes(x), 'no account or name in what a friend can read');
+    await pageFits('list');
+    await page.click(`${F} .pn-row[data-id="${sam.id}"]`);
+    await text(page, F + ' .pn-hero', /Playing now.*Royal Durban.*After 3 of 18 holes.*Hole 1.*Hole 2.*Hole 3.*Playing with Ann and 2 others.*Only Sam’s own score/);
+    await pageFits('friend');
+    await page.click(F + ' .pn-hero [data-act=open-friend]');
+    await page.waitForFunction((id) => location.hash === '#friends/' + id, sue.id);
+    await text(page, F + ' .pn-hero', /Playing with Sam and 2 others/);
+    await page.goBack();
+    await page.waitForFunction((id) => location.hash === '#friends/' + id, sam.id);
+    await page.evaluate(() => (location.hash = '#home'));
+    await text(page, '#liveHome .pn-home', /(Sam and Ann|Ann and Sam) are playing/);
+    await pageFits('home', '#liveHome');
+  });
+
+  await t(`${screen}: friends: three holes without signal wait as one summary for each player, and the newest arrives`, async () => {
+    const before = await sam.page.evaluate(() => window.sent.length);
+    await sam.context.setOffline(true);
+    for (let i = 0; i < 3; i++) await holeOf([1, 1, 1, 1]);
+    await pause(500);
+    const sent = () => sam.page.evaluate((n) => window.sent.slice(n), before);
+    assert.deepEqual((await sent()).sort(), [sam.id, sue.id, gil.id].sort());
+    assert.equal(await sam.page.$('.dlg'), null);
+    await sam.context.setOffline(false);
+    await wait(async () => (await at('playing/' + sam.id)).played === 6 && (await at('playing/' + sue.id)).played === 6 && (await at('playing/' + gil.id)).played === 6, 'the newest score');
+    assert.equal((await sent()).length, 6, 'the one that waited, and the newest');
+  });
+
+  await t(`${screen}: friends: turning it off on the Friends page takes it away, and the scorer cannot bring it back`, async () => {
+    await sue.page.goto(url + '#friends');
+    await text(sue.page, F, /Friends see now: Royal Durban, .* after 6 of 18 holes/, 30000);
+    await sue.page.locator('#pnSwitch').scrollIntoViewIfNeeded();
+    await shot(sue.page, screen + '-playing-switch');
+    await sue.page.click('#pnSwitch');
+    await text(sue.page, '#toast', /Friends no longer see when you play/);
+    await wait(async () => !(await at('playing/' + sue.id)), 'it to go');
+    assert.doesNotMatch(await sue.page.textContent(F), /Friends see now/);
+    await visitFriends();
+    await checkNow();
+    await text(page, F + ' .pn-list', /Sam.*Playing with 3 others/);
+    assert.equal(await page.$$eval(F + ' .pn-row', (x) => x.length), 1);
+    await holeOf([1, 1, 1, 1]);
+    await wait(async () => (await at('playing/' + sam.id)).played === 7, 'the next hole');
+    await pause(500);
+    assert.deepEqual([await at('playing/' + sue.id), await at(`users/${sue.id}/game/playing`)], [undefined, { on: false }]);
+    assert.equal(await sam.page.$('.dlg'), null, 'the scorer is not told');
+    // on again: Sam may write for her once more, from the next hole
+    await sue.page.click('#pnSwitch');
+    await wait(async () => (await at(`users/${sue.id}/game/playing`)).by === sam.id, 'the permission');
+    await holeOf([1, 1, 1, 1]);
+    await wait(async () => (await at('playing/' + sue.id))?.played === 8, 'Ann again');
+  });
+
+  await t(`${screen}: friends: another phone takes the round over, and the finish takes everybody away`, async () => {
+    const { group } = await at('playing/' + sam.id);
+    other = await browser.newContext(options);
+    const p = await other.newPage();
+    watch(p);
+    await p.goto(url);
+    await p.fill('#authEmail', sam.mail);
+    await p.fill('#authPassword', 'secret1');
+    await p.click('#authSubmit');
+    await p.click('#liveHome [data-live-continue]', { timeout: 30000 });
+    await p.click('.dlg [data-dlg=ok]');
+    const now = await wait(async () => { const x = await at('playing/' + sam.id); return x && x.group !== group && x; }, 'the new phone');
+    await wait(async () => (await at('playing/' + sue.id))?.group === now.group && (await at('playing/' + gil.id))?.group === now.group, 'everybody again');
+    await text(sam.page, '#livePage', /moved to another phone/);
+    await pause(500);
+    assert.ok(await at('playing/' + sam.id), 'the old phone takes nothing away');
+    await visitFriends('#friends/' + sam.id);
+    await text(page, F, /Playing now/);
+    await p.click('#livePage [data-live-card]');
+    await p.click('#livePage [data-live-finish]');
+    await p.click('#livePage [data-live-done]');
+    await wait(async () => !(await at('playing/' + sam.id)) && !(await at('playing/' + sue.id)) && !(await at('playing/' + gil.id)), 'all of them to go');
+    // the page checks again after three minutes, or when somebody comes back to it after half a minute
+    const began = Date.now();
+    while (!/Sam is no longer playing\. A finished round shows under Rounds/.test(await page.textContent(F))) {
+      assert.ok(Date.now() - began < 45000, 'the page did not notice');
+      await pause(1000);
+      await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    }
+    await shot(page, screen + '-playing-over');
+    await wait(async () => !('by' in (await at(`users/${sue.id}/game/playing`))), 'the note to be cleared');
+    await Promise.all([other, sam.context, sue.context, gil.context].map((x) => x.close()));
+  });
+
+  await t(`${screen}: friends: not heard from, too old, no signal, a first check, a request, and somebody who is no longer a friend`, async () => {
+    const group = 'abcdefghij0123456789';
+    const put = (id, minutes, extra = {}) => admin((db) => setDoc(doc(db, 'playing', id), { group, courseName: 'Royal Durban', holes: 18, played: 12, toPar: -2, others: 1, lastHoles: [10, 11, 12], lastPars: [4, null, 3], lastStrokes: [6, 3, 1], asOf: new Date(Date.now() - minutes * 60000), ...extra }));
+    const long = await friendOf('Maximiliana-Josephine-X');
+    await put(sam.id, 70);
+    await put(sue.id, 240);
+    await put(long.id, 12, { group: 'z'.repeat(20), courseName: 'The Royal and Ancient Golf Club of Pietermaritzburg and District, North Course', toPar: null, others: 0 });
+    await put(uid, 5);
+    await visitFriends();
+    await checkNow();
+    await text(page, F + ' .pn-list', /Maximiliana.*Playing alone.*Updated 12 minutes ago.*Sam.*Playing with you.*Updated 1 hour ago\. There may be no signal there\. ?−2/);
+    assert.ok(!(await page.$(`${F} .pn-row[data-id="${sue.id}"]`)), 'four hours is too old');
+    await text(page, F, /Friends see now: Royal Durban, −2 after 12 of 18 holes/);
+    assert.match(await page.textContent('#pnStatus'), /2 friends are playing/);
+    // what is being typed stays while a check draws the list again, and the focus stays on the button that asked
+    await page.fill('#playerSearch', 'Zo');
+    await admin((db) => deleteDoc(doc(db, 'playing', sam.id)));
+    await page.focus(F + ' [data-act=check-playing]');
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(([f, id]) => !document.querySelector(`${f} .pn-row[data-id="${id}"]`), [F, sam.id]);
+    assert.equal(await page.inputValue('#playerSearch'), 'Zo');
+    await page.waitForFunction(() => document.activeElement?.dataset.act === 'check-playing');
+    await put(sam.id, 70);
+    await checkNow();
+    await admin((db) => setDoc(doc(db, 'friendships', [uid, 'zz1'].sort().join('_')), { users: [uid, 'zz1'].sort(), requestedBy: 'zz1', status: 'pending', names: { [uid]: 'Kyle', zz1: 'Bartholomew-James-Lee' } }));
+    await admin((db) => setDoc(doc(db, 'friendships', [uid, 'zz2'].sort().join('_')), { users: [uid, 'zz2'].sort(), requestedBy: uid, status: 'pending', names: { [uid]: 'Kyle', zz2: 'Nina' } }));
+    await text(page, F, /Requests.*Bartholomew-James-Lee.*Sent.*Nina.*Waiting/);
+    await pageFits('states');
+    if (screen === 'phone') {
+      await text(page, F + ' .fr-asked', /1 friend request/);
+      await page.click(F + ' [data-act=answer]');
+      assert.equal(await page.evaluate(() => document.activeElement.id), 'frRequests');
+    } else assert.equal(await page.isVisible(F + ' .fr-asked'), false);
+    await visitFriends('#friends/' + sam.id);
+    await text(page, F + ' .pn-hero', /Hole 10 ?6 ?Double bogey ?Hole 11 ?3.*Hole 12 ?1 ?Hole in one.*Playing with you.*There may be no signal there/);
+    await pageFits('friend-quiet');
+    // Home: only who was heard from in the last hour
+    await page.evaluate(() => (location.hash = '#home'));
+    await text(page, '#liveHome .pn-home', /Maximiliana-Josephine-X is playing ?The Royal and Ancient.*after 12 of 18 holes/);
+    await pageFits('home-one', '#liveHome');
+    // no signal: the list stays, and says so
+    await visitFriends();
+    await context.setOffline(true);
+    await checkNow();
+    await text(page, F, /No connection\. This is what Handi last heard\..*Maximiliana/);
+    assert.match(await page.textContent('#pnStatus'), /Could not check\. No connection/);
+    await pageFits('offline');
+    await page.reload();
+    await text(page, F, /Handi needs signal to see who is playing/, 30000);
+    await context.setOffline(false);
+    // a signal that never answers: it is still checking
+    await context.route((u) => u.host === `${host}:${port}`, () => {});
+    await page.reload();
+    await text(page, F, /Checking who is playing…/, 30000);
+    await context.unrouteAll();
+    await page.reload();
+    await text(page, F + ' .pn-list', /Sam/, 30000);
+    await page.evaluate((id) => (location.hash = '#friends/' + id), sam.id);
+    await page.click(F + ' .profile-remove');
+    await text(page, '.dlg', /stop seeing each other’s stats and rounds in progress/);
+    await page.click('.dlg [data-dlg=ok]');
+    await page.waitForFunction(([f, id]) => location.hash === '#friends' && document.querySelector(f + ' .friend-card') && !document.querySelector(`${f} [data-id="${id}"]`), [F, sam.id]);
+    // nobody plays, and then no friends at all
+    await admin((db) => Promise.all([long.id, sue.id, uid].map((id) => deleteDoc(doc(db, 'playing', id)))));
+    await checkNow();
+    await text(page, F, /None of your friends are playing now/);
+    await pageFits('nobody');
+    await admin(async (db) => { for (const d of (await getDocs(collection(db, 'friendships'))).docs) if (d.data().users.includes(uid)) await deleteDoc(d.ref); });
+    await text(page, F, /No friends yet\. Search for a name or enter a code\. Once/);
+    assert.doesNotMatch(await page.textContent(F), /Playing now|Checking/);
+    await pageFits('empty');
+    await long.context.close();
   });
 
   await t(`${screen}: pages: the legal pages open before anybody has an account, and lead back to signing in`, async () => {

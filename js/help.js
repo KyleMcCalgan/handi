@@ -149,6 +149,7 @@ const HELP = {
     title: 'What friends see',
     text:
       'Your handicap and its trend, every round with its course, tees, score and rating, the courses you play, and your Handi Golf statistics. You see the same of theirs.\n\n' +
+      'While you play a live round they also see the course, holes played, your score against par and your last three holes, unless you turn that off below.\n\n' +
       'They do not see your notes, hole scores, putts, fairways, yardage book, email address, or a rating you kept for yourself.',
   }),
 };

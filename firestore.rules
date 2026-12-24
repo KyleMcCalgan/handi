@@ -26,6 +26,8 @@ rules_version = '2';
 //   sharedStats/{uid}                what friends see of a player (handicap, recent rounds, game stats); written by
 //                                    the owner, readable by the owner and accepted friends
 //   sharedRounds/{uid}               every round, for friends
+//   playing/{uid}                    how a player's live round is going, for friends, for three hours after each update;
+//                                    written by the player or the scorer they joined
 //   friendCodes/{code}               code -> { uid, name }; readable only by exact code (no listing)
 //   friendships/{uidA_uidB}          friend requests and friendships, visible to the two people
 //   dailyScores/{date_uid}           one Daily result per player per day, never changed; readable by
@@ -852,7 +854,7 @@ service cloud.firestore {
       match /game/{docId} {
         allow read, delete: if isOwner(uid);
         allow create, update: if isOwner(uid)
-          && docId in ['lifetime', 'settings', 'profile', 'privacy', 'waiting']
+          && docId in ['lifetime', 'settings', 'profile', 'privacy', 'waiting', 'playing']
           && request.resource.data.keys().size() <= 40;
       }
 
@@ -1002,6 +1004,48 @@ service cloud.firestore {
       allow read: if signedIn() && (request.auth.uid == ownerUid || areFriends(ownerUid));
       allow create, update: if isOwner(ownerUid) && validShared(request.resource.data);
       allow delete: if isOwner(ownerUid);
+    }
+
+    // Friends who are playing now (js/playing.js). The player's own note, users/{uid}/game/playing, says whether they
+    // share it and which scorer may write it for them. Only the player can write that note.
+    function playingNote(uid) {
+      return get(/databases/$(database)/documents/users/$(uid)/game/playing).data;
+    }
+
+    function maySharePlaying(uid) {
+      return signedIn()
+        && playingNote(uid).on == true
+        && (request.auth.uid == uid
+            || (playingNote(uid).by == request.auth.uid
+                && playingNote(uid).at > request.time - duration.value(12, 'h')));
+    }
+
+    function validPlaying(d) {
+      return d.keys().hasOnly(['group', 'courseName', 'holes', 'played', 'toPar', 'others', 'lastHoles', 'lastPars', 'lastStrokes', 'asOf'])
+        && d.group.matches('^[a-z0-9]{20}$')
+        && validName2(d.courseName, 2, 80)
+        && d.holes in [9, 18]
+        && d.played is int && d.played >= 0 && d.played <= d.holes
+        && (d.toPar == null || (d.toPar is int && d.toPar >= -90 && d.toPar <= 220))
+        && d.others in [0, 1, 2, 3]
+        && d.lastHoles is list && d.lastHoles.size() <= 3
+        && d.lastHoles.hasOnly([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18])
+        && d.lastPars is list && d.lastPars.size() == d.lastHoles.size()
+        && d.lastPars.hasOnly([null, 3, 4, 5, 6])
+        && d.lastStrokes is list && d.lastStrokes.size() == d.lastHoles.size()
+        && d.lastStrokes.hasOnly([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15])
+        && d.asOf is timestamp
+        && d.asOf > request.time - duration.value(3, 'h')
+        && d.asOf < request.time + duration.value(15, 'm');
+    }
+
+    match /playing/{uid} {
+      allow get: if isOwner(uid)
+        || (areFriends(uid) && (resource == null || resource.data.asOf > request.time - duration.value(3, 'h')));
+      allow create: if maySharePlaying(uid) && validPlaying(request.resource.data);
+      allow update: if maySharePlaying(uid) && validPlaying(request.resource.data)
+        && request.resource.data.asOf >= resource.data.asOf;
+      allow delete: if isOwner(uid) || (signedIn() && playingNote(uid).by == request.auth.uid);
     }
 
     // Every round of a player, for friends. Every version since 20261223-17 writes the level "full"; the others are

@@ -9,6 +9,7 @@ A personal handicap tracker that runs entirely in the browser. It is a static si
 - Accounts: email + password or Google, with password reset. The **Account** page has your name, friend code, sign-in, password, backup, sign out and account deletion; **Settings** has how the app works (calculation, rating table, distances, install).
 - **Help** is searchable, with each answer folded under its question. A **privacy notice** and **terms of use** (`#privacy`, `#terms`) are linked from Account, Settings, Help and the sign-in screen, and open while signed out. **Both are drafts that no legal professional has reviewed.** The owner's details go in `js/legal-details.js`; anything left empty there is left out of the pages.
 - Friends: find players by display name or add by code, accept or decline requests. Friends always see all of each other's statistics: handicap and trend, every round with its tees, score, differential and rating, a course-by-course view, and Handi Golf stats, each round on a page of its own. Notes, hole scores, putts, fairways and ratings kept for yourself are never shared. Display names are searchable by signed-in players; existing players appear after they next sign in.
+- **Friends who are playing now**: Friends and Home show which friends are on a live round. Tap one for their score against par, their last three holes and which of your own friends they are with. Handi asks before the first time, and a switch on the Friends page turns it off.
 - Rounds: grouped by month as separate cards, with search and filters behind a Filter button; tap one to open its own page (what it counted as, the rating that scored it, how it compares at that course, the handicap after it) with Edit and Delete there. Adding a round is a short run of pages with dots showing where you are (course and tees, score, check and save), each with its own address; editing is one page. Deleting asks in the app's own dialog and offers Undo for a few seconds. Mark rounds as qualifying or not. Each round records the course, the tee set you played, 9 or 18 holes, and the rating it was scored with (9-hole rounds are recorded but not counted yet).
 - **Putts and fairways** (optional): next to the hole-by-hole scores on Add round and Edit round, record putts and where each tee shot finished (left, centre or right) on 18-hole rounds. The round's page shows the totals and greens in regulation, worked out from the strokes and putts. Private to you, and part of the JSON backup.
 - **Score it live**: score a round hole by hole for up to four players, with putts and fairways if you want them. Every tap is saved on the phone, a copy goes to your account after every three holes, and another phone can carry on from it. Turn the phone on its side for the whole card. If the course has no scorecard, enter each hole's par (and optionally its stroke index) as you reach it, and save it for everybody at the end. Finishing adds your score to your rounds and works without signal. Cards are kept on the **Scorecards** page, where correcting one updates your round.
@@ -68,11 +69,13 @@ The scorecard is shared with everyone invited to that round; shot-by-shot progre
 | `users/{uid}/myRatings/{id}`       | Your own rating and slope for a tee set (overrides the shared one) | Only you               |
 | `users/{uid}/clubs/{clubId}`      | Your yardage book: a club's name, note, usual `miss`, `half`, `threeQuarter` and `full` carry, and `total`, in metres | Only you |
 | `users/{uid}/game/{docId}`         | Game stats, settings and profile                                  | Only you                |
+| `users/{uid}/game/playing`         | Whether friends see when you play, and which scorer may send it for you | Only you          |
 | `friendCodes/{code}`               | Friend code lookup and display name                               | Signed-in users with the code |
 | `friendships/{pair}`               | Friend requests and accepted friendships                          | The two players         |
 | `playerDirectory/{uid}`           | Searchable display name                                           | Any signed-in user      |
 | `sharedStats/{uid}`                | Your handicap, best and last rounds, and game stats, for friends  | You and accepted friends |
 | `sharedRounds/{uid}`               | Every round, for friends (no notes or own ratings)                | You and accepted friends |
+| `playing/{uid}`                    | How a live round is going, for friends: course, holes played, score against par, last three holes. No names or account numbers (`js/playing.js`) | You and accepted friends, for three hours; written by you or the scorer you joined |
 | `dailyScores/{date_uid}`           | Daily game result                                                 | You and accepted friends |
 | `dailyStats/{date}`                | Daily score histogram                                             | Any signed-in user      |
 | `users/{uid}/gameRounds/{roundId}` | Invitations to nine-hole game rounds                              | Only you                |
@@ -221,6 +224,11 @@ Importing adds courses to the shared catalogue when they are new, reuses ones th
 │   ├── admin.js          The Course admin page
 │   ├── firebase-config.js  Your Firebase project settings (the one file to edit)
 │   ├── play.js           The Play view and Friends dialog
+│   ├── friends-list.js   The pieces of the Friends page
+│   ├── playing.js        Friends who are playing now: what is shared, and its texts (pure)
+│   ├── playing-firebase.js Firestore for it
+│   ├── playing-share.js  Sharing it, on the scorer's phone and the players' phones
+│   ├── playing-now.js    Reading who is playing
 │   ├── game-firebase.js  Firestore adapters and friends logic for the game
 │   └── game/             Handi Golf itself (no Firebase, no app imports)
 ├── game/                 Standalone game page, game styles, local adapters

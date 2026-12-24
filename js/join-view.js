@@ -10,6 +10,7 @@
 //   openCard(id, history), openJoin(code, history), openStart(history), changed()
 //   picker                    the window to choose a friend in, see js/player-picker.js
 //   open(id), close(id)       a window of index.html
+//   waiting(ownerUid, code), notWaiting(code), removed(id, uid)   showing friends that you play (js/playing-share.js)
 //
 // Sharing is shown in three places, so it is drawn into any element with data-card-share="<card id>" and drawn again
 // there when something changes. A round that has not started has only a code (js/lobby.js): whoever joins it waits on the
@@ -452,7 +453,9 @@ export function createJoining(root, host) {
       cancelLabel: 'Keep them',
       danger: true,
     });
-    if (ok) sc.takeOff(id, { uid: person, player: Number(player) }).catch(problem(`Could not remove ${name}`));
+    if (!ok) return;
+    sc.takeOff(id, { uid: person, player: Number(player) }).catch(problem(`Could not remove ${name}`));
+    host.removed(id, person);
   }
 
   async function addFriend(id) {
@@ -539,7 +542,10 @@ export function createJoining(root, host) {
       const invited = found && entryOf(found.cardId);
       if (lobby?.ownerUid === uid) return host.openStart('replace');
       if (lobby) return sitDown(mine, lobby);
-      if (!found) mine.state = waited ? 'ended' : 'missing';
+      if (!found) {
+        mine.state = waited ? 'ended' : 'missing';
+        if (waited) host.notWaiting(code);
+      }
       else if (invited && !invited.joined && invited.code === code) return accept(found.cardId, 'replace');
       else if (waited?.look) return await letIn(mine, found);
       else if (found.ownerUid === uid || entryOf(found.cardId)?.joined) return host.openCard(found.cardId, 'replace');
@@ -565,6 +571,7 @@ export function createJoining(root, host) {
     if (lobby.date < new Date().toLocaleDateString('en-CA')) mine.state = 'ended';
     else {
       Object.assign(mine, { lobby, state: me ? 'waiting' : 'lobby', ...(me || jn.likelyPlace(who(), lobby)) });
+      if (me && !me.look) host.waiting(lobby.ownerUid, mine.code);
       mine.stop = sc.watchLobby(mine.code, uid, (part) => heard(mine, part), (e) => console.warn('could not follow the invite', e));
     }
     renderPage();
@@ -585,6 +592,7 @@ export function createJoining(root, host) {
       mine.away = true;
       setTimeout(() => {
         if (page !== mine || mine.over || !mine.away || busy.has('join')) return;
+        host.notWaiting(mine.code);
         Object.assign(mine, { state: 'lobby', ...jn.likelyPlace(who(), mine.lobby), error: `${mine.lobby.ownerName} took you off the list.` });
         renderPage();
       }, 1500);
@@ -605,6 +613,7 @@ export function createJoining(root, host) {
     const sending = sc.waitFor(uid, mine.code, me);
     try {
       await within(sending);
+      if (!looks) host.waiting(mine.lobby.ownerUid, mine.code);
       if (page === mine) mine.state = 'waiting';
     } catch (e) {
       console.warn('could not join', e);
@@ -620,6 +629,7 @@ export function createJoining(root, host) {
   function waitNoMore() {
     const mine = page;
     sc.stopWaiting(uid, mine.code).catch(problem('Could not leave'));
+    host.notWaiting(mine.code);
     Object.assign(mine, { state: 'lobby', ...jn.likelyPlace(who(), mine.lobby) });
     renderPage();
   }
@@ -754,6 +764,8 @@ export function createJoining(root, host) {
     homeHTML: () => invitesHTML() + offersHTML(),
     mineHTML,
     waiting: () => invites().length,
+    /** Every scorecard you were invited to or joined, with its `card` (null until it has loaded). Null while they load. */
+    entries: () => entries && entries.map((e) => ({ ...e, card: joined.get(e.id)?.card || null })),
     /** The cards you joined (not the invites), each with its `entry`. Null while they load. */
     cards: () => entries && entries.filter((e) => e.joined && joined.get(e.id)?.card).map((entry) => ({ ...joined.get(entry.id).card, entry })),
     /** An invite or a card that is still loading, for its own page. */

@@ -24,6 +24,7 @@ export const PARTS = {
   joining: [browser('joining')],
   offline: [browser('offline')],
   layout: [browser('home,stats,pages')],
+  friends: [browser('friends')],
   tabs: [{ ...browser('tabs'), alone: true }],
 };
 
@@ -40,6 +41,7 @@ const NEEDS = [
   [/^js\/(live|format)[^/]*\.js$/, 'app games joining'],
   [/^js\/(join|lobby|scorecards|scorecard-image|player-picker|codes)[^/]*\.js$/, 'app joining'],
   [/^js\/(home|stats|hole|account|legal|help|insights|friends|lost|profile|splash)[^/]*\.js$/, 'app layout'],
+  [/^js\/(playing|friends)[^/]*\.js$/, 'friends'],
   [/^js\/app\.js$/, 'app offline'],
   [/^js\/[^/]+\.js$/, 'app'],
 ];

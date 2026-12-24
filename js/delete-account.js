@@ -59,8 +59,9 @@ export async function deletePlayerData(db, uid) {
 
   /* ------------------------------------------------------------- then delete */
 
-  // Together, because the code is only written down in the profile.
-  await send([...(code ? [at('friendCodes', code)] : []), at('playerDirectory', uid), at('sharedStats', uid), at('sharedRounds', uid)].map(remove));
+  // Together, because the code is only written down in the profile. What friends see of a round in progress goes with the
+  // note that lets a scorer write it, so it cannot come back.
+  await send([...(code ? [at('friendCodes', code)] : []), at('playerDirectory', uid), at('sharedStats', uid), at('sharedRounds', uid), at('playing', uid), at('users', uid, 'game', 'playing')].map(remove));
   await send(library);
   // one at a time: one of those players may have deleted their account a moment ago
   await Promise.all(guests.flat().map((ref) => send([(batch) => batch.update(ref, { hostUid: '' })]).catch((e) => {

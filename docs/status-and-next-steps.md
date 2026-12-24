@@ -333,6 +333,14 @@ Version `20261223-18`. The Firestore rules changed and were published first.
 - It closes itself after 3 seconds (3.5 for a personal low).
 - [ ] On an iPhone and an Android phone: the sound plays after Save, keeps quiet with the silent switch on, and does not stop music that is playing.
 
+### Friends who are playing now (24 December 2026, `friends-playing-plan.md`)
+
+- After each hole the scorer's phone sends a small summary for each player on the card who has an account and shares it, to `playing/{uid}`. Friends and Home read it; it has no names, accounts or card id. It ends with the round, or after 3 hours without an update.
+- The player's own note, `users/{uid}/game/playing`, says whether they share it and which scorer may write it (12 hours). Handi asks once, at the first live round; the switch is on Friends. The rules enforce both.
+- The Friends page is new: who is playing, friends, requests, adding a friend, your code and the switch. In two columns on a desktop.
+- **Publish `firestore.rules` before the site.** With the old rules nobody shows as playing, and deleting an account is refused.
+- [ ] On two phones, on a course: one scores, the other joins; check with a third that both show, and that it follows after each hole.
+
 ## Still to do
 
 Events are set aside, with their decisions and open questions in [`ideas.md`](ideas.md).
