@@ -1,7 +1,8 @@
 // Firestore adapter for invited nine-hole rounds. The game itself stays Firebase-free.
-import { getDb } from './firebase.js?v=20261224-4';
-import { GEN_VERSION } from './game/constants.js?v=20261224-4';
-import { roundHoles } from './game/rounds-model.js?v=20261224-4';
+import { getDb } from './firebase.js?v=20261224-5';
+import { listenAgain, askAgain } from './connection.js?v=20261224-5';
+import { GEN_VERSION } from './game/constants.js?v=20261224-5';
+import { roundHoles } from './game/rounds-model.js?v=20261224-5';
 import { doc, collection, getDoc, getDocs, setDoc, writeBatch, onSnapshot, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
 export function createRoundsBackend(user, socialBackend) {
@@ -43,16 +44,17 @@ export function createRoundsBackend(user, socialBackend) {
 
   function watchMine(callback, onError) {
     let current = 0, active = true;
-    const stop = onSnapshot(collection(db, 'users', uid, 'gameRounds'), async (snapshot) => {
+    const changed = async (snapshot) => {
       const request = ++current;
       try {
         const items = await Promise.all(snapshot.docs.map(async (d) => {
-          const g = await getDoc(group(d.id));
+          const g = await askAgain(() => getDoc(group(d.id)), () => active);
           return g.exists() ? { id: g.id, ...g.data() } : null;
         }));
         if (active && request === current) callback(items.filter(Boolean).sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0)));
       } catch (e) { if (active && request === current) onError(e); }
-    }, onError);
+    };
+    const stop = listenAgain((refused) => onSnapshot(collection(db, 'users', uid, 'gameRounds'), changed, refused), onError);
     return () => { active = false; stop(); };
   }
   async function details(id) {

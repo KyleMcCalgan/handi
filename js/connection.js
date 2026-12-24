@@ -1,5 +1,5 @@
-// Are we connected, and has everything been sent? Pure: no DOM and no Firebase (tests/connection.test.js).
-// js/app.js feeds it and draws the answer.
+// Are we connected, and has everything been sent? And, at the end, what to do when the database refuses at first.
+// Pure: no DOM and no Firebase (tests/connection.test.js). js/app.js feeds it and draws the answer.
 //
 // The browser's own "online" is not enough: a phone says so on a signal that carries nothing. So it also goes by the
 // database: whether the rounds on screen are only this device's copy, and which rounds it has not confirmed yet.
@@ -94,3 +94,97 @@ export const savedText = (text, status) => (status === 'offline' ? `${text} offl
 
 /** The message when the connection returns. */
 export const backText = (n) => (n ? `Back online. ${rounds(n)} synced.` : 'Back online.');
+
+/* ------------------------------------------------------- refused just after signing in
+ * Every open Handi tab shares one connection to the database, and one of them runs it for all. For a moment after
+ * somebody signs in, that can be a tab that has not heard of it yet: it asks as nobody, or as the last player, and
+ * everything is refused. The database never answers a listener again once it has refused it, so it has to be made again.
+ */
+
+export const REFUSED_MS = 10000; // how long a refusal is tried again before it counts
+export const AGAIN_MS = 700;
+export const NO_SIGNAL_MS = 5000; // between two questions when there is no signal
+const QUIET_MS = 30000; // refused again after this long: something new, with its own REFUSED_MS
+
+export const isRefused = (error) => error?.code === 'permission-denied';
+
+/**
+ * Listens to the database. `listen(onError)` starts the listener and returns what stops it, like onSnapshot. When it is
+ * refused it is started again, for REFUSED_MS; only then, or for any other error, `failed(error)` is called.
+ * Returns what stops it, and any next attempt with it.
+ */
+export function listenAgain(listen, failed, { now = Date.now, later = setTimeout, cancel = clearTimeout } = {}) {
+  let stop = null;
+  let timer = 0;
+  let since = 0;
+  let last = -Infinity;
+  let over = false;
+  const start = () => {
+    stop = listen((error) => {
+      if (over) return;
+      const at = now();
+      if (at - last > QUIET_MS) since = at;
+      last = at;
+      if (!isRefused(error) || at - since >= REFUSED_MS) failed(error);
+      else timer = later(start, AGAIN_MS);
+    });
+  };
+  start();
+  return () => {
+    over = true;
+    cancel(timer);
+    stop?.();
+  };
+}
+
+/**
+ * The same for one question: `ask()` again while it is refused, for REFUSED_MS or until `wanted()` is false.
+ * With no signal it is asked again as well, for as long as `keepOn()` is true.
+ */
+export async function askAgain(ask, wanted = () => true, { keepOn = () => false, now = Date.now, later = setTimeout } = {}) {
+  let since = null; // when it was first refused
+  for (;;) {
+    try {
+      return await ask();
+    } catch (error) {
+      const refused = isRefused(error);
+      since = refused ? (since ?? now()) : null;
+      if (refused ? now() - since >= REFUSED_MS : error?.code !== 'unavailable' || !keepOn()) throw error;
+      await new Promise((resolve) => later(resolve, refused ? AGAIN_MS : NO_SIGNAL_MS));
+      if (!wanted()) throw error;
+    }
+  }
+}
+
+/**
+ * Starting the page afresh when the player's own data stays refused: once, and not again until it has loaded properly.
+ * That is remembered in this tab (`storage()` is its sessionStorage). Where nothing can be remembered it never happens,
+ * because it could go on for ever.
+ */
+export function createFreshStart({ storage, reload }) {
+  const KEY = 'handi.freshStart';
+  let going = false;
+  return {
+    /** True when the page is starting afresh; false when that has been tried for this player already. */
+    once(uid) {
+      if (going) return true;
+      try {
+        if (storage().getItem(KEY) === uid) return false;
+        storage().setItem(KEY, uid);
+        going = storage().getItem(KEY) === uid;
+      } catch {
+        /* no storage */
+      }
+      if (going) reload();
+      return going;
+    },
+    /** Everything has loaded, so a later problem may start afresh again. */
+    loaded() {
+      try {
+        storage().removeItem(KEY);
+      } catch {
+        /* no storage: nothing was remembered */
+      }
+    },
+  };
+}

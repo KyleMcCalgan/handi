@@ -1,40 +1,14 @@
-// Pure helpers for the public side of a profile: what a player chooses to share
-// with accepted friends, and how a friend's shared summary is shown.
+// Pure helpers for the public side of a profile: what accepted friends see of a player, and how it is shown.
 //
-// What is shared lives in one document, sharedStats/{uid}, which only the owner
-// can write and only the owner and accepted friends can read (firestore.rules).
-// The owner's browser builds it with buildShared(); anything the owner has
-// switched off on the Friends page is simply not written, so it cannot leak. Notes,
-// course ratings and email addresses are never part of it.
+// Friends always see all of it; there is nothing to choose. It lives in sharedStats/{uid} (the headline numbers)
+// and sharedRounds/{uid} (every round), which only the owner can write and only the owner and accepted friends can
+// read (firestore.rules). The owner's browser builds both with buildShared() and buildSharedRounds(). Notes, hole
+// scores, ratings kept for yourself and email addresses are never part of them.
 //
 // No DOM and no Firebase here, so tests/profile.test.js covers it in Node.
 
-import { dayNumber } from './stats.js?v=20261224-4';
+import { dayNumber } from './stats.js?v=20261224-5';
 
-// How much a player shows accepted friends, in three levels.
-//   none   friends see your name and nothing else
-//   mixed  your handicap, rounds played, best round, last five rounds and Handi Golf stats
-//   full   all of that plus every round (course, tees, score, differential, rating used) and a course-by-course view
-// Notes, course ratings you keep for yourself and email addresses are never shared at any level.
-export const SHARE_LEVELS = ['none', 'mixed', 'full'];
-export const DEFAULT_LEVEL = 'mixed';
-export const LEVEL_INFO = {
-  none: {
-    name: 'None',
-    summary: 'Friends see your name and nothing else.',
-    items: [],
-  },
-  mixed: {
-    name: 'Mixed',
-    summary: 'The headline numbers, not the full history.',
-    items: ['Estimated handicap', 'Rounds played and your best round', 'Your last five rounds', 'Handi Golf stats'],
-  },
-  full: {
-    name: 'Full',
-    summary: 'The same view of you that you have of yourself.',
-    items: ['Everything in Mixed', 'Every round: course, tees, score and differential', 'The rating and slope each round was scored with', 'A course-by-course breakdown and handicap trend'],
-  },
-};
 export const MAX_RECENT = 5;
 export const MAX_SHARED_ROUNDS = 1000;
 export const MAX_NAME = 24;
@@ -48,24 +22,12 @@ export const shortName = (s) => String(s || '').replace(/\s+/g, ' ').trim().slic
 // Use the same key for writing a directory entry and looking up a prefix.
 export const nameSearchKey = (s) => shortName(s).toLowerCase().slice(0, MAX_NAME);
 
-// The sharing choice is one level. Older accounts stored four on/off switches: all off became "none", anything
-// else "mixed" (nobody is moved up to "full" without choosing it). No choice yet means "mixed".
-const LEGACY_KEYS = ['handicap', 'rounds', 'recent', 'game'];
-export function normalizePrivacy(raw) {
-  if (raw && SHARE_LEVELS.includes(raw.level)) return { level: raw.level };
-  if (raw && LEGACY_KEYS.some((k) => typeof raw[k] === 'boolean')) {
-    return { level: LEGACY_KEYS.every((k) => raw[k] === false) ? 'none' : 'mixed' };
-  }
-  return { level: DEFAULT_LEVEL };
-}
-
 // rounds: [{ id, date, course, score, par, qualifying }] (all recorded rounds)
 // handicap: number | null     mode: 'differential' | 'overPar'
 // lifetime: the game's lifetime stats (js/game/modes/endless.js) or null
-export function buildShared({ name, privacy, handicap, mode, rounds = [], lifetime = null }) {
-  const level = normalizePrivacy(privacy).level;
-  const doc = { name: shortName(name) || 'Golfer', level };
-  if (level === 'none') return doc;
+// `level` is left from when it was a choice: the rules let friends read the rounds only while it says "full".
+export function buildShared({ name, handicap, mode, rounds = [], lifetime = null }) {
+  const doc = { name: shortName(name) || 'Golfer', level: 'full' };
 
   if (isNum(handicap)) {
     doc.handicap = round1(handicap);
@@ -116,13 +78,12 @@ export function buildShared({ name, privacy, handicap, mode, rounds = [], lifeti
   return doc;
 }
 
-// Every round, in a compact form, for friends of a player who chose "full". Notes are not part of it.
-// rounds: [{ id, date, course, courseId, tee, teeId, holes, score, par, qualifying, rating, slope, ratingSet,
-//            value, counts, after }]   value: the differential or over par, counts: it is one of the counted
-//            scores now, after: the handicap just after this round (or null)
-// Returns the list newest first, or null when the level is not "full".
-export function buildSharedRounds({ privacy, rounds = [] }) {
-  if (normalizePrivacy(privacy).level !== 'full') return null;
+// Every round, in a compact form, newest first. Notes are not part of it, and neither is a rating the player keeps for
+// themselves (ratingSource 'mine').
+// rounds: [{ id, date, course, courseId, tee, teeId, holes, score, par, qualifying, rating, slope, ratingSource,
+//            ratingSet, value, counts, after }]   value: the differential or over par, counts: it is one of the
+//            counted scores now, after: the handicap just after this round (or null)
+export function buildSharedRounds(rounds = []) {
   const num = (v) => (isNum(v) ? round2(v) : null);
   return [...rounds]
     .sort((a, b) => b.date.localeCompare(a.date) || String(b.id).localeCompare(String(a.id)))
@@ -140,8 +101,8 @@ export function buildSharedRounds({ privacy, rounds = [] }) {
       q: !!r.qualifying,
       v: num(r.value),
       n: !!r.counts,
-      r: num(r.rating),
-      sl: num(r.slope),
+      r: r.ratingSource === 'mine' ? null : num(r.rating),
+      sl: r.ratingSource === 'mine' ? null : num(r.slope),
       rs: r.ratingSet === 'women' ? 'women' : r.ratingSet === 'men' ? 'men' : '',
       ra: num(r.after),
     }));

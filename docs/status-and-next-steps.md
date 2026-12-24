@@ -1,6 +1,6 @@
 # Status and next steps
 
-Last updated 15 December 2026, after commit `9516baf` (pushed to `main`, GitHub Pages built, Firestore rules published to `handi-golf`).
+Last updated 23 December 2026. The live site is version `20261223-18`. The published Firestore rules match `firestore.rules`.
 
 ## Done
 
@@ -215,7 +215,7 @@ Built and checked. No change to the Firestore rules.
 
 | Area | What exists now |
 | --- | --- |
-| Account | `#account`, first in the account menu and under More. Profile and friend code, a link to What friends can see, signing in and password, backup, sign out, and Delete account last. `js/account.js` (was `js/settings.js`). |
+| Account | `#account`, first in the account menu and under More. Profile and friend code, signing in and password, backup, sign out, and Delete account last. `js/account.js` (was `js/settings.js`). |
 | Settings | Handicap calculation, rating table, which scores count, distances (also still on the Yardage book) and Install, then links to Account, Help and the legal pages. |
 | Help | Questions in six groups, each folded, with a search. Text in `index.html`, search in `js/help-page.js`; `data-words` holds extra words to find an answer by. |
 | Privacy notice and terms | `#privacy` and `#terms`, also while signed out. Text in `js/legal.js`; `tests/legal.test.js` fails when some of the code it describes changes. |
@@ -256,6 +256,53 @@ Built, checked and published, version `20261223-14`. The Firestore rules were pu
 - [ ] Play a few holes of wolf, and miss one pick: the line says which hole.
 - [ ] Change the game after six holes, then remove it.
 
+### Signing back in, and a friend's handicap (23 December 2026, `joining-and-handicaps-plan.md`)
+
+Built, checked and published, version `20261223-16`. The Firestore rules did not change.
+
+| Area | What exists now |
+| --- | --- |
+| Signing back in | A scorecard link opened after signing out opens the card, also with an old Handi tab still open. Signing out reloads every tab, and a refusal just after signing in is tried again. `js/connection.js`. |
+| Error screen | "Close other Handi tabs and try again", with a *Try again* button. The Join page says "Joining needs signal" only when there is none. |
+| A friend's handicap | Fills in as soon as they are picked for a game with handicap shots, joined or not. The scorer can type over it. |
+
+### Faster checks (23 December 2026)
+
+`npm run check` runs only what a change needs, and `npm run check all` every part once, in about 5 minutes instead of 13 to 15. See "How to run the checks" below.
+
+**Not run yet:** `npm run check full`.
+
+### Friends always see each other's statistics (23 December 2026, `joining-and-handicaps-plan.md`)
+
+Version `20261223-17`. The Firestore rules did not change.
+
+| Area | What exists now |
+| --- | --- |
+| Sharing | None, Mixed and Full are gone. Friends see each other's handicap and trend, every round, courses and Handi Golf statistics. An old saved choice holds nothing back. |
+| Kept private | Notes, hole scores, putts, fairways, yardage book, email address, and now also a rating kept "for me only", which Full used to send with a round. |
+| Pages | Friends says what accepting shares, with an "i" circle for the rest. The row on Account is gone. Help, the privacy notice and the README say the same. |
+
+### Joining before the start (23 December 2026, `joining-and-handicaps-plan.md`)
+
+Version `20261223-18`. The Firestore rules changed and were published first.
+
+| Area | What exists now |
+| --- | --- |
+| Inviting | **Invite players** on the start screen gives a code and link. Whoever joins gets their Handi name and handicap in the list. The scorer can type over the handicap. Closing the screen, or Handi, keeps it until the end of the day. *Cancel invite* ends it. |
+| Joining | The Join page shows the names, a free place and "I am not playing", and says "Your handicap (15.2) goes on the card". Then it waits, and the card opens by itself at the start. |
+| Handicaps on the card | Every new live round keeps the handicap each player had at the start. Everybody on the card sees it, also on the finished card. Older cards are unchanged, and the shared picture leaves it out. |
+| No signal | Starting works as before. The others' cards open when the scorer's phone has signal again. |
+| Data | `lobbies/{code}` and `lobbies/{code}/people/{uid}`, removed at the start. `js/lobby.js`. |
+| Checks | Unit 273, rules 144, data layer 19, app 109, and a browser check with a scorer and three other real accounts. |
+
+**To try on two real phones**
+
+- [ ] Phone A: Score it live, choose a course, Invite players, Send link. Phone B: open the link and join. Its name and handicap appear on A.
+- [ ] A: flight mode on, Start round. B goes on waiting. Flight mode off: the card opens on B by itself.
+- [ ] A: Invite players, close Handi fully, open it again: the code and the players are still there.
+- [ ] Lock phone B while it waits, start on A, unlock B: the card opens.
+- [ ] On an iPhone, open the link from WhatsApp with Handi installed: it opens in Safari, which may ask to sign in.
+
 ### Balls lost and the Holes tab (24 December 2026)
 
 - Balls lost: `lost` or `lostTotal` on a round, `lost` on a live card once somebody counts one. Sums in `js/lost-balls.js`, the panel in `js/lost-panel.js`. The check on a finished live card offers "No balls lost", because nobody taps in a clean round.
@@ -264,6 +311,8 @@ Built, checked and published, version `20261223-14`. The Firestore rules were pu
 - [ ] On a phone: count balls on a live round with four players and check the hole screen is still comfortable.
 
 ## Still to do
+
+Events are set aside, with their decisions and open questions in [`ideas.md`](ideas.md).
 
 ### 1. Josh's handicap against 18Birdies
 
@@ -284,14 +333,19 @@ Everything below was only covered by simulated-browser checks or stub data, not 
 - [ ] Delete dialog fits the screen; Undo toast is tappable and sits above the bottom bar.
 - [ ] Reload on `#add/score` and `#rounds/<id>`: it should return to the rounds list or the round, not a blank page.
 
+**Two phones (signing back in, version `20261223-16`)**
+
+- [ ] Close every Handi tab on both phones and open Handi again.
+- [ ] Phone A starts a live round, picks the other player as a friend and turns handicap shots on: their handicap fills in.
+- [ ] Phone B joins with the link, signs out and leaves that tab open, taps the link again and signs in: the card opens.
+- [ ] Score three holes on A: they appear on B. Finish on A, and add the score to your rounds on B.
+
 **Friends (needs two real accounts that are friends)**
 
-- [ ] Switch your level None → Mixed → Full on the Friends page and confirm the other account sees exactly that each time.
-- [ ] At Full: the friend's round list, trend chart, course breakdown and a round page all load; "Show more rounds" works with more than 20 rounds.
-- [ ] Switch back from Full: the friend can no longer open your rounds (the `sharedRounds` document should be gone from the console).
-- [ ] An account that last used the old four switches lands on Mixed (or None if all were off), never Full.
+- [ ] Open Handi on both phones, then look at each other on Friends: the round list, trend chart, course breakdown and a round page all load; "Show more rounds" works with more than 20 rounds.
+- [ ] A round scored with a rating kept "for me only" shows no rating to the friend.
 - [ ] Removing a friend stops them reading your data.
-- [ ] A new player's friend list and profile before anyone has shared anything.
+- [ ] A new player's friend list and profile before either has opened Handi again.
 
 **Course search**
 
@@ -324,13 +378,13 @@ Everything below was only covered by simulated-browser checks or stub data, not 
 - A saved shared rating cannot be blanked in the admin editor, only replaced. There is no way to delete a course or tee set (merge only), because other people's rounds point at them.
 - The course list is re-read in full every 12 hours per device. At about 1,500 courses, switch `loadVenueIndex` in `js/course-data.js` to an incremental refresh (courses carrying `updatedAt`).
 - A friend's trend chart and round pages depend on the owner's browser publishing; changes appear a couple of seconds after the owner changes anything and the friend reloads (shared data is cached for a minute).
-- The Friends page was exercised in a jsdom smoke test with stub data only. The emulator app check stubs the Friends page, so it has no automated check against real Firestore yet.
+- Accepting a friend, their profile and a round page have a browser check with real accounts (`PART=pages`). Searching, adding by code and removing a friend do not.
 - Somebody who is removed can join again if they still have the code. Removing says so; change the code to keep them out.
 - The last version bump (`npm run bump`) changed the `?v=` stamp in every site file, including the game. Run it again before the next deploy.
 
 ### 4. Ideas still on the list (from `ui-rework-plan.md`)
 
-The full list, with the three ideas to plan first (game formats, head to head, golf day), is in [`ideas.md`](ideas.md).
+The full list, with the three ideas to plan first (game formats, now built, head to head, and events, now set aside), is in [`ideas.md`](ideas.md).
 
 In the order agreed earlier:
 
@@ -342,14 +396,14 @@ In the order agreed earlier:
 ## How to run the checks
 
 ```sh
-npm test                       # 203 unit tests, no setup
-
-# emulator checks (need Java; firebase-tools, jsdom and the firebase SDK are already in node_modules)
-printf '{ "firestore": { "rules": "firestore.rules" }, "emulators": { "firestore": { "port": 8080 }, "ui": { "enabled": false } } }' > firebase.emulator.json
-npx firebase emulators:exec --config firebase.emulator.json --only firestore --project demo-handi "node tools/course-rules-check.mjs"
-npx firebase emulators:exec --config firebase.emulator.json --only firestore --project demo-handi "node tools/integration/data-check.mjs"
-npx firebase emulators:exec --config firebase.emulator.json --only firestore --project demo-handi "node tools/integration/app-check.mjs"
+npm test                       # the unit tests, about 8 seconds, no setup
+npm run check                  # when a change is finished: the unit tests and only the parts that the changed files need
+npm run check joining tabs     # the parts you name
+npm run check all              # once before publishing: every part, about 5 minutes
+npm run check full             # rarely: phone and desktop, with every repeat
 ```
+
+All but `npm test` need Java and the packages listed in [`tools/integration/README.md`](../tools/integration/README.md), which also says how to run one check by hand. A part that passed is done until its files change.
 
 Set `SNAP_DIR=some-folder` for the app check to save the page's HTML at key screens, which can be screenshotted with headless Chrome.
 

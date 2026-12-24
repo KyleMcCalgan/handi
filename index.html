@@ -12,8 +12,8 @@
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%23d6edcc'/%3E%3Cg fill='none' stroke='%2320533c' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M30 82V20'/%3E%3Cpath d='M32 22h40L58 36l14 14H32'/%3E%3Cpath d='M20 82h60'/%3E%3C/g%3E%3C/svg%3E"
     />
-    <link rel="stylesheet" href="css/styles.css?v=20261224-4" />
-    <link rel="stylesheet" href="game/game.css?v=20261224-4" />
+    <link rel="stylesheet" href="css/styles.css?v=20261224-5" />
+    <link rel="stylesheet" href="game/game.css?v=20261224-5" />
   </head>
   <body>
     <div class="auth" id="authScreen">
@@ -82,7 +82,7 @@
             </div>
             <div id="authStatus" hidden>
               <div class="auth-status-row"><span class="spinner dark" id="authSpinner" aria-hidden="true"></span><p class="auth-message" id="authMessage" role="status"></p></div>
-              <button class="btn" type="button" id="authSignOut" hidden>Sign out</button>
+              <div class="auth-status-actions"><button class="btn primary" type="button" id="authRetry" hidden>Try again</button><button class="btn" type="button" id="authSignOut" hidden>Sign out</button></div>
             </div>
           </div>
         </main>
@@ -407,10 +407,7 @@
                   <output class="friend-code" id="setCode" aria-labelledby="codeLabel">…</output>
                   <button class="btn" type="button" id="copyCode">Copy</button>
                 </div>
-                <div class="hint">Send it to somebody so they can ask to be your friend.</div>
-              </div>
-              <div class="cl-list">
-                <a class="cl-row" href="#friends"><span class="cl-main"><strong>What friends can see</strong><span class="cl-line" id="shareLevelLine"></span></span><span class="cl-go" aria-hidden="true">›</span></a>
+                <div class="hint">Send it to somebody so they can ask to be your friend. Friends see each other’s handicap and every round.</div>
               </div>
             </div>
 
@@ -810,12 +807,16 @@
                     <p>At the end your score is added to your rounds and the card is kept under <strong>Scorecards</strong>.</p>
                   </div>
                 </details>
-                <details class="fold" data-words="invite code link share picture friends group">
+                <details class="fold" data-words="invite code link share picture friends group before start waiting">
                   <summary>Let the others see the scorecard</summary>
                   <div class="guide-content fold-body">
                     <p>
                       Tap <strong>Add a player</strong> and pick a friend to invite them. Anybody else can join with the card's link or code, by typing the
                       code under <strong>Scorecards</strong>. They see the whole card, and can add their score to their own rounds when you finish.
+                    </p>
+                    <p>
+                      To let them join before the first shot, tap <strong>Invite players</strong> when you set up the round. Their name and Handi handicap
+                      are then filled in, and the card opens on their phone when you start. The invite stays open until the end of the day.
                     </p>
                     <p>
                       <strong>Share picture</strong> on a finished card makes a picture to send, with the link. You can remove somebody, or change or turn off
@@ -841,12 +842,12 @@
                   <summary>Handicap shots in a game</summary>
                   <div class="guide-content fold-body">
                     <p>
-                      Turn on <strong>Handicap shots</strong> when you choose the game. Your handicap is filled in, and a friend's if they share it.
-                      Type anybody else's, or set the shots with − and +. A dot beside a name is a shot on that hole.
+                      Turn on <strong>Handicap shots</strong> when you choose the game. Your handicap is filled in, and so is that of a
+                      friend or anybody who joined before the start. Type anybody else's, or set the shots with − and +. A dot beside a name is a shot on that hole.
                     </p>
                     <p>
-                      Shots fall by stroke index. If the course has none, enter it at each hole. Everybody on the card sees each player's shots, but
-                      not their handicap.
+                      Shots fall by stroke index. If the course has none, enter it at each hole. Everybody on the card sees each player's shots and
+                      the handicap they had at the start. Somebody who joins later never changes the shots.
                     </p>
                   </div>
                 </details>
@@ -878,15 +879,15 @@
                     <p>On <a href="#friends">Friends</a>, search for their display name or enter their friend code. They have to accept first. Your own code is there and on your <a href="#account">Account</a> page.</p>
                   </div>
                 </details>
-                <details class="fold" data-words="privacy private share sharing level none mixed full notes">
+                <details class="fold" data-words="privacy private share sharing notes">
                   <summary>What can friends see?</summary>
                   <div class="guide-content fold-body">
                     <p>
-                      You choose, under <strong>What friends can see</strong> on the <a href="#friends">Friends</a> page. You start on <strong>Mixed</strong>: your handicap,
-                      number of rounds, best round, last five rounds and Handi Golf statistics. <strong>Full</strong> adds every round, and
-                      <strong>None</strong> shows only your name.
+                      Your handicap and its trend, every round with its course, tees, score and rating, the courses you play, and your
+                      Handi Golf statistics and Daily result. You see the same of theirs.
                     </p>
-                    <p>Friends always see your result in the Daily game. They never see your notes, yardage book or email address.</p>
+                    <p>They do not see your notes, hole scores, putts, fairways, yardage book, email address, or a rating you kept for yourself.</p>
+                    <p>To stop sharing with somebody, open them on <a href="#friends">Friends</a> and tap <strong>Remove friend</strong>.</p>
                   </div>
                 </details>
                 <details class="fold" data-words="game daily play minigame seed endless rounds leaderboard streak">
@@ -1051,6 +1052,6 @@
       </div>
     </div>
     <div id="toast" class="toast" role="status"></div>
-    <script type="module" src="js/app.js?v=20261224-4"></script>
+    <script type="module" src="js/app.js?v=20261224-5"></script>
   </body>
 </html>

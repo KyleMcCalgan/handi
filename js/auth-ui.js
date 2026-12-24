@@ -6,10 +6,10 @@
 //   showApp()                 hides the sign-in screen and shows the app
 //   initAuth()                wires the form once, at start-up
 
-import * as fb from './firebase.js?v=20261224-4';
-import { codeText } from './codes.js?v=20261224-4';
-import { termsTicked } from './legal-view.js?v=20261224-4';
-import { holeArt } from './auth-art.js?v=20261224-4';
+import * as fb from './firebase.js?v=20261224-5';
+import { codeText } from './codes.js?v=20261224-5';
+import { termsTicked } from './legal-view.js?v=20261224-5';
+import { holeArt } from './auth-art.js?v=20261224-5';
 
 const $ = (id) => document.getElementById(id);
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -125,7 +125,7 @@ export function showAuth(state, message = '') {
   document.querySelector('.shell').hidden = true;
   $('authForms').hidden = state !== 'signedOut';
   $('authStatus').hidden = state === 'signedOut';
-  $('authSignOut').hidden = state !== 'error';
+  document.querySelectorAll('#authStatus .btn').forEach((b) => (b.hidden = state !== 'error')); // Try again, Sign out
   $('authSpinner').hidden = state !== 'loading';
   $('authMessage').textContent =
     state === 'setup'
@@ -234,6 +234,7 @@ export function initAuth() {
   $('authForgot').onclick = onForgot;
   $('authPeek').onclick = onPeek;
   $('authSignOut').onclick = () => fb.logOut();
+  $('authRetry').onclick = () => window.location.reload();
   // Check a field once the person leaves it, then keep it honest as they fix it.
   $('authEmail').addEventListener('blur', () => $('authEmail').value && validEmail());
   $('authEmail').addEventListener('input', () => $('authEmail').getAttribute('aria-invalid') && validEmail());

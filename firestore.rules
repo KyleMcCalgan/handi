@@ -14,17 +14,18 @@ rules_version = '2';
 //                                    by the player with the card's code
 //   scorecards/{id}/people/{uid}     who joined a scorecard; read by its owner
 //   scorecards/{id}/claimed/{1-3}    which account a player on the card belongs to, so it happens only once
+//   lobbies/{code}                   a round that has not started yet, open to whoever has its code
+//   lobbies/{code}/people/{uid}      who joined it, and their handicap; read by them and by whoever set it up
 //   scorecardCodes/{code}            code -> scorecard; readable only by exact code (its owner can list their own)
 //   users/{uid}                      settings,       private to that user
 //   users/{uid}/rounds/{roundId}     rounds,         private to that user
 //   users/{uid}/myCourses/{venueId}  starred venues, private to that user
 //   users/{uid}/myRatings/{id}       personal rating/slope overrides, private to that user
 //   users/{uid}/clubs/{clubId}       yardage book (a club and how far it goes), private to that user
-//   users/{uid}/game/{docId}         Handi Golf stats, settings, profile and sharing choices, private to that user
-//   sharedStats/{uid}                what a player chooses to show friends (handicap, recent rounds, game
-//                                    stats; level none / mixed / full); written by the owner, readable by the
-//                                    owner and accepted friends
-//   sharedRounds/{uid}               every round, for players who share at the full level
+//   users/{uid}/game/{docId}         Handi Golf stats, settings and profile, private to that user
+//   sharedStats/{uid}                what friends see of a player (handicap, recent rounds, game stats); written by
+//                                    the owner, readable by the owner and accepted friends
+//   sharedRounds/{uid}               every round, for friends
 //   friendCodes/{code}               code -> { uid, name }; readable only by exact code (no listing)
 //   friendships/{uidA_uidB}          friend requests and friendships, visible to the two people
 //   dailyScores/{date_uid}           one Daily result per player per day, never changed; readable by
@@ -294,11 +295,12 @@ service cloud.firestore {
     // strokes, putts and fairways are one list each for all players, and there is no separate check for a missing
     // field or for text that is not text: reading it the way the lines below do refuses the write.
     function validLivePlayer(p) {
-      return p.keys().hasOnly(['name', 'uid', 'teeId', 'teeName', 'save'])
+      return p.keys().hasOnly(['name', 'uid', 'teeId', 'teeName', 'save', 'handicap', 'mode'])
         && p.name.matches('^.{1,40}$')
         && p.teeId.matches('^.{1,200}$')
         && p.teeName.matches('^.{1,30}$')
-        && p.get('save', 'none') in ['full', 'front', 'back', 'none'];
+        && p.get('save', 'none') in ['full', 'front', 'back', 'none']
+        && (!('handicap' in p) || (p.handicap > -100 && p.handicap < 100 && p.mode in ['differential', 'overPar']));
     }
 
     // Only the owner's own line carries an account.
@@ -429,6 +431,7 @@ service cloud.firestore {
         && request.resource.data.ownerUid == request.auth.uid
         && validName2(request.resource.data.cardId, 1, 100)
         && cardOwner(request.resource.data.cardId)
+        && (!exists(lobbyPath(code)) || get(lobbyPath(code)).data.ownerUid == request.auth.uid)
         && validName2(request.resource.data.ownerName, 1, 40)
         && validName2(request.resource.data.courseName, 2, 80)
         && request.resource.data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
@@ -436,6 +439,59 @@ service cloud.firestore {
         && request.resource.data.players.size() >= 1 && request.resource.data.players.size() <= 4
         && request.resource.data.players.join('').size() <= 160;
       allow delete: if signedIn() && (resource == null || resource.data.ownerUid == request.auth.uid);
+    }
+
+    // A round that has not started (js/lobby.js). The scorer's phone makes it, keeps it up to date and deletes it when
+    // the round starts. Joining it gives no access to anything: it lets the scorer invite that player to the card.
+    function lobbyPath(code) {
+      return /databases/$(database)/documents/lobbies/$(code);
+    }
+
+    function lobbyOwner(code) {
+      return signedIn() && get(lobbyPath(code)).data.ownerUid == request.auth.uid;
+    }
+
+    function waitedFor(code, uid) {
+      return code.matches('^[A-Z0-9]{8}$')
+        && lobbyOwner(code)
+        && exists(/databases/$(database)/documents/lobbies/$(code)/people/$(uid));
+    }
+
+    match /lobbies/{code} {
+      allow get: if signedIn();
+      allow list: if signedIn() && resource.data.ownerUid == request.auth.uid;
+      allow create, update: if signedIn()
+        && (resource == null || resource.data.ownerUid == request.auth.uid)
+        && code.matches('^[A-Z0-9]{8}$')
+        && request.resource.data.keys().hasOnly(['ownerUid', 'ownerName', 'courseName', 'date', 'players', 'open', 'room'])
+        && request.resource.data.ownerUid == request.auth.uid
+        && validName2(request.resource.data.ownerName, 1, 40)
+        && validName2(request.resource.data.courseName, 2, 80)
+        && request.resource.data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && request.resource.data.players is list
+        && request.resource.data.players.size() >= 1 && request.resource.data.players.size() <= 4
+        && request.resource.data.players.join('').size() <= 160
+        && request.resource.data.open is list
+        && request.resource.data.open.size() <= 3
+        && request.resource.data.open.join('').size() <= 120
+        && request.resource.data.room is bool;
+      allow delete: if signedIn() && (resource == null || resource.data.ownerUid == request.auth.uid);
+
+      match /people/{who} {
+        allow read: if isOwner(who) || lobbyOwner(code);
+        allow create, update: if isOwner(who)
+          && get(lobbyPath(code)).data.ownerUid != who
+          && request.resource.data.keys().hasOnly(['name', 'as', 'look', 'handicap', 'mode'])
+          && validName2(request.resource.data.name, 1, 40)
+          && validName2(request.resource.data.as, 0, 40)
+          && request.resource.data.look is bool
+          && (('handicap' in request.resource.data) == ('mode' in request.resource.data))
+          && (!('handicap' in request.resource.data)
+              || (request.resource.data.handicap is number
+                  && request.resource.data.handicap > -100 && request.resource.data.handicap < 100
+                  && request.resource.data.mode in ['differential', 'overPar']));
+        allow delete: if isOwner(who) || lobbyOwner(code);
+      }
     }
 
     match /scorecards/{cardId} {
@@ -449,8 +505,9 @@ service cloud.firestore {
       allow update: if leaving()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['players'])
         && myPlace(cardId) > 0
-        && request.resource.data.players[myPlace(cardId)].diff(resource.data.players[myPlace(cardId)]).affectedKeys().hasOnly(['name'])
+        && request.resource.data.players[myPlace(cardId)].diff(resource.data.players[myPlace(cardId)]).affectedKeys().hasOnly(['name', 'handicap', 'mode'])
         && request.resource.data.players[myPlace(cardId)].name == gone()
+        && !request.resource.data.players[myPlace(cardId)].keys().hasAny(['handicap', 'mode'])
         && othersSame(request.resource.data.players, resource.data.players, myPlace(cardId));
 
       match /people/{who} {
@@ -795,7 +852,7 @@ service cloud.firestore {
       match /game/{docId} {
         allow read, delete: if isOwner(uid);
         allow create, update: if isOwner(uid)
-          && docId in ['lifetime', 'settings', 'profile', 'privacy']
+          && docId in ['lifetime', 'settings', 'profile', 'privacy', 'waiting']
           && request.resource.data.keys().size() <= 40;
       }
 
@@ -827,9 +884,10 @@ service cloud.firestore {
       // Somebody else's scorecard this player was invited to or joined (see "Joining" above).
       match /scorecards/{cardId} {
         allow read: if isOwner(uid);
-        // an invite: only from the card's owner, only to an accepted friend, and always as one of the players
+        // an invite: only from the card's owner, only to an accepted friend or somebody who joined with the code before
+        // the start, and always as one of the players
         allow create: if cardOwner(cardId)
-          && areFriends(uid)
+          && (areFriends(uid) || waitedFor(request.resource.data.code, uid))
           && validEntry(request.resource.data)
           && request.resource.data.ownerUid == request.auth.uid
           && request.resource.data.joined == false
@@ -946,9 +1004,8 @@ service cloud.firestore {
       allow delete: if isOwner(ownerUid);
     }
 
-    // Every round of a player who shares at the "full" level (the owner's browser writes it and removes it when
-    // the level changes). Friends can read it only while sharedStats says the level is still "full". Round notes
-    // are never part of it.
+    // Every round of a player, for friends. Every version since 20261223-17 writes the level "full"; the others are
+    // from older versions, where it was a choice. Round notes are never part of it.
     match /sharedRounds/{ownerUid} {
       allow read: if signedIn()
         && (request.auth.uid == ownerUid

@@ -3,8 +3,8 @@
 // A view is { cx, cy, scale, w, h }: world point (cx, cy) sits at the centre
 // of a w x h (CSS pixel) canvas, +y is up the screen.
 
-import { COLORS, MARKERS } from './constants.js?v=20261224-4';
-import { bbox } from './geometry.js?v=20261224-4';
+import { COLORS, MARKERS } from './constants.js?v=20261224-5';
+import { bbox } from './geometry.js?v=20261224-5';
 
 export function fitView(b, w, h, pad = 12) {
   const bw = Math.max(1, b.maxX - b.minX), bh = Math.max(1, b.maxY - b.minY);

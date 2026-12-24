@@ -22,21 +22,61 @@ three ideas in section 1 are still to be worked out.
 - My record against each friend, worked out from the scorecards we have shared.
 - The earlier version of this idea also had averages at courses both have played. ★ M
 
-### Golf day
+### Events (was: Golf day)
 
-- Link several scorecards, so 8, 12 or more players in separate groups share one leaderboard.
+Set aside on 23 December 2026, to get the scorecards themselves working first. An event joins several scorecards, over one or
+more days, so groups can follow each other and share one leaderboard and statistics. Size: L.
+
+**Decided by the owner**
+
+- Event → days → scorecards. Another day of golf is another day in the same event.
+- Whoever creates the event is its organiser.
+- Players join the event once and accept its conditions, such as sharing scorecards with members who are not friends. They then
+  see every scorecard as soon as it is created, without an invite. To be on an event's scorecard you have to be in the event.
+- The scorer picks players from the event's list. The organiser adds people without Handi to that list, so they are picked
+  too and not typed in. This is what lets the statistics follow each person through the event.
+- One scorer per card. Copies go up every three holes, as on any card.
+- A player's handicap can change from day to day.
+- One screen lists everybody in the event with their handicap, and members can all see it. For people without Handi the handicap
+  is entered by hand, and marked as possibly not official.
+- The leaderboard and the statistics are the main reason to use events. They have to work when each day has another format.
+- After a round, players can keep its card on their Scorecards page, marked as from an event, and add it to their rounds from there.
+
+**Suggested, not decided**
+
+- Results of different games cannot be added up, but every card has the strokes. So each day has two layers: an event table worked
+  out from the strokes, and the game each group played, with its own result. Strokes are then needed on every hole, even one that
+  was conceded, and each course needs its pars and stroke indexes.
+- Statistics from the strokes: most birdies, best round, best nine, hardest hole, best against handicap, player against player.
+  Putts and fairways only where they were recorded.
+- Two teams, as in the Ryder Cup, with a point for each match. A separate competition, for after the event table.
+- Plan for about eight groups a day.
+
+**Open questions** (with the suggestion so far)
+
+1. What is the event table scored in? (Stableford points with handicap shots; or total strokes)
+2. What if somebody misses a day? (The organiser chooses: every day counts, or each player's best few)
+3. Can a day have two rounds? (Yes)
+4. Who takes over when a scorer's phone dies? (The organiser moves the card to another member's phone)
+5. Can somebody without Handi claim their place later, with their statistics and rounds? (Yes, linked by the organiser)
+6. Do the event cards you played on appear on your Scorecards page by themselves, or only if you choose? (By themselves; the
+   cards of other groups stay inside the event)
+7. Who can create a scorecard in an event, and can somebody be on two cards in the same round? (Any member, who then scores it; no)
+8. What does a member who joins on day 2 see, and what happens when somebody leaves? (They see the earlier days; scores stay and
+   access ends)
+9. When is the day's handicap read? (When that day's card starts)
 
 ### Things to think through
 
-- **Handicaps** are never on a shared card, on purpose. A game with handicap shots puts only the shots on it. Golf day
-  has to keep to that.
+- **Handicaps** are never on a shared card, on purpose. A game with handicap shots puts only the shots on it. In an event
+  its members see each other's handicaps, because they accept that on joining, but the cards still have only the shots.
 - **Stroke index** is optional and many courses have none. Decide what each format does without it.
 - **A card** has at most four players, and only its owner scores it. It has to keep working with no signal.
 - **Firestore rules** may take 1,000 steps per write, and the largest card already uses 700 to 800.
 - **Players** can be typed names with no account, and friends can join late. Decide how head to head treats them.
 - **Shared parts:** work out what the three have in common, so it is built once, and the order to build them in.
 
-Suggested order, not decided: game formats first. Golf day needs the same scoring and handicap sharing, and head to head
+Suggested order, not decided: game formats first. Events need the same scoring and handicap sharing, and head to head
 could then count game results as well as scores.
 
 ### When picking this up
@@ -57,7 +97,7 @@ No feature code until the plan is agreed.
 - ★ Playing handicap with allowances for each format, such as 95% strokeplay or 85% fourball (S). Net games would probably
   need this.
 - ★ Net score and Stableford points on rounds, from the par and stroke index on course scorecards (S). Overlaps with game formats.
-- Tournaments: one event over several rounds, with net and gross results (L). Related to golf day.
+- Tournaments: one event over several rounds, with net and gross results (L). See Events.
 
 - Game formats, second version (M):
   - Handicap shots that can be set up fully: a percentage for each game or player, the most shots a hole, the usual allowances as a

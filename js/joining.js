@@ -4,8 +4,8 @@
 // player, joined, done?, code? }. `player` is their place on the card, 1 to 3, or 0 when they did not play. `joined` is
 // false while it is an invite. `done` means Home need not offer the score again.
 
-import { cleanCode, codeText } from './codes.js?v=20261224-4';
-import { scoreFields } from './live.js?v=20261224-4';
+import { cleanCode, codeText } from './codes.js?v=20261224-5';
+import { scoreFields } from './live.js?v=20261224-5';
 
 /** The code in what somebody typed or pasted, a whole link included, or '' when there is none. */
 export function readCode(text) {
@@ -17,6 +17,59 @@ export const joinLink = (location, code) => `${location.origin}${location.pathna
 
 /** The address as people type it, for the picture. */
 export const siteText = (location) => (location.host + location.pathname).replace(/^www\.|\/(index\.html)?$/g, '');
+
+/* Before the start. The scorer's start screen can have a code already. Whoever joins with it is one of its `people`:
+   { uid, name, as, look, handicap?, mode? }. `as` is the name on the list they said is theirs, or '' for a free place;
+   `look` means they do not play. A row of the start screen that somebody joined as has their `guest` (account), and in
+   `was` the name and friend the scorer had put there. */
+
+/** Do two names mean the same to whoever typed them? */
+export const sameName = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/**
+ * Puts the people who joined on the rows of the start screen, and takes off those who left. A row keeps being the same
+ * object. `blank()` makes a new one, `friends` are the accounts of the scorer's friends. Returns whether anything changed.
+ */
+export function seatPeople(rows, people, { most, friends = [], blank, text }) {
+  const before = JSON.stringify(rows);
+  for (const x of rows.filter((r) => r.guest && !people.some((p) => p.uid === r.guest && !p.look))) unseat(rows, x);
+  for (const p of people.filter((q) => !q.look)) {
+    let x = rows.find((r) => r.guest === p.uid || r.friend === p.uid);
+    if (!x) {
+      const free = rows.filter((r) => !r.guest && !r.friend);
+      x = (p.as && free.find((r) => sameName(r.name, p.as))) || free.find((r) => !r.name.trim());
+      if (!x && rows.length < most) rows.push((x = blank()));
+    }
+    if (!x || x.guest === p.uid) continue;
+    Object.assign(x, { was: { name: x.name, friend: x.friend || '' }, guest: p.uid, name: p.name.trim().slice(0, 24) });
+    if (friends.includes(p.uid)) x.friend = p.uid;
+    if (Number.isFinite(p.handicap) && !x.typed) Object.assign(x, { handicap: text(p.handicap), mode: p.mode === 'overPar' ? 'overPar' : 'differential' });
+  }
+  return JSON.stringify(rows) !== before;
+}
+
+/** Somebody left: the name that was typed for them is there again, or their row goes. */
+function unseat(rows, x) {
+  const { name, friend } = x.was;
+  if (!name.trim()) return void rows.splice(rows.indexOf(x), 1);
+  if (!x.typed && !friend) x.handicap = '';
+  Object.assign(x, { name, friend, guest: '', was: null });
+}
+
+/** What the start screen tells people with its code: { players, open, room }. `open` are the names that can be somebody. A friend
+ * who was picked is one: they find themselves in the list, and seatPeople knows them by their account. */
+export const lobbyPlayers = (owner, rows, most) => {
+  const named = rows.filter((x) => x.name.trim());
+  const name = (x) => x.name.trim().slice(0, 24);
+  return { players: [owner, ...named.map(name)], open: named.filter((x) => !x.guest).map(name), room: named.length < most };
+};
+
+/** The likeliest answer to "Which player are you?": a name on the list like yours, else a free place, else just looking. */
+export function likelyPlace(who, { open, room }) {
+  const first = (n) => n.trim().toLowerCase().split(/\s+/)[0];
+  const mine = open.find((n) => sameName(n, who)) ?? open.find((n) => first(n) === first(who));
+  return mine !== undefined ? { as: mine, look: false } : { as: '', look: !room };
+}
 
 /** What a joined player can do with their score: 'add', 'wait' until the owner finishes, or 'none'. */
 export function offerFor(card, player) {

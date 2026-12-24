@@ -52,7 +52,8 @@ test('the notice says who sees handicap shots on a scorecard', () => {
   const text = plain(legalHTML('privacy', { owner: EMPTY }));
   assert.match(text, /handicap shots on, how many each player gets/);
   assert.match(text, /everybody on the card sees how many each player gets/);
-  assert.match(text, /work these out from the handicap a friend shares/);
+  assert.match(text, /Everybody on the card also sees the handicap each player had at the start/);
+  assert.match(text, /only the scorer sees the handicaps/);
 });
 
 test('the terms say the handicap is an estimate', () => {
@@ -65,12 +66,14 @@ test('what the notice says about the code is still true', () => {
   const app = read('js/app.js');
   const everything = read('index.html') + firebase + app + read('js/game-firebase.js') + read('js/course-data.js');
   assert.doesNotMatch(everything, /firebase-analytics|googletagmanager|google-analytics|document\.cookie/);
-  assert.match(read('js/profile.js'), /DEFAULT_LEVEL = 'mixed'/);
+  // friends see every round, but not a rating kept for yourself
+  assert.match(read('js/profile.js'), /level: 'full'/);
+  assert.match(read('js/profile.js'), /ratingSource === 'mine' \? null/);
   // signing out leaves the copy on the device
   assert.doesNotMatch(everything, /clearIndexedDbPersistence/);
   // everything that deleting an account has to look at
   const deleting = read('js/delete-account.js');
-  for (const name of ['rounds', 'myCourses', 'myRatings', 'clubs', 'game', 'courseChecks', 'dailyScores', 'friendships', 'gameRounds', 'scorecards', 'scorecardCodes', 'friendCodes', 'playerDirectory', 'sharedStats', 'sharedRounds', 'roles', 'courses', 'tees', 'history'])
+  for (const name of ['rounds', 'myCourses', 'myRatings', 'clubs', 'game', 'courseChecks', 'dailyScores', 'friendships', 'gameRounds', 'scorecards', 'scorecardCodes', 'lobbies', 'friendCodes', 'playerDirectory', 'sharedStats', 'sharedRounds', 'roles', 'courses', 'tees', 'history'])
     assert.ok(deleting.includes(`'${name}'`), name);
   // the words in place of a name and a title are written down in the rules as well
   const rules = read('firestore.rules');

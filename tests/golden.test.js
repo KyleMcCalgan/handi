@@ -58,7 +58,7 @@ test('golden snapshot: generator and resolver output is pinned for this GEN_VERS
 
 test('balance tool runs and the decent profile is in a sane range', () => {
   const holes = [];
-  for (let i = 0; i < 250; i++) holes.push(generateHole('baltest-' + i));
+  for (let i = 0; i < (process.env.FULL ? 250 : 60); i++) holes.push(generateHole('baltest-' + i));
   const a = runProfile('decent', PROFILES.decent, holes, 't');
   const b = runProfile('decent', PROFILES.decent, holes, 't');
   assert.deepEqual(a, b); // the tool's jitter is seeded, so runs repeat

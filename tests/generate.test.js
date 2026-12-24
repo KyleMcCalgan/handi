@@ -8,7 +8,7 @@ import { surfaceAt } from '../js/game/physics.js';
 import { fairwayBlockAt } from '../js/game/bunkers.js';
 
 test('same seed produces byte-identical hole JSON', () => {
-  for (let i = 0; i < 300; i++) {
+  for (let i = 0; i < (process.env.FULL ? 300 : 60); i++) {
     const a = JSON.stringify(generateHole('same-' + i));
     const b = JSON.stringify(generateHole('same-' + i));
     assert.equal(a, b);
@@ -25,10 +25,14 @@ test('a hole is plain JSON: it survives a round trip and still validates', () =>
   }
 });
 
-test('10,000 seeds all pass validation', () => {
+// 10,000 holes take most of a minute, so that is for FULL=1: `npm run check` does so when js/game/ changed.
+const HOLES = process.env.FULL ? 10000 : 500;
+const near = (share, want, within) => Math.abs(share - want) < (process.env.FULL ? within : within * 2);
+
+test('many seeds all pass validation', () => {
   let fallbacks = 0, retries = 0, water = 0;
   const pars = { 3: 0, 4: 0, 5: 0 };
-  for (let i = 0; i < 10000; i++) {
+  for (let i = 0; i < HOLES; i++) {
     const hole = generateHole('bulk-' + i);
     const v = validateHole(hole);
     assert.ok(v.ok, 'seed bulk-' + i + ': ' + v.errors.join(','));
@@ -38,16 +42,16 @@ test('10,000 seeds all pass validation', () => {
     pars[hole.par]++;
     if (hole.water.length) water++;
   }
-  assert.ok(fallbacks <= 10, 'fallback holes: ' + fallbacks);
-  assert.ok(retries < 2000, 'retries: ' + retries);
+  assert.ok(fallbacks <= HOLES / 1000, 'fallback holes: ' + fallbacks);
+  assert.ok(retries < HOLES / 5, 'retries: ' + retries);
   // Spec distribution: about 25/50/25 pars, about half with water.
-  assert.ok(Math.abs(pars[3] / 10000 - 0.25) < 0.03);
-  assert.ok(Math.abs(pars[4] / 10000 - 0.5) < 0.03);
-  assert.ok(Math.abs(water / 10000 - 0.5) < 0.06, 'water share ' + water / 10000);
+  assert.ok(near(pars[3] / HOLES, 0.25, 0.03));
+  assert.ok(near(pars[4] / HOLES, 0.5, 0.03));
+  assert.ok(near(water / HOLES, 0.5, 0.06), 'water share ' + water / HOLES);
 });
 
 test('polygon simplicity and the clearance rules hold (checked independently of the validator)', () => {
-  for (let i = 0; i < 600; i++) {
+  for (let i = 0; i < (process.env.FULL ? 600 : 100); i++) {
     const h = generateHole('rules-' + i);
     const tag = 'seed rules-' + i + ' ';
     const polys = [h.playable, h.tee, h.green, ...h.bunkers.map((b) => b.poly), ...h.water.map((w) => w.poly)];

@@ -5,9 +5,9 @@
 //   rounds, parsOf(round), venueOf(round), esc, dateShort
 // Rows with data-round-go are heard by js/app.js.
 
-import { HOLE_COUNT, selectRounds, usableRounds, coursesWithHoles, missingHoleScores } from './prince.js?v=20261224-4';
-import { DEFAULT_ROUNDS, holeForm, holeInsights, holeTone } from './hole-form.js?v=20261224-4';
-import { ballsText } from './lost-balls.js?v=20261224-4';
+import { HOLE_COUNT, selectRounds, usableRounds, coursesWithHoles, missingHoleScores } from './prince.js?v=20261224-5';
+import { DEFAULT_ROUNDS, holeForm, holeInsights, holeTone } from './hole-form.js?v=20261224-5';
+import { ballsText } from './lost-balls.js?v=20261224-5';
 
 const $ = (id) => document.getElementById(id);
 const COUNTS = [5, 10, 20, 0]; // 0: all of them

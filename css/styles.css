@@ -1524,6 +1524,11 @@ button:disabled {
   gap: 12px;
   margin-bottom: 14px;
 }
+.auth-status-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 .auth-tabs {
   width: 100%;
   margin-bottom: 16px;
@@ -3877,51 +3882,7 @@ body.on-flow .bottomnav {
   }
 }
 
-/* ---- Friends: what you share, and a full-level friend's profile ---- */
-.share-levels {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-  margin: 4px 0 12px;
-}
-.share-card {
-  display: grid;
-  gap: 6px;
-  align-content: start;
-  padding: 14px;
-  border: 1.5px solid var(--border);
-  border-radius: 14px;
-  background: #fff;
-  cursor: pointer;
-  position: relative;
-}
-.share-card input {
-  position: absolute;
-  opacity: 0;
-  pointer-events: none;
-}
-.share-card.on {
-  border-color: var(--green2);
-  background: var(--mint);
-}
-.share-card:focus-within {
-  outline: 2px solid var(--green2);
-  outline-offset: 2px;
-}
-.sc-name {
-  font-weight: 800;
-  font-size: 15px;
-}
-.sc-sum {
-  color: #44574c;
-  font-size: 12.5px;
-}
-.share-card ul {
-  margin: 4px 0 0;
-  padding-left: 18px;
-  color: #44574c;
-  font-size: 12.5px;
-}
+/* ---- Friends: a friend's profile ---- */
 .friend-more {
   display: flex;
   justify-content: center;
@@ -3955,11 +3916,6 @@ body.on-flow .bottomnav {
   font-size: 11.5px;
   font-weight: 650;
   color: #44574c;
-}
-@media (max-width: 700px) {
-  .share-levels {
-    grid-template-columns: 1fr;
-  }
 }
 
 /* ---- Course admin editor ---- */
@@ -4317,6 +4273,10 @@ body.on-flow .bottomnav {
 .sc-holes td {
   color: var(--muted);
   font-weight: 800;
+}
+.sc-sum {
+  color: #44574c;
+  font-size: 12.5px;
 }
 .sc-score td,
 .sc-sum {
@@ -5175,8 +5135,16 @@ body.on-play .offline-bar {
   gap: 4px 18px;
   margin: 8px 2px 0;
 }
-.jn-share .lv-group {
+.jn-share .lv-group,
+.lv-invite {
   margin-top: 14px;
+}
+.lv-invite .hint {
+  margin: 8px 2px 0;
+}
+.lv-invite > .btn {
+  width: 100%;
+  min-height: 46px;
 }
 .jn-banner {
   padding: 8px 8px 8px 14px;

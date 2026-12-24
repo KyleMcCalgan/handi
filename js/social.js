@@ -3,16 +3,16 @@
 //
 //   - owns the Firestore backend for the signed-in user (js/game-firebase.js)
 //   - keeps the friends list live and tells subscribers when it changes
-//   - holds the player's profile (name, friend code) and sharing choices
-//   - publishes "what friends can see" (sharedStats/{uid}, and for the full level sharedRounds/{uid};
-//     both built by js/profile.js)
+//   - holds the player's profile (name, friend code)
+//   - publishes what friends see (sharedStats/{uid} and sharedRounds/{uid}, both built by js/profile.js)
 //     a couple of seconds after anything it depends on changes, and only when
 //     something a friend could actually see is different
 //
 // No DOM in here. The views call these functions and render the results.
 
-import { createGameBackend } from './game-firebase.js?v=20261224-4';
-import { buildShared, buildSharedRounds, signature, normalizePrivacy } from './profile.js?v=20261224-4';
+import { createGameBackend } from './game-firebase.js?v=20261224-5';
+import { askAgain, isRefused } from './connection.js?v=20261224-5';
+import { buildShared, buildSharedRounds, signature } from './profile.js?v=20261224-5';
 
 const PUBLISH_DELAY_MS = 2000;
 const SHARED_TTL_MS = 60 * 1000;
@@ -22,14 +22,12 @@ let stopFriends = null;
 let stopLifetime = null;
 let friends = [];
 let profile = null; // { name, code }
-let privacy = normalizePrivacy(null);
 let lifetime = null;
 let input = null; // the latest { rounds, handicap, mode, detailedRounds() } from the app
-let ready = { profile: false, privacy: false, lifetime: false };
-let lastSignature = null;
-let lastRoundsSignature = null;
-let clearedRounds = false; // a stale full-level rounds document has been looked for and removed this session
+let ready = { profile: false, lifetime: false };
+const sent = {}; // what friends were last sent, as text: { stats, rounds }
 let timer = null;
+let retry = null; // the timer of the profile, when it is asked for again
 let paused = false;
 const friendListeners = new Set();
 const profileListeners = new Set();
@@ -43,27 +41,26 @@ const notifyProfile = () => profileListeners.forEach((fn) => fn(profile));
 export function startSocial(user) {
   if (backend && backend.uid === user.uid) return backend;
   stopSocial();
-  backend = createGameBackend(user);
-  const mine = backend;
+  const mine = createGameBackend(user, () => backend === mine);
+  backend = mine;
 
-  mine.profile().then((p) => {
+  // Asked again until it loads: what friends see is never published with a stand-in name.
+  const askProfile = () =>
+    mine.loadProfile().catch((e) => {
+      if (backend === mine && !profile && !isRefused(e)) {
+        profile = { name: mine.fallbackName, code: null }; // to show meanwhile
+        notifyProfile();
+      }
+      throw e;
+    });
+  askAgain(askProfile, () => backend === mine, { keepOn: () => true, later: (fn, ms) => (retry = setTimeout(fn, ms)) }).then((p) => {
     if (backend !== mine) return;
     profile = p;
     ready.profile = true;
     if (p.code) mine.publishDirectory(p.name).catch((e) => console.warn('could not publish name for search', e));
     notifyProfile();
     schedulePublish();
-  });
-  mine.loadPrivacy().then((p) => {
-    if (backend !== mine) return;
-    privacy = p;
-    ready.privacy = true;
-    notifyProfile();
-    schedulePublish();
-  }).catch((e) => {
-    // Never publish defaults when the saved privacy choices could not be read.
-    console.warn('could not load sharing choices', e);
-  });
+  }).catch((e) => console.warn('could not load your profile', e));
   stopLifetime = mine.watchLifetime(
     (l) => {
       lifetime = l;
@@ -89,16 +86,14 @@ export function stopSocial() {
   stopFriends = stopLifetime = null;
   clearTimeout(timer);
   timer = null;
+  clearTimeout(retry);
   backend = null;
   friends = [];
   profile = null;
-  privacy = normalizePrivacy(null);
   lifetime = null;
   input = null;
-  ready = { profile: false, privacy: false, lifetime: false };
-  lastSignature = null;
-  lastRoundsSignature = null;
-  clearedRounds = false;
+  ready = { profile: false, lifetime: false };
+  sent.stats = sent.rounds = null;
   paused = false;
   sharedCache.clear();
   roundsCache.clear();
@@ -109,8 +104,6 @@ export function stopSocial() {
 export const getBackend = () => backend;
 export const getFriends = () => friends;
 export const getProfile = () => profile;
-export const getPrivacy = () => privacy;
-export const isPrivacyReady = () => ready.privacy;
 
 /** Calls `fn(friends)` now and after every change. Returns an unsubscribe function. */
 export function subscribeFriends(fn) {
@@ -119,7 +112,7 @@ export function subscribeFriends(fn) {
   return () => friendListeners.delete(fn);
 }
 
-/** Calls `fn(profile)` now and whenever the profile or sharing choices load or change. */
+/** Calls `fn(profile)` now and whenever the profile loads or changes. */
 export function subscribeProfile(fn) {
   profileListeners.add(fn);
   fn(profile);
@@ -135,58 +128,31 @@ export function updateRounds(next) {
 }
 
 function schedulePublish() {
-  if (paused || !backend || !input || !ready.profile || !ready.privacy || !ready.lifetime) return;
+  if (paused || !backend || !input || !ready.profile || !ready.lifetime) return;
   clearTimeout(timer);
   timer = setTimeout(publish, PUBLISH_DELAY_MS);
 }
 
-async function publish() {
+/** Sends one part of what friends see, unless they have it already. */
+async function send(part, data, write) {
+  const mine = backend;
+  const text = signature(data);
+  if (text === sent[part]) return;
+  sent[part] = text;
+  try {
+    await write(data);
+  } catch (e) {
+    if (backend === mine) sent[part] = null; // try again at the next change
+    console.warn(`could not update the ${part} friends see`, e);
+  }
+}
+
+function publish() {
   timer = null;
   if (paused || !backend || !input || !profile) return;
-  const mine = backend;
-  const doc = buildShared({
-    name: profile.name,
-    privacy,
-    handicap: input.handicap,
-    mode: input.mode,
-    rounds: input.rounds,
-    lifetime,
-  });
-  // Every round is only worked out and written for the "full" level; at any other level it is removed.
-  const list = buildSharedRounds({ privacy, rounds: privacy.level === 'full' && input.detailedRounds ? input.detailedRounds() : [] });
-  const roundsSig = list ? signature(list) : 'none';
-  if (list) {
-    if (roundsSig !== lastRoundsSignature) {
-      lastRoundsSignature = roundsSig;
-      try {
-        await mine.publishSharedRounds(list);
-      } catch (e) {
-        if (backend === mine) lastRoundsSignature = null;
-        console.warn('could not update the rounds friends can see', e);
-      }
-    }
-  } else if (!clearedRounds || lastRoundsSignature !== 'none') {
-    clearedRounds = true;
-    lastRoundsSignature = 'none';
-    try {
-      await mine.clearSharedRounds();
-    } catch (e) {
-      if (backend === mine) {
-        clearedRounds = false;
-        lastRoundsSignature = null;
-      }
-      console.warn('could not remove the rounds friends could see', e);
-    }
-  }
-  const sig = signature(doc);
-  if (sig === lastSignature) return;
-  lastSignature = sig;
-  try {
-    await mine.publishShared(doc);
-  } catch (e) {
-    if (backend === mine) lastSignature = null; // try again at the next change
-    console.warn('could not update what friends can see', e);
-  }
+  // neither waits for the other: without signal a write only finishes once there is some
+  send('rounds', buildSharedRounds(input.detailedRounds()), backend.publishSharedRounds);
+  send('stats', buildShared({ name: profile.name, handicap: input.handicap, mode: input.mode, rounds: input.rounds, lifetime }), backend.publishShared);
 }
 
 /** Stops publishing, for example while the account is being deleted. */
@@ -200,19 +166,7 @@ export function resumePublishing() {
   schedulePublish();
 }
 
-/* ----------------------------------------------------------------- choices */
-
-/**
- * Updates the sharing choices. The screen changes straight away; the returned promise settles
- * when the server confirms (it never does while offline, so do not wait on it for the UI).
- */
-export function savePrivacy(patch) {
-  privacy = normalizePrivacy({ ...privacy, ...patch });
-  sharedCache.clear();
-  notifyProfile();
-  schedulePublish();
-  return backend ? backend.savePrivacy(privacy) : Promise.resolve();
-}
+/* -------------------------------------------------------------------- name */
 
 export async function renameSelf(name) {
   if (!backend) throw new Error('You are signed out.');
@@ -232,11 +186,11 @@ export async function fetchShared(friendUid, { force = false } = {}) {
   if (hit && !force && Date.now() - hit.at < SHARED_TTL_MS) return hit.data;
   const mine = backend;
   const data = await mine.fetchShared(friendUid);
-  if (backend === mine) sharedCache.set(friendUid, { data, at: Date.now() });
-  return data;
+  if (backend === mine && data !== undefined) sharedCache.set(friendUid, { data, at: Date.now() }); // a failed request is not an answer
+  return data ?? null;
 }
 
-/** A friend's rounds (only there when they share at the full level), cached for a minute. Resolves null if none. */
+/** A friend's rounds, cached for a minute. Resolves null when they are not there. */
 export async function fetchSharedRounds(friendUid, { force = false } = {}) {
   if (!backend) return null;
   const hit = roundsCache.get(friendUid);
@@ -249,9 +203,3 @@ export async function fetchSharedRounds(friendUid, { force = false } = {}) {
 
 /** What is already cached for a friend, without a request: a summary, null (none), or undefined (not fetched). */
 export const peekShared = (friendUid) => (sharedCache.has(friendUid) ? sharedCache.get(friendUid).data : undefined);
-
-/** The signed-in player's own shared summary as friends will see it (for a preview). */
-export function previewMine() {
-  if (!input || !profile) return null;
-  return buildShared({ name: profile.name, privacy, handicap: input.handicap, mode: input.mode, rounds: input.rounds, lifetime });
-}

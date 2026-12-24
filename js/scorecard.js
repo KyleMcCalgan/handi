@@ -1,8 +1,8 @@
 // A course's scorecard (par and stroke index of each hole): the table and the form that edits it. The data lives
 // on the shared venue document as `card`; the checks on it are in js/courses.js.
 
-import { greensHit, hasFairway } from './hole-stats.js?v=20261224-4';
-import { HOLE_PARS, validHolePars, validStrokeIndex } from './courses.js?v=20261224-4';
+import { greensHit, hasFairway } from './hole-stats.js?v=20261224-5';
+import { HOLE_PARS, validHolePars, validStrokeIndex } from './courses.js?v=20261224-5';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
