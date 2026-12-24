@@ -317,6 +317,14 @@ Version `20261223-18`. The Firestore rules changed and were published first.
 - The round page shows "104 counts as 95" and which holes were over. Friends see the same from the value they already receive.
 - What if and What do I need to shoot take a score without holes, so they count it in full.
 
+### Splash screen (24 December 2026)
+
+- `#splash` and the small script beside it in `index.html` draw and time it, so it needs no other script: 1.2 s from the first paint plus a 0.2 s fade, longer only while the app loads, and never more than about 3.2 s. Then the loading or error screen shows as before. `js/splash.js` is the app's side.
+- Only on a fresh start (once for each tab, in `sessionStorage`), signed in, on Home, with no live round on this phone and no scorecard link waiting.
+- The lines are worked out in `js/splash-lines.js` each time the data changes, and kept in `localStorage` (`handi.splash`) for the next start. Lines about a month or year stop when it is over. Another kind of line shows each time. Signing out or deleting the account removes them.
+- A handicap that went up is shown without the change. "Best round" is the lowest score of the rounds that qualify, as on the statistics page. A score about to drop out is named within 5 rounds.
+- Not tried on a real iPhone or Android phone yet: look at the change from the phone's own launch screen to this one.
+
 ## Still to do
 
 Events are set aside, with their decisions and open questions in [`ideas.md`](ideas.md).

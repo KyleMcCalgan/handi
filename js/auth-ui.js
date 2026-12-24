@@ -10,6 +10,7 @@ import * as fb from './firebase.js?v=20261224-7';
 import { codeText } from './codes.js?v=20261224-7';
 import { termsTicked } from './legal-view.js?v=20261224-7';
 import { holeArt } from './auth-art.js?v=20261224-7';
+import { splashReady, splashLeave } from './splash.js?v=20261224-7';
 
 const $ = (id) => document.getElementById(id);
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -121,6 +122,7 @@ function setBusy(on) {
 
 // state: 'setup' (Firebase config missing) | 'loading' | 'error' | 'signedOut'
 export function showAuth(state, message = '') {
+  if (state !== 'loading') splashLeave();
   $('authScreen').hidden = false;
   document.querySelector('.shell').hidden = true;
   $('authForms').hidden = state !== 'signedOut';
@@ -146,6 +148,7 @@ export function showInvite(code) {
 }
 
 export function showApp() {
+  splashReady();
   $('authScreen').hidden = true;
   document.querySelector('.shell').hidden = false;
 }
