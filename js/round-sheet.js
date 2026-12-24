@@ -17,7 +17,7 @@
 //   navigate(step)     moves to a step's address (the app then calls show(step))
 //   cancel()           leave without saving;  done(roundId, edited)  leave after saving
 
-import * as cd from './course-data.js?v=20261224-5';
+import * as cd from './course-data.js?v=20261224-7';
 import {
   SET_LABEL,
   TEE_NAMES,
@@ -36,12 +36,12 @@ import {
   teeKey,
   myRatingKey,
   cardFor,
-} from './courses.js?v=20261224-5';
-import { createCourseSearch, courseListHTML, teeListHTML, playedTees } from './course-picker.js?v=20261224-5';
-import { modeSwitch } from './mode-switch.js?v=20261224-5';
-import { MOST_LOST, MOST_LOST_ROUND, validLost, validLostTotal } from './lost-balls.js?v=20261224-5';
-import { MOST_PUTTS, FAIRWAYS, validPutts, validFairways, hasFairway, puttsProblem } from './hole-stats.js?v=20261224-5';
-import { HOLE_COUNT, LOWEST_HOLE, HIGHEST_HOLE, validHoleScores } from './prince.js?v=20261224-5';
+} from './courses.js?v=20261224-7';
+import { createCourseSearch, courseListHTML, teeListHTML, playedTees } from './course-picker.js?v=20261224-7';
+import { modeSwitch } from './mode-switch.js?v=20261224-7';
+import { MOST_LOST, MOST_LOST_ROUND, validLost, validLostTotal } from './lost-balls.js?v=20261224-7';
+import { MOST_PUTTS, FAIRWAYS, validPutts, validFairways, hasFairway, puttsProblem } from './hole-stats.js?v=20261224-7';
+import { HOLE_COUNT, LOWEST_HOLE, HIGHEST_HOLE, validHoleScores } from './prince.js?v=20261224-7';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -643,6 +643,7 @@ export function createRoundSheet(host) {
         parts.push(`using ${esc(setName())} ${v.rating} / ${v.slope} (${esc(src)}${v.asSaved ? ', as saved' : ''})`);
       } else parts.push(s.newTee || needsRatingInput() ? 'Add the rating above to get a differential' : 'No rating, so no differential');
     }
+    if (holeNumbers().some((v) => v > 2) && s.holes !== 9) parts.push('before the limit on very high holes');
     box.innerHTML = parts.join(' · ');
     if (s.keep && s.useKeep && v && v.asSaved) box.innerHTML += ' <button type="button" class="link-btn" data-use-current>Use current ratings</button>';
   }

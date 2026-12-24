@@ -2,8 +2,8 @@
 // Add round (js/round-sheet.js) and a live round (js/live-start.js), which own the page around it and the taps:
 //   [data-pick-mine] teeKey   [data-pick-venue] id   [data-new-venue]   and the radio buttons of teeListHTML
 
-import * as cd from './course-data.js?v=20261224-5';
-import { SET_LABEL, cleanName, looseMatch, effectiveRating, blockFor, sourceLabel, sourceClass, teeKey, courseHandicap, shotsText } from './courses.js?v=20261224-5';
+import * as cd from './course-data.js?v=20261224-7';
+import { SET_LABEL, cleanName, looseMatch, effectiveRating, blockFor, sourceLabel, sourceClass, teeKey, courseHandicap, shotsText } from './courses.js?v=20261224-7';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);

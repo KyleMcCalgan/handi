@@ -4,8 +4,8 @@
 //
 //   changed()   somebody joined or left
 
-import * as sc from './scorecards-firebase.js?v=20261224-5';
-import { newCode } from './codes.js?v=20261224-5';
+import * as sc from './scorecards-firebase.js?v=20261224-7';
+import { newCode } from './codes.js?v=20261224-7';
 
 const WAIT = 10000; // a request on a signal that never answers
 const RETRY = 2500;

@@ -1980,6 +1980,32 @@ await seed(async (db) => {
   await add('x1', '08', 'statslinks', { qualifying: false, score: 60, putts: holes(1) });
 });
 
+await t('stats: very high holes are limited for the handicap, once the stroke index is known', async () => {
+  const pars = [3, 5, 4, 4, 4, 4, 3, 5, 4, 4, 4, 3, 5, 4, 4, 3, 4, 4];
+  const strokeIndex = Array.from({ length: 18 }, (_, i) => i + 1);
+  await seed(async (db) => {
+    await setDoc(doc(db, 'courses/limitlinks'), { name: 'Limit Links', nameLower: 'limit links', nameTokens: [], source: 'community', createdBy: 'u9', createdAt: ts, card: { pars, strokeIndex, addedBy: 'u9', addedByName: 'G', addedAt: ts } });
+    await setDoc(doc(db, 'courses/limitlinks/tees/white'), { name: 'White', holes: 18, source: 'community', createdBy: 'u9', createdAt: ts });
+    await setDoc(doc(db, 'users/limit1'), { ...base, useCourseRatings: false, ratingSet: 'men' });
+    const add = (id, day, score, extra = {}) => setDoc(doc(db, 'users/limit1/rounds/' + id), { date: '2026-11-' + day, courseId: 'limitlinks', courseName: 'Limit Links', teeId: 'white', teeName: 'White', holes: 18, ratingSet: 'men', score, par: 72, qualifying: true, notes: '', ...extra });
+    for (const [i, day] of ['01', '02', '03'].entries()) await add('f' + i, day, 92);
+    await add('big', '04', 104, { holeScores: Object.assign(Array(18).fill(1), { 0: 8, 17: 8 }) });
+  });
+  await signIn('limit1', 'Limit');
+  window.location.hash = '#rounds/big';
+  // 20 shots: hole 1 counts for 4 and hole 18 for 3. Without the stroke index both would be 4, so 96.
+  const page = $('roundDetailBody');
+  await until(() => /104 counts as 95/.test(text(page)), 'the limited score: ' + text(page));
+  assert.match(text(page), /Over par\s*\+23/);
+  assert.match(text(page), /Holes 1 and 18 were over net double bogey.*uses 95 instead of 104/);
+  assert.match(text(q('.rd-score', page)), /^104/, 'the score itself stays');
+  assert.match(text(q('#historyTable .round-row[data-round=big]')), /\+23\s*counts as 95/);
+  snap('round-limited');
+  window.location.hash = '#rounds/f0';
+  await until(() => /92 against par 72/.test(text(page)), 'a round without hole scores counts in full');
+  assert.doesNotMatch(text(page), /counts as/);
+});
+
 await t('stats: putts, fairways and greens are in Statistics, with what they are based on', async () => {
   await signIn('stat1', 'Stat');
   window.location.hash = '#analysis/statistics';

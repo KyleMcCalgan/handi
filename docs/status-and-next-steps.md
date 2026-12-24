@@ -310,6 +310,13 @@ Version `20261223-18`. The Firestore rules changed and were published first.
 - **Publish `firestore.rules` before the site.** Until then a round or card with balls lost is refused.
 - [ ] On a phone: count balls on a live round with four players and check the hole screen is still comfortable.
 
+### Net double bogey (24 December 2026)
+
+- `js/hole-limit.js`: the handicap limits each hole to par + 2 + the shots you get there, in both modes. It works through the rounds in date order with the handicap going into each, on the device. Nothing is stored, so there is no rules change, and the score itself never changes.
+- Without hole scores a round counts in full. Without a stroke index every hole gets the extra shot, so the limit is never too strict. Before there is a handicap it is par + 5.
+- The round page shows "104 counts as 95" and which holes were over. Friends see the same from the value they already receive.
+- What if and What do I need to shoot take a score without holes, so they count it in full.
+
 ## Still to do
 
 Events are set aside, with their decisions and open questions in [`ideas.md`](ideas.md).
@@ -318,7 +325,7 @@ Events are set aside, with their decisions and open questions in [`ideas.md`](id
 
 - Needs from you: Josh's rounds (a Handi backup export, a pasted list, or screenshots) and his 18Birdies Handicap Index with the date it was read. A per-round differential list from 18Birdies is best.
 - Plan: run his rounds through `js/handicap.js` locally, compare round by round, then import the same file on the alt account on the live site.
-- Expect some difference even with perfect data. The app leaves out net-double-bogey adjusted gross scores, the daily playing-conditions adjustment and caps (see Help → "What the app leaves out").
+- Expect some difference even with perfect data. The app limits holes to net double bogey only in rounds with hole scores, and leaves out the daily playing-conditions adjustment and caps (see Help → "What the app leaves out").
 
 ### 2. Testing to do by hand next session
 

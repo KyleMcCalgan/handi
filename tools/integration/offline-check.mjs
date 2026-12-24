@@ -1337,7 +1337,7 @@ for (const [screen, options] of Object.entries(SCREENS)) {
       await setDoc(doc(db, 'users', p.id, 'game/privacy'), { level: 'none' });
       await setDoc(doc(db, 'sharedStats', p.id), { name: 'Zoe', level: 'none', updatedAt: new Date() });
       for (const [i, score] of [92, 90, 88, 95, 86, 91].entries())
-        await setDoc(doc(db, 'users', p.id, 'rounds', 'r' + i), { date: `2026-10-0${i + 1}`, courseId: 'royaldurban', teeId: 'white', courseName: 'Royal Durban', teeName: 'White', holes: 18, ratingSet: 'men', score, par: 72, qualifying: true, notes: 'between us', rating: i ? 71.2 : 70.3, slope: i ? 128 : 119, ratingSource: i ? 'official' : 'mine' });
+        await setDoc(doc(db, 'users', p.id, 'rounds', 'r' + i), { date: `2026-10-0${i + 1}`, courseId: 'royaldurban', teeId: 'white', courseName: 'Royal Durban', teeName: 'White', holes: 18, ratingSet: 'men', score, par: 72, qualifying: true, notes: 'between us', rating: i ? 71.2 : 70.3, slope: i ? 128 : 119, ratingSource: i ? 'official' : 'mine', ...(i === 5 ? { holeScores: Object.assign(Array(18).fill(0), { 0: 10, 1: 9 }) } : {}) });
     });
     const visit = async (hash) => {
       await page.evaluate(() => (location.hash = '#home'));
@@ -1378,7 +1378,7 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     await page.waitForSelector(box + ' .round-row[data-round=r0]');
     await text(page, box, /Handicap trend.*6 rounds.*Courses/);
     await fits('profile');
-    for (const [id, says] of [['r0', /Rating used ?— ?Their own, kept private/], ['r3', /Rating used ?Men's 71\.2 \/ 128/]]) {
+    for (const [id, says] of [['r0', /Rating used ?— ?Their own, kept private/], ['r3', /Rating used ?Men's 71\.2 \/ 128/], ['r5', /91 counts as 78/]]) {
       await visit(`#friends/${p.id}/${id}`);
       await text(page, box, says);
     }

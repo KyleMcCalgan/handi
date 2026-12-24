@@ -7,14 +7,15 @@ const HELP = {
     title: 'Estimated handicap',
     text:
       `The average of your best ${value(s)} values from your latest qualifying rounds.\n\n${s.method}\n\n` +
-      'It is an estimate, not an official Handicap Index: hole-by-hole limits and daily playing conditions are not included.',
+      'It is an estimate, not an official Handicap Index: daily playing conditions are not included, and very high holes are only limited in rounds with hole scores.',
   }),
   mode: () => ({
     title: 'Over par or Rating + slope',
     text:
       'Over par compares your gross score with the par of the course.\n\n' +
       'Rating + slope adjusts for how hard the tees are: (gross score − Course Rating) × 113 ÷ Slope Rating.\n\n' +
-      'For example, a 90 on a par 72 is +18 over par. On tees rated 72.0 with a slope of 120 it is a differential of 17.0.',
+      'For example, a 90 on a par 72 is +18 over par. On tees rated 72.0 with a slope of 120 it is a differential of 17.0.\n\n' +
+      'Both limit very high holes first, if the round has hole scores.',
   }),
   target: (s) => ({
     title: 'What do I need to shoot?',

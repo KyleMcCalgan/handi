@@ -13,11 +13,14 @@
 //   shots      text such as "14 shots", or ''
 //   holesTable HTML of the hole-by-hole table (see js/scorecard.js), or ''
 //   holeStats  roundHoleStats() of the round (js/hole-stats.js): putts, fairways and greens, or null
+//   limited    numbers of the holes that count for less than was scored (js/hole-limit.js); only for your own rounds
 //   lost       lostOf() of the round (js/lost-balls.js), or null
 //   waiting    saved on this device but not sent yet
 //   scorecard  id of the live scorecard it came from, or ''
 //   older, newer   ids of the neighbouring rounds, or ''
 //   backLabel, readOnly, esc, signed, dateShort
+
+import { scoreBehind } from './hole-limit.js?v=20261224-7';
 
 const WEEKDAY = (date) => {
   const [y, m, d] = String(date).split('-').map(Number);
@@ -39,17 +42,27 @@ function holeStatBoxes({ putts, fairways, greens } = {}, lost = null) {
   return boxes.length ? `<div class="stats-auto rd-holes">${boxes.join('')}</div>` : '';
 }
 
+/** "Holes 4 and 11 were over the limit…", or '' when none was. */
+function limitText(holes, score, counted) {
+  if (!holes?.length || counted === null || counted >= score) return '';
+  const list = holes.length === 1 ? `Hole ${holes[0]} was` : `Holes ${holes.slice(0, -1).join(', ')} and ${holes[holes.length - 1]} were`;
+  return `<p class="hint">${list} over net double bogey, the most a hole can count for. Your handicap uses ${counted} instead of ${score}.</p>`;
+}
+
 export function roundDetailHTML(d) {
   const e = d.esc;
   const r = d.round;
   const over = Number(r.score) - Number(r.par);
   const valueText = Number.isFinite(d.value) ? d.signed(d.value) : '—';
+  const behind = scoreBehind(d.value, r, d.ratingMode);
+  const counted = behind !== null && behind < Number(r.score) ? behind : Number(r.score);
+  const cut = counted < Number(r.score) ? `${e(r.score)} counts as ${counted}<br>` : '';
   const cards = [];
   cards.push(
     card(
       d.ratingMode ? 'Differential' : 'Over par',
       valueText,
-      Number.isFinite(d.value) ? (d.ratingMode ? `(${r.score} − rating) × 113 / slope` : `${r.score} against par ${r.par}`) : r.holes === 9 ? '9-hole rounds are not scored yet' : 'This tee has no rating yet',
+      Number.isFinite(d.value) ? cut + (d.ratingMode ? `(${counted} − rating) × 113 / slope` : `${counted} against par ${r.par}`) : r.holes === 9 ? '9-hole rounds are not scored yet' : 'This tee has no rating yet',
       'highlight',
     ),
   );
@@ -97,7 +110,7 @@ export function roundDetailHTML(d) {
       ${d.waiting ? '<span class="pill wait">Waiting to sync</span>' : ''}${status}
     </section>
     <div class="cards cards3">${cards.join('')}</div>
-    ${d.holesTable || d.lost ? `<div class="panel stack"><div class="panel-head"><div><h2>${d.holesTable ? 'Hole by hole' : 'On the course'}</h2></div></div>${holeStatBoxes(d.holeStats || {}, d.lost)}${d.holesTable || ''}</div>` : ''}
+    ${d.holesTable || d.lost ? `<div class="panel stack"><div class="panel-head"><div><h2>${d.holesTable ? 'Hole by hole' : 'On the course'}</h2></div></div>${holeStatBoxes(d.holeStats || {}, d.lost)}${d.holesTable || ''}${limitText(d.limited, r.score, counted)}</div>` : ''}
     ${here}${notes}${nav}
     ${d.readOnly ? '' : `<div class="rd-danger"><button type="button" class="btn danger" data-delete-round="${e(r.id)}">Delete round</button></div>`}
   </div>`;

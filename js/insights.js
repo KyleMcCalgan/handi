@@ -16,10 +16,11 @@
 import {
   summarize, rolling, recentVsPrevious, handicapRange, beatRate, streaks, personalBests, byCategory, monthOf,
   weekdayOf, monthCounts, activity, qualifyingSplit, groupByCourse, MONTHS, WEEKDAYS,
-} from './stats.js?v=20261224-5';
-import { lineChart, barChart } from './charts.js?v=20261224-5';
-import { renderLost } from './lost-panel.js?v=20261224-5';
-import { renderShots, initShots } from './shot-panel.js?v=20261224-5';
+} from './stats.js?v=20261224-7';
+import { countsAs } from './hole-limit.js?v=20261224-7';
+import { lineChart, barChart } from './charts.js?v=20261224-7';
+import { renderLost } from './lost-panel.js?v=20261224-7';
+import { renderShots, initShots } from './shot-panel.js?v=20261224-7';
 
 const $ = (id) => document.getElementById(id);
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -75,7 +76,7 @@ function renderHistory() {
   if (rollSize === 0) {
     lineChart(chart, entries, {
       values: (r) => r.value,
-      describe: (r, v) => `${ctx.dateShort(r.date)} | ${r.course || 'Unknown course'} | ${r.score}/${r.par} | ${signed(v)} ${label()}`,
+      describe: (r, v) => `${ctx.dateShort(r.date)} | ${r.course || 'Unknown course'} | ${r.score}/${r.par} | ${[signed(v) + ' ' + label(), countsAs(v, r, ctx.ratingMode)].filter(Boolean).join(' | ')}`,
       onPoint: showRound,
       ariaLabel: 'Scores over time',
       emptyText: 'Add a few qualifying rounds to see this.',
@@ -114,6 +115,8 @@ function showRound(r) {
   const value = ctx.valueOf(r);
   if (ctx.ratingMode) parts.push(isNum(value) ? `${signed(value)} differential` : 'Needs course rating');
   parts.push(`${signed(over(r))} over par`);
+  const limited = countsAs(value, r, ctx.ratingMode);
+  if (limited) parts.push(limited);
   box.hidden = false;
   box.innerHTML = `<div class="detail-copy"><strong>${ctx.esc(r.course || 'Unknown course')}</strong><span class="hint">${parts.join(' | ')}</span></div><button type="button" class="btn small" data-edit="${ctx.esc(r.id)}">Edit round</button>`;
 }

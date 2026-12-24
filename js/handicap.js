@@ -1,16 +1,17 @@
 // The handicap estimate, with no DOM and no Firebase, so tests/handicap.test.js covers it in Node.
 //
-// A "value" is what a round counts as: the score over par, or the course differential in Rating + Slope mode.
+// A "value" is what a round counts as: the score over par, or the course differential in Rating + Slope mode. Very high
+// holes are limited first: `counted` on a round has the lower score for each mode (js/hole-limit.js).
 // Everything that depends on the player's choices takes their settings:
 //   { useCourseRatings, useCustomSelection, customBestCount, customWindowCount }
 
-import { differential } from './courses.js?v=20261224-5';
+import { differential } from './courses.js?v=20261224-7';
 
-export const overPar = (r) => Number(r.score) - Number(r.par);
+export const overPar = (r) => Number(r.counted?.overPar?.score ?? r.score) - Number(r.par);
 
 /** 9-hole rounds are recorded but not scored yet. */
 export const roundDifferential = (r) =>
-  r.holes === 9 || !Number.isFinite(r.rating) ? null : differential(r.score, r.rating, r.slope);
+  r.holes === 9 || !Number.isFinite(r.rating) ? null : differential(r.counted?.rating?.score ?? r.score, r.rating, r.slope);
 
 export const valueOf = (r, settings) => (settings.useCourseRatings ? roundDifferential(r) : overPar(r));
 

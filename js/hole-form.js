@@ -3,10 +3,10 @@
 // Like the Prince of Wales score, hole 1 is compared with hole 1 of every round as strokes against par, so rounds from
 // different courses can be mixed. The rounds are the ones selectRounds (js/prince.js) picks: 18 scores each, oldest first.
 
-import { HOLE_COUNT, hasHoleScores } from './prince.js?v=20261224-5';
-import { validPutts } from './hole-stats.js?v=20261224-5';
-import { lostOf } from './lost-balls.js?v=20261224-5';
-import { mean } from './stats.js?v=20261224-5';
+import { HOLE_COUNT, hasHoleScores } from './prince.js?v=20261224-7';
+import { validPutts } from './hole-stats.js?v=20261224-7';
+import { lostOf } from './lost-balls.js?v=20261224-7';
+import { mean } from './stats.js?v=20261224-7';
 
 export const DEFAULT_ROUNDS = 10;
 export const ENOUGH_TIMES = 2; // rounds at a course before one of its holes can be called the hardest or easiest
