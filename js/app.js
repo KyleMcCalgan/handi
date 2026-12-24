@@ -59,6 +59,7 @@ import { initMobile, showBottomNav, showPanel } from './mobile.js?v=20261224-7';
 import { initOffline } from './offline.js?v=20261224-7';
 import { initInstall } from './install-view.js?v=20261224-7';
 import { showToast, confirmDialog, alertDialog, withUndo } from './dialog.js?v=20261224-7';
+import { createCelebration } from './celebrate-view.js?v=20261224-7';
 
 let rounds = []; // derived: this user's rounds
 let settings = {
@@ -103,6 +104,7 @@ let formatPicker = null; // the window for choosing a game (js/format-picker.js)
 let popover = null; // what an "i" circle says (js/popover.js)
 let friendsWaiting = 0; // friend requests to answer
 let liveFrom = null; // where the live round was opened from
+let celebration = null; // when a new round lowers the handicap (js/celebrate-view.js)
 const connection = createConnection({
   onChange: ({ status, waiting, back }) => {
     const text = session ? barText({ status, waiting }) : '';
@@ -141,9 +143,10 @@ function compareHandicap(a, b, descending = false) {
 // A round points at a venue and a tee set in the shared library (js/course-data.js) and carries a snapshot of
 // their names and of the rating it was scored with, so rounds never depend on the library being loaded.
 const byName = (a, b) => a.name.localeCompare(b.name);
-// A course's id after merges, and the 18 pars on its scorecard (null without one).
+// A course's id after merges, and the 18 pars and stroke indexes on its scorecard (null without one).
 const venueIdOf = (id) => cd.getVenue(id)?.id || id;
 const parsOf = (r) => cardFor(cd.getVenue(r.courseId))?.pars || null;
+const strokeIndexOf = (r) => cardFor(cd.getVenue(r.courseId))?.strokeIndex || null;
 // Tee sets the player has played, with the rating that applies to them now (for the "what if" pickers).
 function teeProfiles() {
   const set = settings.ratingSet;
@@ -194,7 +197,7 @@ function rebuild() {
 // Limits very high holes for the handicap (js/hole-limit.js). True when a round now counts as something else, which also
 // happens when a course's stroke indexes load.
 function limitHoles() {
-  const counted = countedScores(ordered(), settings, (r) => cardFor(cd.getVenue(r.courseId))?.strokeIndex || null);
+  const counted = countedScores(ordered(), settings, strokeIndexOf);
   let changed = false;
   for (const r of rounds) {
     const next = counted.get(r.id);
@@ -219,6 +222,7 @@ function onDataChange() {
   updateBadges();
   renderAccount();
   renderAll();
+  celebration.check();
 }
 // The library is read on demand, so load the venues and tee sets this player uses (it is small).
 function preloadLibrary() {
@@ -360,6 +364,7 @@ function startSession(user) {
   joining.start(uid);
 }
 function stopSession() {
+  celebration?.reset();
   live?.stop();
   joining?.stop();
   home?.reset();
@@ -1404,6 +1409,7 @@ window.addEventListener('resize', () => {
 window.addEventListener('popstate', () => {
   if (signedOut) showSignedOutPage(); // the legal pages, or a scorecard link opened over the sign-in screen
   if (!sessionReady) return;
+  celebration.close(); // it is only passing by, so it does not hold up the page asked for
   const openModals = document.querySelectorAll('.modal-backdrop.show');
   if (openModals.length) {
     openModals.forEach((m) => close(m.id));
@@ -1526,6 +1532,8 @@ function prepareScorecards(fileName, data) {
 
 // ---- Start ---------------------------------------------------------------------------
 function boot() {
+  celebration = createCelebration({ rounds: ordered, settings: () => settings, strokeIndexOf });
+  celebration.init();
   home = createHome({
     data: homeData,
     context: courseContext,
@@ -1557,6 +1565,7 @@ function boot() {
     fire,
     toast: showToast,
     saved: (text) => showToast(savedText(text, connection.status()), { ms: connection.status() === 'offline' ? 5000 : 2600 }),
+    adding: celebration.adding,
     navigate: (step) => switchView('roundFlow', { param: { step } }),
     cancel: leaveFlow,
     done: (id) => switchView('roundDetail', { history: 'replace', param: { id } }),
@@ -1598,6 +1607,7 @@ function boot() {
     leave: () => switchView(liveFrom?.view || 'dashboard', { history: 'replace' }),
     openCard: (id, how = 'push') => switchView('scorecards', { history: how, param: { id } }),
     friends: getFriends,
+    adding: celebration.adding,
     begun: (...round) => joining.begun(...round),
     share: (id, kind) => joining.share(id, kind),
     changed: scorecardsChanged,
@@ -1610,6 +1620,7 @@ function boot() {
     savedRound: (id) => rawRounds.find((r) => r.id === id) || null,
     status: () => connection.status(),
     friends: getFriends,
+    adding: celebration.adding,
     addFriend: (who) => getBackend().addPlayer(who),
     ownCards: () => live.cards(),
     openCard: (id, how = 'push') => switchView('scorecards', { history: how, param: { id } }),

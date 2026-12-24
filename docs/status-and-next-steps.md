@@ -317,6 +317,14 @@ Version `20261223-18`. The Firestore rules changed and were published first.
 - The round page shows "104 counts as 95" and which holes were over. Friends see the same from the value they already receive.
 - What if and What do I need to shoot take a score without holes, so they count it in full.
 
+### Celebration when the handicap drops (24 December 2026)
+
+- `js/celebrate.js` decides, `js/celebrate-view.js` shows it, `js/sound.js` makes the sounds with the Web Audio API (no files). No rules change: the Sound switch is in `localStorage` (`handi.sound`).
+- It plays for a new round from Add round, a finished live card or Add to my rounds, when the handicap in use drops by 0.1 or more as shown. The page that saves calls `adding(id)` just before the write, and it is checked when that round appears, so edits, deletes, imports and rounds from another device never play it.
+- The handicap with the round is compared with the handicap without it, both at that moment, so a mode change or a stroke index that loads in between makes no difference.
+- It closes itself after 3 seconds (3.5 for a personal low).
+- [ ] On an iPhone and an Android phone: the sound plays after Save, keeps quiet with the silent switch on, and does not stop music that is playing.
+
 ## Still to do
 
 Events are set aside, with their decisions and open questions in [`ideas.md`](ideas.md).

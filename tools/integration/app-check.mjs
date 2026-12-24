@@ -1834,6 +1834,22 @@ await t('joining: Add to my rounds warns about a round that day, uses your own t
   assert.ok(!q('#liveHome [data-join=add]'), 'but Home does not ask again');
 });
 
+await t('joining: a score added from somebody else\'s card that lowers the handicap is celebrated', async () => {
+  const ids = ['h1', 'h2', 'h3'];
+  await seed(async (db) => {
+    for (const id of ids) await setDoc(doc(db, 'users/u8/rounds/' + id), { date: '2026-09-01', courseId: 'royaldurbangolfclub', courseName: 'Royal Durban Golf Club', teeId: 'white', teeName: 'White', holes: 18, ratingSet: 'women', rating: 73.1, slope: 130, ratingSource: 'official', score: 110, par: 72, qualifying: true, notes: '' });
+  });
+  await swap('u8', 'Ann');
+  goTo('#scorecards/' + cardId);
+  click(await until(() => q('[data-join=add]', S), 'the button'));
+  click(await until(() => q('.dlg [data-dlg=ok]'), 'the warning'));
+  const box = await until(() => q('.cel-backdrop'), 'the celebration');
+  assert.match(text(box), /New personal low/);
+  click(q('.cel-done', box));
+  await until(() => !q('.cel-backdrop'), 'it to go');
+  for (const id of [...ids, 'sc-' + cardId]) await deleteDoc(doc(globalThis.__db, 'users/u8/rounds/' + id));
+});
+
 await t('joining: a new player chooses a rating table first, and nine holes are added as nine', async () => {
   await swap('u9', 'Guest');
   goTo('#scorecards/' + cardId);
@@ -2004,6 +2020,119 @@ await t('stats: very high holes are limited for the handicap, once the stroke in
   window.location.hash = '#rounds/f0';
   await until(() => /92 against par 72/.test(text(page)), 'a round without hole scores counts in full');
   assert.doesNotMatch(text(page), /counts as/);
+});
+
+/* ------------------------------------------ a new round that lowers the handicap */
+const party = () => q('.cel-backdrop:not(.leave)');
+const quiet = async (why) => {
+  await sleep(300);
+  assert.ok(!party(), why + ': ' + text(party()));
+};
+// Records what is played: the pitch of every note, and whether the audio was started inside the tap.
+const heard = { notes: [], wokenBy: '' };
+let tapping = '';
+class FakeAudio {
+  constructor() { heard.wokenBy = tapping; this.state = 'suspended'; this.currentTime = 0; }
+  resume() { this.state = 'running'; return Promise.resolve(); }
+  suspend() { this.state = 'suspended'; return Promise.resolve(); }
+  param() { return { value: 0, setValueAtTime(v) { this.value = v; }, exponentialRampToValueAtTime() {}, setTargetAtTime() {} }; }
+  createGain() { return { gain: this.param(), connect: (x) => x }; }
+  createOscillator() { const frequency = this.param(); return { frequency, connect: (x) => x, start: () => heard.notes.push(frequency.value), stop() {} }; }
+}
+const untick = (el) => {
+  el.checked = false;
+  for (const name of ['input', 'change']) el.dispatchEvent(new window.Event(name, { bubbles: true }));
+};
+const CEL = 'users/cel1/rounds';
+const celRound = (score, extra = {}) => ({ date: '2026-11-01', courseId: 'royaldurbangolfclub', courseName: 'Royal Durban Golf Club', teeId: 'white', teeName: 'White', holes: 18, ratingSet: 'men', score, par: 72, qualifying: true, notes: '', ...extra });
+const addOne = async (score, before = () => {}) => {
+  const ids = async () => (await getDocs(collection(globalThis.__db, CEL))).docs.map((d) => d.id);
+  const had = await ids();
+  await openSheet();
+  click(await until(() => q('[data-pick-mine]'), 'my course'));
+  await until(() => $('rsScore'), 'the score step');
+  before('score');
+  type($('rsScore'), String(score));
+  await goNext('#roundSave:not([hidden])');
+  before('review');
+  tapping = 'save';
+  click($('roundSave'));
+  tapping = '';
+  return until(async () => (await ids()).find((id) => !had.includes(id)), 'the round');
+};
+
+await t('celebration: a new round that lowers the handicap counts it down once, with sound started in the tap', async () => {
+  window.AudioContext = FakeAudio;
+  await seed(async (db) => {
+    await setDoc(doc(db, 'users/cel1'), { ...base, useCourseRatings: false, ratingSet: 'men' });
+    // 20 rounds: 10 over once, long ago, and 20 over since. The best 8 make 18.75.
+    for (let i = 0; i < 20; i++) await setDoc(doc(db, `${CEL}/c${String(i).padStart(2, '0')}`), celRound(i ? 92 : 82, { date: `2026-10-${String(i + 1).padStart(2, '0')}` }));
+  });
+  await signIn('cel1', 'Cel');
+  await quiet('nothing on opening the app');
+  await addOne(100);
+  await quiet('it went up: the best round dropped out');
+  assert.deepEqual(heard.notes, []);
+  await addOne(84); // (12 + 7 x 20) / 8
+  const box = await until(party, 'the celebration');
+  assert.match(text(box), /Your handicap is down.*1\.0 lower than 20\.0/);
+  assert.ok(!box.classList.contains('low'), 'it was 10 once');
+  assert.equal(document.activeElement, q('.cel-done'));
+  assert.ok($('roundDetail').classList.contains('active'), 'the round page is there behind it');
+  const seen = new Set();
+  await until(() => (seen.add(text(q('.cel-number', box))), box.classList.contains('landed')), 'the ball in the hole');
+  assert.ok(seen.size > 4, 'it counts: ' + [...seen]);
+  assert.equal(text(q('.cel-number', box)), '19.0');
+  assert.equal(text(q('[role=status]', box)), 'Your handicap went down from 20.0 to 19.0.');
+  assert.equal(heard.wokenBy, 'save', 'an iPhone needs this');
+  assert.ok(heard.notes.length > 10 && heard.notes.some((n) => Math.round(n) === 1047), 'ticks and a chime');
+  await until(() => !q('.cel-backdrop'), 'it to close by itself', 4000);
+});
+
+await t('celebration: not for an edit, a round that does not count, nine holes, a delete, an undo, the mode or another device', async () => {
+  const id = await addOne(70, (step) => step === 'review' && untick($('rsQualifying')));
+  assert.equal((await getDoc(doc(globalThis.__db, `${CEL}/${id}`))).data().qualifying, false);
+  await quiet('a round that does not count');
+  await addOne(36, (step) => step === 'score' && click(q('[data-holes="9"]')));
+  await quiet('nine holes');
+  window.location.hash = '#rounds/c10/edit';
+  await until(() => $('rsScore') && $('rsScore').value === '92', 'the edit');
+  type($('rsScore'), '73');
+  click($('roundSave'));
+  await until(async () => (await getDoc(doc(globalThis.__db, `${CEL}/c10`))).data().score === 73, 'the edit');
+  await quiet('an edit');
+  click(await until(() => q('[data-delete-round=c10]'), 'delete'));
+  await dialogOk();
+  click(await until(() => q('#toast .toast-action'), 'Undo'));
+  await until(async () => (await getDoc(doc(globalThis.__db, `${CEL}/c10`))).exists(), 'the round to come back');
+  await quiet('a delete that was undone');
+  await setDoc(doc(globalThis.__db, `${CEL}/other`), celRound(71));
+  await quiet('a round from another device');
+  click(q('[data-mode=rating]'));
+  await quiet('the mode');
+  click(q('[data-mode=overPar]'));
+  await quiet('the mode');
+});
+
+await t('celebration: a personal low is a bigger one, Escape skips it, and Settings turns the sound off', async () => {
+  window.location.hash = '#settings';
+  assert.ok($('soundToggle').checked, 'on until somebody turns it off');
+  untick($('soundToggle'));
+  assert.equal(localStorage.getItem('handi.sound'), 'off');
+  heard.notes = [];
+  // the best 8 are far lower than anything before them
+  for (let i = 0; i < 8; i++) await setDoc(doc(globalThis.__db, `${CEL}/low${i}`), celRound(74));
+  await quiet('rounds from another device');
+  await addOne(60);
+  const box = await until(party, 'the celebration');
+  assert.ok(box.classList.contains('low'));
+  assert.match(text(box), /New personal low/);
+  document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+  assert.ok(!party(), 'skipped');
+  assert.deepEqual(heard.notes, []);
+  localStorage.removeItem('handi.sound');
+  $('soundToggle').checked = true;
+  $('soundToggle').dispatchEvent(new window.Event('change', { bubbles: true }));
 });
 
 await t('stats: putts, fairways and greens are in Statistics, with what they are based on', async () => {

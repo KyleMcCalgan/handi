@@ -11,6 +11,7 @@
 // `host` is what the app provides:
 //   context()                 see courseContext() in js/app.js
 //   chooseRatingSet(set), savedRound(id), status(), openHit(), changed()
+//   adding(id)                a round is about to be saved, new or corrected
 //   deleteRound(id, words)    asks first; `words` replace the usual question
 //   go(sub, history)          '' | hole number | 'card' | 'finish'
 //   leave(), openCard(id, history)
@@ -411,6 +412,7 @@ export function createLive(root, host) {
     outbox = [...outbox.filter((x) => x.id !== id), entry];
     storeOutbox();
     sent.delete(id);
+    if (round) host.adding(round.id);
     send(entry);
     showToast(savedText(fix ? 'Scorecard corrected' : 'Round finished', host.status()), { ms: host.status() === 'offline' ? 5000 : 2600 });
     if (fix) fix = null;
