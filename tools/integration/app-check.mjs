@@ -2,7 +2,7 @@ import { register } from 'node:module';
 register('./loader.mjs', import.meta.url);
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
-import { doc, getDoc, setDoc, updateDoc, deleteField, deleteDoc, getDocs, collection, Timestamp } from 'firebase/firestore';
+import { doc, getDoc, setDoc, updateDoc, deleteField, deleteDoc, getDocs, collection, Timestamp, onSnapshot, disableNetwork, enableNetwork } from 'firebase/firestore';
 import assert from 'node:assert/strict';
 import { installDom, until, sleep, type, click, choose, select } from './dom.mjs';
 
@@ -2602,7 +2602,7 @@ await t('playing: a yes shares it, with everybody who joined and wants it, after
   await until(async () => (await seen('p1')).played === 1 && (await seen('p2')).played === 1, 'the first hole');
   const [own, hers] = [await seen('p1'), await seen('p2')];
   assert.deepEqual([own.lastHoles, hers.lastHoles, hers.lastStrokes[0] - own.lastStrokes[0]], [[1], [1], 1]);
-  assert.doesNotMatch(JSON.stringify([own, hers]), /Pat|Ann|Typed|p1|p2|p3/);
+  assert.doesNotMatch(JSON.stringify([own, hers]).replaceAll(own.group, ''), /Pat|Ann|Typed|p1|p2|p3/);
   assert.deepEqual([await seen('p3'), await seen('p9')], [undefined, undefined], 'sharing off, and somebody who only looks');
   assert.equal((await cardsOf('p1')).find((c) => c.id === cardId).status, 'playing');
 });
@@ -2666,6 +2666,171 @@ await t('playing: discarding takes it away too, also a round that another phone 
   click(await until(() => q(`[data-card-delete="${id}"]`), 'Discard'));
   click(await until(() => q('.dlg [data-dlg=ok]'), 'the question'));
   await until(async () => !(await seen('p1')) && !(await seen('p2')), 'both to go');
+});
+
+/* ---- the same part of the app without its pages, so that one player can have two devices, or an old copy of the note ---- */
+const { createSharing } = await import('../../js/playing-share.js?v=20261224-7');
+const { readCard } = await import('../../js/live.js?v=20261224-7');
+const { takeOff } = await import('../../js/scorecards-firebase.js?v=20261224-7');
+const device = (uid, { entries = [], own = 0 } = {}) => {
+  const it = createSharing({ friends: () => PALS, entries: () => entries, own: () => own });
+  it.start(uid);
+  it.off = () => it.stop();
+  return it;
+};
+/** Signs in without the app's pages, with `note` stored. Gives the changes of the note's round since then. */
+const alone = async (uid, note) => {
+  globalThis.__fireUser(null);
+  await seed((db) => (note ? setDoc(doc(db, 'users', uid, 'game/playing'), note) : deleteDoc(doc(db, 'users', uid, 'game/playing'))));
+  const changes = [];
+  const stop = onSnapshot(doc(as(uid), 'users', uid, 'game/playing'), (d) => {
+    const now = d.data()?.round || '';
+    if (now !== changes.at(-1)) changes.push(now);
+  });
+  await until(() => changes.length, 'the note');
+  return { changes, stop, db: globalThis.__db };
+};
+const cardFor = async (id) => {
+  const card = { ...(await cardsOf('p1'))[0], status: 'playing', startedAt: Date.now() };
+  delete card.id;
+  await seed((db) => setDoc(doc(db, 'scorecards', id), card));
+  return readCard(card);
+};
+const own = { date: '2026-12-24', player: 1, joined: true };
+
+await t('playing: a device with an old copy cannot turn sharing on again, nor bring the note back', async () => {
+  for (const later of [{ on: false }, null]) {
+    const { stop, db } = await alone('p4', { on: true, by: 's1', round: 'ABCD2345', at: Timestamp.now() });
+    const phone = device('p4');
+    await until(() => phone.state().asked, 'the note');
+    await disableNetwork(db);
+    await seed((d) => (later ? setDoc(doc(d, 'users/p4/game/playing'), later) : deleteDoc(doc(d, 'users/p4/game/playing'))));
+    phone.scoring('a-card-started-without-signal', await cardFor('a-card-started-without-signal'), []); // the scorer's permission ends
+    phone.waiting('s2', 'EFGH2345');
+    await sleep(500);
+    await enableNetwork(db);
+    await sleep(1500);
+    assert.equal((await noteOf('p4'))?.on, later?.on, 'the answer from the other device stays');
+    assert.equal(await seen('p4'), undefined);
+    phone.off();
+    stop();
+  }
+});
+
+await t('playing: the player\'s own answer counts, on whichever device', async () => {
+  const { stop } = await alone('p4', { on: false, by: 's1', round: 'ABCD2345', at: Timestamp.now() });
+  const phone = device('p4');
+  await until(async () => { const n = await noteOf('p4'); return n.on === false && !n.by; }, 'the scorer\'s account to go from a note that is off');
+  phone.setOn(true);
+  await until(async () => (await noteOf('p4')).on === true, 'on');
+  phone.waiting('s2', 'EFGH2345');
+  await until(async () => (await noteOf('p4')).by === 's2', 'the scorer');
+  phone.setOn(false);
+  await until(async () => { const n = await noteOf('p4'); return n.on === false && !n.by; }, 'off');
+  phone.off();
+  stop();
+});
+
+await t('playing: a player who is taken off the card is not sent again', async () => {
+  const id = 'a-card-to-be-taken-off-1';
+  const card = await cardFor(id);
+  await seed(async (db) => {
+    await setDoc(doc(db, 'users/p2/game/playing'), { on: true, by: 'p1', round: id, at: Timestamp.now() });
+    await setDoc(doc(db, 'users/p2/scorecards', id), { ownerUid: 'p1', ownerName: 'Pat', courseName: 'Club', ...own });
+    await setDoc(doc(db, 'scorecards', id, 'people/p2'), { name: 'Ann', player: 1 });
+    await setDoc(doc(db, 'scorecards', id, 'claimed/1'), { uid: 'p2' });
+  });
+  for (const guests of [[], [{ uid: 'p2', player: 1 }], undefined]) {
+    const { stop } = await alone('p1', { on: true });
+    const phone = device('p1', { own: Date.now() });
+    phone.scoring(id, card, guests);
+    await until(() => seen('p2'), 'Ann');
+    takeOff(id, { uid: 'p2', player: 1 });
+    phone.removed(id, 'p2');
+    await sleep(1200);
+    assert.equal(await seen('p2'), undefined, 'gone, and not back');
+    phone.ended(id);
+    await sleep(200);
+    phone.off();
+    stop();
+    await seed(async (db) => {
+      await setDoc(doc(db, 'users/p2/scorecards', id), { ownerUid: 'p1', ownerName: 'Pat', courseName: 'Club', ...own });
+      await setDoc(doc(db, 'scorecards', id, 'people/p2'), { name: 'Ann', player: 1 });
+      await setDoc(doc(db, 'scorecards', id, 'claimed/1'), { uid: 'p2' });
+    });
+  }
+});
+
+await t('playing: an invite that was not answered shows nobody, also with an earlier permission', async () => {
+  const id = 'a-card-with-an-open-invite';
+  const card = await cardFor(id);
+  await seed(async (db) => {
+    await setDoc(doc(db, 'users/p2/game/playing'), { on: true, by: 'p1', round: 'an-earlier-card-of-today', at: Timestamp.now() });
+    await setDoc(doc(db, 'scorecards', id, 'claimed/1'), { uid: 'p2' });
+  });
+  const { stop } = await alone('p1', { on: true });
+  const phone = device('p1', { own: Date.now() });
+  phone.scoring(id, card, []);
+  await until(() => seen('p1'), 'their own');
+  await sleep(800);
+  phone.scoring(id, card); // the next hole
+  await sleep(800);
+  assert.equal(await seen('p2'), undefined);
+  await seed((db) => setDoc(doc(db, 'scorecards', id, 'people/p2'), { name: 'Ann', player: 1 }));
+  await until(() => seen('p2'), 'Ann, once she joined');
+  phone.ended(id);
+  await until(async () => !(await seen('p2')), 'the end');
+  phone.off();
+  stop();
+});
+
+await t('playing: two devices of one player do not undo each other\'s note', async () => {
+  // each waits for another round
+  const one = await alone('p4', { on: true });
+  let [a, b] = [device('p4'), device('p4')];
+  a.waiting('s1', 'ABCD2345');
+  b.waiting('s2', 'EFGH2345');
+  await sleep(2000);
+  assert.ok(one.changes.length <= 4, 'waiting: ' + one.changes.length);
+  a.notWaiting('ABCD2345'); b.notWaiting('EFGH2345'); // both keep it in the same place here
+  await sleep(300);
+  a.off(); b.off(); one.stop();
+  // one waited for the round that has started, and the other has only an older one
+  const now = Date.now();
+  const entries = [
+    { id: 'the-newer-one-not-opened', ownerUid: 's1', code: 'ABCD2345', player: 1, joined: false, card: { status: 'playing', startedAt: now - 60000 } },
+    { id: 'the-older-one-still-open', ownerUid: 's2', code: '', player: 1, joined: true, card: { status: 'playing', startedAt: now - 3600000 } },
+  ];
+  const two = await alone('p4', { on: true });
+  b = device('p4', { entries });
+  await until(async () => (await noteOf('p4')).by === 's2', 'the older one');
+  a = device('p4', { entries });
+  a.waiting('s1', 'ABCD2345');
+  await sleep(2000);
+  assert.ok(two.changes.length <= 4, 'started: ' + two.changes.length);
+  assert.equal((await noteOf('p4')).by, 's1');
+  a.off(); b.off(); two.stop();
+});
+
+await t('playing: whatever another device does, a phone changes the note only a few times, and the switch still works', async () => {
+  const { stop, db } = await alone('p4', { on: true });
+  const entries = [{ id: 'the-one-this-phone-knows', ownerUid: 's1', code: '', player: 1, joined: true, card: { status: 'playing', startedAt: Date.now() } }];
+  const phone = device('p4', { entries });
+  let gave = 0;
+  const other = onSnapshot(doc(db, 'users/p4/game/playing'), { includeMetadataChanges: true }, (d) => {
+    if (d.data()?.by !== 's1' || d.metadata.hasPendingWrites || gave > 30) return;
+    gave++;
+    setDoc(doc(db, 'users/p4/game/playing'), { on: true });
+  });
+  await sleep(2500);
+  assert.ok(gave >= 2 && gave <= 5, 'times: ' + gave);
+  phone.setOn(false);
+  await until(async () => (await noteOf('p4')).on === false, 'off');
+  phone.setOn(true);
+  await until(async () => (await noteOf('p4')).on === true, 'on');
+  other();
+  phone.off();
+  stop();
 });
 
 await env.cleanup();

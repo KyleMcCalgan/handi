@@ -1467,6 +1467,7 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     await holeOf([4, 3, 1, 1]);
     await wait(async () => (await at('playing/' + sam.id)).played === 3, 'three holes');
     await visitFriends();
+    await checkNow(); // an answer of the last 30 seconds is used again, and an earlier part may have asked
     await text(page, F + ' .pn-list', /Sam.*After 3 of 18 holes.*Playing with Ann and 2 others.*Updated just now/);
     await text(page, F + ' .pn-list', /Ann.*Playing with Sam and 2 others/);
     assert.match(await page.getAttribute(`${F} .pn-row[data-id="${sam.id}"]`, 'aria-label'), /^Sam, Royal Durban, \d over par after 3 of 18 holes, playing with Ann and 2 others, updated just now$/);
@@ -1542,8 +1543,10 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     await text(sam.page, '#livePage', /moved to another phone/);
     await pause(500);
     assert.ok(await at('playing/' + sam.id), 'the old phone takes nothing away');
+    await visitFriends();
+    await checkNow();
     await visitFriends('#friends/' + sam.id);
-    await text(page, F, /Playing now/);
+    await text(page, F + ' .pn-hero', /Playing now/);
     await p.click('#livePage [data-live-card]');
     await p.click('#livePage [data-live-finish]');
     await p.click('#livePage [data-live-done]');

@@ -3,7 +3,7 @@
 
 import { getDb } from './firebase.js?v=20261224-7';
 import { listenAgain, isRefused, AGAIN_MS } from './connection.js?v=20261224-7';
-import { doc, onSnapshot, getDocFromServer, setDoc, deleteDoc, writeBatch, serverTimestamp, Timestamp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import { doc, onSnapshot, getDocFromServer, setDoc, deleteDoc, deleteField, writeBatch, serverTimestamp, Timestamp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
 const playingRef = (uid) => doc(getDb(), 'playing', uid);
 const noteRef = (uid) => doc(getDb(), 'users', uid, 'game', 'playing');
@@ -28,10 +28,22 @@ export const watchNote = (uid, changed, failed) =>
     failed,
   );
 
-/** Saves the whole note. With `end`, what friends see goes in the same step. */
-export function saveNote(uid, { on, by, round }, { end = false } = {}) {
+/** Saves the player's own answer, as the whole note. With "off", what friends see goes in the same step. */
+export function saveAnswer(uid, on) {
   const batch = writeBatch(getDb());
-  batch.set(noteRef(uid), by ? { on, by, round, at: serverTimestamp() } : { on });
+  batch.set(noteRef(uid), { on });
+  if (!on) batch.delete(playingRef(uid));
+  return batch.commit();
+}
+
+/**
+ * Saves which scorer may write for this player, { by, round }, or null for nobody. It never touches `on`: this phone may
+ * have an old copy of the player's answer, which is saveAnswer's alone. An update, so it is refused when there is no note
+ * (any more). With `end`, what friends see goes in the same step.
+ */
+export function savePermit(uid, permit, { end = false } = {}) {
+  const batch = writeBatch(getDb());
+  batch.update(noteRef(uid), permit ? { by: permit.by, round: permit.round, at: serverTimestamp() } : { by: deleteField(), round: deleteField(), at: deleteField() });
   if (end) batch.delete(playingRef(uid));
   return batch.commit();
 }

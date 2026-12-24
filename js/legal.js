@@ -89,7 +89,7 @@ function privacy(app, o) {
       list([
         'A name somebody typed on a scorecard you were not on with your account. Nothing links it to you, so ask the person who scored it, or us.',
         'The copy on your own devices, until you clear it there.',
-        `If you scored a round for somebody shortly before, a private note on their account with your account number, until they next open ${app}.`,
+        `If you scored a round for somebody shortly before, a private note on their account with your account number, until they open ${app} again, at the latest the first time after 12 hours.`,
       ]),
     ),
     section(

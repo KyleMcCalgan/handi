@@ -73,22 +73,25 @@ const isCode = (round) => typeof round === 'string' && round.length === 8; // a 
  * `card` (null while it loads): [{ id, ownerUid, code, player, joined, card }]. `own` is when the round they score
  * themselves started, on this phone or another, or 0. The round that started last counts. `waited` is the code they joined
  * with before the start: an invite with that code is a round they joined, even when they have not opened Handi since.
- * Returns { note, end }; with `end` what friends see goes too. `note.at` is added when it is saved.
+ * Returns { permit, end }: the scorer who may write for them, { by, round }, or null for nobody; with `end` what friends see
+ * goes too. Whether they share at all is never changed here. Every device of the player must come to the same answer from
+ * the same note and cards, or they would undo each other's for ever.
  */
 export function noteChange(note, { entries, own = 0, waited = '', now }) {
+  if (note?.on === false && note.by) return { permit: null, end: true }; // turned off while another device gave it
   if (note?.on !== true) return null;
   const waits = Boolean(note.by) && isCode(note.round); // for a round that has not started, so an older one does not count
   const since = (startedAt) => !waits || startedAt > (note.at ?? now);
-  const agreed = (e) => e.joined || (Boolean(e.code) && (e.code === waited || e.code === note.round));
+  const agreed = (e) => e.joined || e.id === note.round || (Boolean(e.code) && (e.code === waited || e.code === note.round));
   const joined = entries
     .filter((e) => agreed(e) && e.player > 0 && e.card && maySend(e.card, now) && (e.code === note.round || since(e.card.startedAt)))
     .sort((a, b) => b.card.startedAt - a.card.startedAt)[0];
-  if (own && now - own < ROUND_MS && since(own) && own >= (joined?.card.startedAt ?? 0)) return note.by ? { note: { on: true }, end: false } : null;
-  if (joined && joined.id !== note.round) return { note: { on: true, by: joined.ownerUid, round: joined.id }, end: false };
+  if (own && now - own < ROUND_MS && since(own) && own >= (joined?.card.startedAt ?? 0)) return note.by ? { permit: null, end: false } : null;
+  if (joined && joined.id !== note.round) return { permit: { by: joined.ownerUid, round: joined.id }, end: false };
   if (!note.by) return null;
   const entry = entries.find((e) => e.id === note.round);
   const over = !waits && (!entry || entry.card?.status === 'finished');
-  return over || now - (note.at ?? now) > PERMIT_MS ? { note: { on: true }, end: true } : null;
+  return over || now - (note.at ?? now) > PERMIT_MS ? { permit: null, end: true } : null;
 }
 
 /* ------------------------------------------------------- the friend's side */

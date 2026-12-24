@@ -46,7 +46,8 @@ All ten fields are always there. Nothing else is allowed.
 | `round` | string, optional | The card id or lobby code this is for. Only their own app uses it |
 | `at` | server timestamp, optional | When `by` was given |
 
-Always written whole with `setDoc`: `{on:true}`, `{on:false}` or `{on:true, by, round, at}`.
+Only the player's own answer (the dialog and the switch) writes `on`: `setDoc` with `{on:true}` or `{on:false}`. Everything the app changes by itself is an
+`updateDoc` of `by`, `round` and `at` only, so a device with an old copy cannot turn sharing on again, nor bring back the note of a deleted account.
 
 ## 3. Rules
 
@@ -115,11 +116,12 @@ its own**, never in a batch with another player's or with the card, because one 
 
 **The player's own phone** writes the note.
 
-- *Joining before the start:* once they wait in a lobby as a player, `{on:true, by: lobby.ownerUid, round: code, at}`. Then their phone can
-  stay in the pocket. Leaving the lobby puts back `{on:true}` if `round` is that code.
+- *Joining before the start:* once they wait in a lobby as a player, `by: lobby.ownerUid, round: code, at`. Then their phone can
+  stay in the pocket. Leaving the lobby clears them if `round` is that code.
 - *On a card:* after every change of entries or cards, `noteChange()` (section 8) compares the note with the cards they joined, and says what to
   write. This one place covers accepting, joining late, two phones, being removed, the finish, and an update of Handi during a round.
-- *Starting their own round:* `{on:true}` if the note had a `by`, before the first summary.
+- *Starting their own round:* clears `by`, `round` and `at` if there is a `by`, before the first summary.
+- Each device does this by itself at most **5 times in 10 minutes**, then waits. The switch has no such limit.
 - A friend who was invited but has not opened Handi and joined does not show. That cannot be helped, and is right.
 
 **The scorer's phone** writes summaries for: itself (if its note is on, it has no `by`, and it has at least one friend), everybody in the card's
@@ -164,7 +166,7 @@ the card (`copyDue`) brings 80 down to about 32, by changing one condition.
 | Switch off | One batch, `{on:false}` and the delete. Without signal it only takes effect when there is some, and the page says so |
 | Unfriended | The next read is refused; the page drops them as soon as the friendship goes |
 | Account deleted | `deletePlayerData` deletes `playing/{uid}` **and** the note in its first batch, so no scorer can write it again |
-| The scorer deletes their account mid-round | The others' summaries have nothing about the scorer, and end after 3 hours. Their private notes keep the scorer's account number in `by` until their own Handi next opens (`noteChange` clears it). The privacy notice says so |
+| The scorer deletes their account mid-round | The others' summaries have nothing about the scorer, and end after 3 hours. Their private notes keep the scorer's account number in `by` until their own Handi opens again, at the latest the first time after 12 hours (`noteChange` clears it). The privacy notice says so |
 | Signed out mid-round | The 3 hours. After signing in again it goes on |
 
 ## 7. Old versions, with the rules published first
@@ -187,7 +189,7 @@ summaryOf(card, p, group)         the document without asOf
 maySend(card, now)                status 'playing' and now - startedAt < ROUND_MS
 readPlaying(uid, raw, now)        { uid, ...fields, asOf: ms }, or null when malformed or older than FRESH_MS
 company(row, rows, names, me)     { you, friends: [{ uid, name }], rest }
-noteChange(note, { entries, own, waited, now })   null | { note, end }
+noteChange(note, { entries, own, waited, now })   null | { permit, end }. permit: { by, round }, or null for nobody
 scoreText(toPar), scoreSpoken(toPar), progressText(row), companyText(c), updatedText(ms, now)
 rowHTML, friendHTML, homeHTML, switchHTML            strings; every name and course escaped
 ```
@@ -195,18 +197,21 @@ rowHTML, friendHTML, homeHTML, switchHTML            strings; every name and cou
   go back over holes with a score. With every hole scored, the last hole. So a missed hole 5 does not matter and a start on 10 works.
 - `company`: `rows` with the same `group` and `courseName`, other than `row` itself. The viewer's own row is `you`. `rest = max(0, others - friends - you)`.
 - `noteChange`. `entries` is `[{ id, ownerUid, date, player, joined, card | null }]`. In this order:
-  1. `on` is not `true`: null.
-  2. `own` (when the round they score themselves started, on any of their phones; 0 for none) is newer than every joined round and under ROUND_MS old: `{on:true}` if there is a `by`, `end: false`; else null.
-  3. `current` is the newest (`startedAt`) entry that is joined, or an invite whose code or id they were waiting for, with `player > 0`, and a card with status `playing` that started under ROUND_MS ago. If there is one and its id
-     is not `round`: `{on:true, by: ownerUid, round: id}`, `end: false`.
+  1. `on` is `false` with a `by` (another device gave it meanwhile): permit null, `end: true`. Otherwise, `on` is not `true`: null.
+  2. `own` (when the round they score themselves started, on any of their phones; 0 for none) is newer than every joined round and under ROUND_MS old: permit null if there is a `by`, `end: false`; else null.
+  3. `current` is the newest (`startedAt`) entry that is joined, or an invite whose code they were waiting for or whose code or id is `round`, with `player > 0`, and a card with status `playing` that started under ROUND_MS ago. If there is one and its id
+     is not `round`: `{by: ownerUid, round: id}`, `end: false`.
   4. There is a `by`, and either `at` is over PERMIT_MS old, or `round` is not an 8-character code and its entry is gone or its card is finished:
-     `{on:true}`, `end: true`.
+     permit null, `end: true`.
   5. null.
+
+  Every device must come to the same answer from the same note and cards.
 
 **`js/playing-firebase.js`**
 ```
 watchNote(uid, changed, failed)   with listenAgain and metadata. changed(note | null), and not at all for "missing" from the cache alone
-saveNote(uid, note, { end })      adds at: serverTimestamp() when there is a `by`; with `end` also deletes playing/{uid}, in one batch
+saveAnswer(uid, on)               the whole note, {on}. With `false` also deletes playing/{uid}, in one batch
+savePermit(uid, permit, { end })  an update of by, round and at (server time), or deletes the three; never `on`. With `end` also deletes playing/{uid}
 sendPlaying(uid, summary, asOf)   setDoc, asOf as a Timestamp
 endPlaying(uid)                   deleteDoc
 fetchPlaying(uid, mine)           raw | null (missing or permission-denied); throws otherwise. Your own is asked again when refused
@@ -218,15 +223,15 @@ start(uid), stop()
 pause(), resume()                 pause: before deleting the account, nothing is written any more; resume: it was not deleted
 changed()                         runs noteChange; not before both the note and the entries are known
 waiting(ownerUid, code), notWaiting(code)
-scoring(id, card, guests)         sends what differs; `guests` ([{ uid, player }]) only at the start
+scoring(id, card, guests)         sends what differs; `guests` ([{ uid, player }], also empty) only at the start
 ended(id, uids = [])              deletes for everybody in `sent`, `uids`, and yourself if your note has no `by`; forgets the round
 handedOver(id)                    forgets the round, deletes nothing
-removed(id, uid)                  endPlaying(uid), and no longer sends for them
+removed(id, uid)                  endPlaying(uid), and no longer sends for them, although `people` and `claimed` do not both say so at once
 state()                           { known, asked, on }
 setOn(on), subscribe(fn)
 ```
-- Keeps `{ id, group, guests, sent: { uid: text } }` with `js/live-store.js` under `share:{uid}`, so a restart neither resends nor changes `group`. The calls wait for it to load.
-- `watchPeople` of `js/scorecards-firebase.js` (who joined, and whose place is held) runs while there is a round; when refused (the card is not on the server yet) it starts again after 2.5 s, like `watch()` in `join-view.js`. A new person: send. Somebody gone: drop them from `guests` and
+- Keeps `{ id, group, takenOver, guests, sent: { uid: text } }` with `js/live-store.js` under `share:{uid}`, so a restart neither resends nor changes `group`. The calls wait for it to load.
+- `watchPeople` of `js/scorecards-firebase.js` (who joined, and whose place is held) runs while there is a round; when refused (the card is not on the server yet) it starts again after 2.5 s, like `watch()` in `join-view.js`. A held place counts only on a phone that took the round over (`takenOver`). A new person: send. Somebody gone: drop them from `guests` and
   `sent`, delete nothing.
 - After a write resolves and the newest summary differs, send again. After a refusal, a newer summary that differs is sent once; otherwise wait for the next `scoring()`. A note the server refused is not saved again for 10 minutes.
 - The dialog (`ask()`): when the note is known without an `on`, there is an accepted friend, and it was not asked since the app opened. Called
@@ -337,7 +342,7 @@ your friends are playing now", "Could not check. No connection". Checks nobody a
 - Who can see it, *Friends you accepted*: add "While you are playing: the course, holes played, your score against par, your last three holes, when it was updated, and how many people you are with. If somebody
   you are with is also their friend and shares it too, {app} shows them that you play together. Nobody else is named. If another person scores for you, that person’s phone sends it."
 - How long it is kept: "What friends see while you play is deleted when the round is finished or discarded. If that does not happen, friends can no longer see it three hours after the last update, and the next round replaces it."
-  Add "what friends could see while you play" to the list of what deleting the account removes. Under "These are not changed": "If you scored a round for somebody shortly before, a private note on their account with your account number, until they next open {app}."
+  Add "what friends could see while you play" to the list of what deleting the account removes. Under "These are not changed": "If you scored a round for somebody shortly before, a private note on their account with your account number, until they open {app} again, at the latest the first time after 12 hours."
 - Your rights, *Stop sharing*: "Remove a friend on the Friends page, or turn off showing when you play there. The rest of your statistics cannot be shared only in part with somebody who is your friend."
 
 `js/help.js`, *friends*, second paragraph: "While you play a live round they also see the course, holes played, your score against par and your last three holes, unless you turn that off below."
@@ -387,6 +392,8 @@ When publishing: rules first, then the site.
 
 - A modified app of somebody you joined today could show nonsense about you for up to 12 hours, until you turn sharing off. The rules could look
   up the card in the note's `round`, but somebody who joined before the start and pocketed their phone has no card id there yet, only the lobby code.
+- After taking a round over on another phone, somebody who was invited to it and has not answered can show, if they had joined an earlier round of the same scorer in the last 12 hours
+  and that permission is still there. The new phone cannot tell them from somebody who joined before the start and has not opened Handi since.
 - A phone whose clock is over 15 minutes ahead or 3 hours behind does not share. No message.
 - Friends see the course name. That is a place at this moment, which is why the notice comes first. There is no per-friend choice.
 - No push messages, no live listeners, no history of rounds in progress.
@@ -398,6 +405,10 @@ When publishing: rules first, then the site.
 - **An invite that was never opened counts, if they were waiting for it.** Somebody who joined before the start, put the phone away, and turned the switch off and on later got no permission again.
   Their phone keeps the code they waited with (`waited:{uid}`). While they wait, an older round does not take its place.
 - **Who joined is read from `people` and `claimed`.** After taking over on another phone, players who had not opened Handi since the start were otherwise lost.
+  `claimed` also has invites nobody answered, so it counts only after taking over.
+- **Only the player's answer writes `on`.** At first every change saved the whole note, so a second device without signal could turn sharing on again.
+- **Two devices of one player agree, or stop.** An unopened invite that `round` names counts on every device; a lobby takes its place in the note when they join it or turn sharing on, not at every
+  change of the note. In case something else makes them disagree, there is the limit of 5 changes in 10 minutes.
 - `waiting` is also called when the Join page is opened again, and `notWaiting` also when the scorer takes them off the list or the round never starts.
 - The friend's page has two columns from 701 px. Home and the switch leave the score out when there is no par.
 - Section 7, "new site with old rules": nobody shows as playing, but **deleting an account is refused**, because its first batch has `playing/{uid}`. So the rules must go first.
