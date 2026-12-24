@@ -16,6 +16,75 @@
     <link rel="stylesheet" href="game/game.css?v=20261224-7" />
   </head>
   <body>
+    <!-- The splash screen. This script is all it needs, so it is right in the first paint and goes away even when the
+         app never loads. The app's side, and what is kept on the device for it, is js/splash.js. -->
+    <div class="splash" id="splash" aria-hidden="true" hidden>
+      <div class="splash-stage">
+        <div class="splash-green"></div>
+        <div class="splash-roll"><i></i></div>
+        <svg class="splash-flag" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14V2.5"></path><path d="M4.5 3H12L9.6 5.2 12 7.4H4.5"></path></svg>
+        <span class="brandmark splash-mark"><svg viewBox="0 0 16 16" width="60%" height="60%" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14V2.5"></path><path d="M4.5 3H12L9.6 5.2 12 7.4H4.5"></path><path d="M2.5 14h11"></path></svg></span>
+      </div>
+      <div class="splash-name">Handi</div>
+      <p class="splash-line" id="splashLine"></p>
+    </div>
+    <script>
+      (() => {
+        const SHOWN_MS = 1200; // from the first paint, and then a fade of 0.2 s
+        const LIMIT_MS = 3000; // then the page below says how loading goes
+        const splash = document.getElementById('splash');
+        let show = false;
+        try {
+          // once for each tab: not on a reload, nor when a tab that was open comes back
+          const opened = sessionStorage.getItem('handi.opened');
+          sessionStorage.setItem('handi.opened', '1');
+          const on = (key) => Boolean(localStorage.getItem(key));
+          show = !opened && on('handi.signedIn') && !on('handi.live') && !on('handi.join') && /^(#(home)?)?$/.test(location.hash);
+        } catch { /* storage blocked: it could not be told apart from a reload */ }
+        if (!show) return splash.remove();
+
+        let line = null;
+        try {
+          const today = new Date().toLocaleDateString('en-CA');
+          line = JSON.parse(localStorage.getItem('handi.splash')).lines.find((x) => x.text && (!x.until || x.until >= today));
+        } catch { /* nothing kept: only the logo */ }
+        document.getElementById('splashLine').textContent = line ? line.text : '';
+        splash.hidden = false;
+
+        let drawn = performance.now();
+        let ready = false;
+        let skipped = false;
+        let left = false;
+        let timer = 0;
+        const limit = setTimeout(leave, LIMIT_MS);
+        requestAnimationFrame(() => (drawn = performance.now()));
+        function leave() {
+          if (left) return;
+          left = true;
+          clearTimeout(limit);
+          clearTimeout(timer);
+          removeEventListener('keydown', skip, true);
+          splash.classList.add('leaving');
+          setTimeout(() => splash.remove(), 220);
+        }
+        function skip() {
+          skipped = true;
+          if (ready) leave();
+        }
+        splash.addEventListener('click', skip);
+        addEventListener('keydown', skip, true);
+        window.handiSplash = {
+          kind: line ? line.kind : '',
+          leave,
+          ready() {
+            if (ready) return;
+            ready = true;
+            if (skipped) leave();
+            else timer = setTimeout(leave, Math.max(0, drawn + SHOWN_MS - performance.now()));
+          },
+        };
+      })();
+    </script>
     <div class="auth" id="authScreen">
       <div class="auth-layout">
         <aside class="auth-hero">

@@ -58,6 +58,7 @@ import { initScorecards, showScorecards, renderScorecards } from './scorecards-v
 import { initMobile, showBottomNav, showPanel } from './mobile.js?v=20261224-7';
 import { initOffline } from './offline.js?v=20261224-7';
 import { initInstall } from './install-view.js?v=20261224-7';
+import { keepSplash, forgetSplash } from './splash.js?v=20261224-7';
 import { showToast, confirmDialog, alertDialog, withUndo } from './dialog.js?v=20261224-7';
 
 let rounds = []; // derived: this user's rounds
@@ -209,6 +210,7 @@ function onDataChange() {
   rebuild();
   preloadLibrary();
   publishToFriends();
+  keepSplashLines();
   if (!sessionReady) {
     sessionReady = true;
     openWaitingJoin();
@@ -235,10 +237,15 @@ function onCoursesChanged() {
   clearTimeout(courseRefresh);
   courseRefresh = setTimeout(() => {
     if (!sessionReady) return;
-    if (limitHoles()) publishToFriends();
+    if (limitHoles()) {
+      publishToFriends();
+      keepSplashLines();
+    }
     renderAll();
   }, 120);
 }
+// The line for the next time Handi opens (js/splash.js).
+const keepSplashLines = () => session && keepSplash(session.uid, eligible(), settings, new Date().toLocaleDateString('en-CA'));
 // What friends see is built from these rounds and your handicap (js/social.js and js/profile.js).
 function publishToFriends() {
   if (!session) return;
@@ -296,6 +303,7 @@ function startSession(user) {
   showSignedOutLegal('');
   session = { uid: user.uid, email: user.email || user.displayName || 'your account', user, stop: null };
   askTerms(user.uid);
+  forgetSplash(user.uid); // somebody else's
   showAuth('loading');
   startSocial(user);
   stopFriendsWatch = subscribeFriends((list) => {
@@ -432,6 +440,7 @@ function endSession() {
   // link that has not opened yet: another tab may just have been opened with it.
   if (session) window.history.replaceState(null, '', window.location.pathname + window.location.search);
   stopSession();
+  forgetSplash();
   signedOut = true;
   showAuth('signedOut');
   showSignedOutPage();

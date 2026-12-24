@@ -1281,6 +1281,103 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     await shot(page, screen + '-over-par');
   });
 
+  await online(`${screen}: home: the splash screen shows on a fresh start with a line that is true, and only then`, async () => {
+    /** Opens a new tab and notes when the splash was there. */
+    const open = async (hash = '', { on = context, before } = {}) => {
+      const p = await on.newPage();
+      watch(p);
+      await p.addInitScript(() => {
+        window.splashSeen = null;
+        setInterval(() => {
+          const el = document.getElementById('splash');
+          if (el && !el.hidden && !window.splashSeen) window.splashSeen = { from: performance.now(), line: document.getElementById('splashLine').textContent };
+          if (!el && window.splashSeen && !window.splashSeen.to) window.splashSeen.to = performance.now();
+        }, 10);
+      });
+      if (before) await before(p);
+      await p.goto(url + hash, { waitUntil: 'commit' });
+      return p;
+    };
+    const seen = (p) => p.evaluate(() => window.splashSeen);
+    const shell = (p) => p.waitForSelector('.shell:not([hidden])', { timeout: 30000 });
+    const gone = (p, timeout = 10000) => p.waitForFunction(() => window.splashSeen?.to && !document.getElementById('splash'), null, { timeout });
+    const none = async (p, what) => {
+      await shell(p);
+      assert.equal(await seen(p), null, what);
+      await p.close();
+    };
+
+    const lines = [];
+    let took = 0;
+    for (let i = 0; i < 2; i++) {
+      const p = await open();
+      await gone(p);
+      const { from, to, line } = await seen(p);
+      took = Math.round(to - from);
+      assert.ok(took > 1000 && took < 3600, `it was there for ${took} ms`);
+      assert.match(line, /^(Handicap -?\d+\.\d(, down \d+\.\d this month)?|Best round this year: \d+|\d rounds? to go before your \d+ drops out)$/);
+      lines.push(line);
+      if (!i) {
+        await shell(p);
+        await p.reload();
+        await none(p, 'not on a reload');
+      } else await p.close();
+    }
+    assert.notEqual(lines[0], lines[1], 'another line the next time');
+
+    // a tap ends it, and does not press what is underneath
+    const tapped = await open();
+    await tapped.waitForFunction(() => window.splashSeen);
+    await tapped.mouse.click(options.viewport.width / 2, options.viewport.height - 30);
+    await gone(tapped);
+    await shell(tapped);
+    assert.equal(await tapped.evaluate(() => location.hash), '#home');
+    await tapped.close();
+
+    await none(await open('#rounds/r4'), 'not on the way to another page');
+    await none(await open('#join/ABCD2345'), 'not on a join link');
+    await page.evaluate(() => localStorage.setItem('handi.live', '1'));
+    const live = await open();
+    await none(live, 'not with a live round');
+    await page.waitForTimeout(100);
+
+    // the app never loads: a copy of what this device keeps, without the service worker and without js/app.js
+    const state = await context.storageState();
+    for (const o of state.origins) o.localStorage = o.localStorage.filter((x) => x.name !== 'handi.live');
+    assert.ok(state.origins.some((o) => o.localStorage.some((x) => x.name === 'handi.splash')), 'the lines are kept');
+    for (const reducedMotion of ['no-preference', 'reduce']) {
+      const on = await browser.newContext({ ...options, storageState: state, serviceWorkers: 'block', reducedMotion });
+      const p = await open('', { on, before: (x) => x.route('**/js/app.js*', (r) => r.abort()) });
+      await p.waitForFunction(() => window.splashSeen);
+      const moving = await p.evaluate(() => document.getElementById('splash').getAnimations({ subtree: true }).length);
+      assert.equal(moving > 0, reducedMotion !== 'reduce', `${moving} animations with ${reducedMotion}`);
+      if (process.env.SHOTS) {
+        mkdirSync(process.env.SHOTS, { recursive: true });
+        for (const at of reducedMotion === 'reduce' ? [0] : [250, 560, 1200]) {
+          await p.evaluate((ms) => document.getElementById('splash').getAnimations({ subtree: true }).forEach((a) => { a.pause(); a.currentTime = ms; }), at);
+          await p.screenshot({ path: join(process.env.SHOTS, `${screen}-splash-${reducedMotion === 'reduce' ? 'still' : at}.png`) });
+        }
+      }
+      await gone(p, 6000);
+      await on.close();
+    }
+
+    // signed out: the sign-in screen as always, and nothing is left of the lines
+    const out = await browser.newContext(options);
+    const p = await open('', { on: out });
+    await p.waitForSelector('#authForms:not([hidden])', { timeout: 30000 });
+    assert.equal(await seen(p), null, 'not signed out');
+    await p.fill('#authEmail', email);
+    await p.fill('#authPassword', 'secret1');
+    await p.click('#authSubmit');
+    await shell(p);
+    await p.waitForFunction(() => JSON.parse(localStorage.getItem('handi.splash'))?.lines.length);
+    await p.evaluate(() => document.getElementById('signOutNav').click());
+    await p.waitForFunction(() => !document.getElementById('authForms').hidden && !localStorage.getItem('handi.splash'), null, { timeout: 20000 });
+    await out.close();
+    return `${took} ms, "${lines.join('", "')}"`;
+  });
+
   await t(`${screen}: pages: Account, Settings, Help and the legal pages fit, and folds open`, async () => {
     if (!(await page.isVisible('.shell'))) await appShown(page);
     for (const width of screen === 'phone' ? [320, 360, 412] : [760, 1000, 1280]) {

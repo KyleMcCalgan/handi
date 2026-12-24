@@ -7794,3 +7794,140 @@ a.cl-row {
     letter-spacing: -0.2px;
   }
 }
+
+/* ---- The splash screen (#splash in index.html, js/splash.js) ---- */
+/* Only transform and opacity move, so it stays smooth while the app loads. */
+.splash {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--green);
+  text-align: center;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: opacity 0.2s ease-out;
+}
+.splash[hidden] {
+  display: none;
+}
+.splash.leaving {
+  opacity: 0;
+  pointer-events: none;
+}
+.splash-stage {
+  position: relative;
+  width: 240px;
+  height: 104px;
+}
+/* the ground, with the hole where the flag stands */
+.splash-green {
+  position: absolute;
+  inset: auto 0 14px;
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, #9cc7a5 25%, #9cc7a5 109px, transparent 109px, transparent 131px, #9cc7a5 131px, #9cc7a5 75%, transparent);
+  animation: splash-out 0.2s 0.62s both;
+}
+.splash-flag {
+  position: absolute;
+  left: 99px;
+  bottom: 4px;
+  width: 84px;
+  height: 84px;
+  animation: splash-out 0.2s 0.62s both;
+}
+.splash-roll {
+  position: absolute;
+  left: 113px;
+  bottom: 18px;
+  width: 14px;
+  height: 14px;
+  animation: splash-roll 0.5s cubic-bezier(0.3, 0.5, 0.6, 1) both;
+}
+.splash-roll i {
+  display: block;
+  width: 14px;
+  height: 14px;
+  border: 1.5px solid var(--green);
+  border-radius: 50%;
+  background: #fff;
+  animation: splash-drop 0.16s 0.48s ease-in both;
+}
+.splash-mark {
+  position: absolute;
+  left: 80px;
+  bottom: 8px;
+  width: 80px;
+  height: 80px;
+  border-radius: 25px;
+  animation: splash-mark 0.32s 0.62s cubic-bezier(0.2, 1.3, 0.5, 1) both;
+}
+.splash-name {
+  margin-top: 6px;
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: -1px;
+  line-height: 1.2;
+  animation: splash-in 0.25s 0.66s both;
+}
+/* there from early on, so there is time to read it */
+.splash-line {
+  min-height: 48px;
+  max-width: 300px;
+  margin: 10px 0 0;
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 600;
+  text-wrap: balance;
+  animation: splash-in 0.2s 0.15s both;
+}
+@keyframes splash-roll {
+  from {
+    transform: translateX(-150px);
+  }
+}
+@keyframes splash-drop {
+  60% {
+    opacity: 1;
+  }
+  to {
+    transform: translateY(20px) scale(0.85);
+    opacity: 0;
+  }
+}
+@keyframes splash-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes splash-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes splash-mark {
+  from {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .splash,
+  .splash * {
+    animation: none;
+    transition: none;
+  }
+  .splash-green,
+  .splash-flag,
+  .splash-roll {
+    display: none;
+  }
+}

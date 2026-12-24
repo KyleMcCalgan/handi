@@ -39,7 +39,7 @@ const NEEDS = [
   [/^js\/(course|round)[^/]*\.js$/, 'data app'],
   [/^js\/(live|format)[^/]*\.js$/, 'app games joining'],
   [/^js\/(join|lobby|scorecards|scorecard-image|player-picker|codes)[^/]*\.js$/, 'app joining'],
-  [/^js\/(home|stats|hole|account|legal|help|insights|friends|lost|profile)[^/]*\.js$/, 'app layout'],
+  [/^js\/(home|stats|hole|account|legal|help|insights|friends|lost|profile|splash)[^/]*\.js$/, 'app layout'],
   [/^js\/app\.js$/, 'app offline'],
   [/^js\/[^/]+\.js$/, 'app'],
 ];

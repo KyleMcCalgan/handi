@@ -23,6 +23,7 @@ import * as lv from './live.js?v=20261224-7';
 import { describeError } from './firebase.js?v=20261224-7';
 import { cardFor, myRatingKey } from './courses.js?v=20261224-7';
 import { readKept, keep, deviceId } from './live-store.js?v=20261224-7';
+import { noteLive } from './splash.js?v=20261224-7';
 import { createLiveStart, avatar } from './live-start.js?v=20261224-7';
 import { cardTable, showSwitch } from './scorecards-view.js?v=20261224-7';
 import { buildFormat, handicapText, readHandicap, shotsOnTee } from './format-picker.js?v=20261224-7';
@@ -98,6 +99,7 @@ export function createLive(root, host) {
   const storeLive = () => {
     if (live) live.at = Date.now();
     store('live', live);
+    noteLive(Boolean(live));
   };
   const storeOutbox = () => store('send', outbox.length ? outbox : null);
 
@@ -765,6 +767,7 @@ export function createLive(root, host) {
       if (!live) live = kept;
       outbox = [...(waiting || []).filter((x) => !outbox.some((y) => y.id === x.id)), ...outbox];
       if (live && outbox.some((x) => x.id === live.id)) live = null; // finished, but closed before that was noted
+      noteLive(Boolean(live));
       loaded = true;
       if (live) cd.loadTees(live.card.courseId).catch(() => {});
       start.resume(user, started).catch((e) => console.warn('could not open the start screen again', e));
