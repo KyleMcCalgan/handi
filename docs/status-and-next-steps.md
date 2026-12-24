@@ -325,6 +325,14 @@ Version `20261223-18`. The Firestore rules changed and were published first.
 - A handicap that went up is shown without the change. "Best round" is the lowest score of the rounds that qualify, as on the statistics page. A score about to drop out is named within 5 rounds.
 - Not tried on a real iPhone or Android phone yet: look at the change from the phone's own launch screen to this one.
 
+### Celebration when the handicap drops (24 December 2026)
+
+- `js/celebrate.js` decides, `js/celebrate-view.js` shows it, `js/sound.js` makes the sounds with the Web Audio API (no files). No rules change: the Sound switch is in `localStorage` (`handi.sound`).
+- It plays for a new round from Add round, a finished live card or Add to my rounds, when the handicap in use drops by 0.1 or more as shown. The page that saves calls `adding(id)` just before the write, and it is checked when that round appears, so edits, deletes, imports and rounds from another device never play it.
+- The handicap with the round is compared with the handicap without it, both at that moment, so a mode change or a stroke index that loads in between makes no difference.
+- It closes itself after 3 seconds (3.5 for a personal low).
+- [ ] On an iPhone and an Android phone: the sound plays after Save, keeps quiet with the silent switch on, and does not stop music that is playing.
+
 ## Still to do
 
 Events are set aside, with their decisions and open questions in [`ideas.md`](ideas.md).

@@ -5,6 +5,7 @@
 // `host` is what the app provides:
 //   context()                 see courseContext() in js/app.js
 //   chooseRatingSet(set), savedRound(id), status(), friends(), addFriend({ uid, name })
+//   adding(id)                a new round is about to be saved
 //   ownCards()                your own cards, or null while they load
 //   openCard(id, history), openJoin(code, history), openStart(history), changed()
 //   picker                    the window to choose a friend in, see js/player-picker.js
@@ -344,6 +345,7 @@ export function createJoining(root, host) {
       const context = host.context();
       if (uid !== mine || !context) return;
       const round = playerRound(id, card, entry.player, { ratingSet: context.ratingSet, rating: cd.ratingOn(card.courseId, tees.teeId, context) });
+      host.adding(round.id);
       sc.addRound(uid, round).catch(problem('Could not add the round'));
       settle(id);
       showToast(savedText('Added to your rounds', host.status()), { ms: 4000 });

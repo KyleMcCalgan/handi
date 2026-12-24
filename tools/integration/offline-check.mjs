@@ -1378,6 +1378,124 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     return `${took} ms, "${lines.join('", "')}"`;
   });
 
+  await t(`${screen}: home: a new round that lowers the handicap is celebrated, and nothing else is`, async () => {
+    const mia = await person('Mia');
+    const p = mia.page;
+    await env.withSecurityRulesDisabled(async (c) => {
+      const db = c.firestore();
+      await setDoc(doc(db, 'users', mia.id), { useCourseRatings: false, useCustomSelection: false, customBestCount: 8, customWindowCount: 20, ratingSet: 'men' });
+      for (let i = 0; i < 20; i++) await setDoc(doc(db, 'users', mia.id, 'rounds', 'c' + String(i).padStart(2, '0')), { date: `2026-10-${String(i + 1).padStart(2, '0')}`, courseId: 'royaldurban', teeId: 'white', courseName: 'Royal Durban', teeName: 'White', holes: 18, ratingSet: 'men', score: i ? 92 : 82, par: 72, qualifying: true, notes: '' });
+    });
+    await p.addInitScript(() => {
+      window.notes = 0;
+      const start = OscillatorNode.prototype.start;
+      OscillatorNode.prototype.start = function (...x) { window.notes++; return start.apply(this, x); };
+    });
+    await mia.open();
+    const layer = '.cel-backdrop:not(.leave)';
+    const add = async (score, { counts = true } = {}) => {
+      await p.evaluate(() => document.getElementById(document.getElementById('addFab').offsetParent ? 'addFab' : 'addTop').click());
+      await p.click('[data-pick-mine]');
+      await p.fill('#rsScore', String(score));
+      await p.click('#flowNext:not([disabled])');
+      await p.waitForSelector('#roundSave:not([hidden])');
+      if (!counts) {
+        await p.click('.rs-more summary');
+        await p.uncheck('#rsQualifying');
+      }
+      await p.click('#roundSave');
+      await p.waitForFunction((s) => document.querySelector('#roundDetail.active') && document.getElementById('roundDetailBody').textContent.includes(s), String(score));
+    };
+    const quiet = async (what) => {
+      await p.waitForTimeout(500);
+      assert.equal(await p.locator('.cel-backdrop').count(), 0, what);
+      assert.equal(await p.evaluate(() => window.notes), 0, what);
+    };
+    const inside = async (width, height) => {
+      await p.setViewportSize({ width, height });
+      const [box, number] = await Promise.all(['.cel', '.cel-number'].map((x) => p.locator(x).boundingBox()));
+      assert.ok(box.x >= 0 && box.x + box.width <= width && box.y >= 0 && box.y + box.height <= height, `inside ${width} x ${height}: ` + JSON.stringify(box));
+      assert.ok(number.x >= box.x && number.x + number.width <= box.x + box.width);
+    };
+    await quiet('opening the app');
+    await add(100);
+    await quiet('a rise');
+    await add(70, { counts: false });
+    await quiet('a round that does not count');
+    await p.click('#roundDetailBody [data-edit]');
+    await p.fill('#rsScore', '69');
+    await p.check('#rsQualifying');
+    await p.uncheck('#rsQualifying');
+    await p.click('#roundSave');
+    await p.waitForSelector('#roundDetail.active');
+    await quiet('an edit of it');
+    await p.evaluate(() => (location.hash = '#rounds/c10/edit'));
+    await p.waitForSelector('#rsScore');
+    await p.fill('#rsScore', '84');
+    await p.click('#roundSave');
+    await p.waitForSelector('#roundDetail.active');
+    await quiet('an edit that lowers it');
+
+    await add(83); // 19.0 to (11 + 12 + 6 x 20) / 8 = 17.9
+    await p.waitForSelector(layer);
+    assert.equal(await p.evaluate(() => document.activeElement.className), 'btn cel-done');
+    await p.waitForTimeout(700);
+    if (process.env.SHOTS) await p.screenshot({ path: join(process.env.SHOTS, screen + '-cel-rolling.png') });
+    await p.waitForSelector(layer + '.landed');
+    assert.equal(await p.textContent('.cel-number'), '17.9');
+    assert.equal(await p.textContent('.cel [role=status]'), 'Your handicap went down from 19.0 to 17.9.');
+    assert.ok((await p.evaluate(() => window.notes)) > 10, 'it can be heard');
+    await p.waitForTimeout(250);
+    if (process.env.SHOTS) await p.screenshot({ path: join(process.env.SHOTS, screen + '-cel-drop.png') });
+    await p.waitForSelector('.cel-backdrop', { state: 'detached', timeout: 4000 });
+    assert.equal(await p.evaluate(() => document.activeElement.id), 'pageTitle', 'the focus is on the new page');
+
+    // with no signal, and the lowest ever
+    await env.withSecurityRulesDisabled(async (c) => {
+      const db = c.firestore();
+      for (let i = 0; i < 8; i++) await setDoc(doc(db, 'users', mia.id, 'rounds', 'low' + i), { date: '2026-11-01', courseId: 'royaldurban', teeId: 'white', courseName: 'Royal Durban', teeName: 'White', holes: 18, ratingSet: 'men', score: 79, par: 72, qualifying: true, notes: '' });
+    });
+    await p.waitForFunction(() => document.querySelectorAll('#historyTable [data-round^=low]').length === 8);
+    await p.waitForTimeout(400);
+    assert.equal(await p.locator('.cel-backdrop').count(), 0, 'rounds from another device');
+    await mia.context.setOffline(true);
+    await add(66);
+    await p.waitForSelector(layer + '.low.landed');
+    assert.match(await p.textContent('.cel'), /New personal low/);
+    await p.waitForTimeout(250);
+    if (process.env.SHOTS) await p.screenshot({ path: join(process.env.SHOTS, screen + '-cel-low.png') });
+    await p.keyboard.press('Tab');
+    assert.equal(await p.evaluate(() => document.activeElement.className), 'btn cel-done', 'Tab stays in it');
+    await p.keyboard.press('Escape');
+    assert.equal(await p.locator(layer).count(), 0, 'Escape skips it');
+    assert.match(await p.textContent('#roundDetailBody'), /Waiting to sync/, 'it did not wait for the server');
+
+    // sound off, less motion, small screens
+    await p.evaluate(() => (location.hash = '#settings'));
+    await p.locator('#installPanel').scrollIntoViewIfNeeded();
+    await p.waitForTimeout(400);
+    if (process.env.SHOTS) await p.screenshot({ path: join(process.env.SHOTS, screen + '-cel-settings.png') });
+    await p.uncheck('#soundToggle');
+    await p.evaluate(() => (window.notes = 0));
+    await p.emulateMedia({ reducedMotion: 'reduce' });
+    await add(65);
+    await p.waitForSelector(layer + '.still.landed');
+    assert.match(await p.textContent('.cel-number'), /^\d+\.\d$/);
+    const moving = await p.evaluate(() => document.querySelector('.cel-backdrop').getAnimations({ subtree: true }).length);
+    assert.equal(moving, 0, 'nothing moves');
+    await inside(320, 568);
+    if (process.env.SHOTS) await p.screenshot({ path: join(process.env.SHOTS, screen + '-cel-320-still.png') });
+    await inside(568, 320);
+    if (process.env.SHOTS) await p.screenshot({ path: join(process.env.SHOTS, screen + '-cel-landscape.png') });
+    assert.equal(await p.evaluate(() => window.notes), 0, 'sound is off');
+    await p.click('.cel-done');
+    await p.waitForSelector('.cel-backdrop', { state: 'detached' });
+    await p.reload();
+    await p.waitForSelector('.shell:not([hidden])', { timeout: 30000 });
+    assert.equal(await p.evaluate(() => document.getElementById('soundToggle').checked), false, 'the choice is kept on the device');
+    await mia.context.close();
+  });
+
   await t(`${screen}: pages: Account, Settings, Help and the legal pages fit, and folds open`, async () => {
     if (!(await page.isVisible('.shell'))) await appShown(page);
     for (const width of screen === 'phone' ? [320, 360, 412] : [760, 1000, 1280]) {

@@ -7931,3 +7931,226 @@ a.cl-row {
     display: none;
   }
 }
+
+/* ---------------------------------------------- when a new round lowers the handicap (js/celebrate-view.js) */
+.cel-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  align-items: safe center;
+  justify-content: center;
+  padding: 16px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: rgba(8, 27, 17, 0.62);
+  cursor: pointer;
+  animation: cel-fade 0.18s;
+}
+.cel-backdrop.leave {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s;
+}
+.cel {
+  width: min(100%, 330px);
+  overflow: hidden;
+  border-radius: 22px;
+  background: linear-gradient(170deg, #235e45, #173f2d);
+  color: #fff;
+  text-align: center;
+  box-shadow: 0 40px 130px #06180d99;
+  animation: cel-in 0.32s cubic-bezier(0.2, 0.9, 0.3, 1.15);
+}
+.cel-scene {
+  display: block;
+  width: 100%;
+  height: 128px;
+  background: #2f7454;
+}
+.cel-sun {
+  fill: #ffffff24;
+}
+.cel-hill {
+  fill: #5d9c4f;
+}
+.cel-green {
+  fill: #b5e08c;
+}
+.cel-cup {
+  fill: #1b1f1c;
+}
+.cel-pole {
+  stroke: #fff;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+.cel-flag {
+  fill: #e5484d;
+  transform-origin: 0 -52px;
+}
+.low .cel-flag {
+  fill: #f0b954;
+}
+.cel-ball {
+  fill: #fff;
+  stroke: #1b1f1c;
+  stroke-width: 0.6;
+}
+.cel-roll {
+  animation: cel-roll calc(var(--landed) - 120ms) 120ms cubic-bezier(0.25, 0.6, 0.45, 1) both;
+}
+.cel-flecks rect,
+.cel-ring {
+  opacity: 0;
+}
+.cel-flecks .c0 {
+  fill: #fff;
+}
+.cel-flecks .c1 {
+  fill: #f0b954;
+}
+.cel-flecks .c2 {
+  fill: #d9f2c4;
+}
+.cel-ring {
+  fill: none;
+  stroke: #f0b954;
+  stroke-width: 2;
+}
+.landed .cel-ball {
+  opacity: 0;
+  transform: translateY(7px) scale(0.7);
+  transition:
+    transform 0.16s ease-in,
+    opacity 0.06s 0.12s;
+}
+.landed .cel-flag {
+  animation: cel-wave 0.9s ease-in-out;
+}
+.landed .cel-flecks rect {
+  animation: cel-burst 0.85s cubic-bezier(0.15, 0.7, 0.4, 1) 0.12s;
+}
+.low.landed .cel-flecks rect {
+  animation-duration: 1.25s;
+}
+.landed .cel-ring {
+  animation: cel-ring 0.9s ease-out 0.12s 2;
+}
+.cel-text {
+  padding: 18px 16px 0;
+}
+.cel-text strong {
+  font-size: 15px;
+}
+.low .cel-text strong {
+  color: #f7cd7c;
+}
+.cel-number {
+  margin: 6px 0 8px;
+  font-size: 68px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -2.5px;
+  font-variant-numeric: tabular-nums;
+}
+.low .cel-number {
+  font-size: 78px;
+}
+.landed .cel-number {
+  animation: cel-pop 0.42s ease-out;
+}
+.cel-by {
+  color: #d9eee0;
+  font-size: 13px;
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+.landed .cel-by {
+  opacity: 1;
+}
+.cel-done {
+  min-width: 132px;
+  min-height: 44px;
+  margin: 16px 16px 20px;
+}
+.cel-done:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+#pageTitle:focus {
+  outline: none;
+}
+.cel-backdrop.still,
+.cel-backdrop.still * {
+  animation: none !important;
+  transition: none !important;
+}
+@keyframes cel-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes cel-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.94);
+  }
+}
+@keyframes cel-roll {
+  from {
+    transform: translate(-236px, 6px);
+  }
+}
+@keyframes cel-wave {
+  25% {
+    transform: skewY(9deg) scaleX(0.86);
+  }
+  60% {
+    transform: skewY(-6deg) scaleX(1.06);
+  }
+}
+@keyframes cel-burst {
+  0% {
+    opacity: 1;
+    transform: translate(0, -4px);
+  }
+  65% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--x), calc(var(--y) + 14px)) rotate(var(--r));
+  }
+}
+@keyframes cel-ring {
+  from {
+    opacity: 0.9;
+  }
+  to {
+    opacity: 0;
+    transform: scale(4.2);
+  }
+}
+@keyframes cel-pop {
+  35% {
+    transform: scale(1.12);
+  }
+}
+/* a phone on its side */
+@media (orientation: landscape) and (max-height: 420px) {
+  .cel-scene {
+    height: 104px;
+  }
+  .cel-text {
+    padding-top: 10px;
+  }
+  .cel-number,
+  .low .cel-number {
+    margin: 2px 0;
+    font-size: 48px;
+  }
+  .cel-done {
+    margin: 8px 16px 12px;
+  }
+}

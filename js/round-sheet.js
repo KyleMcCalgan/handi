@@ -14,6 +14,7 @@
 //   chooseRatingSet(set)  saves the account's rating set
 //   fire(promise, what), toast(text), deleteRound(id)
 //   saved(text)        says a round was saved, and with no connection that it will be sent later
+//   adding(id)         a new round is about to be saved
 //   navigate(step)     moves to a step's address (the app then calls show(step))
 //   cancel()           leave without saving;  done(roundId, edited)  leave after saving
 
@@ -964,6 +965,7 @@ export function createRoundSheet(host) {
       }
       bundle.round = round;
 
+      if (!s.editId) host.adding(round.id);
       host.fire(cd.saveRoundBundle(c.uid, c.who, bundle), 'save the round');
       cacheOptimistically(c, bundle, set);
       const edited = Boolean(s.editId);
