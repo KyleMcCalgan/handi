@@ -13,10 +13,10 @@
 // The Daily draft (the round in progress) stays in this browser's localStorage:
 // it changes after every shot, and Daily is an honour-system game anyway.
 
-import { getDb } from './firebase.js?v=20261224-7';
-import { listenAgain, askAgain } from './connection.js?v=20261224-7';
-import { newCode, cleanCode } from './codes.js?v=20261224-7';
-import { nameSearchKey } from './profile.js?v=20261224-7';
+import { getDb } from './firebase.js?v=20261224-8';
+import { listenAgain, askAgain } from './connection.js?v=20261224-8';
+import { newCode, cleanCode } from './codes.js?v=20261224-8';
+import { nameSearchKey } from './profile.js?v=20261224-8';
 import {
   doc,
   getDoc,

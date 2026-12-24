@@ -92,7 +92,8 @@ No feature code until the plan is agreed.
 
 ## 2. Asked for on 24 December 2026
 
-Wanted by the owner and discussed briefly. Not planned in detail or started. The points under "Suggested" are not decided.
+**All three were built and published on 24 December 2026.** See `status-and-next-steps.md`, and [`friends-playing-plan.md`](friends-playing-plan.md)
+for the Friends page. The original notes:
 
 ### Friends page, with friends who are playing now (L)
 

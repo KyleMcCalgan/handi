@@ -9,7 +9,7 @@
 //   what a backup holds   currentBackup() in js/app.js
 //   on the device         js/live-store.js, sw.js, and every use of localStorage
 
-import { APP_NAME, OWNER, UPDATED } from './legal-details.js?v=20261224-7';
+import { APP_NAME, OWNER, UPDATED } from './legal-details.js?v=20261224-8';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const link = (href, text) => `<a href="${esc(href)}"${/^https:/.test(href) ? ' target="_blank" rel="noopener noreferrer"' : ''}>${text}</a>`;

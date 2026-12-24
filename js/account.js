@@ -9,8 +9,8 @@
 //   afterDeleteFailed()   undo that if deleting did not go through
 //   toast(text)
 
-import * as fb from './firebase.js?v=20261224-7';
-import { subscribeProfile, getProfile, renameSelf } from './social.js?v=20261224-7';
+import * as fb from './firebase.js?v=20261224-8';
+import { subscribeProfile, getProfile, renameSelf } from './social.js?v=20261224-8';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) =>

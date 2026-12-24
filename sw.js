@@ -12,7 +12,7 @@
 // `npm run bump` writes the block below (tools/bump-version.mjs). Without it nobody gets a change to the site.
 
 /* bump:start */
-const VERSION = '20261224-7';
+const VERSION = '20261224-8';
 const FILES = [
   'css/styles.css',
   'game/game.css',
@@ -28,6 +28,8 @@ const FILES = [
   'js/app.js',
   'js/auth-art.js',
   'js/auth-ui.js',
+  'js/celebrate-view.js',
+  'js/celebrate.js',
   'js/charts.js',
   'js/club-finder.js',
   'js/codes.js',
@@ -47,6 +49,7 @@ const FILES = [
   'js/format-picker.js',
   'js/format-view.js',
   'js/formats.js',
+  'js/friends-list.js',
   'js/friends.js',
   'js/game-firebase.js',
   'js/game/bunkers.js',
@@ -101,6 +104,10 @@ const FILES = [
   'js/offline.js',
   'js/play.js',
   'js/player-picker.js',
+  'js/playing-firebase.js',
+  'js/playing-now.js',
+  'js/playing-share.js',
+  'js/playing.js',
   'js/popover.js',
   'js/prince-view.js',
   'js/prince.js',
@@ -116,6 +123,9 @@ const FILES = [
   'js/scorecards-view.js',
   'js/shot-panel.js',
   'js/social.js',
+  'js/sound.js',
+  'js/splash-lines.js',
+  'js/splash.js',
   'js/stats.js',
   'js/yardage-view.js',
   'js/yardage.js',

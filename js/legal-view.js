@@ -1,8 +1,8 @@
 // Shows the privacy notice and the terms: as a page of the app (#privacy, #terms), and on a page of their own while
 // signed out, so they can be read before anybody has an account.
 
-import { legalHTML } from './legal.js?v=20261224-7';
-import { UPDATED } from './legal-details.js?v=20261224-7';
+import { legalHTML } from './legal.js?v=20261224-8';
+import { UPDATED } from './legal-details.js?v=20261224-8';
 
 const $ = (id) => document.getElementById(id);
 
