@@ -912,7 +912,7 @@ for (const [screen, options] of Object.entries(SCREENS)) {
         const fairways = PARS.map((p, i) => (p === 3 ? null : ['left', 'centre', 'centre', 'right', 'right'][Math.floor(Math.abs(wave(i + 60, k)) * 5)]));
         await setDoc(doc(db, 'users', uid, 'rounds', 'st' + k), {
           date: `2026-11-${10 + k}`, courseId: here ? 'statslinks' : 'royaldurban', courseName: here ? name : 'Royal Durban', teeId: here && k % 4 ? 'championshipblue' : 'white', teeName: here && k % 4 ? 'Championship Blue' : 'White',
-          holes: 18, ratingSet: 'men', score: 72 + holeScores.reduce((s, v) => s + v, 0), par: 72, qualifying: k !== 4, notes: '', holeScores, putts, fairways,
+          holes: 18, ratingSet: 'men', score: 72 + holeScores.reduce((s, v) => s + v, 0), par: 72, qualifying: k !== 4, notes: '', holeScores, putts, fairways, ...(k === 3 ? { lostTotal: 4 } : { lost: PARS.map((_, i) => (Math.abs(wave(i + 90, k)) > 0.85 ? 1 : 0) + (i === 13 && k % 3 === 0 ? 1 : 0)) }),
         });
       }
     });
@@ -927,6 +927,28 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     await page.waitForSelector('#spChart .line');
     await fits('the greens chart');
     await pages('greens');
+    if (options.hasTouch) await page.tap('#lostPanel .fold-toggle');
+    await page.waitForSelector('#lbChart .dot');
+    await fits('Balls lost');
+    await pages('lost');
+    await page.evaluate(() => (location.hash = '#analysis/holes'));
+    await page.waitForSelector('.hf-card');
+    if (options.hasTouch) await page.tap('#holesFacts .fold-toggle');
+    await page.click('.hf-rounds summary');
+    await fits('the Holes tab');
+    for (const width of options.hasTouch ? [320, 360, 390] : []) {
+      await page.setViewportSize({ width, height: 844 });
+      const over = await page.$eval('.analysis-tabs', (x) => x.scrollWidth - x.clientWidth);
+      assert.ok(over <= 0, `the four tabs fit at ${width}: ${over}`);
+    }
+    await page.setViewportSize(options.viewport);
+    await pages('holes');
+    await page.evaluate(() => (location.hash = '#rounds/st0/edit'));
+    await page.click('[data-hole-tab=lost]');
+    await page.waitForSelector('#rsLost0');
+    await fits('balls lost on Edit round');
+    await pages('edit-lost');
+    await page.click('#flowClose');
     await page.evaluate(() => (location.hash = '#courses'));
     await page.waitForSelector('[data-open-venue=statslinks]');
     await fits('the Courses page');

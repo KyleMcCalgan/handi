@@ -14,11 +14,11 @@
 //   go({ id, tab, tee }, 'push' | 'replace')   change the address, which calls show() again
 //   addRound(preset), goSettings(), fire(promise, what), toast(text), esc, dateShort
 
-import * as cd from './course-data.js?v=20261223-14';
-import { createCourseTees } from './course-tees.js?v=20261223-14';
-import { tag } from './course-forms.js?v=20261223-14';
-import { holeTotals, usableRounds, hasShots, usualMiss, compareHere, courseRecord, courseHoles, holeExtremes, ENOUGH_ROUNDS } from './hole-totals.js?v=20261223-14';
-import { fairwayPicture, missText, percent, plural } from './shot-panel.js?v=20261223-14';
+import * as cd from './course-data.js?v=20261224-4';
+import { createCourseTees } from './course-tees.js?v=20261224-4';
+import { tag } from './course-forms.js?v=20261224-4';
+import { holeTotals, usableRounds, hasShots, usualMiss, compareHere, courseRecord, courseHoles, holeExtremes, ENOUGH_ROUNDS } from './hole-totals.js?v=20261224-4';
+import { fairwayPicture, missText, percent, plural } from './shot-panel.js?v=20261224-4';
 
 const signed = (n, digits = 1) => {
   const text = n.toFixed(digits);
@@ -89,6 +89,7 @@ export function createCoursePage(root, host) {
     if (h.rounds) boxes.push(box(signed(h.average), 'average against par', plural(h.rounds, 'round')), box(AGAINST_PAR[h.best] ? AGAINST_PAR[h.best].replace(/^./, (c) => c.toUpperCase()) : signed(h.best, 0), 'best'));
     if (h.putts.of) boxes.push(box(h.putts.average.toFixed(1), 'putts', `${plural(h.putts.of, 'round')} · ${h.putts.three ? plural(h.putts.three, 'three-putt') : 'no three-putts'}`));
     if (h.greens.of) boxes.push(box(`${h.greens.hit} of ${h.greens.of}`, 'greens in regulation'));
+    if (h.lost.of) boxes.push(box(h.lost.balls, h.lost.balls === 1 ? 'ball lost' : 'balls lost', plural(h.lost.of, 'round')));
     const drive = h.fairways.of ? `<div class="cp-drive">${fairwayPicture(h.fairways)}<p class="sp-line">${missText(h.fairways)}</p></div>` : '';
     return `<div class="cp-detail" id="cpHole${h.hole}"><div class="stats-auto">${boxes.join('')}</div>${drive}</div>`;
   }
@@ -99,8 +100,9 @@ export function createCoursePage(root, host) {
       score: holes.some((h) => h.rounds),
       putts: holes.some((h) => h.putts.of),
       fairway: holes.some((h) => h.fairways.of),
+      lost: holes.some((h) => h.lost.of),
     };
-    if (!has.score && !has.putts && !has.fairway) return '';
+    if (!has.score && !has.putts && !has.fairway && !has.lost) return '';
     const averages = holes.filter((h) => h.rounds).map((h) => h.average);
     const low = Math.min(0, ...averages);
     const span = Math.max(1, ...averages) - low;
@@ -120,7 +122,7 @@ export function createCoursePage(root, host) {
     const rows = holes
       .map((h) => {
         const open = state.hole === h.hole;
-        const known = h.rounds || h.putts.of || h.fairways.of;
+        const known = h.rounds || h.putts.of || h.fairways.of || h.lost.of;
         return `<button type="button" class="cp-row${open ? ' open' : ''}" data-cp-hole="${h.hole}" aria-expanded="${open}"${known ? '' : ' disabled'}><span class="cp-hole"><b><span class="sr-only">Hole </span>${h.hole}</b>${h.par ? `<small>par ${h.par}</small>` : ''}</span>${has.score ? bar(h) : ''}${has.putts ? `<span class="cp-num"><span class="sr-only">putts </span>${h.putts.of ? h.putts.average.toFixed(1) : '–'}</span>` : ''}${has.fairway ? fairway(h) : ''}</button>${open && known ? holeDetail(h) : ''}`;
       })
       .join('');

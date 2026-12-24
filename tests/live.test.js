@@ -57,7 +57,7 @@ test('a score on a hole has its name', () => {
 
 test('totals, missing holes and when to send a copy', () => {
   let c = score(card(), 0, 0, 3);
-  assert.deepEqual(lv.totals(c, 0), { holes: 3, strokes: 15, toPar: 3, putts: 0, fairways: 0 });
+  assert.deepEqual(lv.totals(c, 0), { holes: 3, strokes: 15, toPar: 3, putts: 0, fairways: 0, lost: null });
   assert.equal(lv.totals(c, 1).toPar, null);
   assert.equal(lv.missingHoles(c, 0).length, 15);
   assert.equal(lv.copyDue(c, 0), true);
@@ -175,4 +175,41 @@ test('a game comes back from the database, and a bad one is left out', () => {
   const read = (format) => lv.readCard({ ...lv.toDocument(card()), format });
   for (const format of [null, undefined, 'match', {}, { type: 'nines' }, { type: 'match', shots: [0] }, { type: 'wolf', marks: [] }]) assert.deepEqual(read(format), card());
   assert.deepEqual(read({ type: 'match', extra: 1 }).format, { type: 'match' });
+});
+
+test('balls lost: counted once one is tapped, kept only then, and part of the round', () => {
+  let c = score(card(), 0, 0, 18);
+  assert.ok(!('lost' in lv.toDocument(c)), 'an older app or rule never sees an empty list');
+  assert.ok(!('lost' in lv.scoreFields(c, 0)), 'not counted is not the same as none');
+  c = lv.stepLost(lv.stepLost(c, 0, 2, 1), 0, 2, 1);
+  assert.equal(lv.totals(c, 0).lost, 2);
+  assert.equal(lv.totals(c, 1).lost, null);
+  assert.deepEqual(lv.scoreFields(c, 0).lost, [0, 0, 2, ...Array(15).fill(0)]);
+  const doc = lv.toDocument(c);
+  assert.equal(doc.lost.length, 36);
+  assert.ok(!('lost' in doc.players[0]));
+  const back = lv.readCard(JSON.parse(JSON.stringify(doc)));
+  assert.equal(lv.totals(back, 0).lost, 2);
+  assert.equal(lv.totals(back, 1).lost, null);
+  assert.ok(!('lost' in back));
+  assert.equal(lv.totals(lv.clearHole(c, 0, 2), 0).lost, null);
+  for (let n = 0; n < 12; n++) c = lv.stepLost(c, 0, 0, 1);
+  assert.equal(c.players[0].lost[0], 9);
+});
+
+test('a clean round is said at the end, and nine holes keep the total', () => {
+  let c = lv.setNoneLost(score(card(), 0, 0, 18), 0, true);
+  assert.deepEqual(lv.scoreFields(c, 0).lost, Array(18).fill(0));
+  assert.ok(!('lost' in lv.scoreFields(lv.setNoneLost(c, 0, false), 0)));
+  c = lv.stepLost(lv.stepLost(score(card(), 0, 0, 9), 0, 1, 1), 0, 12, 1);
+  assert.equal(lv.scoreFields(c, 0).lostTotal, 1, 'only the nine that is saved');
+});
+
+test('correcting a card keeps balls lost that were typed on the round, unless the card has them', () => {
+  const c = score(card(), 0, 0, 18);
+  const saved = { holes: 18, notes: 'x', lostTotal: 3 };
+  assert.equal(lv.correctedRound(saved, c).lostTotal, 3);
+  const counted = lv.correctedRound(saved, lv.stepLost(c, 0, 0, 1));
+  assert.equal(counted.lost[0], 1);
+  assert.ok(!('lostTotal' in counted));
 });

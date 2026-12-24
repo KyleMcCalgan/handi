@@ -10,14 +10,14 @@
 //   shared(uid)    what a friend shares, { handicap, mode } or null; it may fail, or never answer
 //   cancel()
 
-import * as cd from './course-data.js?v=20261223-14';
-import { cleanName, docId, teeKey, myRatingKey, cardFor, effectiveRating, courseHandicap, shotsText } from './courses.js?v=20261223-14';
-import { createCourseSearch, courseListHTML, playedTees } from './course-picker.js?v=20261223-14';
-import { MAX_PLAYERS } from './live.js?v=20261223-14';
-import { friendsFirst } from './joining.js?v=20261223-14';
-import { isInstalled } from './offline.js?v=20261223-14';
-import { fits, formatOf, inPairs, mayPair } from './formats.js?v=20261223-14';
-import { buildFormat, handicapText, listed, shotsOnTee, withoutShots } from './format-picker.js?v=20261223-14';
+import * as cd from './course-data.js?v=20261224-4';
+import { cleanName, docId, teeKey, myRatingKey, cardFor, effectiveRating, courseHandicap, shotsText } from './courses.js?v=20261224-4';
+import { createCourseSearch, courseListHTML, playedTees } from './course-picker.js?v=20261224-4';
+import { MAX_PLAYERS } from './live.js?v=20261224-4';
+import { friendsFirst } from './joining.js?v=20261224-4';
+import { isInstalled } from './offline.js?v=20261224-4';
+import { fits, formatOf, inPairs, mayPair } from './formats.js?v=20261224-4';
+import { buildFormat, handicapText, listed, shotsOnTee, withoutShots } from './format-picker.js?v=20261224-4';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -186,7 +186,7 @@ export function createLiveStart(root, host) {
   }
 
   const extrasHTML = () =>
-    `<section class="lv-part"><h4>What to record</h4><div class="rs-seg lv-wide" role="group" aria-label="What to record">${[[false, 'Score only'], [true, 'Score, putts, fairways']].map(([v, label]) => `<button type="button" class="${s.extras === v ? 'on' : ''}" aria-pressed="${s.extras === v}" data-live-extras="${v ? 1 : ''}">${label}</button>`).join('')}</div></section>`;
+    `<section class="lv-part"><h4>What to record</h4><div class="rs-seg lv-wide" role="group" aria-label="What to record">${[[false, 'Score only'], [true, 'Score and stats']].map(([v, label]) => `<button type="button" class="${s.extras === v ? 'on' : ''}" aria-pressed="${s.extras === v}" data-live-extras="${v ? 1 : ''}">${label}</button>`).join('')}</div><p class="hint">Stats are putts, fairways and balls lost.</p></section>`;
 
   function render() {
     if (!document.activeElement?.dataset.liveName) keepGame(); // a name may be empty for a moment while it is changed

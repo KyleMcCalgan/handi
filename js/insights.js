@@ -1,4 +1,5 @@
-// The Statistics tab of Analysis: eight panels. Putts, fairways and greens is in js/shot-panel.js.
+// The Statistics tab of Analysis: nine panels. Putts, fairways and greens is in js/shot-panel.js, and
+// Balls lost in js/lost-panel.js.
 //
 // The numbers come from js/stats.js (pure, unit-tested). This file only turns them into HTML, using the same
 // "value" as the rest of the app: the score over par, or the course differential in Rating + slope mode.
@@ -15,9 +16,10 @@
 import {
   summarize, rolling, recentVsPrevious, handicapRange, beatRate, streaks, personalBests, byCategory, monthOf,
   weekdayOf, monthCounts, activity, qualifyingSplit, groupByCourse, MONTHS, WEEKDAYS,
-} from './stats.js?v=20261223-14';
-import { lineChart, barChart } from './charts.js?v=20261223-14';
-import { renderShots, initShots } from './shot-panel.js?v=20261223-14';
+} from './stats.js?v=20261224-4';
+import { lineChart, barChart } from './charts.js?v=20261224-4';
+import { renderLost } from './lost-panel.js?v=20261224-4';
+import { renderShots, initShots } from './shot-panel.js?v=20261224-4';
 
 const $ = (id) => document.getElementById(id);
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -291,6 +293,7 @@ export function renderStats(context) {
   renderSummary();
   renderDistribution();
   renderShots(ctx);
+  renderLost(ctx);
   renderHandicap();
   renderCourses();
   renderWhen();

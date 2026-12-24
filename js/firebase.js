@@ -14,8 +14,8 @@
  *                                      also describes users/{uid}/scorecards and scorecardCodes
  *   courses/...  roles/...             the shared library and roles: see js/course-data.js and js/courses.js
  */
-import { deletePlayerData } from './delete-account.js?v=20261223-14';
-import { firebaseConfig } from './firebase-config.js?v=20261223-14';
+import { deletePlayerData } from './delete-account.js?v=20261224-4';
+import { firebaseConfig } from './firebase-config.js?v=20261224-4';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import {
   getAuth,

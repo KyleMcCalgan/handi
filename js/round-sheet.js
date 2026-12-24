@@ -17,7 +17,7 @@
 //   navigate(step)     moves to a step's address (the app then calls show(step))
 //   cancel()           leave without saving;  done(roundId, edited)  leave after saving
 
-import * as cd from './course-data.js?v=20261223-14';
+import * as cd from './course-data.js?v=20261224-4';
 import {
   SET_LABEL,
   TEE_NAMES,
@@ -36,11 +36,12 @@ import {
   teeKey,
   myRatingKey,
   cardFor,
-} from './courses.js?v=20261223-14';
-import { createCourseSearch, courseListHTML, teeListHTML, playedTees } from './course-picker.js?v=20261223-14';
-import { modeSwitch } from './mode-switch.js?v=20261223-14';
-import { MOST_PUTTS, FAIRWAYS, validPutts, validFairways, hasFairway, puttsProblem } from './hole-stats.js?v=20261223-14';
-import { HOLE_COUNT, LOWEST_HOLE, HIGHEST_HOLE, validHoleScores } from './prince.js?v=20261223-14';
+} from './courses.js?v=20261224-4';
+import { createCourseSearch, courseListHTML, teeListHTML, playedTees } from './course-picker.js?v=20261224-4';
+import { modeSwitch } from './mode-switch.js?v=20261224-4';
+import { MOST_LOST, MOST_LOST_ROUND, validLost, validLostTotal } from './lost-balls.js?v=20261224-4';
+import { MOST_PUTTS, FAIRWAYS, validPutts, validFairways, hasFairway, puttsProblem } from './hole-stats.js?v=20261224-4';
+import { HOLE_COUNT, LOWEST_HOLE, HIGHEST_HOLE, validHoleScores } from './prince.js?v=20261224-4';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -80,9 +81,11 @@ export function createRoundSheet(host) {
       holeScores: round && validHoleScores(round.holeScores) ? round.holeScores.map(String) : Array(HOLE_COUNT).fill(''),
       putts: round && validPutts(round.putts) ? round.putts.map((v) => (v === null ? '' : String(v))) : Array(HOLE_COUNT).fill(''),
       fairways: round && validFairways(round.fairways) ? [...round.fairways] : Array(HOLE_COUNT).fill(null),
-      holeTab: 'score', // 'score' | 'putts' | 'fairways': what the hole by hole cells show
+      lost: round && validLost(round.lost) ? round.lost.map(String) : Array(HOLE_COUNT).fill(''),
+      lostTotal: round && validLostTotal(round.lostTotal) ? String(round.lostTotal) : '',
+      holeTab: 'score', // 'score' | 'putts' | 'fairways' | 'lost': what the hole by hole cells show
       scoreAuto: false, // the score was filled in from the holes, so it follows them until typed over
-      holesOpen: Boolean(openHoles || (round && (validHoleScores(round.holeScores) || validPutts(round.putts) || validFairways(round.fairways)))),
+      holesOpen: Boolean(openHoles || (round && (validHoleScores(round.holeScores) || validPutts(round.putts) || validFairways(round.fairways) || validLost(round.lost)))),
       keep: round && Number.isFinite(round.rating) ? { rating: round.rating, slope: round.slope, source: round.ratingSource } : null,
       useKeep: Boolean(round && Number.isFinite(round.rating)),
       ratingIn: { rating: '', slope: '' },
@@ -282,7 +285,21 @@ export function createRoundSheet(host) {
       <div class="formfield"><label for="rsDate">Date</label><input type="date" id="rsDate" value="${esc(s.date)}" required></div>
       <div class="formfield"><label>Holes</label><div class="rs-seg" role="group" aria-label="Holes played"><button type="button" class="${nine ? '' : 'on'}" data-holes="18">18</button><button type="button" class="${nine ? 'on' : ''}" data-holes="9">9</button></div></div>
     </div>
-    <div class="formfield flow-score"><label for="rsScore">Gross score</label><input type="number" id="rsScore" min="1" max="999" inputmode="numeric" value="${esc(s.score)}" required></div>`;
+    <div class="formfield flow-score"><label for="rsScore">Gross score</label><input type="number" id="rsScore" min="1" max="999" inputmode="numeric" value="${esc(s.score)}" required></div>
+    <div class="formfield flow-lost"><label for="rsLostTotal">Balls lost (optional)</label><input type="number" id="rsLostTotal" min="0" max="${MOST_LOST_ROUND}" inputmode="numeric" value="${esc(lostShown())}"${lostByHole() ? ' readonly' : ''}><span class="hint" id="rsLostHint"${lostByHole() ? '' : ' hidden'}>Added up from the holes below.</span></div>`;
+  }
+
+  // Balls lost: one number for the round, or hole by hole, and then the number is worked out.
+  const lostByHole = () => s.holes !== 9 && s.lost.some((v) => v !== '');
+  const lostNumbers = () => s.lost.map((v) => Number(v || 0));
+  const lostShown = () => (lostByHole() ? String(lostNumbers().reduce((a, b) => a + b, 0)) : s.lostTotal);
+
+  function updateLostTotal() {
+    const input = $('rsLostTotal');
+    if (!input) return;
+    input.value = lostShown();
+    input.readOnly = lostByHole();
+    $('rsLostHint').hidden = !lostByHole();
   }
 
   /** The pars of the course's scorecard, when it has all 18. */
@@ -295,6 +312,7 @@ export function createRoundSheet(host) {
     score: ['Score', 'Each hole against par: 0 is par, 1 a bogey, −1 a birdie. Used for your Prince of Wales score, and with putts for greens in regulation.'],
     putts: ['Putts', 'The first tap fills in 2. Leave a hole empty if you did not count.'],
     fairways: ['Fairways', 'Where your tee shot finished: left, centre (a hit) or right. Tap again to clear.'],
+    lost: ['Lost', 'Balls lost on each hole. Once you fill one in, an empty hole counts as none.'],
   };
 
   /** One hole: its number, par and stroke, then what the chosen tab records. */
@@ -304,14 +322,16 @@ export function createRoundSheet(host) {
       const sides = FAIRWAYS.map((side) => `<button type="button" class="hole-side${s.fairways[i] === side ? ' on' : ''}" data-fairway="${i}" data-side="${side}" aria-pressed="${s.fairways[i] === side}" aria-label="Hole ${n} ${side}">${side[0].toUpperCase()}</button>`).join('');
       return `<div class="hole-cell"><label>${n}${info}</label><div class="hole-step" role="group" aria-label="Hole ${n} fairway">${hasFairway(pars, i) ? sides : '<span class="hole-side hole-none">No fairway</span>'}</div></div>`;
     }
-    const putts = s.holeTab === 'putts';
-    const id = (putts ? 'rsPutt' : 'rsHole') + i;
-    const step = putts ? 'data-putt-step' : 'data-hole-step';
-    const [min, max, value, what] = putts ? [0, MOST_PUTTS, s.putts[i], 'putts'] : [LOWEST_HOLE, HIGHEST_HOLE, s.holeScores[i], 'against par'];
+    const { id: prefix, step, min, max, value, what, one } = {
+      putts: { id: 'rsPutt', step: 'data-putt-step', min: 0, max: MOST_PUTTS, value: s.putts[i], what: 'putts', one: 'putt ' },
+      lost: { id: 'rsLost', step: 'data-lost-step', min: 0, max: MOST_LOST, value: s.lost[i], what: 'balls lost', one: 'ball lost ' },
+      score: { id: 'rsHole', step: 'data-hole-step', min: LOWEST_HOLE, max: HIGHEST_HOLE, value: s.holeScores[i], what: 'against par', one: '' },
+    }[s.holeTab];
+    const id = prefix + i;
     return `<div class="hole-cell"><label for="${id}">${n}${info}</label>
-        <div class="hole-step"><button type="button" tabindex="-1" ${step}="${i}" data-by="-1" aria-label="Hole ${n} one ${putts ? 'putt ' : ''}fewer">−</button>
-        <input type="number" class="hole-in" id="${id}" min="${min}" max="${max}" step="1"${putts ? ' inputmode="numeric"' : ''} value="${esc(value)}" aria-label="Hole ${n} ${what}" placeholder="–">
-        <button type="button" tabindex="-1" ${step}="${i}" data-by="1" aria-label="Hole ${n} one ${putts ? 'putt ' : ''}more">+</button></div></div>`;
+        <div class="hole-step"><button type="button" tabindex="-1" ${step}="${i}" data-by="-1" aria-label="Hole ${n} one ${one}fewer">−</button>
+        <input type="number" class="hole-in" id="${id}" min="${min}" max="${max}" step="1"${min === 0 ? ' inputmode="numeric"' : ''} value="${esc(value)}" aria-label="Hole ${n} ${what}" placeholder="–">
+        <button type="button" tabindex="-1" ${step}="${i}" data-by="1" aria-label="Hole ${n} one ${one}more">+</button></div></div>`;
   }
 
   /** Each hole's score against par, putts and fairway. Optional, 18-hole rounds only. */
@@ -322,7 +342,7 @@ export function createRoundSheet(host) {
     const info = (i) => (pars ? ` <span class="hole-info">par ${pars[i]}${card.strokeIndex ? ' · stroke ' + card.strokeIndex[i] : ''}</span>` : '');
     const cells = Array.from({ length: HOLE_COUNT }, (_, i) => holeCell(i, info(i), pars)).join('');
     const tabs = Object.entries(HOLE_TABS).map(([key, [name]]) => `<button type="button" class="${s.holeTab === key ? 'on' : ''}" aria-pressed="${s.holeTab === key}" data-hole-tab="${key}">${name}</button>`).join('');
-    const fill = { score: 'Fill empty holes with par', putts: 'Fill empty holes with 2' }[s.holeTab];
+    const fill = { score: 'Fill empty holes with par', putts: 'Fill empty holes with 2', lost: 'Fill empty holes with 0' }[s.holeTab];
     queueMicrotask(updateHoleTotal);
     return `<details class="rs-more rs-holes"${s.holesOpen ? ' open' : ''}><summary>Hole by hole (optional)</summary>
       <div class="rs-seg hole-tabs" role="group" aria-label="What to fill in">${tabs}</div>
@@ -341,6 +361,11 @@ export function createRoundSheet(host) {
 
   /** The line under the holes for putts and fairways. */
   function sideTotal() {
+    if (s.holeTab === 'lost') {
+      if (!lostByHole()) return '';
+      const n = Number(lostShown());
+      return `${n} ${n === 1 ? 'ball' : 'balls'} lost`;
+    }
     if (s.holeTab === 'putts') {
       const filled = puttNumbers().filter((v) => v !== null);
       return filled.length ? `${filled.length} of ${HOLE_COUNT} holes · ${filled.reduce((a, b) => a + b, 0)} putts` : '';
@@ -397,6 +422,29 @@ export function createRoundSheet(host) {
     s.holesOpen = true;
     if ($('rsPutt' + i)) $('rsPutt' + i).value = s.putts[i];
     updateHoleTotal();
+  }
+
+  /** The first tap on + is one ball, on − none. */
+  function stepLost(i, by) {
+    s.lost[i] = String(Math.min(MOST_LOST, Math.max(0, (Number(s.lost[i]) || 0) + by)));
+    s.holesOpen = true;
+    if ($('rsLost' + i)) $('rsLost' + i).value = s.lost[i];
+    updateHoleTotal();
+    updateLostTotal();
+  }
+
+  /** { lost }, { lostTotal } or {} to save with the round; throws a plain message when a number is wrong. */
+  function lostToSave() {
+    if (lostByHole()) {
+      const lost = lostNumbers();
+      if (validLost(lost)) return { lost };
+      s.holeTab = 'lost';
+      s.holesOpen = true;
+      throw new Error(`Balls lost on a hole must be a whole number from 0 to ${MOST_LOST}.`);
+    }
+    if (s.lostTotal === '') return {};
+    if (!validLostTotal(Number(s.lostTotal))) throw new Error(`Balls lost must be a whole number from 0 to ${MOST_LOST_ROUND}.`);
+    return { lostTotal: Number(s.lostTotal) };
   }
 
   function tapFairway(i, side) {
@@ -491,6 +539,7 @@ export function createRoundSheet(host) {
         ${row('Holes', esc(s.holes))}
         ${row('Score', `${esc(s.score)}${over === null ? '' : ` <span class="hint">par ${esc(s.par)} · ${esc(signed(over))}</span>`}`)}
         ${s.holes === 18 && recorded().length ? row('Hole by hole', recorded().join(', ')) : ''}
+        ${lostShown() === '' ? '' : row('Balls lost', esc(lostShown()))}
       </div>
       <div id="rsPreview" class="rs-preview"></div>
       ${ratingBox()}
@@ -717,6 +766,7 @@ export function createRoundSheet(host) {
       }
     } else if ((el = t.closest('[data-hole-step]'))) stepHole(Number(el.dataset.holeStep), Number(el.dataset.by));
     else if ((el = t.closest('[data-putt-step]'))) stepPutts(Number(el.dataset.puttStep), Number(el.dataset.by));
+    else if ((el = t.closest('[data-lost-step]'))) stepLost(Number(el.dataset.lostStep), Number(el.dataset.by));
     else if ((el = t.closest('[data-fairway]'))) tapFairway(Number(el.dataset.fairway), el.dataset.side);
     else if ((el = t.closest('[data-hole-tab]'))) {
       s.holeTab = el.dataset.holeTab;
@@ -724,11 +774,13 @@ export function createRoundSheet(host) {
       render();
     } else if (t.closest('[data-holes-par]')) {
       if (s.holeTab === 'putts') s.putts = s.putts.map((v) => (v === '' ? '2' : v));
+      else if (s.holeTab === 'lost') s.lost = s.lost.map((v) => (v === '' ? '0' : v));
       else s.holeScores = s.holeScores.map((v) => (v === '' ? '0' : v));
       s.holesOpen = true;
       render();
     } else if (t.closest('[data-holes-clear]')) {
       if (s.holeTab === 'putts') s.putts = Array(HOLE_COUNT).fill('');
+      else if (s.holeTab === 'lost') s.lost = Array(HOLE_COUNT).fill('');
       else if (s.holeTab === 'fairways') s.fairways = Array(HOLE_COUNT).fill(null);
       else s.holeScores = Array(HOLE_COUNT).fill('');
       render();
@@ -774,11 +826,12 @@ export function createRoundSheet(host) {
       search.type(t.value);
       return;
     }
-    const map = { rsDate: 'date', rsScore: 'score', rsPar: 'par', rsNotes: 'notes' };
+    const map = { rsDate: 'date', rsScore: 'score', rsPar: 'par', rsNotes: 'notes', rsLostTotal: 'lostTotal' };
     if (t.classList.contains('hole-in')) {
-      (id.startsWith('rsPutt') ? s.putts : s.holeScores)[Number(id.slice(6))] = t.value;
+      (id.startsWith('rsPutt') ? s.putts : id.startsWith('rsLost') ? s.lost : s.holeScores)[Number(id.slice(6))] = t.value;
       s.holesOpen = true;
       updateHoleTotal();
+      updateLostTotal();
       return;
     }
     if (map[id]) s[map[id]] = t.value;
@@ -824,7 +877,7 @@ export function createRoundSheet(host) {
       s.holeTab = 'score'; // where a problem with the scores is put right
       holeScores = holesToSave();
       s.holeTab = tab;
-      sides = sidesToSave(holeScores);
+      sides = { ...sidesToSave(holeScores), ...lostToSave() };
     } catch (error) {
       s.holesOpen = true;
       return fail(error.message);

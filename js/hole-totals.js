@@ -4,9 +4,10 @@
 // A hole that was not recorded is left out, never counted as nothing, and every figure comes with how many rounds or
 // holes it is based on. `parsOf(round)` gives the 18 pars of the round's course, or null when it has no scorecard.
 
-import { HOLE_COUNT, validHoleScores } from './prince.js?v=20261223-14';
-import { validPutts, validFairways, greensHit, hasFairway } from './hole-stats.js?v=20261223-14';
-import { mean } from './stats.js?v=20261223-14';
+import { HOLE_COUNT, validHoleScores } from './prince.js?v=20261224-4';
+import { validPutts, validFairways, greensHit, hasFairway } from './hole-stats.js?v=20261224-4';
+import { lostOf } from './lost-balls.js?v=20261224-4';
+import { mean } from './stats.js?v=20261224-4';
 
 export const ENOUGH_ROUNDS = 3; // before calling a course or a hole better or worse than another
 export const ENOUGH_MISSES = 3; // on one side, before calling it the usual miss
@@ -23,17 +24,19 @@ export const usableRounds = (rounds, includeAll = false) => rounds.filter((r) =>
 /** Does the round have putts, fairways or (for a course's holes) scores? */
 export const hasShots = (r) => validPutts(r.putts) || validFairways(r.fairways);
 
-/** One round as 18 holes: { score, putts, fairway, green }, each null when not recorded. */
+/** One round as 18 holes: { score, putts, fairway, green, lost }, each null when not recorded. */
 function holesOf(r, pars) {
   const scores = validHoleScores(r.holeScores) ? r.holeScores : null;
   const putts = validPutts(r.putts) ? r.putts : null;
   const fairways = validFairways(r.fairways) ? r.fairways : null;
   const greens = greensHit(scores, putts);
+  const lost = lostOf(r)?.holes || null;
   return HOLES.map((i) => ({
     score: scores ? scores[i] : null,
     putts: putts ? putts[i] : null,
     fairway: fairways && hasFairway(pars, i) ? fairways[i] : null,
     green: greens[i],
+    lost: lost ? lost[i] : null,
   }));
 }
 
@@ -158,7 +161,8 @@ export function courseRecord(rounds, includeAll = false) {
 
 /**
  * The 18 holes of one course over these rounds:
- *   { hole, par, rounds, average, best, putts: { of, average, three }, fairways: fairwayTotals, greens }
+ *   { hole, par, rounds, average, best, putts: { of, average, three }, fairways: fairwayTotals, greens,
+ *     lost: { of, balls } }
  * `rounds` is how many have a score on the hole; average and best are against par, null without one.
  */
 export function courseHoles(rounds, pars = null) {
@@ -167,6 +171,7 @@ export function courseHoles(rounds, pars = null) {
     const at = (key) => each.map((holes) => holes[i][key]).filter((v) => v !== null);
     const scores = at('score');
     const putts = at('putts');
+    const lost = at('lost');
     return {
       hole: i + 1,
       par: knownPars(pars) ? pars[i] : null,
@@ -176,6 +181,7 @@ export function courseHoles(rounds, pars = null) {
       putts: { of: putts.length, average: mean(putts), three: putts.filter((v) => v >= 3).length },
       fairways: fairwayTotals(at('fairway')),
       greens: greenTotals(at('green')),
+      lost: { of: lost.length, balls: add(lost) },
     };
   });
 }

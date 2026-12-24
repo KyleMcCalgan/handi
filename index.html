@@ -12,8 +12,8 @@
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%23d6edcc'/%3E%3Cg fill='none' stroke='%2320533c' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M30 82V20'/%3E%3Cpath d='M32 22h40L58 36l14 14H32'/%3E%3Cpath d='M20 82h60'/%3E%3C/g%3E%3C/svg%3E"
     />
-    <link rel="stylesheet" href="css/styles.css?v=20261223-14" />
-    <link rel="stylesheet" href="game/game.css?v=20261223-14" />
+    <link rel="stylesheet" href="css/styles.css?v=20261224-4" />
+    <link rel="stylesheet" href="game/game.css?v=20261224-4" />
   </head>
   <body>
     <div class="auth" id="authScreen">
@@ -284,6 +284,7 @@
             <button type="button" data-view="forecast" aria-pressed="true">Forecast</button>
             <button type="button" data-view="insights" aria-pressed="false">Statistics</button>
             <button type="button" data-view="prince" aria-pressed="false">Prince of Wales</button>
+            <button type="button" data-view="holes" aria-pressed="false">Holes</button>
           </div>
           <div id="forecast" class="atab">
             <p class="hint rule-line" id="ruleLine"></p>
@@ -328,6 +329,14 @@
   <div id="spBody"></div>
   <div id="spTrend" hidden><div class="sp-trend-head"><h3>Over time</h3><div class="tabbar" role="group" aria-label="What to show"><button type="button" data-shot-kind="putts" aria-pressed="true">Putts</button><button type="button" data-shot-kind="fairways" aria-pressed="false">Fairways</button><button type="button" data-shot-kind="greens" aria-pressed="false">Greens</button></div><div class="tabbar" role="group" aria-label="Rounds averaged"><button type="button" data-shot-average="0" aria-pressed="true">Each round</button><button type="button" data-shot-average="1" aria-pressed="false">5-round average</button></div></div><p class="hint" id="spTrendHint"></p><div class="chart interactive" id="spChart"></div><div id="spPoint" class="chart-detail" aria-live="polite" hidden></div></div>
 </div>
+            <div class="panel stack" id="lostPanel">
+  <div class="panel-head"><div class="panel-title"><h2>Balls lost</h2><button class="info-trigger" type="button" data-help="lostBalls" aria-expanded="false" aria-label="About balls lost">i</button></div></div>
+  <div id="lbBody"></div>
+  <div id="lbCharts" hidden>
+    <div id="lbHoles" class="lb-holes"><div><h3>By hole number</h3><div class="chart" id="lbHoleChart"></div><p class="hint" id="lbHoleHint"></p></div><div id="lbEaters"></div></div>
+    <div id="lbTrend"><h3>Round by round</h3><div class="chart interactive" id="lbChart"></div><div id="lbPoint" class="chart-detail" aria-live="polite"></div></div>
+  </div>
+</div>
             <div class="grid">
               <div class="panel">
   <div class="panel-head"><div class="panel-title"><h2>Handicap history</h2><button class="info-trigger" type="button" data-help="history" aria-expanded="false" aria-label="About the handicap history">i</button></div></div>
@@ -355,6 +364,18 @@
               <div id="princeResult"></div>
             </div>
             <div id="princeMissing"></div>
+          </div>
+          <div id="holes" class="atab" hidden>
+            <div class="panel welcome" id="holesIntro" hidden></div>
+            <div class="panel stack" id="holesMain">
+              <div class="panel-head"><div class="panel-title"><h2>Hole by hole</h2><button class="info-trigger" type="button" data-help="holes" aria-expanded="false" aria-label="About hole by hole">i</button></div><div class="tabbar" id="holesMode" role="group" aria-label="Which rounds"><button type="button" data-hf-mode="latest" aria-pressed="true">All courses</button><button type="button" data-hf-mode="course" aria-pressed="false">At a course</button></div></div>
+              <div class="prince-controls" id="holesControls"></div>
+              <div id="holesResult"></div>
+            </div>
+            <div class="panel stack" id="holesFacts">
+              <div class="panel-head"><div class="panel-title"><h2>What stands out</h2><button class="info-trigger" type="button" data-help="holeFacts" aria-expanded="false" aria-label="About what stands out">i</button></div></div>
+              <div id="holesFactsBody"></div>
+            </div>
           </div>
         </section>
 
@@ -564,7 +585,7 @@
                     <ol class="guide-steps">
                       <li><span>1</span><div>Press <strong>Add round</strong>, or the <strong>+</strong> at the bottom of a phone.</div></li>
                       <li><span>2</span><div>Search for the course and choose the tees you played. If it is not there, you can add it.</div></li>
-                      <li><span>3</span><div>Enter the date and your score. Hole-by-hole scores, putts and fairways are optional.</div></li>
+                      <li><span>3</span><div>Enter the date and your score. Hole-by-hole scores, putts, fairways and balls lost are optional.</div></li>
                       <li><span>4</span><div>Leave <strong>Include in handicap calculation</strong> on for a normal 18-hole round, check it and save.</div></li>
                     </ol>
                     <p>The first time, you choose men's or women's ratings. You can change that in <a href="#settings">Settings</a>.</p>
@@ -734,6 +755,26 @@
                       from other players. <strong>AI found</strong> ones were read from published lists and still have to be checked.
                     </p>
                     <p>A round keeps the rating it was saved with, unless you choose to apply a new one.</p>
+                  </div>
+                </details>
+                <details class="fold" data-words="lost ball balls statistics analysis hole penalty">
+                  <summary>Count the balls I lose</summary>
+                  <div class="guide-content fold-body">
+                    <p>
+                      Fill in <strong>Balls lost</strong> when you add or edit a round, or count them on each hole: under <strong>Hole by hole</strong>, then
+                      <strong>Lost</strong>, or while you score it live. The numbers are in <strong>Analysis → Statistics</strong>.
+                    </p>
+                    <p>Enter 0 for a round without a lost ball. One you leave empty is not counted.</p>
+                  </div>
+                </details>
+                <details class="fold" data-words="compare holes average par hardest easiest course analysis">
+                  <summary>See how I play each hole</summary>
+                  <div class="guide-content fold-body">
+                    <p>
+                      <strong>Analysis → Holes</strong> shows your average against par on every hole number over your last 5, 10 or 20 rounds, or at one course.
+                      Tap two holes to compare them and see which courses the scores came from.
+                    </p>
+                    <p>It uses 18-hole rounds with every hole filled in.</p>
                   </div>
                 </details>
                 <details class="fold" data-words="statistics greens regulation gir hole analysis">
@@ -1010,6 +1051,6 @@
       </div>
     </div>
     <div id="toast" class="toast" role="status"></div>
-    <script type="module" src="js/app.js?v=20261223-14"></script>
+    <script type="module" src="js/app.js?v=20261224-4"></script>
   </body>
 </html>

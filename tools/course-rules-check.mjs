@@ -268,6 +268,16 @@ await check('putts and fairways are optional, one entry per hole with gaps allow
   await no(setDoc(rid(10), round({ holes: 9, putts: list(2) })));
   await no(setDoc(rid(11), round({ holes: 9, fairways: list('left') })));
   await no(setDoc(rid(12), round({ putts: 'x' })));
+  await ok(setDoc(rid(13), round({ lost: list(0, 9) })));
+  await ok(setDoc(rid(14), round({ lostTotal: 0 })));
+  await ok(setDoc(rid(15), round({ holes: 9, lostTotal: 99 })));
+  await no(setDoc(rid(16), round({ lost: list(0, 10) })));
+  await no(setDoc(rid(17), round({ lost: list(0, null) })));
+  await no(setDoc(rid(18), round({ lost: Array(17).fill(0) })));
+  await no(setDoc(rid(19), round({ holes: 9, lost: list(0) })));
+  await no(setDoc(rid(20), round({ lost: list(0), lostTotal: 0 })));
+  await no(setDoc(rid(21), round({ lostTotal: 1.5 })));
+  await no(setDoc(rid(22), round({ lostTotal: 100 })));
 });
 
 /* ----------------------------------------------- settings, own ratings */
@@ -415,13 +425,13 @@ await check('a scorecard holds one to four players with sensible scores and noth
   const bad = (extra) => no(setDoc(liveRef('u1', 'bad'), live('u1', extra)));
   const me = livePlayer('U1', { uid: 'u1' });
   const scored = (key, v) => ({ [key]: [v, ...none(35)] });
-  const full = (players) => ({ strokes: Array(18 * players).fill(15), putts: Array(18 * players).fill(12), fairways: Array(18 * players).fill('right') });
+  const full = (players) => ({ lost: Array(18 * players).fill(9), strokes: Array(18 * players).fill(15), putts: Array(18 * players).fill(12), fairways: Array(18 * players).fill('right') });
   // the largest card, sent with the owner's round: it has to stay within the steps the rules may take
   const four = live('u1', { players: [{ ...me, save: 'full' }, ...['B', 'C', 'D'].map((n) => livePlayer(n, { save: 'back' }))], ...full(4), strokeIndex: Array(18).fill(18), typed: 'stroke' });
   for (const status of ['playing', 'finished']) {
     const batch = writeBatch(as('u1'));
     batch.set(doc(batch._firestore, 'scorecards/four'), { ...four, status });
-    batch.set(doc(batch._firestore, 'users/u1/rounds/sc-four'), round({ scorecardId: 'four', holeScores: Array(18).fill(1), putts: Array(18).fill(2), fairways: Array(18).fill('left') }));
+    batch.set(doc(batch._firestore, 'users/u1/rounds/sc-four'), round({ scorecardId: 'four', holeScores: Array(18).fill(1), putts: Array(18).fill(2), fairways: Array(18).fill('left'), lost: Array(18).fill(9) }));
     await ok(batch.commit());
   }
   // and the same with the longest names and the largest game (no game has every field, so this is more than any card holds)
@@ -434,7 +444,7 @@ await check('a scorecard holds one to four players with sensible scores and noth
   for (const status of ['playing', 'finished']) {
     const batch = writeBatch(as('u1'));
     batch.set(doc(batch._firestore, 'scorecards/largest'), { ...largest, status });
-    batch.set(doc(batch._firestore, 'users/u1/rounds/sc-largest'), round({ scorecardId: 'largest', holeScores: Array(18).fill(1), putts: Array(18).fill(2), fairways: Array(18).fill('left') }));
+    batch.set(doc(batch._firestore, 'users/u1/rounds/sc-largest'), round({ scorecardId: 'largest', holeScores: Array(18).fill(1), putts: Array(18).fill(2), fairways: Array(18).fill('left'), lost: Array(18).fill(9) }));
     await ok(batch.commit());
   }
   await ok(setDoc(liveRef('u1', 'nine'), live('u1', { holes: 9, first: 10, pars: none(9), strokeIndex: none(9), typed: 'card', players: [me], ...scores(1, 9) })));
@@ -450,6 +460,10 @@ await check('a scorecard holds one to four players with sensible scores and noth
   await bad(scored('strokes', 16));
   await bad(scored('putts', 13));
   await bad(scored('fairways', 'middle'));
+  await ok(setDoc(liveRef('u1', 'lost'), live('u1', scored('lost', 2))));
+  await bad(scored('lost', 10));
+  await bad(scored('lost', '1'));
+  await bad({ lost: none(18) });
   await bad({ pars: Array(18).fill(7) });
   await bad({ strokeIndex: Array(18).fill(19) });
   await bad({ first: 10 });

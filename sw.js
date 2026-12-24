@@ -12,7 +12,7 @@
 // `npm run bump` writes the block below (tools/bump-version.mjs). Without it nobody gets a change to the site.
 
 /* bump:start */
-const VERSION = '20261223-14';
+const VERSION = '20261224-4';
 const FILES = [
   'css/styles.css',
   'game/game.css',
@@ -73,8 +73,10 @@ const FILES = [
   'js/handicap.js',
   'js/help-page.js',
   'js/help.js',
+  'js/hole-form.js',
   'js/hole-stats.js',
   'js/hole-totals.js',
+  'js/holes-view.js',
   'js/home-stats.js',
   'js/home-target.js',
   'js/home.js',
@@ -90,6 +92,8 @@ const FILES = [
   'js/live-store.js',
   'js/live-view.js',
   'js/live.js',
+  'js/lost-balls.js',
+  'js/lost-panel.js',
   'js/mobile.js',
   'js/mode-switch.js',
   'js/offline.js',

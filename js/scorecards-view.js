@@ -7,18 +7,19 @@
 //   esc, signed, dateShort
 // Its buttons (data-live-continue, data-live-correct, data-card-delete, data-round-go) are heard by js/app.js.
 
-import { totals, holeNumber, lastHolePlayed, roundIdFor } from './live.js?v=20261223-14';
-import { greensHit } from './hole-stats.js?v=20261223-14';
-import { gameHTML, gameName } from './format-view.js?v=20261223-14';
+import { totals, countsLost, holeNumber, lastHolePlayed, roundIdFor } from './live.js?v=20261224-4';
+import { ballsText } from './lost-balls.js?v=20261224-4';
+import { greensHit } from './hole-stats.js?v=20261224-4';
+import { gameHTML, gameName } from './format-view.js?v=20261224-4';
 
-const SHOWS = [['strokes', 'Strokes'], ['putts', 'Putts'], ['fairways', 'Fairways']];
+const SHOWS = [['strokes', 'Strokes'], ['putts', 'Putts'], ['fairways', 'Fairways'], ['lost', 'Lost']];
 let host = null;
 let openId = '';
 let show = 'strokes';
 
 const range = (from, to) => Array.from({ length: to - from }, (_, i) => from + i);
 
-/** Strokes, putts or fairways: what the full card shows. */
+/** Strokes, putts, fairways or balls lost: what the full card shows. */
 export const showSwitch = (card, chosen) =>
   card.extras
     ? `<div class="rs-seg card-show" role="group" aria-label="What the card shows">${SHOWS.map(([key, name]) => `<button type="button" class="${key === chosen ? 'on' : ''}" aria-pressed="${key === chosen}" data-card-shows="${key}">${name}</button>`).join('')}</div>`
@@ -32,6 +33,7 @@ export function cardTable(card, { esc, signed, chosen = 'strokes', tap = false }
   const nines = card.holes === 18 ? [range(0, 9), range(9, 18)] : [range(0, 9)];
   const ends = card.holes === 18 ? ['Out', 'In'] : ['Total'];
   const cell = (player, i) => {
+    if (chosen === 'lost') return countsLost(player) ? player.lost[i] || '·' : '–';
     const v = player[chosen][i];
     if (chosen === 'fairways') return card.pars[i] === 3 ? '' : v === null ? '–' : v[0].toUpperCase();
     return v === null ? '–' : v;
@@ -40,6 +42,7 @@ export function cardTable(card, { esc, signed, chosen = 'strokes', tap = false }
     const t = totals(card, p, holes);
     if (chosen === 'fairways') return t.fairways;
     if (chosen === 'putts') return t.putts;
+    if (chosen === 'lost') return t.lost ?? '';
     return t.holes ? t.strokes : '';
   };
   const known = (list) => (list.some((v) => v !== null) ? list.reduce((s, v) => s + (v ?? 0), 0) : '');
@@ -61,7 +64,7 @@ export function cardTable(card, { esc, signed, chosen = 'strokes', tap = false }
     const t = totals(card, p);
     const greens = card.holes === 18 && card.pars.every((v) => v !== null) && x.strokes.every((v) => v !== null) ? greensHit(x.strokes.map((v, i) => v - card.pars[i]), x.putts).filter((v) => v !== null) : [];
     const main = t.holes ? `${t.strokes}${t.toPar === null ? '' : ` (${t.toPar === 0 ? 'level' : signed(t.toPar)})`}` : 'No score yet';
-    const more = [t.holes && t.holes < card.holes ? `after ${t.holes} ${t.holes === 1 ? 'hole' : 'holes'}` : '', x.putts.some((v) => v !== null) ? `${t.putts} putts` : '', greens.length ? `${greens.filter(Boolean).length} of ${greens.length} greens` : ''].filter(Boolean);
+    const more = [t.holes && t.holes < card.holes ? `after ${t.holes} ${t.holes === 1 ? 'hole' : 'holes'}` : '', x.putts.some((v) => v !== null) ? `${t.putts} putts` : '', greens.length ? `${greens.filter(Boolean).length} of ${greens.length} greens` : '', t.lost === null ? '' : ballsText(t.lost)].filter(Boolean);
     return `<li><strong>${esc(x.name)}</strong><span class="hint">${esc([x.teeName, ...more].join(' · '))}</span><b>${main}</b></li>`;
   });
   return `<div class="full-card"><div class="card-wide">${table(nines, ends, card.holes === 18)}</div>

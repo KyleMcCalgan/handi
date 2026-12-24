@@ -6,18 +6,20 @@
 //   pars, strokeIndex             one entry per hole, null where nobody has entered it yet
 //   typed                         what the owner fills in on the way round because the course has no scorecard:
 //                                 'card' (par and stroke index), 'stroke' (stroke index only) or ''
-//   extras                        record putts and fairways too
+//   extras                        record putts, fairways and balls lost too
 //   hole                          the hole on screen, counted from 0
 //   turn, device                  who is scoring: carrying on with another phone adds one to `turn` (see firestore.rules)
 //   players                       1 to 4, the owner first: { name, uid? (owner), teeId, teeName, strokes, putts,
-//                                 fairways, save? }. `save` is set at the end: 'full' | 'front' | 'back' | 'none'
+//                                 fairways, lost?, save? }. `lost` (balls lost) is there once one was
+//                                 counted, and from then on a null is a hole without one. `save` is set at the end: 'full' | 'front' | 'back' | 'none'
 //   format                        the game the group plays, described in formats.js. Not there: just scoring
 // Every function returns a new card and leaves the one it was given alone.
 
-import { validHoleScores } from './prince.js?v=20261223-14';
-import { MOST_PUTTS, validPutts, validFairways } from './hole-stats.js?v=20261223-14';
-import { validHolePars, validStrokeIndex } from './courses.js?v=20261223-14';
-import { readFormat } from './formats.js?v=20261223-14';
+import { validHoleScores } from './prince.js?v=20261224-4';
+import { MOST_PUTTS, validPutts, validFairways } from './hole-stats.js?v=20261224-4';
+import { MOST_LOST, validLost, validLostTotal } from './lost-balls.js?v=20261224-4';
+import { validHolePars, validStrokeIndex } from './courses.js?v=20261224-4';
+import { readFormat } from './formats.js?v=20261224-4';
 
 export const MAX_PLAYERS = 4;
 export const MOST_STROKES = 15;
@@ -85,9 +87,24 @@ export function stepPutts(card, p, i, by) {
 export const tapFairway = (card, p, i, side) =>
   withPlayer(card, p, (x) => ({ fairways: put(x.fairways, i, x.fairways[i] === side ? null : side) }));
 
+/** Balls lost: the first tap on + is one, on − none. */
+export const stepLost = (card, p, i, by) =>
+  withPlayer(card, p, (x) => {
+    const lost = x.lost || empty(card.holes);
+    return { lost: put(lost, i, clamp((lost[i] ?? 0) + by, 0, MOST_LOST)) };
+  });
+
+/** Has this player counted the balls they lost? */
+export const countsLost = (x) => Boolean(x.lost?.some((v) => v !== null));
+
+/** A round without a lost ball, which nobody taps in hole by hole: 0 everywhere, or back to not counted. */
+export const setNoneLost = (card, p, none) => withPlayer(card, p, () => ({ lost: Array(card.holes).fill(none ? 0 : null) }));
+
 /** Takes one player's hole back to nothing entered. */
 export const clearHole = (card, p, i) =>
-  withPlayer(card, p, (x) => ({ strokes: put(x.strokes, i, null), putts: put(x.putts, i, null), fairways: put(x.fairways, i, null) }));
+  withPlayer(card, p, (x) => ({
+    strokes: put(x.strokes, i, null), putts: put(x.putts, i, null), fairways: put(x.fairways, i, null), ...(x.lost ? { lost: put(x.lost, i, null) } : {}),
+  }));
 
 export const setPar = (card, i, par) => ({ ...card, pars: put(card.pars, i, par) });
 
@@ -117,7 +134,7 @@ export function resultName(strokes, par) {
   return { '-3': 'Albatross', '-2': 'Eagle', '-1': 'Birdie', 0: 'Par', 1: 'Bogey', 2: 'Double bogey', 3: 'Triple bogey' }[over] || (over > 0 ? `${over} over` : `${-over} under`);
 }
 
-/** One player over some holes: strokes, against par (only holes with both), putts, and holes with a score. */
+/** One player over some holes: strokes, against par (only holes with both), putts, balls lost (null when not counted), and holes with a score. */
 export function totals(card, p, holes = range(card.holes)) {
   const x = card.players[p];
   const scored = holes.filter((i) => x.strokes[i] !== null);
@@ -129,6 +146,7 @@ export function totals(card, p, holes = range(card.holes)) {
     toPar: rated.length ? sum(rated.map((i) => x.strokes[i] - card.pars[i])) : null,
     putts: sum(holes.map((i) => x.putts[i])),
     fairways: drives.filter((i) => x.fairways[i] === 'centre').length,
+    lost: countsLost(x) ? sum(holes.map((i) => x.lost[i])) : null,
   };
 }
 
@@ -168,20 +186,22 @@ const holesFor = (card, kind) => (kind === 'front' ? range(9) : kind === 'back' 
 export const parsNeeded = (card, p) => holesFor(card, saveKind(card, p)).filter((i) => card.pars[i] === null);
 
 /**
- * The score part of a player's round: { holes, score, par, holeScores?, putts?, fairways? }, or null for no round.
- * Nine holes save only the total. A round keeps each hole against par.
+ * The score part of a player's round: { holes, score, par, holeScores?, putts?, fairways?, lost? | lostTotal? }, or null for
+ * no round. Nine holes save only the totals. A round keeps each hole against par.
  */
 export function scoreFields(card, p) {
   const at = holesFor(card, saveKind(card, p));
   const x = card.players[p];
   if (!at.length || at.some((i) => x.strokes[i] === null || card.pars[i] === null)) return null;
   const fields = { holes: at.length, score: sum(at.map((i) => x.strokes[i])), par: sum(at.map((i) => card.pars[i])) };
-  if (at.length !== 18) return fields;
+  const lost = countsLost(x) ? at.map((i) => x.lost[i] ?? 0) : null;
+  if (at.length !== 18) return lost && validLostTotal(sum(lost)) ? { ...fields, lostTotal: sum(lost) } : fields;
   const holeScores = at.map((i) => x.strokes[i] - card.pars[i]);
   if (validHoleScores(holeScores)) fields.holeScores = holeScores;
   const fairways = x.fairways.map((v, i) => (card.pars[i] === 3 ? null : v));
   if (validPutts(x.putts)) fields.putts = x.putts;
   if (validFairways(fairways)) fields.fairways = fairways;
+  if (validLost(lost)) fields.lost = lost;
   return fields;
 }
 
@@ -200,12 +220,14 @@ export function playerRound(cardId, card, p, { ratingSet, rating = null }) {
   return round;
 }
 
-/** The owner's saved round after the card was corrected: the score changes; notes, the qualifying choice and the rating stay. */
+/** The owner's saved round after the card was corrected: the score changes; notes, the qualifying choice and the rating stay,
+ * and so do balls lost that were added to the round itself. */
 export function correctedRound(saved, card) {
   const fields = scoreFields(card, 0);
   if (!fields) return null;
-  const { holeScores, putts, fairways, ...rest } = saved;
-  const round = { ...rest, ...fields };
+  const { holeScores, putts, fairways, lost, lostTotal, ...rest } = saved;
+  const onRound = countsLost(card.players[0]) || saved.holes !== fields.holes ? {} : { ...(lost ? { lost } : {}), ...(lostTotal === undefined ? {} : { lostTotal }) };
+  const round = { ...rest, ...onRound, ...fields };
   if (fields.holes === 9) {
     round.qualifying = false;
     for (const key of ['rating', 'slope', 'ratingSource']) delete round[key];
@@ -229,13 +251,15 @@ export function cardForLibrary(card, courseHoles = 18) {
 /**
  * A card as the database keeps it: the strokes, putts and fairways are one list each, player after player, which the
  * security rules can check far more cheaply than a list inside every player (they may only take so many steps).
+ * Balls lost are a list like that too, there only when somebody counted them.
  */
 export function toDocument(card) {
   const all = (key) => card.players.flatMap((p) => p[key]);
   return {
     ...card,
-    players: card.players.map(({ strokes, putts, fairways, ...who }) => who),
+    players: card.players.map(({ strokes, putts, fairways, lost, ...who }) => who),
     strokes: all('strokes'), putts: all('putts'), fairways: all('fairways'),
+    ...(card.players.some(countsLost) ? { lost: card.players.flatMap((p) => p.lost || empty(card.holes)) } : {}),
   };
 }
 
@@ -245,7 +269,7 @@ const listOr = (a, n) => (Array.isArray(a) && a.length === n ? a : empty(n));
 export function readCard(d) {
   if (!d || ![9, 18].includes(d.holes) || !Array.isArray(d.players) || !d.players.length) return null;
   const n = d.holes;
-  const { strokes, putts, fairways, format: stored, ...rest } = d;
+  const { strokes, putts, fairways, lost, format: stored, ...rest } = d;
   const format = readFormat(stored, { players: d.players.length, holes: n });
   const part = (list, p) => listOr(Array.isArray(list) ? list.slice(p * n, (p + 1) * n) : null, n);
   return {
@@ -255,7 +279,7 @@ export function readCard(d) {
     strokeIndex: listOr(d.strokeIndex, n),
     typed: d.typed || '',
     hole: clamp(Number(d.hole) || 0, 0, n - 1),
-    players: d.players.map((x, p) => ({ ...x, strokes: part(strokes, p), putts: part(putts, p), fairways: part(fairways, p) })),
+    players: d.players.map((x, p) => ({ ...x, strokes: part(strokes, p), putts: part(putts, p), fairways: part(fairways, p), ...(Array.isArray(lost) ? { lost: part(lost, p) } : {}) })),
     ...(format ? { format } : {}),
   };
 }

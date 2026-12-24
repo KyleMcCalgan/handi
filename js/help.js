@@ -72,6 +72,23 @@ const HELP = {
       'Putts a round uses only rounds with putts on all 18 holes. A green in regulation is reached in par minus two or better, worked out from the score and the putts, so it needs both.\n\n' +
       'The chart leaves out rounds with fewer than 7 fairways or 9 greens recorded. 9-hole rounds have no hole detail.',
   }),
+  lostBalls: () => ({
+    title: 'Balls lost',
+    text:
+      'From every round where you counted them, qualifying or not. A round you left empty is not counted as zero, so enter 0 for a round without a lost ball.\n\n' +
+      'The average, the rounds without losing one and the chart use 18-hole rounds. Which holes take your balls, your longest run and what a lost ball costs need them counted hole by hole.',
+  }),
+  holes: () => ({
+    title: 'Hole by hole',
+    text:
+      'Your average against par on each hole number, over your last rounds or at one course. Hole 1 is compared with hole 1 of every round, so different courses can be mixed.\n\n' +
+      'Green holes are better than your usual hole and gold ones worse. Tap two to compare them, and see which course each score came from.\n\n' +
+      'Only 18-hole rounds with every hole filled in take part.',
+  }),
+  holeFacts: () => ({
+    title: 'What stands out',
+    text: 'From the same rounds as above. Your hardest and easiest holes are single holes at one course, played at least twice. By par needs the course to have a scorecard.',
+  }),
   history: () => ({
     title: 'Handicap history',
     text: 'Your estimate now, the lowest and highest it has been, and each round that set a new personal best.',

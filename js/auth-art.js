@@ -3,9 +3,9 @@
 // always looks the same, and it quietly shows what the Play section is about.
 // Flat colours only, the same as the game.
 
-import { generateHole } from './game/generate.js?v=20261223-14';
-import { COLORS } from './game/constants.js?v=20261223-14';
-import { bbox } from './game/geometry.js?v=20261223-14';
+import { generateHole } from './game/generate.js?v=20261224-4';
+import { COLORS } from './game/constants.js?v=20261224-4';
+import { bbox } from './game/geometry.js?v=20261224-4';
 
 export const HERO_SEED = 'handi-signin-6';
 

@@ -9,7 +9,7 @@
 //   what a backup holds   currentBackup() in js/app.js
 //   on the device         js/live-store.js, sw.js, and every use of localStorage
 
-import { APP_NAME, OWNER, UPDATED } from './legal-details.js?v=20261223-14';
+import { APP_NAME, OWNER, UPDATED } from './legal-details.js?v=20261224-4';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const link = (href, text) => `<a href="${esc(href)}"${/^https:/.test(href) ? ' target="_blank" rel="noopener noreferrer"' : ''}>${text}</a>`;
@@ -43,7 +43,7 @@ function privacy(app, o) {
       rows([
         ['Your account', `Your email address, and when you signed up and last signed in. If you use Google, also the name and picture address on your Google account. Passwords are handled by Google’s sign-in service; ${app} does not store them.`],
         ['Your profile', 'Your display name and friend code. The name starts as the one on your Google account, or the part of your email address before the @, until you change it.'],
-        ['Your golf', 'Rounds (date, course, tees, score, notes, and any hole scores, putts and fairways), your yardage book, starred courses, your own ratings, goals and settings.'],
+        ['Your golf', 'Rounds (date, course, tees, score, notes, and any hole scores, putts, fairways and balls lost), your yardage book, starred courses, your own ratings, goals and settings.'],
         ['Scorecards', 'The course, date, names and scores of everybody on a card you score live, up to four people. This includes names you type for people who have no account. If a game is played on the card, also which game it is and, with handicap shots on, how many each player gets. The handicap itself is not on the card.'],
         ['Friends', 'Friend requests, friendships, and how much you share.'],
         ['Handi Golf', 'Your results, progress, statistics and game settings.'],
@@ -55,7 +55,7 @@ function privacy(app, o) {
     section(
       'Who can see it',
       rows([
-        ['Only you', 'Your settings, notes, putts, fairways, hole scores, yardage book, starred courses and own ratings. Hole scores, putts and fairways on a live scorecard are also seen by the people on that card.'],
+        ['Only you', 'Your settings, notes, putts, fairways, balls lost, hole scores, yardage book, starred courses and own ratings. Hole scores, putts, fairways and balls lost on a live scorecard are also seen by the people on that card.'],
         ['Friends you accepted', 'You choose the level on the Friends page. <strong>None</strong>: your name. <strong>Mixed</strong>, which is what you start with: also your handicap, number of rounds, best round, last five rounds and Handi Golf statistics. <strong>Full</strong>: also every round, with its date, course, tees, score and rating. At every level, friends can see your result in the Daily game.'],
         ['Everybody signed in', 'Your display name, which can be searched. What you added to the shared courses. The number of players on each Daily score, without names.'],
         ['People on a scorecard', 'Everybody who joins a card sees all of it. Somebody signed in who has its code or link can first see the course, the date, who is scoring and the players’ names, and can then join. The scorer sees who joined, and can change or turn off the code. In a game with handicap shots, everybody on the card sees how many each player gets. The scorer’s app can work these out from the handicap a friend shares with them. Nobody’s handicap or notes are on the card.'],

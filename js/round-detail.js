@@ -13,6 +13,7 @@
 //   shots      text such as "14 shots", or ''
 //   holesTable HTML of the hole-by-hole table (see js/scorecard.js), or ''
 //   holeStats  roundHoleStats() of the round (js/hole-stats.js): putts, fairways and greens, or null
+//   lost       lostOf() of the round (js/lost-balls.js), or null
 //   waiting    saved on this device but not sent yet
 //   scorecard  id of the live scorecard it came from, or ''
 //   older, newer   ids of the neighbouring rounds, or ''
@@ -27,13 +28,14 @@ const WEEKDAY = (date) => {
 const card = (k, v, foot = '', extra = '') =>
   `<div class="card ${extra}"><div class="card-head"><div class="k">${k}</div></div><div class="v">${v}</div>${foot ? `<div class="foot">${foot}</div>` : ''}</div>`;
 
-/** Putts, fairways and greens as boxes above the holes; only what was recorded. */
-function holeStatBoxes({ putts, fairways, greens }) {
+/** Putts, fairways, greens and balls lost as boxes above the holes; only what was recorded. */
+function holeStatBoxes({ putts, fairways, greens } = {}, lost = null) {
   const box = (n, label) => `<div class="statbox"><div class="n">${n}</div><div class="l">${label}</div></div>`;
   const boxes = [];
   if (putts) boxes.push(box(putts.total, putts.holes === 18 ? `putts · ${(putts.total / 18).toFixed(1)} a hole` : `putts on ${putts.holes} ${putts.holes === 1 ? 'hole' : 'holes'}`));
   if (fairways) boxes.push(box(`${fairways.hit} of ${fairways.of}`, `fairways hit · ${fairways.left} left, ${fairways.right} right`));
   if (greens) boxes.push(box(`${greens.hit} of ${greens.of}`, 'greens in regulation'));
+  if (lost) boxes.push(box(lost.total, lost.total === 1 ? 'ball lost' : 'balls lost'));
   return boxes.length ? `<div class="stats-auto rd-holes">${boxes.join('')}</div>` : '';
 }
 
@@ -95,7 +97,7 @@ export function roundDetailHTML(d) {
       ${d.waiting ? '<span class="pill wait">Waiting to sync</span>' : ''}${status}
     </section>
     <div class="cards cards3">${cards.join('')}</div>
-    ${d.holesTable ? `<div class="panel stack"><div class="panel-head"><div><h2>Hole by hole</h2></div></div>${d.holeStats ? holeStatBoxes(d.holeStats) : ''}${d.holesTable}</div>` : ''}
+    ${d.holesTable || d.lost ? `<div class="panel stack"><div class="panel-head"><div><h2>${d.holesTable ? 'Hole by hole' : 'On the course'}</h2></div></div>${holeStatBoxes(d.holeStats || {}, d.lost)}${d.holesTable || ''}</div>` : ''}
     ${here}${notes}${nav}
     ${d.readOnly ? '' : `<div class="rd-danger"><button type="button" class="btn danger" data-delete-round="${e(r.id)}">Delete round</button></div>`}
   </div>`;

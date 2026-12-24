@@ -15,18 +15,19 @@
 //   begun(id, card, friends), share(id, kind), friends(), picker   joining (js/join-view.js)
 //   formatPicker, shared(uid)   the game the group plays (js/format-picker.js, js/live-start.js)
 
-import * as cd from './course-data.js?v=20261223-14';
-import * as sc from './scorecards-firebase.js?v=20261223-14';
-import * as lv from './live.js?v=20261223-14';
-import { describeError } from './firebase.js?v=20261223-14';
-import { cardFor, myRatingKey } from './courses.js?v=20261223-14';
-import { readKept, keep, deviceId } from './live-store.js?v=20261223-14';
-import { createLiveStart, avatar } from './live-start.js?v=20261223-14';
-import { cardTable, showSwitch } from './scorecards-view.js?v=20261223-14';
-import { buildFormat, handicapText, shotsOnTee } from './format-picker.js?v=20261223-14';
-import { lineHTML, waitingHTML, dotsHTML, needsIndex, wolfHTML, bingoHTML, wolfMark, bingoMark, gameHTML, resultHTML } from './format-view.js?v=20261223-14';
-import { showToast, confirmDialog, alertDialog, withUndo } from './dialog.js?v=20261223-14';
-import { savedText } from './connection.js?v=20261223-14';
+import * as cd from './course-data.js?v=20261224-4';
+import * as sc from './scorecards-firebase.js?v=20261224-4';
+import * as lv from './live.js?v=20261224-4';
+import { describeError } from './firebase.js?v=20261224-4';
+import { cardFor, myRatingKey } from './courses.js?v=20261224-4';
+import { readKept, keep, deviceId } from './live-store.js?v=20261224-4';
+import { createLiveStart, avatar } from './live-start.js?v=20261224-4';
+import { cardTable, showSwitch } from './scorecards-view.js?v=20261224-4';
+import { buildFormat, handicapText, shotsOnTee } from './format-picker.js?v=20261224-4';
+import { lineHTML, waitingHTML, dotsHTML, needsIndex, wolfHTML, bingoHTML, wolfMark, bingoMark, gameHTML, resultHTML } from './format-view.js?v=20261224-4';
+import { showToast, confirmDialog, alertDialog, withUndo } from './dialog.js?v=20261224-4';
+import { ballsText } from './lost-balls.js?v=20261224-4';
+import { savedText } from './connection.js?v=20261224-4';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -430,7 +431,7 @@ export function createLive(root, host) {
     const total = t.toPar === null ? '' : t.toPar === 0 ? 'level' : signed(t.toPar);
     const sides = [['left', 'L'], ['centre', 'C'], ['right', 'R']].map(([side, name]) => `<button type="button" class="${x.fairways[i] === side ? 'on' : ''}" aria-pressed="${x.fairways[i] === side}" data-live-side="${side}" data-player="${p}" aria-label="Fairway ${side}">${name}</button>`);
     const extras = card.extras
-      ? `<div class="lv-extras"><span>Putts</span>${stepper('putts', p, x.putts[i], `Putts, ${x.name}`)}${par === 3 ? '' : `<div class="lv-sides" role="group" aria-label="Fairway, ${esc(x.name)}">${sides.join('')}</div>`}</div>`
+      ? `<div class="lv-extras"><span>Putts</span>${stepper('putts', p, x.putts[i], `Putts, ${x.name}`)}${par === 3 ? '' : `<div class="lv-sides" role="group" aria-label="Fairway, ${esc(x.name)}">${sides.join('')}</div>`}</div><div class="lv-extras lv-lost"><span aria-hidden="true">Lost</span>${stepper('lost', p, lv.countsLost(x) ? (x.lost[i] ?? 0) : null, `Balls lost, ${x.name}`)}</div>`
       : '';
     return `<div class="lv-player"><div class="lv-main">${avatar(x.name, p)}<div class="lv-name">${card.format?.shots ? `<div class="gm-named"><strong>${esc(x.name)}</strong><span class="gm-dots" data-dots="${p}">${dotsHTML(card, p, i)}</span></div>` : `<strong>${esc(x.name)}</strong>`}<span>${[total && `<b>${total}</b>`, result].filter(Boolean).join(' · ') || 'No score yet'}</span></div>${stepper('strokes', p, strokes, `Strokes, ${x.name}`, mark)}</div>${extras}</div>`;
   }
@@ -454,7 +455,7 @@ export function createLive(root, host) {
     const before = missed.map((h) => lv.holeNumber(card, h));
     const strip = card.pars.map((_, h) => `<i class="${h === i ? 'here' : scored(h) ? 'done' : h < i ? 'gap' : ''}"></i>`).join('');
     const last = i === card.holes - 1;
-    const any = card.players.some((x) => x.strokes[i] !== null || x.putts[i] !== null || x.fairways[i] !== null) || Boolean(card.format?.marks?.[i]);
+    const any = card.players.some((x) => x.strokes[i] !== null || x.putts[i] !== null || x.fairways[i] !== null || x.lost?.[i]) || Boolean(card.format?.marks?.[i]);
     const line = lineHTML(card);
     page(
       'live-hole',
@@ -480,6 +481,13 @@ export function createLive(root, host) {
 
   const SAVES = { front: 'Save the front nine as a 9-hole round', back: 'Save the back nine as a 9-hole round', none: 'Do not add it to my rounds' };
 
+  /** The balls a player lost. A round without one has nothing to tap on the way round, so it is asked for here. */
+  function lostHTML(card, t, p) {
+    if (t.lost) return `<p class="hint">${ballsText(t.lost)}</p>`;
+    if (!card.extras || !t.holes) return '';
+    return `<label class="toggle lv-none-lost"><input type="checkbox" data-live-none-lost="${p}"${t.lost === 0 ? ' checked' : ''}><span>No balls lost</span></label>`;
+  }
+
   function finishPage() {
     const { id, card } = at();
     const round = fix && host.savedRound(lv.roundIdFor(id));
@@ -494,7 +502,7 @@ export function createLive(root, host) {
       const pars = lv.parsNeeded(card, p).map((i) => lv.holeNumber(card, i));
       return `<div class="rv-card lv-check"><div class="lv-check-top">${avatar(x.name, p)}<strong>${esc(x.name)}</strong><b>${t.holes ? t.strokes : '–'}</b></div>
         ${missing.length ? `<p class="lv-missing">No score on ${listed(missing.map((i) => lv.holeNumber(card, i)))}</p>` : ''}
-        ${pars.length ? `<p class="lv-missing">Par missing on ${listed(pars)}</p>` : ''}${pick}
+        ${pars.length ? `<p class="lv-missing">Par missing on ${listed(pars)}</p>` : ''}${pick}${lostHTML(card, t, p)}
         ${p ? '' : lv.saveKind(card, 0) === 'none' ? '' : `<p class="hint">${fix ? (round ? 'Your round is updated too.' : fix.before.players[0].save === 'none' ? 'This is added to your rounds.' : 'You deleted this round, so it stays out of your rounds.') : 'This is added to your rounds.'}</p>`}</div>`;
     });
     const shared = libraryCard(card);
@@ -575,7 +583,7 @@ export function createLive(root, host) {
       if (at()?.id !== id) return;
       const now = at().card;
       const back = (key, p) => now.players[p][key].map((v, h) => (h === i ? before[p][key][h] : v));
-      const scores = { ...now, players: now.players.map((x, p) => ({ ...x, strokes: back('strokes', p), putts: back('putts', p), fairways: back('fairways', p) })) };
+      const scores = { ...now, players: now.players.map((x, p) => ({ ...x, strokes: back('strokes', p), putts: back('putts', p), fairways: back('fairways', p), ...(before[p].lost ? { lost: before[p].lost.map((v, h) => (h === i ? v : (now.players[p].lost?.[h] ?? null))) } : {}) })) };
       change(format?.marks && now.format?.type === format.type ? lv.setMark(scores, i, format.marks[i]) : scores);
       render();
     });
@@ -599,15 +607,16 @@ export function createLive(root, host) {
     const { card } = at();
     const i = card.hole;
     const redraw = (next) => {
-      const { liveStrokes, livePutts, liveSide, livePar, liveWolf, liveBingo, by, player } = el.dataset;
+      const { liveStrokes, livePutts, liveLost, liveSide, livePar, liveWolf, liveBingo, by, player } = el.dataset;
       change(next);
       render();
       // the button that was pressed keeps the focus
-      const again = liveStrokes ? `[data-live-strokes="${liveStrokes}"][data-by="${by}"]` : livePutts ? `[data-live-putts="${livePutts}"][data-by="${by}"]` : liveSide ? `[data-live-side="${liveSide}"][data-player="${player}"]` : livePar ? `[data-live-par="${livePar}"]` : liveWolf ? `[data-live-wolf="${liveWolf}"]` : liveBingo ? `[data-live-bingo="${liveBingo}"][data-player="${player}"]` : '';
+      const again = liveStrokes ? `[data-live-strokes="${liveStrokes}"][data-by="${by}"]` : livePutts ? `[data-live-putts="${livePutts}"][data-by="${by}"]` : liveLost ? `[data-live-lost="${liveLost}"][data-by="${by}"]` : liveSide ? `[data-live-side="${liveSide}"][data-player="${player}"]` : livePar ? `[data-live-par="${livePar}"]` : liveWolf ? `[data-live-wolf="${liveWolf}"]` : liveBingo ? `[data-live-bingo="${liveBingo}"][data-player="${player}"]` : '';
       if (again) root.querySelector(again)?.focus({ preventScroll: true });
     };
     if ((el = hit('strokes'))) redraw(lv.stepStrokes(card, Number(el.dataset.liveStrokes), i, Number(el.dataset.by)));
     else if ((el = hit('putts'))) redraw(lv.stepPutts(card, Number(el.dataset.livePutts), i, Number(el.dataset.by)));
+    else if ((el = hit('lost'))) redraw(lv.stepLost(card, Number(el.dataset.liveLost), i, Number(el.dataset.by)));
     else if ((el = hit('side'))) redraw(lv.tapFairway(card, Number(el.dataset.player), i, el.dataset.liveSide));
     else if ((el = hit('par'))) redraw(lv.setPar(card, i, Number(el.dataset.livePar)));
     else if ((el = hit('wolf'))) redraw(lv.setMark(card, i, wolfMark(card, i, el.dataset.liveWolf)));
@@ -649,7 +658,9 @@ export function createLive(root, host) {
   function onChange(evt) {
     const t = evt.target;
     if (!at()) return start.onChange(t);
-    if (t.dataset.liveSave) {
+    if (t.dataset.liveNoneLost) {
+      change(lv.setNoneLost(at().card, Number(t.dataset.liveNoneLost), t.checked));
+    } else if (t.dataset.liveSave) {
       change(lv.setSave(at().card, Number(t.dataset.liveSave), t.value));
       error = '';
       render();

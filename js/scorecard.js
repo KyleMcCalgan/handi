@@ -1,8 +1,8 @@
 // A course's scorecard (par and stroke index of each hole): the table and the form that edits it. The data lives
 // on the shared venue document as `card`; the checks on it are in js/courses.js.
 
-import { greensHit, hasFairway } from './hole-stats.js?v=20261223-14';
-import { HOLE_PARS, validHolePars, validStrokeIndex } from './courses.js?v=20261223-14';
+import { greensHit, hasFairway } from './hole-stats.js?v=20261224-4';
+import { HOLE_PARS, validHolePars, validStrokeIndex } from './courses.js?v=20261224-4';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -12,11 +12,11 @@ const signed = (n) => (n > 0 ? '+' + n : String(n));
 /**
  * The scorecard as a table, nine holes to a block. `card` may be null when only a round's holes are known.
  * `vsPar` (a round's 18 numbers against par) adds the score row: as strokes when they agree with `total`,
- * otherwise as against par. `putts` and `fairways` (js/hole-stats.js) add their rows, and greens when both the scores
+ * otherwise as against par. `putts`, `fairways` (js/hole-stats.js) and `lost` (balls lost) add their rows, and greens when both the scores
  * and the putts are known.
  */
-export function scorecardTable(card, { vsPar = null, total = null, putts = null, fairways = null } = {}) {
-  const known = vsPar || putts || fairways;
+export function scorecardTable(card, { vsPar = null, total = null, putts = null, fairways = null, lost = null } = {}) {
+  const known = vsPar || putts || fairways || lost;
   const count = card ? card.pars.length : known ? known.length : 0;
   if (!count) return '';
   const round = vsPar && vsPar.length === count ? vsPar : null;
@@ -42,6 +42,7 @@ export function scorecardTable(card, { vsPar = null, total = null, putts = null,
       rows.push(row('Fairway', pick(shown).map((v) => (v ? v[0].toUpperCase() : '–')), tally(pick(shown), 'centre')));
     }
     if (greens) rows.push(row('Green', pick(greens).map((v) => (v === null ? '–' : v ? '✓' : '·')), tally(pick(greens), true)));
+    if (fits(lost)) rows.push(row('Lost', pick(lost).map((v) => v || '·'), sum(pick(lost))));
     blocks.push(`<div class="sc-scroll"><table class="sc-table"><tbody>${rows.join('')}</tbody></table></div>`);
   }
   return `<div class="scorecard">${blocks.join('')}</div>`;

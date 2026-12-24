@@ -13,7 +13,7 @@
 // Like every Firestore write, a batch resolves only when the server confirms it, so screens should not wait
 // on it; the `cache*` helpers below put the result in the cache straight away.
 
-import { getDb } from './firebase.js?v=20261223-14';
+import { getDb } from './firebase.js?v=20261224-4';
 import {
   doc,
   collection,
@@ -32,9 +32,10 @@ import {
   serverTimestamp,
   deleteField,
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
-import { validHoleScores } from './prince.js?v=20261223-14';
-import { validPutts, validFairways } from './hole-stats.js?v=20261223-14';
-import { cleanName, docId, nameTokens, checkId, myRatingKey, effectiveRating, RATING_SETS, prepareVenue, searchPrepared } from './courses.js?v=20261223-14';
+import { validHoleScores } from './prince.js?v=20261224-4';
+import { validPutts, validFairways } from './hole-stats.js?v=20261224-4';
+import { lostFields } from './lost-balls.js?v=20261224-4';
+import { cleanName, docId, nameTokens, checkId, myRatingKey, effectiveRating, RATING_SETS, prepareVenue, searchPrepared } from './courses.js?v=20261224-4';
 
 const db = () => getDb();
 
@@ -324,6 +325,7 @@ export const roundData = (r) => {
   if (d.holes === 18 && validHoleScores(r.holeScores)) d.holeScores = r.holeScores;
   if (d.holes === 18 && validPutts(r.putts)) d.putts = r.putts;
   if (d.holes === 18 && validFairways(r.fairways)) d.fairways = r.fairways;
+  Object.assign(d, lostFields({ holes: d.holes, lost: r.lost, lostTotal: r.lostTotal }));
   if (Number.isFinite(r.rating) && Number.isFinite(r.slope) && r.ratingSource) {
     d.rating = r.rating;
     d.slope = r.slope;

@@ -256,6 +256,13 @@ Built, checked and published, version `20261223-14`. The Firestore rules were pu
 - [ ] Play a few holes of wolf, and miss one pick: the line says which hole.
 - [ ] Change the game after six holes, then remove it.
 
+### Balls lost and the Holes tab (24 December 2026)
+
+- Balls lost: `lost` or `lostTotal` on a round, `lost` on a live card once somebody counts one. Sums in `js/lost-balls.js`, the panel in `js/lost-panel.js`. The check on a finished live card offers "No balls lost", because nobody taps in a clean round.
+- Analysis → Holes: sums in `js/hole-form.js`, the page in `js/holes-view.js`.
+- **Publish `firestore.rules` before the site.** Until then a round or card with balls lost is refused.
+- [ ] On a phone: count balls on a live round with four players and check the hole screen is still comfortable.
+
 ## Still to do
 
 ### 1. Josh's handicap against 18Birdies

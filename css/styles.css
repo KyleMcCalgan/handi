@@ -7567,3 +7567,262 @@ a.cl-row {
 .terms-notice .btn {
   flex: none;
 }
+
+/* ---- Balls lost, and the Holes tab of Analysis (js/lost-panel.js, js/holes-view.js) ---- */
+.flow-lost input {
+  max-width: 120px;
+}
+.flow-lost input[readonly] {
+  background: #f5f8f5;
+}
+.lv-extras.lv-lost {
+  margin-top: -2px;
+  padding-top: 0;
+  border-top: 0;
+}
+.lv-extras > span {
+  min-width: 34px;
+}
+.lv-extras.lv-lost .lv-step button {
+  height: 36px;
+}
+.lv-extras.lv-lost .lv-step output {
+  height: 32px;
+}
+.lv-none-lost {
+  margin-top: 8px;
+}
+.lb-holes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 24px;
+  margin-top: 22px;
+}
+.lb-holes[hidden] {
+  display: none;
+}
+#lbTrend {
+  margin-top: 22px;
+}
+#lbCharts h3,
+.hf-nine h3 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: #3d5247;
+}
+.hf-nine {
+  margin-top: 12px;
+}
+.hf-tiles {
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  gap: 3px;
+}
+.hf-tile {
+  display: grid;
+  gap: 2px;
+  place-items: center;
+  min-height: 52px;
+  padding: 6px 0;
+  border: 0;
+  border-radius: 8px;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  touch-action: manipulation;
+}
+.hf-tile small {
+  color: #46584e;
+  font-size: 11px;
+}
+.hf-tile b {
+  font-size: 14px;
+}
+.hf-tile:hover {
+  filter: brightness(0.96);
+}
+.hf-tile[aria-pressed='true'] {
+  box-shadow: 0 0 0 2px #fff inset, 0 0 0 2px var(--text);
+}
+[data-tone='-2'] {
+  background: #93cba9;
+}
+[data-tone='-1'] {
+  background: #d3e9da;
+}
+[data-tone='0'] {
+  background: #eceeec;
+}
+[data-tone='1'] {
+  background: #f6e3bf;
+}
+[data-tone='2'] {
+  background: #e6bb74;
+}
+.hf-legend {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+.hf-legend i {
+  width: 16px;
+  height: 10px;
+  border-radius: 3px;
+}
+.hf-legend span:first-child {
+  margin-right: 5px;
+}
+.hf-legend span:last-child {
+  margin-left: 5px;
+}
+.panel .hf-line {
+  margin: 20px 0 10px;
+  color: var(--text);
+  font-size: 15px;
+}
+.hf-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  align-items: start;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+.hf-card {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+.hf-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.hf-top h3 {
+  margin: 0;
+  font-size: 16px;
+}
+.hf-top b {
+  margin-right: 6px;
+  font-size: 26px;
+}
+.hf-card h4 {
+  margin: 14px 0 0;
+  color: #3d5247;
+  font-size: 12.5px;
+}
+.hf-under {
+  background: var(--green2);
+}
+.hf-par {
+  background: #b9d3c0;
+}
+.hf-bogey {
+  background: #ecd09a;
+}
+.hf-double {
+  background: #b57a24;
+}
+.hf-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.hf-list li,
+.hf-list button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+}
+.hf-list li {
+  border-bottom: 1px solid #eef2ee;
+}
+.hf-list li:last-child {
+  border-bottom: 0;
+}
+.hf-list button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+}
+.hf-list span:not(.cp-flag) {
+  flex: 1;
+  min-width: 0;
+}
+.hf-list strong {
+  display: block;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.hf-list b {
+  flex: none;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.hf-rounds {
+  margin-top: 8px;
+}
+.hf-rounds summary {
+  padding: 10px 0;
+  color: var(--green);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.hf-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px;
+}
+.hf-split {
+  display: flex;
+  gap: 18px;
+}
+.hf-split small {
+  display: block;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+@media (max-width: 700px) {
+  .lb-holes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hf-tile b {
+    font-size: 12px;
+    letter-spacing: -0.3px;
+  }
+  .analysis-tabs button {
+    padding: 8px 4px;
+  }
+}
+@media (max-width: 380px) {
+  .rs-seg.card-show,
+  .rs-seg.hole-tabs {
+    display: flex;
+    width: 100%;
+  }
+  .card-show button,
+  .hole-tabs button {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding-left: 2px;
+    padding-right: 2px;
+    font-size: 12px;
+  }
+  .analysis-tabs {
+    gap: 2px;
+    padding: 4px;
+  }
+  .analysis-tabs button {
+    padding: 8px 2px;
+    font-size: 11.5px;
+    letter-spacing: -0.2px;
+  }
+}

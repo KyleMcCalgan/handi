@@ -8,7 +8,7 @@
 export const APP_NAME = 'Handi';
 
 /** The date shown at the top of both pages. Change it whenever their text changes. */
-export const UPDATED = '23 December 2026';
+export const UPDATED = '24 December 2026';
 
 export const OWNER = {
   legalName: '', // the person or company responsible for the app

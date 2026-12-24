@@ -77,7 +77,6 @@ No feature code until the plan is agreed.
 
 - ★ 9-hole rounds that count; they are recorded but not counted now (L)
 - Net double bogey limits on hole scores, to get closer to an official handicap (M)
-- Scoring by par 3s, 4s and 5s (M)
 - Year in review (M)
 
 ### Home and Rounds

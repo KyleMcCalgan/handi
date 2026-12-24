@@ -347,7 +347,7 @@ await t('the phone bar: + adds a round, More opens the menu, and a round line op
 
 await t('Analysis sections fold, with the first of each tab open', async () => {
   const panels = qa('#insights .panel');
-  assert.equal(panels.length, 8 + 1); // the eight, and the hidden "no statistics yet"
+  assert.equal(panels.length, 9 + 1); // the nine, and the hidden "no statistics yet"
   panels.shift();
   assert.ok(!panels[0].classList.contains('closed'));
   assert.ok(panels.slice(1).every((p) => p.classList.contains('closed')));
@@ -1007,7 +1007,7 @@ await t('importing an older backup files the rounds under White tees and shares 
     version: 2,
     rounds: [
       { id: 'old1', date: '2025-01-01', course: 'Zululand Golf Estate', score: 85, par: 71, qualifying: true, notes: '' },
-      { id: 'old2', date: '2025-02-01', course: 'Brand New Club', score: 90, par: 72, qualifying: true, notes: 'x', holeScores: Array(18).fill(1), putts: Array(18).fill(2), fairways: ['left', ...Array(17).fill(null)] },
+      { id: 'old2', date: '2025-02-01', course: 'Brand New Club', score: 90, par: 72, qualifying: true, notes: 'x', holeScores: Array(18).fill(1), putts: Array(18).fill(2), fairways: ['left', ...Array(17).fill(null)], lost: [2, ...Array(17).fill(0)] },
       { id: 'old3', date: '2025-03-01', course: 'Royal Durban Golf Club', score: 88, par: 72, qualifying: true, notes: '', holeScores: Array(18).fill(0), putts: Array(18).fill(9) },
     ],
     courseRatings: { 'brand new club': { rating: 70.2, slope: 124 }, 'royal durban golf club': { rating: 70, slope: 120 }, 'zululand golf estate': { rating: 69, slope: 118 } },
@@ -1024,7 +1024,7 @@ await t('importing an older backup files the rounds under White tees and shares 
   const o2 = await saved('old2');
   assert.deepEqual([o2.teeName, o2.ratingSet, o2.rating, o2.ratingSource, o2.holes], ['White', 'men', 70.2, 'community', 18]);
   assert.deepEqual(o2.holeScores, Array(18).fill(1), 'hole scores that add up to the score come in with the backup');
-  assert.deepEqual([o2.putts, o2.fairways[0]], [Array(18).fill(2), 'left'], 'and so do putts and fairways');
+  assert.deepEqual([o2.putts, o2.fairways[0], o2.lost[0]], [Array(18).fill(2), 'left', 2], 'and so do putts, fairways and balls lost');
   const o3 = await saved('old3');
   assert.equal(o3.putts, undefined, 'more putts than strokes are left out');
   assert.equal(o3.holeScores, undefined, 'hole scores that do not add up to the score are left out');
@@ -1216,6 +1216,62 @@ await t('rounds with no hole scores are listed under the tab, and open for editi
   click($('flowClose'));
   await until(() => !flowOpen(), 'to leave');
   assert.equal(window.location.hash, '#analysis/prince', 'leaving returns to the Prince of Wales tab');
+});
+
+await t('the Holes tab: last rounds or one course, two holes compared, and where the scores came from', async () => {
+  click(q('.analysis-tabs [data-view=holes]'));
+  assert.equal(window.location.hash, '#analysis/holes');
+  assert.equal($('holes').hidden, false);
+  const cards = () => qa('.hf-card').map((c) => text(q('h3', c)));
+  assert.equal(qa('.hf-tile').length, 18);
+  assert.deepEqual(cards(), ['Hole 1', 'Hole 10']);
+  click(q('[data-hf-hole="5"]'));
+  assert.deepEqual(cards(), ['Hole 10', 'Hole 5']);
+  click(q('[data-hf-mode=course]'));
+  select($('hfCourse'), 'maccauvlei');
+  assert.match(text($('holesResult')), /over 2 rounds/);
+  // hole 10 there was 3 and 1 over, hole 5 was 2 over and level
+  assert.match(text(q('.hf-line')), /Hole 10 costs you 1\.0 more than hole 5/);
+  assert.match(text(q('.hf-card')), /\+2\.0.*Maccauvlei2 rounds\+2\.0/);
+  assert.match(text($('holesFactsBody')), /your hardest hole.*Maccauvlei/);
+  snap('holes');
+  click(q('.hf-rounds [data-round-go=p4]'));
+  await until(() => $('roundDetail').classList.contains('active'), 'the round behind a score');
+});
+
+await t('balls lost: a total for the round, then hole by hole, shown on the round and in Statistics, and cleared', async () => {
+  click(await until(() => q('[data-edit=p4]'), 'Edit round'));
+  await until(() => $('rsLostTotal'), 'the field');
+  type($('rsLostTotal'), '100');
+  click($('roundSave'));
+  await until(() => /Balls lost must be/.test(text(q('.rs-error'))), 'the message');
+  type($('rsLostTotal'), '4');
+  click($('roundSave'));
+  await until(async () => (await saved('p4')).lostTotal === 4, 'the total');
+  assert.match(text(await until(() => q('.rd-holes'), 'the boxes')), /4balls lost/);
+  click(q('[data-edit=p4]'));
+  click(await until(() => q('[data-hole-tab=lost]'), 'the tab'));
+  click(q('[data-lost-step="2"][data-by="1"]'));
+  click(q('[data-lost-step="2"][data-by="1"]'));
+  type($('rsLost9'), '1');
+  assert.equal($('rsLostTotal').value, '3', 'the holes decide the total');
+  assert.ok($('rsLostTotal').readOnly);
+  snap('sheet-lost');
+  click($('roundSave'));
+  await until(async () => (await saved('p4')).lost, 'the holes');
+  const r = await saved('p4');
+  assert.deepEqual([r.lost, r.lostTotal], [[0, 0, 2, 0, 0, 0, 0, 0, 0, 1, ...Array(8).fill(0)], undefined]);
+  assert.match(text(await until(() => q('.sc-table'), 'the card')), /Lost··2/);
+  click(q('.sidebar [data-view=analysis]'));
+  click(q('.analysis-tabs [data-view=insights]'));
+  await until(() => /2\.5balls lost a round/.test(text($('lbBody'))), 'the panel');
+  assert.match(text($('lbEaters')), /3Maccauvlei1 round there2 balls/);
+  window.location.hash = '#rounds/p4';
+  click(await until(() => q('[data-edit=p4]'), 'Edit round'));
+  click(await until(() => q('[data-hole-tab=lost]'), 'the tab'));
+  click(q('[data-holes-clear]'));
+  click($('roundSave'));
+  await until(async () => (await saved('p4')).lost === undefined, 'nothing counted');
 });
 
 await t('par and stroke are added to a course on the Courses page and shown to everyone', async () => {
@@ -1454,6 +1510,7 @@ await t('live: par and an optional stroke index are typed, and the first tap on 
   tap('[data-live-strokes="0"][data-by="1"]');
   tap('[data-live-putts="0"][data-by="1"]');
   tap('[data-live-side="left"][data-player="0"]');
+  tap('[data-live-lost="0"][data-by="1"]');
   assert.match(text(q('.lv-player', L)), /\+1/);
   snap('live-hole');
   tap('[data-live-step="1"]');
@@ -1487,6 +1544,8 @@ await t('live: the whole card, from which a hole opens, and clearing a hole can 
   assert.equal(window.location.hash, '#live/card');
   tap('[data-card-shows=putts]');
   assert.equal(text(qa('.card-tall .sc-score td', L)[0]), '2');
+  tap('[data-card-shows=lost]');
+  assert.equal(text(qa('.card-tall .sc-score td', L)[0]), '1');
   tap('[data-card-shows=strokes]');
   snap('live-card');
   tap('.card-wide [data-live-hole="1"] button');
@@ -1528,12 +1587,15 @@ await t('live: finishing needs every par, then adds the round, the scorecard pag
   tap('[data-live-par="4"]');
   tap('[data-live-finish]');
   assert.ok(q('[data-live-library]', L).checked);
+  assert.match(text(q('.lv-check', L)), /1 ball lost/);
+  assert.equal(q('[data-live-none-lost="1"]', L).checked, false);
   snap('live-finish');
   tap('[data-live-done]');
   assert.equal(window.location.hash, '#scorecards/' + cardId);
   const round = await until(() => roundOf(cardId), 'the round');
   assert.deepEqual([round.score, round.par, round.qualifying, round.scorecardId, round.rating, round.ratingSource], [74, 73, true, cardId, 70.3, 'official']);
   assert.equal(round.putts[0], 2);
+  assert.deepEqual(round.lost, [1, ...Array(17).fill(0)]);
   await until(async () => (await cardsOf('u1'))[0].status === 'finished', 'the finished card');
   await until(async () => (await getDoc(doc(globalThis.__db, 'courses/aifoundclub'))).data().card, 'the scorecard in the library');
   const shared = (await getDoc(doc(globalThis.__db, 'courses/aifoundclub'))).data().card;
@@ -1910,7 +1972,7 @@ await t('stats: putts, fairways and greens are in Statistics, with what they are
   assert.match(body, /37\.0putts a round6 full rounds/, body); // three of 36 and three of 38
   assert.match(body, /108 holes in 6 rounds/);
   assert.match(body, /You miss right more often: 0 left, 3 right/);
-  assert.equal(qa('.analysis-tabs button').length, 3, 'no new tab');
+  assert.equal(qa('.analysis-tabs button').length, 4, 'no new tab');
   assert.equal(qa('#spChart .dot').length, 6);
   click(q('[data-shot-kind=fairways]'));
   assert.equal(qa('#spChart .dot').length, 3);
