@@ -669,6 +669,132 @@ await check('an entry left behind by a deleted card can be tidied up by its play
   await ok(leave('u3', 'u3', 1));
 });
 
+/* ---- friends who are playing now: p1 plays, s1 scores and is no friend, f1 is a friend, w1 asked, x1 is a stranger ---- */
+const ago = (hours) => Timestamp.fromMillis(Date.now() - hours * 3600000);
+const playingNow = (extra = {}) => ({
+  group: 'abcdefghij0123456789', courseName: 'Royal Durban', holes: 18, played: 12, toPar: 5, others: 3,
+  lastHoles: [10, 11, 12], lastPars: [4, null, 3], lastStrokes: [5, 3, 5], asOf: Timestamp.now(), ...extra,
+});
+const playingOf = (uid, who = 'p1') => doc(as(uid), 'playing', who);
+const noteOf = (db, who = 'p1') => doc(db, 'users', who, 'game/playing');
+/** Starts afresh with this note of p1 (null for none), and what friends could see so far. */
+async function playing(note, there = null) {
+  await reset();
+  await seed(async (db) => {
+    const friends = (a, b, status) => setDoc(doc(db, 'friendships', a + '_' + b), { users: [a, b], requestedBy: a, status, names: {} });
+    await friends('f1', 'p1', 'accepted');
+    await friends('p1', 'w1', 'pending');
+    await setDoc(doc(db, 'scorecards/s1'), live('s1', { players: [livePlayer('S1', { uid: 's1' }), livePlayer('P1')], ...scores(2) }));
+    await setDoc(doc(db, 'users/c1/scorecards/s1'), { ...about, ownerUid: 's1', player: 0, joined: true });
+    if (note) await setDoc(noteOf(db), note);
+    if (there) await setDoc(doc(db, 'playing/p1'), there);
+  });
+}
+const permit = (extra = {}) => ({ on: true, by: 's1', round: 's1', at: Timestamp.now(), ...extra });
+
+await check('playing: nothing is shared before the player agreed or while it is off, by the player or a scorer', async () => {
+  for (const note of [null, { on: false }, { by: 's1', at: Timestamp.now() }, permit({ on: false }), permit({ on: 'true' })]) {
+    await playing(note);
+    await no(setDoc(playingOf('p1'), playingNow()));
+    await no(setDoc(playingOf('s1'), playingNow()));
+  }
+  await playing({ on: true });
+  await ok(setDoc(playingOf('p1'), playingNow()));
+  await no(setDoc(playingOf('s1'), playingNow())); // owning the card they are on is not enough
+});
+await check('playing: only the player can read or write their own note', async () => {
+  await playing({ on: false });
+  for (const uid of ['s1', 'f1', 'x1']) {
+    await no(getDoc(noteOf(as(uid))));
+    await no(setDoc(noteOf(as(uid)), permit()));
+  }
+  await ok(getDoc(noteOf(as('p1'))));
+  await ok(setDoc(noteOf(as('p1')), { on: true, by: 's1', round: 's1', at: serverTimestamp() }));
+  await ok(setDoc(playingOf('s1'), playingNow()));
+});
+await check('playing: the scorer they joined writes it for 12 hours, and nobody else does', async () => {
+  await playing(permit());
+  for (const uid of ['f1', 'c1', 'x1']) await no(setDoc(playingOf(uid), playingNow()));
+  await no(setDoc(doc(env.unauthenticatedContext().firestore(), 'playing/p1'), playingNow()));
+  await ok(setDoc(playingOf('s1'), playingNow()));
+  await ok(setDoc(playingOf('s1'), playingNow({ played: 13 })));
+  await playing(permit({ at: ago(11.9) }));
+  await ok(setDoc(playingOf('s1'), playingNow()));
+  await playing(permit({ at: ago(13) }));
+  await no(setDoc(playingOf('s1'), playingNow()));
+  await playing({ on: true, by: 's1' });
+  await no(setDoc(playingOf('s1'), playingNow()));
+  await playing(permit({ by: 's2' }));
+  await no(setDoc(playingOf('s1'), playingNow()));
+});
+await check('playing: an old copy that arrives late is refused', async () => {
+  await playing(permit(), playingNow({ asOf: ago(1) }));
+  await no(setDoc(playingOf('s1'), playingNow({ asOf: ago(1.1) })));
+  await ok(setDoc(playingOf('s1'), playingNow({ asOf: ago(0.9) })));
+  await playing(permit());
+  await no(setDoc(playingOf('s1'), playingNow({ asOf: ago(3.1) })));
+  await no(setDoc(playingOf('s1'), playingNow({ asOf: ago(-1) })));
+  await ok(setDoc(playingOf('s1'), playingNow({ asOf: ago(2.9) })));
+});
+await check('playing: each field is checked, and nothing else can be in it', async () => {
+  await playing(permit());
+  const bad = [
+    { group: 'short' }, { group: 'ABCDEFGHIJ0123456789' }, { group: 5 }, { courseName: 'x' }, { courseName: 'x'.repeat(81) }, { courseName: null },
+    { holes: 12 }, { played: -1 }, { played: 19 }, { played: 1.5 }, { holes: 9, played: 10 }, { toPar: 221 }, { toPar: -91 }, { toPar: '5' }, { others: 4 }, { others: -1 },
+    { lastHoles: [0, 1, 2] }, { lastHoles: [17, 18, 19] }, { lastHoles: [1, 2] }, { lastHoles: [9, 10, 11, 12], lastPars: [4, 4, 4, 4], lastStrokes: [4, 4, 4, 4] }, { lastHoles: 'abc' },
+    { lastPars: [4, 4] }, { lastPars: [4, 4, 7] }, { lastPars: ['4', 4, 4] }, { lastStrokes: [4, 4] }, { lastStrokes: [0, 4, 4] }, { lastStrokes: [16, 4, 4] }, { lastStrokes: [null, 4, 4] },
+    { asOf: 5 }, { asOf: null }, { uid: 'p1' }, { cardId: 's1' }, { name: 'P1' }, { with: ['S1'] },
+  ];
+  for (const extra of bad) {
+    await no(setDoc(playingOf('s1'), playingNow(extra)));
+    await no(setDoc(playingOf('p1'), playingNow(extra)));
+  }
+  for (const key of Object.keys(playingNow())) {
+    const { [key]: _, ...rest } = playingNow();
+    await no(setDoc(playingOf('s1'), rest));
+  }
+  await ok(setDoc(playingOf('s1'), playingNow({ courseName: 'x'.repeat(80), toPar: null, played: 0, others: 0, lastHoles: [], lastPars: [], lastStrokes: [] })));
+  await ok(setDoc(playingOf('s1'), playingNow({ courseName: 'x'.repeat(80), lastHoles: [16, 17, 18], lastPars: [6, 6, 6], lastStrokes: [15, 15, 15], played: 18, toPar: 220 })));
+});
+await check('playing: the player and accepted friends read it, and nobody can search', async () => {
+  await playing(permit(), playingNow());
+  await ok(getDoc(playingOf('p1')));
+  await ok(getDoc(playingOf('f1')));
+  for (const uid of ['w1', 'x1', 'c1', 's1']) await no(getDoc(playingOf(uid)));
+  await no(getDoc(doc(env.unauthenticatedContext().firestore(), 'playing/p1')));
+  for (const uid of ['p1', 'f1', 'x1']) {
+    await no(getDocs(collection(as(uid), 'playing')));
+    await no(getDocs(query(collection(as(uid), 'playing'), where('group', '==', playingNow().group))));
+  }
+  await seed((db) => deleteDoc(doc(db, 'friendships/f1_p1')));
+  await no(getDoc(playingOf('f1'))); // no longer friends
+});
+await check('playing: a friend is told when there is nothing, and after three hours sees nothing', async () => {
+  await playing({ on: true });
+  await ok(getDoc(playingOf('f1')));
+  await no(getDoc(playingOf('x1')));
+  await playing({ on: true }, playingNow({ asOf: ago(2.9) }));
+  await ok(getDoc(playingOf('f1')));
+  await playing({ on: true }, playingNow({ asOf: ago(3.1) }));
+  await no(getDoc(playingOf('f1')));
+  await ok(getDoc(playingOf('p1')));
+});
+await check('playing: the player and their scorer end it, and nobody else', async () => {
+  await playing(permit(), playingNow());
+  for (const uid of ['f1', 'c1', 'x1']) await no(deleteDoc(playingOf(uid)));
+  await ok(deleteDoc(playingOf('s1')));
+  await ok(deleteDoc(playingOf('s1'))); // there is nothing any more
+  await playing({ on: true }, playingNow());
+  await no(deleteDoc(playingOf('s1')));
+  await ok(deleteDoc(playingOf('p1')));
+});
+await check('playing: turning it off takes it away in one step, and the scorer cannot bring it back', async () => {
+  await playing(permit(), playingNow());
+  await ok(together('p1', (db) => [[noteOf(db), { on: false }], [doc(db, 'playing/p1')]]));
+  await no(setDoc(playingOf('s1'), playingNow()));
+  await no(setDoc(playingOf('p1'), playingNow()));
+});
+
 /* --------------------------------------------------- deleting an account */
 
 /* ---- before the start: u1 has a lobby, u2 is a friend, u3 a stranger who joins it, u5 a stranger who does not ---- */
