@@ -143,8 +143,8 @@ export function updatedText(ms, now) {
 }
 
 const lower = (text) => text.charAt(0).toLowerCase() + text.slice(1);
-/** "Royal Durban, +5 after 12 of 18 holes" */
-const inShort = (row, between) => `${row.courseName}${between}${row.played ? `${scoreText(row.toPar)} after ${row.played} of ${row.holes} holes` : 'just started'}`;
+/** "+5 after 12 of 18 holes" */
+const inShort = (row) => (row.played ? `${row.toPar === null ? '' : scoreText(row.toPar) + ' '}after ${row.played} of ${row.holes} holes` : 'just started');
 const spoken = (row, name, c, now) =>
   [name, row.courseName, row.played ? `${scoreSpoken(row.toPar)} ${lower(progressText(row))}` : 'just started', lower(companyText(c)), `updated ${updatedText(row.asOf, now)}`].join(', ');
 
@@ -185,11 +185,11 @@ export function homeHTML(rows, names, now) {
   const [one, two] = heard;
   const more = heard.length - 1;
   const who = !two ? `${names(one.uid)} is playing` : more === 1 ? `${names(one.uid)} and ${names(two.uid)} are playing` : `${names(one.uid)} and ${more} other friends are playing`;
-  return `<button type="button" class="panel pn-home" data-pn-open="${two ? '' : esc(one.uid)}"><i class="pn-dot" aria-hidden="true"></i><span><strong>${esc(who)}</strong>${two ? '' : `<span>${esc(inShort(one, ' · '))}</span>`}</span><span class="chev" aria-hidden="true">›</span></button>`;
+  return `<button type="button" class="panel pn-home" data-pn-open="${two ? '' : esc(one.uid)}"><i class="pn-dot" aria-hidden="true"></i><span><strong>${esc(who)}</strong>${two ? '' : `<span class="pn-short"><span>${esc(one.courseName)}</span><span> · ${inShort(one)}</span></span>`}</span><span class="chev" aria-hidden="true">›</span></button>`;
 }
 
 /** The player's own switch. `state` is { known, asked, on }, and `mine` what friends see of them now, or null. */
 export function switchHTML({ known, asked, on }, mine) {
   return `<label class="toggle"><input type="checkbox" id="pnSwitch"${on || !known ? ' checked' : ''}${known ? '' : ' disabled'}><span><strong>Show friends when I am playing</strong>
-    <div class="hint">They see the course, holes played, your score against par, your last three holes, and which of their own friends you are with. Somebody who scores for you sends it from their phone.${known && !asked ? ' Handi asks you before the first time.' : ''}</div></span></label>${mine ? `<p class="pn-mine"><i class="pn-dot" aria-hidden="true"></i><span>Friends see now: ${esc(inShort(mine, ', '))}.</span></p>` : ''}`;
+    <div class="hint">They see the course, holes played, your score against par, your last three holes, and which of their own friends you are with. Somebody who scores for you sends it from their phone.${known && !asked ? ' Handi asks you before the first time.' : ''}</div></span></label>${mine ? `<p class="pn-mine"><i class="pn-dot" aria-hidden="true"></i><span>Friends see now: ${esc(mine.courseName)}, ${inShort(mine)}.</span></p>` : ''}`;
 }

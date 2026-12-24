@@ -1628,7 +1628,7 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     await text(page, F, /None of your friends are playing now/);
     await pageFits('nobody');
     await admin(async (db) => { for (const d of (await getDocs(collection(db, 'friendships'))).docs) if (d.data().users.includes(uid)) await deleteDoc(d.ref); });
-    await text(page, F, /No friends yet\. Search for a name or enter a code below/);
+    await text(page, F, /No friends yet\. Search for a name or enter a code\. Once/);
     assert.doesNotMatch(await page.textContent(F), /Playing now|Checking/);
     await pageFits('empty');
     await long.context.close();

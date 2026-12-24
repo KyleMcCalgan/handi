@@ -89,7 +89,8 @@ const codeHTML = (profile, me) =>
   panel('<h2>Your friend code</h2>', `${profile && profile.code
     ? `<div class="set-inline fr-code"><output class="friend-code">${esc(profile.code)}</output><button class="btn" type="button" data-act="copy">Copy</button></div>`
     : '<p class="fr-note">Setting up your profile…</p>'}
-    <p class="fr-note">Signed-in players can also find you by your display name${profile && me ? `, ${esc(profile.name)} #${esc(me.slice(-6))}` : ''}. Only friends see your statistics. Change your name in <button class="link-btn" type="button" data-go-account>Account</button>.</p>`, { text: 'Share it so people can add you.' });
+    <p class="fr-note">Signed-in players can also find you by your display name${profile && me ? `, ${esc(profile.name)} #${esc(me.slice(-6))}` : ''}. Only friends see your statistics.</p>
+    <p class="fr-note">Change your name in <button class="link-btn" type="button" data-go-account>Account</button>.</p>`, { text: 'Share it so people can add you.' });
 
 /**
  * The whole page. `v`: { friends, profile, me, state (js/playing-now.js), sharing (its state()), search: { term, results,
@@ -107,7 +108,7 @@ export function listHTML(v) {
       ${n ? panel('<h2>Playing now</h2>', `<div data-pn="list">${playingHTML(v)}</div><p class="sr-only" role="status" id="pnStatus"></p>`, { act: `<span data-pn="check">${checkHTML(v.state)}</span>` }) : ''}
       ${panel(`<h2>Friends${n ? ` (${n})` : ''}</h2>`, n
         ? `<div class="friend-grid" data-pn="cards">${cardsHTML(v)}</div>`
-        : '<div class="empty fr-empty">No friends yet. Search for a name or enter a code below. Once they accept, you see each other here.</div>', {
+        : '<div class="empty fr-empty">No friends yet. Search for a name or enter a code. Once they accept, you see each other here.</div>', {
         info: '<button class="info-trigger" type="button" data-help="friends" aria-expanded="false" aria-label="About what friends see">i</button>',
         text: n ? 'You see each other’s handicap, every round and Handi Golf statistics.' : '',
       })}
