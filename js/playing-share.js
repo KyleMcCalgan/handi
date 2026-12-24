@@ -7,9 +7,10 @@
 //   own()         when the round this player scores themselves started (ms), 0 without one, or null while that loads
 //
 // What was sent is kept on the phone (js/live-store.js, under share:{uid}), so that a restart neither sends it again nor
-// makes a new `group`.
+// makes a new `group`. waited:{uid} is the code this player last joined with before the start.
 
 import * as fire from './playing-firebase.js?v=20261224-7';
+import { watchPeople } from './scorecards-firebase.js?v=20261224-7';
 import { newGroup, summaryOf, maySend, noteChange } from './playing.js?v=20261224-7';
 import { readKept, keep } from './live-store.js?v=20261224-7';
 import { isRefused } from './connection.js?v=20261224-7';
@@ -35,9 +36,11 @@ export function createSharing(host) {
   let ready = null; // resolves when `round` has been read from the phone
   let round = null; // { id, group, guests: [{ uid, player }], sent: { uid: text } }: '' is on its way
   let card = null; // of that round, as it was last
-  let people = []; // who joined it: [{ uid, player }]
+  let joined = []; // who opened it: [{ uid, player }]
+  let claims = []; // and whose place is held, also when they have not opened Handi yet
   let watching = null; // { id, stop, retry }
   let lobby = null; // { by, round }: waiting for a round that has not started
+  let waited = ''; // the code of the last of those
   let paused = false;
   let asked = false; // since the app opened
   let refusedAt = 0;
@@ -87,9 +90,9 @@ export function createSharing(host) {
     hasStarted();
     const now = Date.now();
     if (isAsked()) {
-      const next = noteChange(note, { entries, own, now });
+      const next = noteChange(note, { entries, own, waited, now });
       if (next && now - refusedAt >= REFUSED_MS) save(next.note, { end: next.end });
-    } else if (noteChange({ on: true }, { entries, own, now })) ask();
+    } else if (noteChange({ on: true }, { entries, own, waited, now })) ask();
   }
 
   /** Once, before anything is shared. The round goes on behind it, whatever the answer is. */
@@ -127,12 +130,17 @@ export function createSharing(host) {
     unwatch();
     const mine = (watching = { id: round.id, stop: null, retry: 0 });
     const listen = () => {
-      mine.stop = fire.watchJoined(
+      mine.stop = watchPeople(
         mine.id,
-        (now) => {
+        (part) => {
           if (watching !== mine) return;
-          for (const { uid: who } of people) if (!now.some((p) => p.uid === who)) forget(who);
-          people = now;
+          const before = [...claims, ...joined];
+          if (part.claims) claims = part.claims;
+          else {
+            part.people.forEach((x) => joined.some((y) => y.uid === x.uid) || refused.delete(x.uid)); // may be welcome now
+            joined = part.people;
+          }
+          before.forEach((x) => [...claims, ...joined].some((y) => y.uid === x.uid) || forget(x.uid));
           push();
         },
         () => {
@@ -148,7 +156,7 @@ export function createSharing(host) {
     watching?.stop?.();
     clearTimeout(watching?.retry);
     watching = null;
-    people = [];
+    joined = claims = [];
   }
 
   /** Somebody is no longer on the card. */
@@ -169,7 +177,7 @@ export function createSharing(host) {
   /** Sends what differs from last time, at most one at a time for each player: without signal that one waits. */
   function push() {
     if (paused || !round || !card || !maySend(card, Date.now())) return;
-    const all = new Map([...round.guests, ...people].map((x) => [x.uid, x.player]));
+    const all = new Map([...round.guests, ...claims, ...joined].map((x) => [x.uid, x.player]));
     all.delete(uid);
     if (note?.on === true && !note.by && hasFriends()) all.set(uid, 0);
     for (const [who, player] of all) if (player < card.players.length && (player > 0 || who === uid)) send(who, player);
@@ -205,6 +213,12 @@ export function createSharing(host) {
     });
   }
 
+  function remember(code) {
+    if (waited === code) return;
+    waited = code;
+    keep('waited:' + uid, code || null).catch(quietly('keep the code of a round'));
+  }
+
   const end = (who) => fire.endPlaying(who).catch((e) => isRefused(e) || quietly('take away what friends see')(e));
 
   /** Runs `fn` when what was kept on the phone is known. A problem in it stays here. */
@@ -216,15 +230,15 @@ export function createSharing(host) {
   return {
     start(user) {
       uid = user;
-      ready = readKept('share:' + user).then((kept) => {
-        if (uid === user) round = kept;
+      ready = Promise.all([readKept('share:' + user), readKept('waited:' + user)]).then(([kept, code]) => {
+        if (uid === user) [round, waited] = [kept, code || ''];
       });
       stopNote = fire.watchNote(user, (next) => later(() => heard(next)), quietly('read whether friends may see that you play'));
     },
     stop() {
       stopNote?.();
       unwatch();
-      uid = '';
+      uid = waited = '';
       note = undefined;
       stopNote = ready = round = card = lobby = null;
       paused = asked = false;
@@ -242,6 +256,7 @@ export function createSharing(host) {
     waiting(by, code) {
       later(() => {
         lobby = { by, round: code };
+        remember(code);
         if (note?.on === true) holdPlace();
         else ask();
       });
@@ -249,6 +264,7 @@ export function createSharing(host) {
     notWaiting(code) {
       later(() => {
         if (lobby?.round === code) lobby = null;
+        if (waited === code) remember('');
         if (note?.on === true && note.round === code) save({ on: true });
       });
     },

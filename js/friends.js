@@ -1,5 +1,5 @@
-// The Friends view: your friend code, adding friends, requests, your friends
-// and, one click in, each friend's profile.
+// The Friends view: who is playing now, your friends, requests, adding friends, your friend code (all of that is drawn by
+// js/friends-list.js) and, one click in, each friend's profile.
 //
 // Friends see all of each other's statistics (js/profile.js builds them; firestore.rules enforces who can read
 // them): the same view you have of yourself, with every round on a page of its own, a course-by-course breakdown and
@@ -8,20 +8,21 @@
 //
 // The app tells this view about changes through `setFriends` and asks it to
 // draw through `renderFriends`. `initFriends` supplies what it needs from the
-// app: getMine() -> { handicap, mode } | null, toast(text) and go(param), which moves to a friend's
-// profile or round by its address.
+// app: getMine() -> { handicap, mode } | null, toast(text), go(param), which moves to a friend's
+// profile or round by its address, status() of the connection, and playing (js/playing-now.js) and
+// sharing (js/playing-share.js) for friends who are playing now.
 
 import * as social from './social.js?v=20261224-7';
 import { confirmDialog } from './dialog.js?v=20261224-7';
-import { avatarColors, initial, timeAgo, liveDailyStreak, signedOver, comparable, fromShared } from './profile.js?v=20261224-7';
+import { company, friendHTML, switchHTML } from './playing.js?v=20261224-7';
+import { esc, avatar, listHTML, playingHTML, checkHTML, checkedText, cardsHTML } from './friends-list.js?v=20261224-7';
+import { timeAgo, liveDailyStreak, signedOver, comparable, fromShared } from './profile.js?v=20261224-7';
 import { roundGroups } from './round-list.js?v=20261224-7';
 import { roundDetailHTML } from './round-detail.js?v=20261224-7';
 import { scoreRecord } from './stats.js?v=20261224-7';
 import { lineChart } from './charts.js?v=20261224-7';
 
 const $ = (id) => document.getElementById(id);
-const esc = (s) =>
-  String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const todayUtc = () => new Date().toISOString().slice(0, 10);
 const dateShort = (d) => {
   const [y, m, day] = String(d).split('-');
@@ -42,6 +43,8 @@ let searchResults = null;
 let searching = false;
 const summaries = new Map(); // friend uid -> shared summary | null (none shared) ; absent = not fetched yet
 let fetching = false;
+let sawPlaying = ''; // a friend who was playing while their page was open
+const drawn = new WeakMap(); // what is in the parts about playing
 
 const isActive = () => $('friends') && $('friends').classList.contains('active');
 
@@ -61,6 +64,7 @@ export function resetFriends() {
   viewingRound = '';
   sharedRounds.clear();
   summaries.clear();
+  sawPlaying = '';
   draftCode = '';
   searchTerm = '';
   searchResults = null;
@@ -106,6 +110,7 @@ async function loadRoundsFor(uid, { force = false } = {}) {
 
 /** Called each time the Friends view opens, with the part of the address after #friends/ if there is one. */
 export function showFriends(param = null) {
+  if (sawPlaying !== param?.friend) sawPlaying = '';
   viewing = (param && param.friend) || null;
   viewingRound = (param && param.round) || '';
   roundsShown = 20;
@@ -116,15 +121,17 @@ export function showFriends(param = null) {
 
 /* ---------------------------------------------------------------- pieces */
 
-function avatar(uid, name, size = '') {
-  const [bg, fg] = avatarColors(uid);
-  return `<span class="avatar ${size}" style="background:${bg};color:${fg}" aria-hidden="true">${esc(initial(name))}</span>`;
-}
-
 function displayName(f) {
   const s = summaries.get(f.uid);
   return (s && s.name) || f.name;
 }
+
+function nameOf(uid) {
+  const f = friends.find((x) => x.uid === uid);
+  return f ? displayName(f) : 'A friend';
+}
+
+const friendShown = () => (viewing && friends.find((f) => f.uid === viewing && f.status === 'friend')) || null;
 
 function cardMeta(f) {
   const s = summaries.get(f.uid);
@@ -142,63 +149,77 @@ function stat(label, value, foot = '') {
   return `<div class="card"><div class="card-head"><div class="k">${esc(label)}</div></div><div class="v">${value}</div>${foot ? `<div class="foot">${foot}</div>` : ''}</div>`;
 }
 
-/* ------------------------------------------------------------------ list */
+/** What the pieces of the list need (js/friends-list.js). */
+const listView = () => ({
+  friends,
+  profile: social.getProfile(),
+  me: social.getBackend()?.uid || '',
+  state: host.playing.state(),
+  sharing: host.sharing.state(),
+  search: { term: searchTerm, results: searchResults, busy: searching },
+  code: draftCode,
+  message,
+  name: nameOf,
+  meta: cardMeta,
+});
 
-function listHTML() {
-  const profile = social.getProfile();
-  const incoming = friends.filter((f) => f.status === 'incoming');
-  const outgoing = friends.filter((f) => f.status === 'outgoing');
-  const mine = friends.filter((f) => f.status === 'friend');
-  const requestRow = (f, buttons) =>
-    `<div class="friend-row">${avatar(f.uid, f.name)}<span class="friend-name">${esc(f.name)}</span>${buttons}</div>`;
+/* ----------------------------------------------------------- playing now */
 
-  return `
-    <div class="friends-top">
-      <div class="panel">
-        <div class="panel-head"><div><h2>Find a player</h2><p>Search by display name.</p></div></div>
-        <form class="set-inline" id="searchForm" novalidate>
-          <input id="playerSearch" type="search" maxlength="24" autocomplete="off" placeholder="Search names" aria-label="Search player names" value="${esc(searchTerm)}" ${searching ? 'disabled' : ''} />
-          <button class="btn primary" type="submit"${searching ? ' disabled' : ''}>${searching ? 'Searching…' : 'Search'}</button>
-        </form>
-        ${searchResults === null ? '' : searchResults.length ? `<div class="friend-section">${searchResults.map((p) => {
-          const existing = friends.find((f) => f.uid === p.uid);
-          const status = existing ? (existing.status === 'friend' ? 'Friends' : existing.status === 'incoming' ? 'Respond below' : 'Request sent') : '';
-          return `<div class="friend-row">${avatar(p.uid, p.name)}<span class="friend-name">${esc(p.name)} <span class="hint">#${esc(p.uid.slice(-6))}</span></span>${status ? `<span class="hint">${status}</span>` : `<button class="btn small" type="button" data-act="add-player" data-id="${esc(p.uid)}">Add</button>`}</div>`;
-        }).join('')}</div>` : '<div class="hint friend-section">No matching players. They may need to open Handi first.</div>'}
-        <div class="hint friend-section">Or add someone using their 8-character friend code.</div>
-        <form class="set-inline" id="addForm" novalidate>
-          <input id="friendCodeInput" type="text" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false"
-            placeholder="e.g. K7M2QP9X" aria-label="Friend code" value="${esc(draftCode)}" />
-          <button class="btn primary" type="submit">Send request</button>
-        </form>
-        <div class="set-msg${message.error ? ' error' : ''}" role="status" aria-live="polite">${esc(message.text)}</div>
-      </div>
-      <div class="panel">
-        <div class="panel-head"><div><h2>Your friend code</h2><p>Share it so people can add you.</p></div></div>
-        ${profile && profile.code
-          ? `<div class="set-inline"><output class="friend-code">${esc(profile.code)}</output><button class="btn" type="button" data-act="copy">Copy</button></div>`
-          : '<div class="hint">Setting up your profile…</div>'}
-        <div class="hint" style="margin-top:10px">Change your display name in <button class="link-btn" type="button" data-go-account>Account</button>.</div>
-        <div class="hint friend-section">Signed-in players can find you by your display name${profile && social.getBackend() ? `, ${esc(profile.name)} #${esc(social.getBackend().uid.slice(-6))}` : ''}. Only friends see your statistics.</div>
-      </div>
-    </div>
-    ${incoming.length ? `<div class="panel friend-section"><div class="panel-head"><div><h2>Requests</h2><p>If you accept, you see each other’s handicap, every round and Handi Golf statistics.</p></div></div>${incoming
-      .map((f) => requestRow(f, `<button class="btn primary small" type="button" data-act="accept" data-id="${esc(f.id)}">Accept</button><button class="btn small" type="button" data-act="remove" data-id="${esc(f.id)}">Decline</button>`))
-      .join('')}</div>` : ''}
-    ${outgoing.length ? `<div class="panel friend-section"><div class="panel-head"><div><h2>Sent</h2></div></div>${outgoing
-      .map((f) => requestRow(f, `<span class="hint">Waiting</span><button class="btn small" type="button" data-act="remove" data-id="${esc(f.id)}">Cancel</button>`))
-      .join('')}</div>` : ''}
-    <div class="panel friend-section">
-      <div class="panel-head"><div><div class="panel-title"><h2>Friends${mine.length ? ' (' + mine.length + ')' : ''}</h2><button class="info-trigger" type="button" data-help="friends" aria-expanded="false" aria-label="About what friends see">i</button></div><p>You see each other’s handicap, every round and Handi Golf statistics.</p></div></div>
-      ${mine.length
-        ? `<div class="friend-grid">${mine
-            .map((f) => `<button class="friend-card" type="button" data-open="${esc(f.uid)}">${avatar(f.uid, displayName(f), 'lg')}<span class="friend-meta"><strong>${esc(displayName(f))}</strong><span class="hint">${esc(cardMeta(f))}</span></span><span class="chev" aria-hidden="true">›</span></button>`)
-            .join('')}</div>`
-        : '<div class="empty">No friends yet. Add someone with their code. Once they accept, you see each other here and on the Daily leaderboard.</div>'}
-    </div>`;
+/** The panel on a friend's page while they play, and what it says for as long as the page is open after that. */
+function heroHTML(f) {
+  const { state, name, me } = listView();
+  const row = state.rows.find((r) => r.uid === f.uid);
+  if (row) {
+    sawPlaying = f.uid;
+    return friendHTML(row, name(f.uid), company(row, state.mine ? [...state.rows, state.mine] : state.rows, name, me), state.now);
+  }
+  const who = esc(name(f.uid));
+  return sawPlaying === f.uid ? `<p class="pn-over">${who} is no longer playing. A finished round shows under Rounds once ${who} has added it.</p>` : '';
 }
 
-/* --------------------------------------------------------------- profile */
+const PLAYING = {
+  list: () => playingHTML(listView()),
+  check: () => checkHTML(host.playing.state()),
+  cards: () => cardsHTML(listView()),
+  switch: () => switchHTML(host.sharing.state(), host.playing.state().mine),
+  hero: () => {
+    const f = friendShown();
+    return f ? heroHTML(f) : '';
+  },
+};
+
+/** Runs `draw`, and gives the focus back to the same button or field if that was drawn again. */
+function keepingFocus(draw) {
+  const el = document.activeElement;
+  const page = $('friendsPage');
+  const { act, id, open } = el?.dataset || {};
+  const part = el?.closest?.('[data-pn]')?.dataset.pn;
+  const at = !page.contains(el) ? '' : el.id ? '#' + CSS.escape(el.id) : act ? `[data-act="${act}"]${id ? `[data-id="${CSS.escape(id)}"]` : ''}` : open ? `[data-open="${CSS.escape(open)}"]` : '';
+  draw();
+  if (!at || document.contains(el)) return;
+  const again = (part && page.querySelector(`[data-pn="${part}"] ${at}`)) || page.querySelector(at);
+  again?.focus({ preventScroll: true });
+  if (again?.matches('#friendCodeInput, #playerSearch')) again.setSelectionRange(again.value.length, again.value.length);
+}
+
+/** After a check, or as time passes: only the parts about playing, and only those that say something else now. */
+function paintPlaying() {
+  if (!host || !isActive() || viewingRound) return;
+  keepingFocus(() => {
+    for (const el of $('friendsPage').querySelectorAll('[data-pn]')) {
+      const html = PLAYING[el.dataset.pn]();
+      if (drawn.get(el) === html) continue;
+      drawn.set(el, html);
+      el.innerHTML = html;
+    }
+  });
+}
+
+async function checkAgain() {
+  await host.playing.refresh();
+  const line = $('pnStatus');
+  if (line) line.textContent = checkedText(host.playing.state());
+}
 
 /* --------------------------------------------------------------- profile */
 
@@ -312,7 +333,8 @@ function profileHTML(f) {
         <div class="hint">${s ? (s.updatedAtMs ? 'Updated ' + esc(timeAgo(s.updatedAtMs)) : '') : ''}</div>
       </div>
       <button class="btn danger small profile-remove" type="button" data-act="remove" data-id="${esc(f.id)}" data-name="${esc(name)}">Remove friend</button>
-    </div>`;
+    </div>
+    <div class="pn-place" data-pn="hero">${heroHTML(f)}</div>`;
   if (s === undefined) return head + '<div class="panel"><div class="empty">Loading…</div></div>';
   if (s === null || s.level === 'none') {
     return head + `<div class="panel"><div class="empty">${esc(name)}’s statistics show here the next time they open Handi.</div></div>`;
@@ -379,9 +401,9 @@ function profileHTML(f) {
 export function renderFriends() {
   const page = $('friendsPage');
   if (!page) return;
-  const focusedId = document.activeElement && document.activeElement.id;
-  const friend = viewing && friends.find((f) => f.uid === viewing && f.status === 'friend');
-  page.innerHTML = friend ? profileHTML(friend) : listHTML();
+  const friend = friendShown();
+  keepingFocus(() => (page.innerHTML = friend ? profileHTML(friend) : listHTML(listView())));
+  page.querySelectorAll('[data-pn]').forEach((el) => drawn.set(el, PLAYING[el.dataset.pn]()));
   const trend = friend && $('friendTrend');
   if (trend) {
     const pts = (friendRounds(friend.uid) || [])
@@ -393,13 +415,6 @@ export function renderFriends() {
       ariaLabel: 'Handicap over time',
       emptyText: 'Appears after a few qualifying rounds.',
     });
-  }
-  if (!friend) {
-    const input = ['friendCodeInput', 'playerSearch'].includes(focusedId) && $(focusedId);
-    if (input) {
-      input.focus();
-      input.setSelectionRange(input.value.length, input.value.length);
-    }
   }
 }
 
@@ -441,6 +456,11 @@ async function onClick(evt) {
   try {
     if (act === 'back') host.go(null);
     else if (act === 'open-friend') host.go({ friend: id });
+    else if (act === 'check-playing') await checkAgain();
+    else if (act === 'answer') {
+      $('frRequests').scrollIntoView({ block: 'center' });
+      $('frRequests').focus({ preventScroll: true });
+    }
     else if (act === 'more-rounds') {
       roundsShown += 20;
       renderFriends();
@@ -461,7 +481,7 @@ async function onClick(evt) {
     } else if (act === 'remove') {
       if (name && !(await confirmDialog({
         title: `Remove ${name}?`,
-        message: 'You will stop seeing each other’s stats. You can send a new request later.',
+        message: 'You will stop seeing each other’s stats and rounds in progress. You can send a new request later.',
         confirmLabel: 'Remove friend',
         cancelLabel: 'Keep',
         danger: true,
@@ -529,6 +549,15 @@ export function initFriends(callbacks) {
       host.go({ friend: viewing, round: row.dataset.round });
     }
   });
+  page.addEventListener('change', (e) => {
+    if (e.target.id !== 'pnSwitch') return;
+    const on = e.target.checked;
+    host.sharing.setOn(on);
+    if (!on) host.playing.forgetMine();
+    host.toast(on ? 'Friends see when you play' : host.status() === 'offline' ? 'Saved. It takes effect when this phone has signal' : 'Friends no longer see when you play');
+  });
+  host.playing.subscribe(paintPlaying);
+  host.sharing.subscribe(paintPlaying);
   page.addEventListener('input', (e) => {
     if (e.target.id === 'friendCodeInput') draftCode = e.target.value;
     if (e.target.id === 'playerSearch') searchTerm = e.target.value;

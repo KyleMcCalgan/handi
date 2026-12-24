@@ -71,15 +71,17 @@ const isCode = (round) => typeof round === 'string' && round.length === 8; // a 
 /**
  * What a player's own phone has to change in their note, or null. `entries` are the scorecards they joined, each with its
  * `card` (null while it loads): [{ id, ownerUid, code, player, joined, card }]. `own` is when the round they score
- * themselves started, on this phone or another, or 0. The round that started last counts.
+ * themselves started, on this phone or another, or 0. The round that started last counts. `waited` is the code they joined
+ * with before the start: an invite with that code is a round they joined, even when they have not opened Handi since.
  * Returns { note, end }; with `end` what friends see goes too. `note.at` is added when it is saved.
  */
-export function noteChange(note, { entries, own = 0, now }) {
+export function noteChange(note, { entries, own = 0, waited = '', now }) {
   if (note?.on !== true) return null;
   const waits = Boolean(note.by) && isCode(note.round); // for a round that has not started, so an older one does not count
   const since = (startedAt) => !waits || startedAt > (note.at ?? now);
+  const agreed = (e) => e.joined || (Boolean(e.code) && (e.code === waited || e.code === note.round));
   const joined = entries
-    .filter((e) => e.joined && e.player > 0 && e.card && maySend(e.card, now) && (e.code === note.round || since(e.card.startedAt)))
+    .filter((e) => agreed(e) && e.player > 0 && e.card && maySend(e.card, now) && (e.code === note.round || since(e.card.startedAt)))
     .sort((a, b) => b.card.startedAt - a.card.startedAt)[0];
   if (own && now - own < ROUND_MS && since(own) && own >= (joined?.card.startedAt ?? 0)) return note.by ? { note: { on: true }, end: false } : null;
   if (joined && joined.id !== note.round) return { note: { on: true, by: joined.ownerUid, round: joined.id }, end: false };

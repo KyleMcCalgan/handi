@@ -111,6 +111,11 @@ test('the note: while they wait for a round to start, an older one does not get 
   assert.equal(change(waits, [], NOW - HOUR), null);
   assert.equal(change(waits, [entry({ id: 'the-card-that-started', ownerUid: 's2', code: 'ABCD2345' }, { startedAt: NOW - 6 * MIN })]).note.round, 'the-card-that-started', 'also when the scorer\'s clock is behind');
   assert.deepEqual(change(waits, [], NOW), { note: { on: true }, end: false });
+  // they put the phone away, and have not opened the invite to the card
+  const invited = entry({ joined: false, code: 'ABCD2345' });
+  assert.equal(change({ ...waits, at: NOW - 2 * HOUR }, [invited]).note.round, ID);
+  assert.equal(change({ on: true }, [invited]), null, 'an invite is not enough');
+  assert.equal(pn.noteChange({ on: true }, { entries: [invited], waited: 'ABCD2345', now: NOW }).note.round, ID, 'but one to a round they joined is');
 });
 
 test('the note: it is cleared after the round, on leaving, and after twelve hours', () => {

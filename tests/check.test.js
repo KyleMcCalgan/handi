@@ -6,7 +6,8 @@ import { PARTS, partsFor, realChanges } from '../tools/check.mjs';
 test('a change runs the checks it needs and no others', () => {
   assert.deepEqual(partsFor(['docs/ideas.md', 'js/game/water.js']), []);
   assert.deepEqual(partsFor(['js/help.js']), ['app', 'layout']);
-  assert.deepEqual(partsFor(['js/friends.js']), ['app', 'layout']);
+  assert.deepEqual(partsFor(['js/friends.js']), ['app', 'layout', 'friends']);
+  assert.deepEqual(partsFor(['js/playing-share.js']), ['app', 'friends']);
   assert.deepEqual(partsFor(['js/join-view.js']), ['app', 'joining']);
   assert.deepEqual(partsFor(['js/social.js', 'firestore.rules']), ['rules', 'data', 'app', 'joining', 'offline', 'tabs']);
   assert.ok(partsFor(['js/something-new.js']).includes('app'));

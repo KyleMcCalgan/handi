@@ -3,7 +3,7 @@
 
 import { getDb } from './firebase.js?v=20261224-7';
 import { listenAgain, isRefused, AGAIN_MS } from './connection.js?v=20261224-7';
-import { doc, collection, onSnapshot, getDocFromServer, setDoc, deleteDoc, writeBatch, serverTimestamp, Timestamp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import { doc, onSnapshot, getDocFromServer, setDoc, deleteDoc, writeBatch, serverTimestamp, Timestamp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
 const playingRef = (uid) => doc(getDb(), 'playing', uid);
 const noteRef = (uid) => doc(getDb(), 'users', uid, 'game', 'playing');
@@ -56,7 +56,3 @@ export async function fetchPlaying(uid, mine = false) {
     }
   }
 }
-
-/** Calls `changed` with who joined a card: [{ uid, player }]. */
-export const watchJoined = (cardId, changed, failed) =>
-  onSnapshot(collection(getDb(), 'scorecards', cardId, 'people'), (s) => changed(s.docs.map((d) => ({ uid: d.id, player: d.data().player || 0 }))), failed);
