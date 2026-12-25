@@ -28,10 +28,18 @@ function ringPassed(before, now) {
 /**
  * { best, beside, more } for round `id`, or null when there is nothing to show. `after` and `before` are results of
  * evaluate(), with and without the round. Each badge shown is { id, grade, count, kind, ring }.
+ *
+ * `sameDay` are the other rounds of its date. Rounds of one day have no known order, so a badge the new round completes
+ * can land on one of them: what they have now and did not have before is shown too.
  */
-export function momentFor(after, before, id) {
+export function momentFor(after, before, id, sameDay = []) {
   const shown = [];
-  for (const item of after?.byRound.get(id) || []) {
+  const items = [...(after?.byRound.get(id) || [])];
+  for (const other of sameDay) {
+    const had = before?.byRound.get(other) || [];
+    items.push(...(after?.byRound.get(other) || []).filter((x) => !had.some((h) => h.id === x.id && h.grade === x.grade)));
+  }
+  for (const item of items) {
     const { id: badge, grade } = item;
     const counts = after.counts[badge];
     if (!badgeOf(badge) || !counts?.[grade - 1]) continue;
@@ -50,7 +58,8 @@ export function momentFor(after, before, id) {
   }
   if (!shown.length) return null;
   shown.sort((a, b) => RANK[a.kind] - RANK[b.kind] || b.grade - a.grade || orderOf(a.id) - orderOf(b.id));
-  const [best, ...rest] = shown;
+  // one badge once: the first is the one that says most
+  const [best, ...rest] = shown.filter((x, i) => shown.findIndex((y) => y.id === x.id) === i);
   return { best, beside: rest.slice(0, BESIDE), more: Math.max(0, rest.length - BESIDE) };
 }
 
@@ -115,10 +124,14 @@ export function createBadgeMoment(host) {
     try {
       if (document.querySelector('.dlg-backdrop, .modal-backdrop.show')) return;
       const rounds = host.rounds();
-      if (!rounds.some((r) => r.id === id)) return;
+      const round = rounds.find((r) => r.id === id);
+      if (!round) return;
       const after = host.resultWith(rounds);
-      const moment = momentFor(after, host.resultWith(rounds.filter((r) => r.id !== id)), id);
-      if (moment) show(id, moment, after.byRound.get(id).length);
+      const sameDay = rounds.filter((r) => r.id !== id && r.date === round.date).map((r) => r.id);
+      const before = host.resultWith(rounds.filter((r) => r.id !== id));
+      if (after.failed || before.failed) return;
+      const moment = momentFor(after, before, id, sameDay);
+      if (moment) show(id, moment, after.byRound.get(id)?.length || 0);
     } catch (error) {
       failed(error);
     }

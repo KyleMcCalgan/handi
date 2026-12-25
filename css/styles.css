@@ -2164,6 +2164,10 @@ body.on-play .main {
   .profile-head {
     flex-wrap: wrap;
   }
+  /* the button goes to a line of its own, so that a long name has the width */
+  .profile-head > div {
+    flex-basis: 60%;
+  }
   .profile-remove {
     margin-left: auto;
   }

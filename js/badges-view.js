@@ -147,8 +147,8 @@ function oneHTML(host, result, b, limit) {
   if (grade) {
     const picked = pinsOf(host, result);
     const on = picked.includes(b.id);
-    const why = !host.loaded() ? 'Your picks are still loading.' : !on && picked.length >= MAX_PINS ? 'You have three already. Take one off first.' : '';
-    pin = `<button type="button" class="btn" data-bp="pin"${why ? ' aria-disabled="true" aria-describedby="bdWhy"' : ''}>${on ? 'Take off' : 'Show beside my name'}</button>${why ? `<p class="hint" id="bdWhy">${why}</p>` : ''}`;
+    const why = !host.loaded() ? 'Your picks are still loading.' : !on && picked.length >= MAX_PINS ? 'You have three already. Stop showing one first.' : '';
+    pin = `<button type="button" class="btn" data-bp="pin"${why ? ' aria-disabled="true" aria-describedby="bdWhy"' : ''}>${on ? 'Stop showing beside my name' : 'Show beside my name'}</button>${why ? `<p class="hint" id="bdWhy">${why}</p>` : ''}`;
   }
   return `<div class="bd"><a class="link-btn back-link" href="#badges">‹ Badges</a>
     <section class="panel bd-hero">${badgeHTML(b.id, { grade, count: grade ? topCount(data.counts) : 0, ring: true, size: 'xl' })}<h2>${esc(b.name)}</h2><p>${esc(b.line)}</p>${needs ? `<p class="hint">${esc(needs)}</p>` : ''}${next ? `<p class="bd-next">Next: ${GRADES[next]}, ${esc(lowerFirst(b.takes[next - 1]))}</p>` : ''}${pin}</section>
@@ -209,7 +209,7 @@ export function createBadgesPage(root, host) {
     const picked = pinsOf(host, result);
     const on = picked.includes(openId);
     if (!host.loaded()) return host.toast('Your picks are still loading.');
-    if (!on && picked.length >= MAX_PINS) return host.toast('You have three already. Take one off first.');
+    if (!on && picked.length >= MAX_PINS) return host.toast('You have three already. Stop showing one first.');
     const next = on ? picked.filter((id) => id !== openId) : [...picked, openId];
     host.setPins(next);
     render();

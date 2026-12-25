@@ -231,3 +231,16 @@ test('not over an open window; reduced motion stands still', (t) => {
   t.mock.timers.tick(1);
   assert.equal(calm.layers.length, 0);
 });
+
+test('a badge the new round completes on another round of its date is shown, and no badge twice', () => {
+  const item = (id, grade) => ({ id, grade, n: 1, detail: '' });
+  const after = { counts: { greens: [1, 1, 0, 0], opener: [1, 0, 0, 0] }, byRound: new Map([['r', [item('greens', 1)]], ['same', [item('opener', 1), item('greens', 2), item('detail', 1)]]]) };
+  const before = { counts: { detail: [1, 0, 0, 0] }, byRound: new Map([['same', [item('detail', 1)]]]) };
+  const m = momentFor(after, before, 'r', ['same']);
+  assert.deepEqual(brief(m), ['greens 2 new 1', 'opener 1 new 1']);
+  assert.equal(m.more, 0);
+  // the new round itself earned nothing: what the day gained is still shown
+  assert.deepEqual(brief(momentFor({ counts: after.counts, byRound: new Map([['same', [item('opener', 1)]]]) }, before, 'r', ['same'])), ['opener 1 new 1']);
+  // other dates are not looked at
+  assert.deepEqual(brief(momentFor(after, before, 'r')), ['greens 1 new 1']);
+});

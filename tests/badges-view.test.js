@@ -174,15 +174,15 @@ test('pins: put on, take off, and no fourth one', () => {
   assert.match(root.innerHTML, />Show beside my name</);
   press('pin');
   assert.deepEqual(state.pins, ['greens']);
-  assert.match(root.innerHTML, />Take off</);
+  assert.match(root.innerHTML, />Stop showing beside my name</);
   press('pin');
   assert.deepEqual(state.pins, []);
   state.pins = ['full', 'under', 'birdie'];
   view.render();
-  assert.match(root.innerHTML, /aria-disabled="true"[^>]*>Show beside my name<\/button><p class="hint" id="bdWhy">You have three already\. Take one off first\./);
+  assert.match(root.innerHTML, /aria-disabled="true"[^>]*>Show beside my name<\/button><p class="hint" id="bdWhy">You have three already\. Stop showing one first\./);
   press('pin');
   assert.deepEqual(state.pins, ['full', 'under', 'birdie']);
-  assert.equal(state.toasts.at(-1), 'You have three already. Take one off first.');
+  assert.equal(state.toasts.at(-1), 'You have three already. Stop showing one first.');
 });
 
 test('pins cannot be changed before they have loaded', () => {

@@ -96,13 +96,13 @@ and if a batch is refused, one by one, so one bad old round never holds up the r
 ### `js/played-keeper.js`
 
 ```
-createKeeper(host) -> { start(uid), stop(), changed(), notes(), pins(), seen(), loaded(), setPins(ids), markSeen(), forget(roundId) }
+createKeeper(host) -> { start(uid), stop(), changed(), notes(), pins(), seen(), loaded(), setPins(ids), markSeen(), forget(roundId), flush() }
 host: rounds() oldest first · settings() · strokeIndexOf(round) · ownCards() | null · joinedCards() | null · ready() · changed()
 ```
 
 - `changed()` is called by the app after every change to rounds, settings, cards or courses. It is cheap: the work is put off until the browser is idle.
 - `notes()` -> Map id -> note. Kept until something changes, worked out only when asked for.
-- `ready()`: signed in, rounds confirmed by the server, status `online`, and the courses (stroke indexes) loaded. Filling in waits for it, and for
+- `ready()`: signed in, rounds and settings confirmed by the server, status `online`, and the courses (stroke indexes) loaded. Filling in waits for it, and for
   both lists of cards; following a correction does not wait.
 - `ownCards()` and `joinedCards()` are the lists of `live.cards()` and `joining.cards()` (a joined card has `entry.player`).
 - `host.changed()`: pins, `seen` or the notes changed, draw again.
@@ -119,8 +119,8 @@ out when empty). `buildShared({ …, badges, pins })` in `js/profile.js` adds th
 - `validRound`: `played` allowed, optional, checked by `validPlayedNote`: only the known keys, right types and ranges, `mode` when any of the handicap part is there,
   `won` only with `game`, not empty. A round without it stays valid (old phones).
 - `game/{docId}`: also `badges`.
-- `validShared`: `badges` is a string, at most 2500, that matches `^[a-z]{2,12}( [0-9]{1,5}){4}(,[a-z]{2,12}( [0-9]{1,5}){4})*$`; `pins` a list of 1 to 3, joined with `,` matching
-  `^[a-z]{2,12}(,[a-z]{2,12})*$`. Without them stays valid. Mind the 1,000 steps: check the largest summary.
+- `validShared`: `badges` is a string, at most 2500, that matches `^[a-z]{2,12}( [0-9]{1,5}){4}(,[a-z]{2,12}( [0-9]{1,5}){4})*$`; `pins` a list of 1 to 3, each entry a string
+  matching `^[a-z]{2,12}$`. Without them stays valid. Mind the 1,000 steps: check the largest summary.
 
 ## 4. The rules engine, `js/badges.js` (pure)
 
@@ -286,19 +286,19 @@ js/badges-view.js
   friendBadgesHTML({ name, theirs, pins, mine })      theirs and mine are all counts; '' when they have none
   pinsHTML(pins, all, { quiet = false })              pinsToShow() at size s
 js/badges-moment.js
-  momentFor(after, before, id) -> { best, beside, more } | null      after and before are results of evaluate, with and without the round
+  momentFor(after, before, id, sameDay = []) -> { best, beside, more } | null      after and before are results of evaluate, with and without the round
   createBadgeMoment(host) -> { adding(id), check(), close(), reset() }
       host: rounds() · resultWith(rounds) -> evaluate · after(fn): runs fn when no handicap celebration is on screen, at once if there is none
 ```
 
 - **The page** has the address `#badges`, one badge `#badges/{id}`; an unknown id shows the page. The first-visit summary shows while `seen()` is false and `loaded()` is true, the button or leaving the page
   calls `markSeen()`. With no rounds: a friendly empty page that still shows every badge in grey.
-- **Pins**: "Show beside my name" / "Take off" on an earned badge. With three picked the button says "Show beside my name", is `aria-disabled`, and explains "You have three already. Take one off first."
+- **Pins**: "Show beside my name" / "Stop showing beside my name" on an earned badge. With three picked the button says "Show beside my name", is `aria-disabled`, and explains "You have three already. Stop showing one first."
 - **Order on a friend's page**: hardest first. The viewer's own grade and count beside each; "You: not yet" without one. Badges that only the viewer has are not listed.
 - **The moment** plays only for a **new** round (`adding(id)`, the same three pages as the handicap celebration) with `isRecent()` of `js/notify.js`. Not for edits. It waits for the round to appear at most 10 seconds,
   and is not shown over an open window (`.dlg-backdrop, .modal-backdrop.show`). Model it on `js/celebrate-view.js`: focus, Escape, a tap anywhere closes after 300 ms, the focus goes back.
 - **What it shows**: items of the round, with their kind. `new`: no count of the badge in `before`. `upgrade`: a higher grade than its top grade in `before`. `ring`: the count of its **top** grade reached a round number (`isRing`), when the round earned
-  that top grade; for `each` badges when it passed one. Else `again`. **Common `again` items are never on the screen, and are not counted in `more`**. Order: new and upgrade together, then ring, then again; within these the higher grade first, then the plan's order. None left: null, nothing plays.
+  that top grade; for `each` badges when it passed one. Else `again`. **Common `again` items are never on the screen, and are not counted in `more`**. Order: new and upgrade together, then ring, then again; within these the higher grade first, then the plan's order. None left: null, nothing plays. Badges that other rounds of the same date have with the new round and did not have without it count as its own (rounds of one day have no known order), and no badge is listed twice.
 - `count` in a moment is how often that grade has been earned now.
 - **Sound**: `playBadge(grade)` in `js/sound.js`, made like `playDrop`: nothing for Common, a short one for Rare, longer for Epic, the longest for Legendary. It follows `soundOn()`. `check()` runs outside a tap; the existing `wake()` on the save buttons covers that.
 - **Reduced motion**: class `still`, everything at once, `momentHTML({ still: true })`.
