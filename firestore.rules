@@ -209,17 +209,9 @@ service cloud.firestore {
 
     // Hole by hole: 18 whole numbers, each one hole's strokes against par (hole 1 first), for the Prince of
     // Wales score. Optional, and only on 18-hole rounds. The app checks that they add up to the score.
-    function validHoleScore(v) {
-      return v is int && v >= -4 && v <= 12;
-    }
-
+    // One list check and not one for each hole: a round with everything in it has to stay within 1,000 steps.
     function validHoleScores(h) {
-      return h is list && h.size() == 18
-        && validHoleScore(h[0]) && validHoleScore(h[1]) && validHoleScore(h[2]) && validHoleScore(h[3])
-        && validHoleScore(h[4]) && validHoleScore(h[5]) && validHoleScore(h[6]) && validHoleScore(h[7])
-        && validHoleScore(h[8]) && validHoleScore(h[9]) && validHoleScore(h[10]) && validHoleScore(h[11])
-        && validHoleScore(h[12]) && validHoleScore(h[13]) && validHoleScore(h[14]) && validHoleScore(h[15])
-        && validHoleScore(h[16]) && validHoleScore(h[17]);
+      return h is list && h.size() == 18 && h.hasOnly([-4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
     }
 
     // Putts and fairways: one entry per hole, null where it was not recorded. The app checks that the putts fit
