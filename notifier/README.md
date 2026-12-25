@@ -2,9 +2,9 @@
 
 A small program on Cloudflare's free plan that sends Handi's notifications. GitHub Pages only serves files, and sending needs a private key that cannot be in the app.
 
-1. The app writes a note to `outbox/{cardId_uid}` in Firestore. `firestore.rules` allows it only for an invite of the writer's own that a friend has not answered yet.
+1. The app writes a note to `outbox` in Firestore. `firestore.rules` allows it only for something that is so, such as an open invite of the writer's own (the kinds are listed in `js/notify-firebase.js`).
 2. The app wakes the Worker, which also looks every minute by itself, for example for an invite that waited for signal.
-3. The Worker reads the invite, sends it through Firebase Cloud Messaging to `users/{uid}/devices`, and removes the note. Devices that no longer listen are removed too.
+3. The Worker looks up what the note is about, makes a note for each player when it is for several, sends it through Firebase Cloud Messaging to `users/{uid}/devices`, and removes the note. Devices that no longer listen are removed too.
 4. `sw.js` shows it, and a tap opens the scorecard.
 
 | File | What it does |
@@ -33,4 +33,4 @@ When publishing a change: the Worker first, then `firestore.rules`, then the sit
 
 ## Limits of the free plan
 
-100,000 requests a day, 10 ms of computing and 50 outgoing requests in one run, so one run sends at most 3 notes to 5 devices each. Looking every minute takes about 1,440 of the 50,000 free Firestore reads a day.
+100,000 requests a day, 10 ms of computing and 50 outgoing requests in one run, so a run goes on until about 47 requests are used and leaves the rest to the next one. At most 5 devices for each player. Looking every minute takes about 1,440 of the 50,000 free Firestore reads a day.

@@ -1604,6 +1604,12 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     await fits('request');
     await page.click(box + ' [data-act=accept]');
     await page.waitForSelector(`${box} [data-open="${p.id}"]`);
+    let told; // who asked gets a notification
+    for (let i = 0; i < 40 && !told; i++) {
+      await page.waitForTimeout(100);
+      await admin(async (db) => (told = (await getDoc(doc(db, 'outbox', `${uid}_${p.id}_accepted`))).data()));
+    }
+    assert.equal(told?.to, p.id);
     await page.click(box + ' [data-help=friends]');
     await text(page, '.popover', /They do not see your notes/);
     await page.keyboard.press('Escape');

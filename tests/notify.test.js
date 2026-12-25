@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import vm from 'node:vm';
 import { ROOT } from '../tools/bump-version.mjs';
-import { notifyHelp, openedBy, wantsOf } from '../js/notify.js';
+import { notifyHelp, openedBy, wantsOf, isRecent, KINDS } from '../js/notify.js';
 import { VAPID_KEY, NOTIFIER_URL } from '../js/notify-config.js';
 
 const read = (file) => readFileSync(join(ROOT, file), 'utf8');
@@ -23,12 +23,22 @@ test('the panel says what this device can do', () => {
 });
 
 test('a device wants everything it did not turn off', () => {
-  assert.deepEqual(wantsOf(undefined), { invite: true, started: true });
-  assert.deepEqual(wantsOf({ started: false }), { invite: true, started: false });
+  assert.ok(Object.values(wantsOf(undefined)).every((x) => x === true));
+  assert.deepEqual({ ...wantsOf({ started: false }) }, { ...wantsOf({}), started: false });
+  // the rules know every switch
+  const allowed = read('firestore.rules').match(/hasOnly\(\[('token'[^\]]*)\]/)[1];
+  for (const [key] of KINDS) assert.ok(allowed.includes(`'${key}'`), key);
+});
+
+test('only a round of the last week is news', () => {
+  const now = Date.parse('2026-12-25T20:00:00Z');
+  assert.ok(isRecent('2026-12-25', now) && isRecent('2026-12-18', now));
+  assert.ok(!isRecent('2026-12-16', now) && !isRecent('', now));
 });
 
 test('a notification can only open a scorecard or a friend', () => {
-  assert.equal(openedBy('#friends/u1'), '#friends/u1');
+  for (const x of ['#friends', '#friends/u1', '#friends/u1/sc-abc']) assert.equal(openedBy(x), x);
+  assert.equal(openedBy('#friends/a/b/c'), '');
   assert.equal(openedBy('#scorecards/abc_1'), '#scorecards/abc_1');
   for (const x of ['', undefined, '#admin', 'https://example.com/#scorecards/a', '#scorecards/a/b', '#scorecards/']) assert.equal(openedBy(x), '');
 });

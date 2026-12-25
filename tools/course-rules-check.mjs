@@ -1004,6 +1004,37 @@ await check('friends can be told only about a round of your own that is being pl
   await seed((db) => updateDoc(doc(db, 'scorecards/s1'), { status: 'finished' }));
   await no(tell('u1'));
 });
+await joining();
+await check('friends can be told of a round only when it is in the writer\'s own rounds', async () => {
+  const tell = (by, data = {}, id = by + '_r1_round') => setDoc(doc(as(by), 'outbox', id), { kind: 'round', from: by, round: 'r1', at: serverTimestamp(), ...data });
+  await no(tell('u1'));
+  await seed((db) => setDoc(doc(db, 'users/u1/rounds/r1'), round()));
+  await ok(tell('u1'));
+  await no(tell('u2'));
+  await no(tell('u2', { from: 'u1' }, 'u1_r1_round'));
+  await no(tell('u1', { score: 60 }));
+  await no(tell('u1', {}, 'another'));
+});
+await check('players can be told that their score is ready only by the owner of a finished card', async () => {
+  const tell = (by, data = {}) => setDoc(doc(as(by), 'outbox/s1_ready'), { kind: 'ready', from: by, card: 's1', players: [1, 2], at: serverTimestamp(), ...data });
+  await no(tell('u1')); // still being played
+  await seed((db) => updateDoc(doc(db, 'scorecards/s1'), { status: 'finished' }));
+  await ok(tell('u1'));
+  await no(tell('u2'));
+  await no(tell('u1', { players: [0] }));
+  await no(tell('u1', { players: 'all' }));
+});
+await check('a friend request and its answer can be told only by who sent and who accepted it', async () => {
+  const tell = (by, to, kind) => setDoc(doc(as(by), 'outbox', `${by}_${to}_${kind}`), { kind, from: by, to, at: serverTimestamp() });
+  // u1 asked u4, who has not answered, and u2, who said yes
+  await ok(tell('u1', 'u4', 'request'));
+  await no(tell('u4', 'u1', 'request'));
+  await no(tell('u4', 'u1', 'accepted'));
+  await no(tell('u1', 'u3', 'request')); // nothing between them
+  await no(tell('u1', 'u2', 'request'));
+  await ok(tell('u2', 'u1', 'accepted'));
+  await no(tell('u1', 'u2', 'accepted'));
+});
 await check('where a player gets notifications is theirs alone', async () => {
   const device = (by, uid = by, data = {}) => setDoc(doc(as(by), 'users', uid, 'devices/d1'), { token: 'x'.repeat(150), at: serverTimestamp(), ...data });
   await ok(device('u1'));

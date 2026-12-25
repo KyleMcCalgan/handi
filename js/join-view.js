@@ -5,7 +5,7 @@
 // `host` is what the app provides:
 //   context()                 see courseContext() in js/app.js
 //   chooseRatingSet(set), savedRound(id), status(), friends(), addFriend({ uid, name })
-//   adding(id)                a new round is about to be saved
+//   adding(id)                a new round is about to be saved;  added(round)  and now it is on its way
 //   ownCards()                your own cards, or null while they load
 //   openCard(id, history), openJoin(code, history), openStart(history), changed()
 //   picker                    the window to choose a friend in, see js/player-picker.js
@@ -17,16 +17,16 @@
 // there when something changes. A round that has not started has only a code (js/lobby.js): whoever joins it waits on the
 // Join page, and the scorer's phone invites them to the card when it starts. Buttons anywhere with data-join="<action>" are heard here.
 
-import * as cd from './course-data.js?v=20261225-4';
-import * as sc from './scorecards-firebase.js?v=20261225-4';
-import * as jn from './joining.js?v=20261225-4';
-import { pictureOf, drawPicture, captionFor, pictureName } from './scorecard-image.js?v=20261225-4';
-import { newCode } from './codes.js?v=20261225-4';
-import { MAX_PLAYERS, handicapOf, playerRound, roundIdFor, saveKind } from './live.js?v=20261225-4';
-import { describeError } from './firebase.js?v=20261225-4';
-import { avatar } from './live-start.js?v=20261225-4';
-import { showToast, confirmDialog, alertDialog } from './dialog.js?v=20261225-4';
-import { savedText, askAgain } from './connection.js?v=20261225-4';
+import * as cd from './course-data.js?v=20261225-5';
+import * as sc from './scorecards-firebase.js?v=20261225-5';
+import * as jn from './joining.js?v=20261225-5';
+import { pictureOf, drawPicture, captionFor, pictureName } from './scorecard-image.js?v=20261225-5';
+import { newCode } from './codes.js?v=20261225-5';
+import { MAX_PLAYERS, handicapOf, playerRound, roundIdFor, saveKind } from './live.js?v=20261225-5';
+import { describeError } from './firebase.js?v=20261225-5';
+import { avatar } from './live-start.js?v=20261225-5';
+import { showToast, confirmDialog, alertDialog } from './dialog.js?v=20261225-5';
+import { savedText, askAgain } from './connection.js?v=20261225-5';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -350,6 +350,7 @@ export function createJoining(root, host) {
       const round = playerRound(id, card, entry.player, { ratingSet: context.ratingSet, rating: cd.ratingOn(card.courseId, tees.teeId, context) });
       host.adding(round.id);
       sc.addRound(uid, round).catch(problem('Could not add the round'));
+      host.added(round);
       settle(id);
       showToast(savedText('Added to your rounds', host.status()), { ms: 4000 });
     } finally {

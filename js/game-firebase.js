@@ -13,10 +13,10 @@
 // The Daily draft (the round in progress) stays in this browser's localStorage:
 // it changes after every shot, and Daily is an honour-system game anyway.
 
-import { getDb } from './firebase.js?v=20261225-4';
-import { listenAgain, askAgain } from './connection.js?v=20261225-4';
-import { newCode, cleanCode } from './codes.js?v=20261225-4';
-import { nameSearchKey } from './profile.js?v=20261225-4';
+import { getDb } from './firebase.js?v=20261225-5';
+import { listenAgain, askAgain } from './connection.js?v=20261225-5';
+import { newCode, cleanCode } from './codes.js?v=20261225-5';
+import { nameSearchKey } from './profile.js?v=20261225-5';
 import {
   doc,
   getDoc,
@@ -49,7 +49,7 @@ const withTimeout = (promise, ms) =>
   Promise.race([promise, new Promise((resolve) => setTimeout(() => resolve('timeout'), ms))]);
 
 /** `wanted`: whether this player is still signed in. */
-export function createGameBackend(user, wanted) {
+export function createGameBackend(user, wanted, told = () => {}) {
   const db = getDb();
   const uid = user.uid;
   const fallbackName = cleanName(user.displayName || (user.email || '').split('@')[0]) || 'Golfer';
@@ -278,6 +278,7 @@ export function createGameBackend(user, wanted) {
       status: 'pending',
       names: { [uid]: me.name, [other.uid]: other.name },
     });
+    told('request', other.uid);
     return other.name;
   }
 
@@ -303,7 +304,10 @@ export function createGameBackend(user, wanted) {
   }
   const publishDirectory = (name) => setDoc(directoryRef(uid), { name, nameLower: nameSearchKey(name) });
 
-  const accept = (id) => updateDoc(doc(db, 'friendships', id), { status: 'accepted' });
+  async function accept(id) {
+    await updateDoc(doc(db, 'friendships', id), { status: 'accepted' });
+    told('accepted', id.split('_').find((x) => x !== uid));
+  }
   const remove = (id) => deleteDoc(doc(db, 'friendships', id));
 
   /* ------------------------------------------------- sharing with friends */

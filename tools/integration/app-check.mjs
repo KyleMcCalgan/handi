@@ -1696,6 +1696,7 @@ const goTo = (hash) => { window.location.hash = hash; window.dispatchEvent(new w
 const swap = async (uid, name, friends = []) => { globalThis.__fireUser(null); globalThis.__friends = friends; await signIn(uid, name); };
 const FRIEND = [{ id: 'u1_u8', uid: 'u8', name: 'Ann', status: 'friend' }];
 
+const outboxOf = async (id) => { let d; await seed(async (db) => (d = (await getDoc(doc(db, 'outbox', id))).data())); return d; };
 await t('joining: a friend picked at the start is invited, and the code shows on the first hole', async () => {
   await seed(async (db) => {
     await setDoc(doc(db, 'friendships/u1_u8'), { users: ['u1', 'u8'], requestedBy: 'u1', status: 'accepted', names: {} });
@@ -1811,6 +1812,8 @@ await t('joining: the owner sees who joined, finishes, and each is offered only 
   tap('[data-live-done]');
   await until(async () => (await cardsOf('u1')).find((c) => c.id === cardId).status === 'finished', 'the finished card');
   assert.equal(await roundFor('u8'), undefined, 'nothing is put into anybody else\'s rounds');
+  const notes = await until(async () => { const x = [await outboxOf(cardId + '_ready'), await outboxOf(`u1_sc-${cardId}_round`)]; return x[0] && x[1] && x; }, 'the notifications');
+  assert.deepEqual([notes[0].players, notes[1].round], [[1, 2], 'sc-' + cardId]);
 });
 
 await t('joining: Add to my rounds warns about a round that day, uses your own table, and adds once', async () => {
@@ -1830,6 +1833,7 @@ await t('joining: Add to my rounds warns about a round that day, uses your own t
   assert.deepEqual([round.score, round.par, round.ratingSet, round.rating, round.qualifying, round.notes, round.scorecardId], [90, 72, 'women', 73.1, true, '', cardId]);
   await until(() => !q('#liveHome [data-join=add]'), 'the offer to go');
   assert.equal((await entryOf('u8')).done, true);
+  assert.ok(await until(() => outboxOf(`u8_sc-${cardId}_round`), 'the notification of her own round'));
   goTo('#scorecards/' + cardId);
   await until(() => q('[data-round-go]', S), 'My round');
   assert.ok(!q('[data-join=add]', S));

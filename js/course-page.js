@@ -14,11 +14,11 @@
 //   go({ id, tab, tee }, 'push' | 'replace')   change the address, which calls show() again
 //   addRound(preset), goSettings(), fire(promise, what), toast(text), esc, dateShort
 
-import * as cd from './course-data.js?v=20261225-4';
-import { createCourseTees } from './course-tees.js?v=20261225-4';
-import { tag } from './course-forms.js?v=20261225-4';
-import { holeTotals, usableRounds, hasShots, usualMiss, compareHere, courseRecord, courseHoles, holeExtremes, ENOUGH_ROUNDS } from './hole-totals.js?v=20261225-4';
-import { fairwayPicture, missText, percent, plural } from './shot-panel.js?v=20261225-4';
+import * as cd from './course-data.js?v=20261225-5';
+import { createCourseTees } from './course-tees.js?v=20261225-5';
+import { tag } from './course-forms.js?v=20261225-5';
+import { holeTotals, usableRounds, hasShots, usualMiss, compareHere, courseRecord, courseHoles, holeExtremes, ENOUGH_ROUNDS } from './hole-totals.js?v=20261225-5';
+import { fairwayPicture, missText, percent, plural } from './shot-panel.js?v=20261225-5';
 
 const signed = (n, digits = 1) => {
   const text = n.toFixed(digits);

@@ -195,6 +195,70 @@ await t('a device gets only what it wants', async () => {
   assert.deepEqual(sent.map((m) => [m.token, m.data.tag]).sort(), [[token('u2phone'), 'invite-s1'], [token('u4phone'), 'playing-u1']]);
 });
 
+const tags = () => sent.map((m) => [m.token.replace(/-+$/, ''), m.data.title, m.data.body, m.data.url]).sort();
+await t('a round that was saved reaches friends with its score, but not who was on the same card', async () => {
+  await round();
+  const save = (id, extra = {}) => seed((db) => setDoc(doc(db, 'users/u1/rounds', id), { courseName: 'Royal Durban', holes: 18, score: 86, par: 72, ...extra }));
+  const tell = (id) => setDoc(doc(as('u1'), 'outbox', `u1_${id}_round`), { kind: 'round', from: 'u1', round: id, at: serverTimestamp() });
+  await save('r1');
+  await tell('r1');
+  await work();
+  assert.deepEqual(tags().map((x) => x[0]), ['u2phone', 'u3phone', 'u4phone']);
+  assert.deepEqual(tags()[0].slice(1), ['Kyle added a round', 'Royal Durban · 86 (+14)', '#friends/u1/r1']);
+  sent = [];
+  await save('sc-s1', { scorecardId: 's1', holes: 9, score: 35, par: 36 });
+  await tell('sc-s1');
+  await work();
+  assert.deepEqual(tags().map((x) => [x[0], x[2]]), [['u2phone', 'Royal Durban · 9 holes · 35 (−1)'], ['u4phone', 'Royal Durban · 9 holes · 35 (−1)']]);
+  sent = [];
+  await save('r2');
+  await tell('r2');
+  await seed((db) => deleteDoc(doc(db, 'users/u1/rounds/r2')));
+  await work();
+  assert.equal(sent.length, 0, 'deleted again');
+});
+await t('a finished card tells who joined it and has a score to add, and nobody else', async () => {
+  await round();
+  await entry('s1', { joined: true, player: 1 }, 'u3');
+  await entry('s1', { joined: false, player: 2 }, 'u2');
+  await entry('s1', { joined: true, player: 3 }, 'u4');
+  await seed(async (db) => {
+    await setDoc(doc(db, 'scorecards/s1/claimed/2'), { uid: 'u2' });
+    await setDoc(doc(db, 'scorecards/s1/claimed/3'), { uid: 'u4' });
+    await setDoc(doc(db, 'scorecards/s1'), { ownerUid: 'u1', status: 'finished' });
+  });
+  const ready = (players) => setDoc(doc(as('u1'), 'outbox/s1_ready'), { kind: 'ready', from: 'u1', card: 's1', players, at: serverTimestamp() });
+  await ready([1, 2]); // the third has too few holes
+  await work();
+  assert.deepEqual(tags(), [['u3phone', 'Your round is ready to add', 'Royal Durban · Scored by Kyle', '#scorecards/s1']]);
+  sent = [];
+  await seed((db) => setDoc(doc(db, 'users/u3/rounds/sc-s1'), { score: 90 }));
+  await ready([1, 2]);
+  await work();
+  assert.equal(sent.length, 0, 'added already');
+  assert.equal(await at('outbox/s1_ready'), null);
+});
+await t('a friend request and its answer reach the other one, while they still count', async () => {
+  await round();
+  const tell = (from, to, kind) => setDoc(doc(as(from), 'outbox', `${from}_${to}_${kind}`), { kind, from, to, at: serverTimestamp() });
+  await tell('u1', 'u5', 'request');
+  await work();
+  assert.deepEqual(tags(), [['u5phone', 'Kyle sent you a friend request', 'Tap to answer', '#friends']]);
+  sent = [];
+  await seed(async (db) => {
+    await setDoc(doc(db, 'playerDirectory/u5'), { name: 'Sam', nameLower: 'sam' });
+    await setDoc(doc(db, 'friendships/u1_u5'), { users: ['u1', 'u5'], requestedBy: 'u1', status: 'accepted', names: {} });
+  });
+  await tell('u5', 'u1', 'accepted');
+  await work();
+  assert.deepEqual(tags().map((x) => [x[0], x[1], x[3]]), [['u1phone', 'Sam accepted your friend request', '#friends/u5']]);
+  sent = [];
+  await tell('u5', 'u1', 'accepted');
+  await seed((db) => deleteDoc(doc(db, 'friendships/u1_u5')));
+  await work();
+  assert.equal(sent.length, 0, 'taken back');
+});
+
 await env.cleanup();
 console.log(`\n${passed} notification checks passed, ${failures.length} failed.`);
 if (failures.length) {

@@ -12,16 +12,16 @@
 //   refresh()      shows this page again, if it is the one on screen
 //   keep(value)    remembers it on this phone, or nothing with null
 
-import * as cd from './course-data.js?v=20261225-4';
-import { cleanName, docId, teeKey, myRatingKey, cardFor, effectiveRating, courseHandicap, shotsText } from './courses.js?v=20261225-4';
-import { createCourseSearch, courseListHTML, playedTees } from './course-picker.js?v=20261225-4';
-import { MAX_PLAYERS } from './live.js?v=20261225-4';
-import { friendsFirst, seatPeople, lobbyPlayers, codeText } from './joining.js?v=20261225-4';
-import { createLobby, today } from './lobby.js?v=20261225-4';
-import { showToast, confirmDialog } from './dialog.js?v=20261225-4';
-import { isInstalled } from './offline.js?v=20261225-4';
-import { fits, formatOf, inPairs, mayPair } from './formats.js?v=20261225-4';
-import { buildFormat, handicapText, listed, readHandicap, shotsOnTee, withoutShots } from './format-picker.js?v=20261225-4';
+import * as cd from './course-data.js?v=20261225-5';
+import { cleanName, docId, teeKey, myRatingKey, cardFor, effectiveRating, courseHandicap, shotsText } from './courses.js?v=20261225-5';
+import { createCourseSearch, courseListHTML, playedTees } from './course-picker.js?v=20261225-5';
+import { MAX_PLAYERS } from './live.js?v=20261225-5';
+import { friendsFirst, seatPeople, lobbyPlayers, codeText } from './joining.js?v=20261225-5';
+import { createLobby, today } from './lobby.js?v=20261225-5';
+import { showToast, confirmDialog } from './dialog.js?v=20261225-5';
+import { isInstalled } from './offline.js?v=20261225-5';
+import { fits, formatOf, inPairs, mayPair } from './formats.js?v=20261225-5';
+import { buildFormat, handicapText, listed, readHandicap, shotsOnTee, withoutShots } from './format-picker.js?v=20261225-5';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);

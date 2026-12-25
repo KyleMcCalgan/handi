@@ -23,7 +23,7 @@ rules_version = '2';
 //   users/{uid}/myRatings/{id}       personal rating/slope overrides, private to that user
 //   users/{uid}/clubs/{clubId}       yardage book (a club and how far it goes), private to that user
 //   users/{uid}/devices/{id}         where this player's notifications go, private to that user
-//   outbox/{id}                      a notification to send; written by who invites or plays, read and deleted only by the Worker
+//   outbox/{id}                      a notification to send; written by who did it, read and deleted only by the Worker
 //                                    in notifier/, which these rules do not apply to
 //   users/{uid}/game/{docId}         Handi Golf stats, settings and profile, private to that user
 //   sharedStats/{uid}                what friends see of a player (handicap, recent rounds, game stats); written by
@@ -920,8 +920,10 @@ service cloud.firestore {
         allow read, delete: if isOwner(uid);
         allow create, update: if isOwner(uid)
           && deviceId.size() <= 64
-          && request.resource.data.keys().hasOnly(['token', 'at', 'invite', 'started'])
+          && request.resource.data.keys().hasOnly(['token', 'at', 'invite', 'started', 'round', 'scored', 'friend'])
           && request.resource.data.get('invite', true) is bool && request.resource.data.get('started', true) is bool
+          && request.resource.data.get('round', true) is bool && request.resource.data.get('scored', true) is bool
+          && request.resource.data.get('friend', true) is bool
           && request.resource.data.token is string
           && request.resource.data.token.size() >= 20 && request.resource.data.token.size() <= 4096
           && request.resource.data.at == request.time;
@@ -940,29 +942,49 @@ service cloud.firestore {
       }
     }
 
-    // Notifications to send: about an invite of the writer's own that a friend has not answered, or about a round of their
-    // own that their friends can see. Nobody can send anything else, or to anybody else: the words are the Worker's.
-    match /outbox/{noteId} {
-      allow create, update: if signedIn()
-        && request.resource.data.keys().hasOnly(['kind', 'from', 'to', 'card', 'at'])
-        && request.resource.data.kind == 'invite'
+    // Notifications to send, each about something that is so: an open invite of the writer's own to a friend, a round of
+    // their own that friends can see or that was saved, a card of theirs that is finished, and a friend request or the
+    // answer to one. Nobody can send anything else: the Worker in notifier/ looks it up again and writes the words.
+    function noteAbout(fields, kind) {
+      return signedIn()
+        && request.resource.data.keys().hasOnly(['kind', 'from', 'at'].concat(fields))
+        && request.resource.data.kind == kind
         && request.resource.data.from == request.auth.uid
-        && request.resource.data.to is string && request.resource.data.card is string
+        && request.resource.data.at == request.time;
+    }
+
+    function friendshipIs(other, status, by) {
+      return get(friendshipPath(other)).data.status == status
+        && get(friendshipPath(other)).data.requestedBy == by;
+    }
+
+    match /outbox/{noteId} {
+      allow create, update: if noteAbout(['to', 'card'], 'invite')
         && noteId == request.resource.data.card + '_' + request.resource.data.to
-        && request.resource.data.at == request.time
         && get(entryPath(request.resource.data.to, request.resource.data.card)).data.ownerUid == request.auth.uid
         && get(entryPath(request.resource.data.to, request.resource.data.card)).data.joined == false
         && areFriends(request.resource.data.to);
-      allow create, update: if signedIn()
-        && request.resource.data.keys().hasOnly(['kind', 'from', 'card', 'at'])
-        && request.resource.data.kind == 'started'
-        && request.resource.data.from == request.auth.uid
-        && request.resource.data.card is string
+      allow create, update: if noteAbout(['card'], 'started')
         && noteId == request.resource.data.card + '_started'
-        && request.resource.data.at == request.time
         && cardOwner(request.resource.data.card)
         && get(cardPath(request.resource.data.card)).data.status == 'playing'
         && exists(/databases/$(database)/documents/playing/$(request.auth.uid));
+      allow create, update: if noteAbout(['round'], 'round')
+        && noteId == request.auth.uid + '_' + request.resource.data.round + '_round'
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid)/rounds/$(request.resource.data.round));
+      allow create, update: if noteAbout(['card', 'players'], 'ready')
+        && noteId == request.resource.data.card + '_ready'
+        && request.resource.data.players is list
+        && request.resource.data.players.size() <= 3
+        && request.resource.data.players.hasOnly([1, 2, 3])
+        && cardOwner(request.resource.data.card)
+        && get(cardPath(request.resource.data.card)).data.status == 'finished';
+      allow create, update: if noteAbout(['to'], 'request')
+        && noteId == request.auth.uid + '_' + request.resource.data.to + '_request'
+        && friendshipIs(request.resource.data.to, 'pending', request.auth.uid);
+      allow create, update: if noteAbout(['to'], 'accepted')
+        && noteId == request.auth.uid + '_' + request.resource.data.to + '_accepted'
+        && friendshipIs(request.resource.data.to, 'accepted', request.resource.data.to);
     }
 
     // Invitation membership controls access to a round and its scorecards.

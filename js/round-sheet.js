@@ -14,11 +14,11 @@
 //   chooseRatingSet(set)  saves the account's rating set
 //   fire(promise, what), toast(text), deleteRound(id)
 //   saved(text)        says a round was saved, and with no connection that it will be sent later
-//   adding(id)         a new round is about to be saved
+//   adding(id)         a new round is about to be saved;  added(round)  and now it is on its way
 //   navigate(step)     moves to a step's address (the app then calls show(step))
 //   cancel()           leave without saving;  done(roundId, edited)  leave after saving
 
-import * as cd from './course-data.js?v=20261225-4';
+import * as cd from './course-data.js?v=20261225-5';
 import {
   SET_LABEL,
   TEE_NAMES,
@@ -37,12 +37,12 @@ import {
   teeKey,
   myRatingKey,
   cardFor,
-} from './courses.js?v=20261225-4';
-import { createCourseSearch, courseListHTML, teeListHTML, playedTees } from './course-picker.js?v=20261225-4';
-import { modeSwitch } from './mode-switch.js?v=20261225-4';
-import { MOST_LOST, MOST_LOST_ROUND, validLost, validLostTotal } from './lost-balls.js?v=20261225-4';
-import { MOST_PUTTS, FAIRWAYS, validPutts, validFairways, hasFairway, puttsProblem } from './hole-stats.js?v=20261225-4';
-import { HOLE_COUNT, LOWEST_HOLE, HIGHEST_HOLE, validHoleScores } from './prince.js?v=20261225-4';
+} from './courses.js?v=20261225-5';
+import { createCourseSearch, courseListHTML, teeListHTML, playedTees } from './course-picker.js?v=20261225-5';
+import { modeSwitch } from './mode-switch.js?v=20261225-5';
+import { MOST_LOST, MOST_LOST_ROUND, validLost, validLostTotal } from './lost-balls.js?v=20261225-5';
+import { MOST_PUTTS, FAIRWAYS, validPutts, validFairways, hasFairway, puttsProblem } from './hole-stats.js?v=20261225-5';
+import { HOLE_COUNT, LOWEST_HOLE, HIGHEST_HOLE, validHoleScores } from './prince.js?v=20261225-5';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -967,6 +967,7 @@ export function createRoundSheet(host) {
 
       if (!s.editId) host.adding(round.id);
       host.fire(cd.saveRoundBundle(c.uid, c.who, bundle), 'save the round');
+      if (!s.editId) host.added(round);
       cacheOptimistically(c, bundle, set);
       const edited = Boolean(s.editId);
       s = null;

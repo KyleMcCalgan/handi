@@ -10,9 +10,9 @@
 //
 // No DOM in here. The views call these functions and render the results.
 
-import { createGameBackend } from './game-firebase.js?v=20261225-4';
-import { askAgain, isRefused } from './connection.js?v=20261225-4';
-import { buildShared, buildSharedRounds, signature } from './profile.js?v=20261225-4';
+import { createGameBackend } from './game-firebase.js?v=20261225-5';
+import { askAgain, isRefused } from './connection.js?v=20261225-5';
+import { buildShared, buildSharedRounds, signature } from './profile.js?v=20261225-5';
 
 const PUBLISH_DELAY_MS = 2000;
 const SHARED_TTL_MS = 60 * 1000;
@@ -38,10 +38,11 @@ const notifyFriends = () => friendListeners.forEach((fn) => fn(friends));
 const notifyProfile = () => profileListeners.forEach((fn) => fn(profile));
 
 /** Starts (or keeps) the social state for this user. Returns the Firestore backend. */
-export function startSocial(user) {
+/** `told(kind, uid)` hears of a friend request that was sent ('request') or accepted ('accepted'). */
+export function startSocial(user, told) {
   if (backend && backend.uid === user.uid) return backend;
   stopSocial();
-  const mine = createGameBackend(user, () => backend === mine);
+  const mine = createGameBackend(user, () => backend === mine, told);
   backend = mine;
 
   // Asked again until it loads: what friends see is never published with a stand-in name.

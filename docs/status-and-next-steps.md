@@ -4,7 +4,7 @@ Last updated 23 December 2026. The live site is version `20261223-18`. The publi
 
 ## Done
 
-### Notifications: invites and rounds that start (25 December 2026)
+### Notifications (25 December 2026)
 
 | Area | What exists now |
 | --- | --- |
@@ -15,7 +15,7 @@ Last updated 23 December 2026. The live site is version `20261223-18`. The publi
 
 - [x] An invite arrived on a real phone.
 - [ ] A friend starts a round: once for each round, only when they show friends that they play, and not to anybody on the card. To try on a real phone.
-- [ ] Ideas for next: a friend request and its answer, a finished round, a round of yours that was finished by the scorer.
+- [ ] To try on real phones: a friend adds a round (typed in or from a scorecard, played in the last 7 days; never for an edit, a correction or an import), your score on a card you joined is ready to add, a friend request and its answer. The kinds are listed in `js/notify-firebase.js`, and each has a switch.
 - [ ] Known: the app check "a course opens on my numbers" fails on the focus of a tab with jsdom 31.3.0, also before this change.
 
 ### Earlier phases (see `ui-rework-plan.md`)

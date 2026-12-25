@@ -12,6 +12,7 @@
 //   context()                 see courseContext() in js/app.js
 //   chooseRatingSet(set), savedRound(id), status(), openHit(), changed()
 //   adding(id)                a round is about to be saved, new or corrected
+//   added(round)              a new one is on its way;  ready(id, players)  and these others on the card can add theirs
 //   deleteRound(id, words)    asks first; `words` replace the usual question
 //   go(sub, history)          '' | hole number | 'card' | 'finish'
 //   leave(), openCard(id, history)
@@ -19,20 +20,20 @@
 //   begun(id, card, friends, invited), share(id, kind), friends(), picker   joining (js/join-view.js)
 //   formatPicker, shared(uid)   the game the group plays (js/format-picker.js, js/live-start.js)
 
-import * as cd from './course-data.js?v=20261225-4';
-import * as sc from './scorecards-firebase.js?v=20261225-4';
-import * as lv from './live.js?v=20261225-4';
-import { describeError } from './firebase.js?v=20261225-4';
-import { cardFor, myRatingKey } from './courses.js?v=20261225-4';
-import { readKept, keep, deviceId } from './live-store.js?v=20261225-4';
-import { noteLive } from './splash.js?v=20261225-4';
-import { createLiveStart, avatar } from './live-start.js?v=20261225-4';
-import { cardTable, showSwitch } from './scorecards-view.js?v=20261225-4';
-import { buildFormat, handicapText, readHandicap, shotsOnTee } from './format-picker.js?v=20261225-4';
-import { lineHTML, waitingHTML, dotsHTML, needsIndex, wolfHTML, bingoHTML, wolfMark, bingoMark, gameHTML, resultHTML } from './format-view.js?v=20261225-4';
-import { showToast, confirmDialog, alertDialog, withUndo } from './dialog.js?v=20261225-4';
-import { ballsText } from './lost-balls.js?v=20261225-4';
-import { savedText } from './connection.js?v=20261225-4';
+import * as cd from './course-data.js?v=20261225-5';
+import * as sc from './scorecards-firebase.js?v=20261225-5';
+import * as lv from './live.js?v=20261225-5';
+import { describeError } from './firebase.js?v=20261225-5';
+import { cardFor, myRatingKey } from './courses.js?v=20261225-5';
+import { readKept, keep, deviceId } from './live-store.js?v=20261225-5';
+import { noteLive } from './splash.js?v=20261225-5';
+import { createLiveStart, avatar } from './live-start.js?v=20261225-5';
+import { cardTable, showSwitch } from './scorecards-view.js?v=20261225-5';
+import { buildFormat, handicapText, readHandicap, shotsOnTee } from './format-picker.js?v=20261225-5';
+import { lineHTML, waitingHTML, dotsHTML, needsIndex, wolfHTML, bingoHTML, wolfMark, bingoMark, gameHTML, resultHTML } from './format-view.js?v=20261225-5';
+import { showToast, confirmDialog, alertDialog, withUndo } from './dialog.js?v=20261225-5';
+import { ballsText } from './lost-balls.js?v=20261225-5';
+import { savedText } from './connection.js?v=20261225-5';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -422,6 +423,10 @@ export function createLive(root, host) {
     sent.delete(id);
     if (round) host.adding(round.id);
     send(entry);
+    if (!fix) {
+      if (round) host.added(round);
+      host.ready(id, card.players.map((_, p) => p).filter((p) => p && lv.scoreFields(card, p)));
+    }
     showToast(savedText(fix ? 'Scorecard corrected' : 'Round finished', host.status()), { ms: host.status() === 'offline' ? 5000 : 2600 });
     if (fix) fix = null;
     else {

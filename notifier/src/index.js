@@ -12,7 +12,7 @@ import { createStore } from './firestore.js';
 const LOOK_AT = 20; // notes read at a time
 const REQUESTS = 47; // in one run: a free Worker may make 50, and answering the app takes up to two
 export const DEVICES = 5; // for each player, the newest first
-const NOTE = 4 + 2 * DEVICES; // the most requests one note takes
+const NOTE = 5 + 2 * DEVICES; // the most requests one note takes
 export const CLAIM_MS = 2 * 60 * 1000;
 export const GIVE_UP_MS = 60 * 60 * 1000;
 const HOUR_S = 60 * 60;
@@ -20,7 +20,8 @@ const FRIENDS = 100;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** The invite a note is about: { title, body, url, tag, ttl }, or null when it no longer matters. */
+/* What a note says to one player: { title, body, url, tag, ttl }, or null when it no longer matters. */
+
 async function inviteMessage(note, store, now) {
   const entry = await store.get(`users/${note.to}/scorecards/${note.card}`);
   if (!entry || entry.data.joined || entry.data.ownerUid !== note.from) return null; // taken back, or answered already
@@ -34,30 +35,98 @@ async function inviteMessage(note, store, now) {
   };
 }
 
-/** A friend is playing. The words are in the note, which this Worker made itself (see tellFriends). */
-const playingMessage = (note) => ({ title: note.title, body: note.body, url: `#friends/${encodeURIComponent(note.from)}`, tag: `playing-${note.from}`, ttl: 2 * HOUR_S });
-
-// The kinds of notes for one player, and the switch in Settings that each goes by (a device without it wants them).
-const KINDS = {
-  invite: { wants: 'invite', message: inviteMessage },
-  playing: { wants: 'started', message: playingMessage },
+/** A friend request, or the yes to one: only while the friendship says the same. */
+const friendMessage = (status, words) => async (note, store) => {
+  const [friendship, name] = await Promise.all([store.get('friendships/' + [note.from, note.to].sort().join('_')), nameOf(store, note.from)]);
+  if (!name || friendship?.data.status !== status || friendship.data.requestedBy !== (status === 'pending' ? note.from : note.to)) return null;
+  return { ...words(name, encodeURIComponent(note.from)), tag: `friend-${note.from}`, ttl: 24 * HOUR_S };
 };
 
-/** "Somebody started a round" becomes a note for each friend who is not on the card, for the same run or a later one. */
-async function tellFriends(ctx, note) {
+/** In words this Worker wrote itself, for one of many (see SPREAD). */
+const sayMessage = ({ title, body, url, tag, hours }) => ({ title, body, url, tag, ttl: Number(hours) * HOUR_S });
+
+// The notes for one player, and the switch in Settings that each goes by (a device without it wants them).
+const KINDS = {
+  invite: { wants: 'invite', message: inviteMessage },
+  request: { wants: 'friend', message: friendMessage('pending', (name) => ({ title: `${name} sent you a friend request`, body: 'Tap to answer', url: '#friends' })) },
+  accepted: { wants: 'friend', message: friendMessage('accepted', (name, uid) => ({ title: `${name} accepted your friend request`, body: 'You can now see each other’s rounds', url: '#friends/' + uid })) },
+  say: { message: sayMessage },
+};
+
+const nameOf = async (store, uid) => (await store.get('playerDirectory/' + uid))?.data.name;
+
+/** The accepted friends of a player who are not on this scorecard themselves: those know already. */
+async function friendsOf(store, from, card) {
+  const [friendships, owner, claimed, people] = await Promise.all([
+    store.having('friendships', 'users', from, FRIENDS),
+    ...(card ? [store.get('scorecards/' + card), store.all(`scorecards/${card}/claimed`, 10), store.all(`scorecards/${card}/people`, 50)] : [null, [], []]),
+  ]);
+  const onCard = new Set([owner?.data.ownerUid, ...claimed.map((d) => d.data.uid), ...people.map((d) => d.name.split('/').pop())]);
+  return friendships.filter((d) => d.data.status === 'accepted').map((d) => d.data.users.find((u) => u !== from)).filter((u) => u && !onCard.has(u));
+}
+
+const against = (score, par) => (Number.isFinite(par) ? ` (${score === par ? 'level' : score > par ? '+' + (score - par) : '−' + (par - score)})` : '');
+
+// One note about something that several players hear of: who, and the words, or null.
+const SPREAD = {
+  /** A round was started, and friends can see it. */
+  async started({ from, card }, store, now) {
+    const [playing, name] = await Promise.all([store.get('playing/' + from), nameOf(store, from)]);
+    // turned off or finished since, or it waited for signal until long after
+    if (!playing || !name || playing.data.asOf < now - GIVE_UP_MS) return null;
+    const { played, courseName } = playing.data;
+    const words = played
+      ? { title: `${name} is playing a round`, body: `${courseName} · After ${played} ${played === 1 ? 'hole' : 'holes'}` }
+      : { title: `${name} started a round`, body: `${courseName} · Tap to follow` };
+    return { to: await friendsOf(store, from, card), words: { ...words, wants: 'started', url: `#friends/${encodeURIComponent(from)}`, tag: `playing-${from}`, hours: '2' } };
+  },
+
+  /** A round was saved to somebody's own rounds. */
+  async round({ from, round }, store) {
+    const [saved, name] = await Promise.all([store.get(`users/${from}/rounds/${round}`), nameOf(store, from)]);
+    if (!saved || !name) return null; // deleted again
+    const { courseName, holes, score, par, scorecardId } = saved.data;
+    return {
+      to: await friendsOf(store, from, scorecardId),
+      words: {
+        title: `${name} added a round`,
+        body: `${courseName} · ${holes === 9 ? '9 holes · ' : ''}${score}${against(score, par)}`,
+        wants: 'round',
+        url: `#friends/${encodeURIComponent(from)}/${encodeURIComponent(round)}`,
+        tag: `round-${from}-${round}`,
+        hours: '24',
+      },
+    };
+  },
+
+  /** A card is finished: each player who joined it, has a score to add (`players`) and has not done so. */
+  async ready({ card, players }, store) {
+    const [found, claimed] = await Promise.all([store.get('scorecards/' + card), store.all(`scorecards/${card}/claimed`, 10)]);
+    if (found?.data.status !== 'finished') return null;
+    const places = claimed.filter((d) => players.includes(Number(d.name.split('/').pop()))).slice(0, 3);
+    const each = await Promise.all(
+      places.map(async ({ data: { uid } }) => {
+        const [entry, saved] = await Promise.all([store.get(`users/${uid}/scorecards/${card}`), store.get(`users/${uid}/rounds/sc-${card}`)]);
+        return entry?.data.joined && !entry.data.done && !saved ? { uid, entry: entry.data } : null;
+      }),
+    );
+    const ready = each.filter(Boolean);
+    if (!ready.length) return null;
+    const { courseName, ownerName } = ready[0].entry;
+    return {
+      to: ready.map((x) => x.uid),
+      words: { title: 'Your round is ready to add', body: `${courseName} · Scored by ${ownerName}`, wants: 'scored', url: `#scorecards/${encodeURIComponent(card)}`, tag: `ready-${card}`, hours: '24' },
+    };
+  },
+};
+
+/** Turns it into a note for each of them, for the same run or a later one. */
+async function spread(ctx, note) {
   const { store } = ctx;
-  const { from, card } = note.data;
-  const [playing, name] = await Promise.all([store.get('playing/' + from), store.get('playerDirectory/' + from)]);
-  // turned off or finished since, or it waited for signal until long after
-  if (!playing || !name || playing.data.asOf < ctx.now() - GIVE_UP_MS) return void (await store.remove(note));
-  const [friendships, claimed, people] = await Promise.all([store.having('friendships', 'users', from, FRIENDS), store.all(`scorecards/${card}/claimed`, 10), store.all(`scorecards/${card}/people`, 50)]);
-  const onCard = new Set([...claimed.map((d) => d.data.uid), ...people.map((d) => d.name.split('/').pop())]);
-  const { played, courseName } = playing.data;
-  const words = played
-    ? { title: `${name.data.name} is playing a round`, body: `${courseName} · After ${played} ${played === 1 ? 'hole' : 'holes'}` }
-    : { title: `${name.data.name} started a round`, body: `${courseName} · Tap to follow` };
-  const friends = friendships.filter((d) => d.data.status === 'accepted').map((d) => d.data.users.find((u) => u !== from)).filter((u) => u && !onCard.has(u));
-  await store.replace(note, friends.map((to) => ({ path: `outbox/${card}_playing_${to}`, data: { kind: 'playing', from, to, card, ...words, at: new Date(ctx.now()) } })));
+  const found = await SPREAD[note.data.kind](note.data, store, ctx.now());
+  if (!found?.to.length) return void (await store.remove(note));
+  const id = note.name.split('/').pop();
+  await store.replace(note, found.to.map((to) => ({ path: `outbox/${id}_${to}`, data: { kind: 'say', from: note.data.from, to, ...found.words, at: new Date(ctx.now()) } })));
 }
 
 /** Sends to one device: 'sent', 'gone' (it no longer listens) or 'later'. */
@@ -79,10 +148,13 @@ async function handle(ctx, note) {
   const claimed = await store.claim(note, ctx.now());
   if (!claimed) return 'taken'; // by another run
   const old = ctx.now() - note.data.at > GIVE_UP_MS;
-  if (note.data.kind === 'started' && !old) return void (await tellFriends(ctx, claimed)) || 'spread';
+  if (SPREAD[note.data.kind] && !old) {
+    await spread(ctx, claimed);
+    return 'spread';
+  }
   const kind = KINDS[note.data.kind];
   const message = old || !kind ? null : await kind.message(note.data, store, ctx.now());
-  const devices = message ? (await store.newest(`users/${note.data.to}/devices`, 'at', DEVICES)).filter((d) => d.data[kind.wants] !== false) : [];
+  const devices = message ? (await store.newest(`users/${note.data.to}/devices`, 'at', DEVICES)).filter((d) => d.data[kind.wants || note.data.wants] !== false) : [];
   const results = await Promise.all(devices.map((d) => send(ctx, d.data.token, message)));
   await Promise.all(devices.filter((_, i) => results[i] === 'gone').map((d) => store.remove(d)));
   // once anybody has it, a second try would only show it twice

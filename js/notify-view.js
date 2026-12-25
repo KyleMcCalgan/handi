@@ -8,11 +8,11 @@
 // Whether they are on is kept on the device, for one player: { uid, id, token, at, wants }. After signing out there is no token,
 // and it is asked for again when the same player signs in.
 
-import { notifyHelp, openedBy, wantsOf, KINDS } from './notify.js?v=20261225-4';
-import { VAPID_KEY, NOTIFIER_URL } from './notify-config.js?v=20261225-4';
-import { saveDevice, removeDevice, queueInvite, queueStarted, deviceToken } from './notify-firebase.js?v=20261225-4';
-import { isInstalled } from './offline.js?v=20261225-4';
-import { showToast } from './dialog.js?v=20261225-4';
+import { notifyHelp, openedBy, wantsOf, isRecent, KINDS } from './notify.js?v=20261225-5';
+import { VAPID_KEY, NOTIFIER_URL } from './notify-config.js?v=20261225-5';
+import { saveDevice, removeDevice, queueNote, deviceToken } from './notify-firebase.js?v=20261225-5';
+import { isInstalled } from './offline.js?v=20261225-5';
+import { showToast } from './dialog.js?v=20261225-5';
 
 const KEY = 'handi.notify';
 const DAY_MS = 24 * 60 * 60 * 1000; // the address can change, so it is looked at once a day
@@ -162,9 +162,9 @@ export async function leaveNotify() {
 }
 
 /** Saves a note for the Worker and wakes it. What it is about never waits for this, or fails with it. */
-async function ask(saved) {
+async function ask(id, about) {
   try {
-    await saved;
+    await queueNote(id, { ...about, from: uid });
     if (!NOTIFIER_URL || /(^|\.)localhost$|^127\./.test(window.location.hostname)) return; // the checks
     const token = await host.idToken();
     if (token) await fetch(NOTIFIER_URL, { method: 'POST', headers: { authorization: `Bearer ${token}` }, keepalive: true });
@@ -173,7 +173,14 @@ async function ask(saved) {
   }
 }
 
-/** Tells a friend about an invite that was just written. */
-export const notifyInvite = (friend, card) => ask(queueInvite(uid, friend, card));
-/** Tells friends about a round that they can see now. */
-export const notifyStarted = (card) => ask(queueStarted(uid, card));
+// Each is called right after what it is about was written.
+/** A friend was invited to a card. */
+export const notifyInvite = (to, card) => ask(`${card}_${to}`, { kind: 'invite', to, card });
+/** Friends can see a round that was started. */
+export const notifyStarted = (card) => ask(`${card}_started`, { kind: 'started', card });
+/** A new round is in this player's rounds: typed in, or from a scorecard. */
+export const notifyRound = ({ id, date }) => isRecent(date, Date.now()) && ask(`${uid}_${id}_round`, { kind: 'round', round: id });
+/** A card was finished, and these players on it (1 to 3) have a score they can add. */
+export const notifyReady = (card, players) => players.length > 0 && ask(`${card}_ready`, { kind: 'ready', card, players });
+/** A friend request was sent ('request') or accepted ('accepted'). */
+export const notifyFriend = (kind, to) => ask(`${uid}_${to}_${kind}`, { kind, to });
