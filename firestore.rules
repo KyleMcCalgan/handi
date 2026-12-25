@@ -713,8 +713,14 @@ service cloud.firestore {
         && b.matches('^[a-z]{2,12}( [0-9]{1,5}){4}(,[a-z]{2,12}( [0-9]{1,5}){4})*$');
     }
 
+    // Each entry is looked at by itself: joined, ['aa,bb'] and [true] would pass for ids.
+    function validPin(id) {
+      return id is string && id.size() <= 12 && id.matches('^[a-z]{2,12}$');
+    }
+
     function validPins(p) {
-      return p is list && p.size() >= 1 && p.size() <= 3 && p.join(',').matches('^[a-z]{2,12}(,[a-z]{2,12})*$');
+      return p is list && p.size() >= 1 && p.size() <= 3 && validPin(p[0])
+        && (p.size() < 2 || validPin(p[1])) && (p.size() < 3 || validPin(p[2]));
     }
 
     function validShared(d) {

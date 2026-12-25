@@ -1121,6 +1121,9 @@ await check('badges and pins that are not right are refused', async () => {
   for (const badges of ['', 'ace', 'ace 0 0 0', 'ace 0 0 0 1,', 'Ace 0 0 0 1', 'ace 0 0 0 100000', 'ace 0 0 0 1 2', '<b> 0 0 0 1', 1, ['ace 0 0 0 1'], Array(120).fill('ace 0 0 0 1').join(',') + ','.repeat(1500)])
     await no(share({ badges }));
   for (const pins of [[], ['a'], ['ace', 'birdie', 'eagle', 'greens'], ['Ace'], ['ace '], [1], 'ace', { ace: 1 }]) await no(share({ pins }));
+  // one entry that is several ids, or not text, and one that is too long
+  for (const pins of [['aa,bb,cc,dd'], ['ace,birdie'], ['ace', 'aa,bb'], [true], ['ace', null], ['ace', 'birdie', 1], ['a'.repeat(13)]]) await no(share({ pins }));
+  await ok(share({ pins: ['a'.repeat(12), 'b'.repeat(12), 'c'.repeat(12)] }));
 });
 
 await env.cleanup();
