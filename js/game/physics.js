@@ -2,9 +2,9 @@
 // function of the hole, where the ball lies, and three integers
 // (club, angle in 0.1 degree steps, power in 0.5% steps).
 
-import { CLUBS, LIE_DIST, FIRMNESS, PLAY } from './constants.js?v=20261225-3';
-import { dsin, dcos, PI, DEG } from './math.js?v=20261225-3';
-import { pointInPoly } from './geometry.js?v=20261225-3';
+import { CLUBS, LIE_DIST, FIRMNESS, PLAY } from './constants.js?v=20261225-4';
+import { dsin, dcos, PI, DEG } from './math.js?v=20261225-4';
+import { pointInPoly } from './geometry.js?v=20261225-4';
 
 // Surface priority: OB, tee, green, water, bunker, fairway, rough.
 export function surfaceAt(hole, x, y) {

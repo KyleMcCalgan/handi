@@ -23,7 +23,7 @@ rules_version = '2';
 //   users/{uid}/myRatings/{id}       personal rating/slope overrides, private to that user
 //   users/{uid}/clubs/{clubId}       yardage book (a club and how far it goes), private to that user
 //   users/{uid}/devices/{id}         where this player's notifications go, private to that user
-//   outbox/{cardId_uid}              a notification to send; written by who invites, read and deleted only by the Worker
+//   outbox/{id}                      a notification to send; written by who invites or plays, read and deleted only by the Worker
 //                                    in notifier/, which these rules do not apply to
 //   users/{uid}/game/{docId}         Handi Golf stats, settings and profile, private to that user
 //   sharedStats/{uid}                what friends see of a player (handicap, recent rounds, game stats); written by
@@ -920,7 +920,8 @@ service cloud.firestore {
         allow read, delete: if isOwner(uid);
         allow create, update: if isOwner(uid)
           && deviceId.size() <= 64
-          && request.resource.data.keys().hasOnly(['token', 'at'])
+          && request.resource.data.keys().hasOnly(['token', 'at', 'invite', 'started'])
+          && request.resource.data.get('invite', true) is bool && request.resource.data.get('started', true) is bool
           && request.resource.data.token is string
           && request.resource.data.token.size() >= 20 && request.resource.data.token.size() <= 4096
           && request.resource.data.at == request.time;
@@ -939,8 +940,8 @@ service cloud.firestore {
       }
     }
 
-    // Notifications to send. Only about an invite of the writer's own that a friend has not answered, so nobody can send
-    // anything else, or to anybody else. The words come from the invite. Writing it again asks for another one.
+    // Notifications to send: about an invite of the writer's own that a friend has not answered, or about a round of their
+    // own that their friends can see. Nobody can send anything else, or to anybody else: the words are the Worker's.
     match /outbox/{noteId} {
       allow create, update: if signedIn()
         && request.resource.data.keys().hasOnly(['kind', 'from', 'to', 'card', 'at'])
@@ -952,6 +953,16 @@ service cloud.firestore {
         && get(entryPath(request.resource.data.to, request.resource.data.card)).data.ownerUid == request.auth.uid
         && get(entryPath(request.resource.data.to, request.resource.data.card)).data.joined == false
         && areFriends(request.resource.data.to);
+      allow create, update: if signedIn()
+        && request.resource.data.keys().hasOnly(['kind', 'from', 'card', 'at'])
+        && request.resource.data.kind == 'started'
+        && request.resource.data.from == request.auth.uid
+        && request.resource.data.card is string
+        && noteId == request.resource.data.card + '_started'
+        && request.resource.data.at == request.time
+        && cardOwner(request.resource.data.card)
+        && get(cardPath(request.resource.data.card)).data.status == 'playing'
+        && exists(/databases/$(database)/documents/playing/$(request.auth.uid));
     }
 
     // Invitation membership controls access to a round and its scorecards.

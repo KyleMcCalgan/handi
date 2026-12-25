@@ -4,7 +4,7 @@ Last updated 23 December 2026. The live site is version `20261223-18`. The publi
 
 ## Done
 
-### Notifications, step 1: invites (25 December 2026)
+### Notifications: invites and rounds that start (25 December 2026)
 
 | Area | What exists now |
 | --- | --- |
@@ -13,8 +13,9 @@ Last updated 23 December 2026. The live site is version `20261223-18`. The publi
 | Firestore rules | `outbox` and `users/{uid}/devices`. Published. |
 | Checks | `npm run check notify`, `tests/notify.test.js`, `tests/notifier.test.js`. |
 
-- [ ] On a real Android phone and a real iPhone: turn on, get an invite with Handi closed, tap it.
-- [ ] Next: a friend starts a round (once for each round, only when they share that they play), and a friend logs a round (not for edits or imports). Each with its own switch.
+- [x] An invite arrived on a real phone.
+- [ ] A friend starts a round: once for each round, only when they show friends that they play, and not to anybody on the card. To try on a real phone.
+- [ ] Ideas for next: a friend request and its answer, a finished round, a round of yours that was finished by the scorer.
 - [ ] Known: the app check "a course opens on my numbers" fails on the focus of a tab with jsdom 31.3.0, also before this change.
 
 ### Earlier phases (see `ui-rework-plan.md`)

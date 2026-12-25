@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import vm from 'node:vm';
 import { ROOT } from '../tools/bump-version.mjs';
-import { notifyHelp, openedBy } from '../js/notify.js';
+import { notifyHelp, openedBy, wantsOf } from '../js/notify.js';
 import { VAPID_KEY, NOTIFIER_URL } from '../js/notify-config.js';
 
 const read = (file) => readFileSync(join(ROOT, file), 'utf8');
@@ -22,7 +22,13 @@ test('the panel says what this device can do', () => {
   assert.equal(state({ ua: 'something old' }), 'none');
 });
 
-test('a notification can only open a scorecard', () => {
+test('a device wants everything it did not turn off', () => {
+  assert.deepEqual(wantsOf(undefined), { invite: true, started: true });
+  assert.deepEqual(wantsOf({ started: false }), { invite: true, started: false });
+});
+
+test('a notification can only open a scorecard or a friend', () => {
+  assert.equal(openedBy('#friends/u1'), '#friends/u1');
   assert.equal(openedBy('#scorecards/abc_1'), '#scorecards/abc_1');
   for (const x of ['', undefined, '#admin', 'https://example.com/#scorecards/a', '#scorecards/a/b', '#scorecards/']) assert.equal(openedBy(x), '');
 });

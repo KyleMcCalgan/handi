@@ -2721,6 +2721,9 @@ await t('playing: a yes shares it, with everybody who joined and wants it, after
   const start = await until(() => seen('p1'), 'their own summary');
   assert.deepEqual([start.played, start.others, start.toPar, start.lastHoles, start.courseName], [0, 3, null, [], 'Royal Durban Golf Club']);
   assert.match(start.group, /^[a-z0-9]{20}$/);
+  const { at, ...told } = await until(() => stored(`outbox/${cardId}_started`), 'friends to be told');
+  assert.deepEqual(told, { kind: 'started', from: 'p1', card: cardId });
+  await seed((db) => deleteDoc(doc(db, 'outbox', cardId + '_started')));
   await seed(async (db) => {
     for (const [i, uid] of ['p2', 'p3'].entries()) await setDoc(doc(db, 'scorecards', cardId, 'people', uid), { name: uid, player: i + 1 });
     await setDoc(doc(db, 'scorecards', cardId, 'people/p9'), { name: 'Looks', player: 0 });
@@ -2732,6 +2735,7 @@ await t('playing: a yes shares it, with everybody who joined and wants it, after
   assert.equal((await seen('p1')).played, 0, 'not before the hole is left');
   nextHole();
   await until(async () => (await seen('p1')).played === 1 && (await seen('p2')).played === 1, 'the first hole');
+  assert.equal(await stored(`outbox/${cardId}_started`), undefined, 'friends are told once');
   const [own, hers] = [await seen('p1'), await seen('p2')];
   assert.deepEqual([own.lastHoles, hers.lastHoles, hers.lastStrokes[0] - own.lastStrokes[0]], [[1], [1], 1]);
   assert.doesNotMatch(JSON.stringify([own, hers]).replaceAll(own.group, ''), /Pat|Ann|Typed|p1|p2|p3/);

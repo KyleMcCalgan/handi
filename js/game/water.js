@@ -2,12 +2,12 @@
 // (docs/game.md 5.7). Pure. Every shape is checked on placement and dropped
 // if it breaks a rule, so a bad roll costs a feature, not the whole hole.
 
-import { GEN } from './constants.js?v=20261225-3';
-import { dsin, dcos, PI, TAU, DEG, lerp } from './math.js?v=20261225-3';
-import { makeNoise } from './rng.js?v=20261225-3';
-import { clPos, clHeading, toWorld } from './centerline.js?v=20261225-3';
-import { driverLanding } from './corridor.js?v=20261225-3';
-import { chaikin, roundPoly, isSimple, polyDist, polyInside, pointInPoly, distPointPoly } from './geometry.js?v=20261225-3';
+import { GEN } from './constants.js?v=20261225-4';
+import { dsin, dcos, PI, TAU, DEG, lerp } from './math.js?v=20261225-4';
+import { makeNoise } from './rng.js?v=20261225-4';
+import { clPos, clHeading, toWorld } from './centerline.js?v=20261225-4';
+import { driverLanding } from './corridor.js?v=20261225-4';
+import { chaikin, roundPoly, isSimple, polyDist, polyInside, pointInPoly, distPointPoly } from './geometry.js?v=20261225-4';
 
 // Irregular closed blob around (cx, cy): a circle with a few lobes.
 export function blob(rng, cx, cy, r0, lobes, amp, n) {

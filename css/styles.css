@@ -1943,6 +1943,14 @@ body.on-play .main {
 .set-steps[hidden] {
   display: none;
 }
+.set-kinds {
+  display: grid;
+  gap: 14px;
+  margin-top: 16px;
+}
+.set-kinds[hidden] {
+  display: none;
+}
 .set-steps + .hint,
 .set-status {
   margin-top: 10px;

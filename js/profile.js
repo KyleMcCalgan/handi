@@ -7,7 +7,7 @@
 //
 // No DOM and no Firebase here, so tests/profile.test.js covers it in Node.
 
-import { dayNumber } from './stats.js?v=20261225-3';
+import { dayNumber } from './stats.js?v=20261225-4';
 
 export const MAX_RECENT = 5;
 export const MAX_SHARED_ROUNDS = 1000;

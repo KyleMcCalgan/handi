@@ -5,16 +5,17 @@
 //   friends()     the friends list of js/social.js
 //   entries()     the scorecards this player joined, or null while they load (js/join-view.js)
 //   own()         when the round this player scores themselves started (ms), 0 without one, or null while that loads
+//   started(id)   friends can see this round for the first time (js/notify-view.js tells them)
 //
 // What was sent is kept on the phone (js/live-store.js, under share:{uid}), so that a restart neither sends it again nor
 // makes a new `group`. waited:{uid} is the code this player last joined with before the start.
 
-import * as fire from './playing-firebase.js?v=20261225-3';
-import { watchPeople } from './scorecards-firebase.js?v=20261225-3';
-import { newGroup, summaryOf, maySend, noteChange } from './playing.js?v=20261225-3';
-import { readKept, keep } from './live-store.js?v=20261225-3';
-import { isRefused } from './connection.js?v=20261225-3';
-import { confirmDialog, showToast } from './dialog.js?v=20261225-3';
+import * as fire from './playing-firebase.js?v=20261225-4';
+import { watchPeople } from './scorecards-firebase.js?v=20261225-4';
+import { newGroup, summaryOf, maySend, noteChange } from './playing.js?v=20261225-4';
+import { readKept, keep } from './live-store.js?v=20261225-4';
+import { isRefused } from './connection.js?v=20261225-4';
+import { confirmDialog, showToast } from './dialog.js?v=20261225-4';
 
 const RETRY = 2500; // the card may not have reached the server yet
 const CLEAR_MS = 700; // between two looks at whether something else is on screen
@@ -36,7 +37,7 @@ export function createSharing(host) {
   let note; // undefined until it is known, null when there is none
   let stopNote = null;
   let ready = null; // resolves when `round` has been read from the phone
-  let round = null; // { id, group, takenOver, guests: [{ uid, player }], sent: { uid: text } }: '' is on its way
+  let round = null; // { id, group, takenOver, told, guests: [{ uid, player }], sent: { uid: text } }: '' is on its way
   let card = null; // of that round, as it was last
   let joined = []; // who opened it: [{ uid, player }]
   let claims = []; // and whose place is held, also when they have not opened Handi yet
@@ -128,7 +129,7 @@ export function createSharing(host) {
     }
     const yes = await confirmDialog({
       title: 'Show friends that you are playing?',
-      message: 'While you play, your friends in Handi see the course, how many holes you have played, your score against par and your last three holes. They also see which of their own friends you are with. You can turn this off on the Friends page.',
+      message: 'While you play, your friends in Handi see the course, how many holes you have played, your score against par and your last three holes. They also see which of their own friends you are with, and can get a notification when you start. You can turn this off on the Friends page.',
       confirmLabel: 'Show friends',
       cancelLabel: 'Do not show me',
       dismissValue: null,
@@ -223,6 +224,10 @@ export function createSharing(host) {
       underway.delete(who);
       if (round?.sent !== sent) return push();
       if (ok && who in sent) sent[who] = text;
+      if (ok && who === uid && !round.told && !round.takenOver) {
+        round.told = true; // once for each round, by the phone that started it
+        host.started?.(round.id);
+      }
       else if (!ok) {
         delete sent[who];
         // sharing is off, or this one waited too long; then a newer one may be fine

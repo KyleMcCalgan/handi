@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
-import { doc, getDoc, setDoc, deleteDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, getDoc, setDoc, deleteDoc, serverTimestamp, Timestamp } from 'firebase/firestore';
 import { contextOf, run, CLAIM_MS, GIVE_UP_MS, DEVICES } from '../../notifier/src/index.js';
 
 const [host, port] = (process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8080').split(':');
@@ -124,16 +124,18 @@ await t('when sending fails it is tried again after a while, and not for ever', 
   assert.deepEqual(await work(GIVE_UP_MS + 1000), ['nobody']);
   assert.equal(sent.length, 2);
 });
-await t('one run stays within the 50 requests of a free Worker, and the next does the rest', async () => {
+await t('one run stays within the 50 requests of a free Worker, and the next ones do the rest', async () => {
   for (let i = 0; i < DEVICES + 2; i++) await device('u2', 'device' + i);
   for (const card of ['a', 'b', 'c', 'd']) {
     await entry(card);
     await note(card);
   }
   reply = () => Response.json({ error: { details: [{ errorCode: 'UNREGISTERED' }] } }, { status: 404 }); // the most requests
-  assert.equal((await work()).length, 3);
-  assert.ok(requests <= 48, `${requests} requests`); // two more to sign in
-  assert.equal((await work()).length, 1);
+  for (let i = 0; i < 4 && (await at('outbox/d_u2')); i++) {
+    await work();
+    assert.ok(requests <= 47, `${requests} requests`); // the rest is for signing in
+  }
+  assert.equal(await at('outbox/d_u2'), null);
 });
 await t('a note that was written while an older one was being sent is not lost', async () => {
   await entry();
@@ -141,10 +143,56 @@ await t('a note that was written while an older one was being sent is not lost',
   await note();
   let again;
   reply = async () => ((again ||= note()), await again, Response.json({}));
-  await work();
-  assert.ok(await at('outbox/s1_u2'));
-  await work();
+  await work(); // it goes on until there is nothing left
   assert.equal(sent.length, 2);
+  assert.equal(await at('outbox/s1_u2'), null);
+});
+
+/* u1 plays, u2 to u4 are friends, u5 asked to be, u3 is on the card */
+const playing = (extra = {}) => setDoc(doc(as('u1'), 'playing/u1'), { group: 'abcdefghij0123456789', courseName: 'Royal Durban', holes: 18, played: 0, toPar: null, others: 1, lastHoles: [], lastPars: [], lastStrokes: [], asOf: Timestamp.now(), ...extra });
+const started = () => setDoc(doc(as('u1'), 'outbox/s1_started'), { kind: 'started', from: 'u1', card: 's1', at: serverTimestamp() });
+async function round() {
+  await seed(async (db) => {
+    for (const [u, status] of [['u3', 'accepted'], ['u4', 'accepted'], ['u5', 'pending']]) await setDoc(doc(db, 'friendships/u1_' + u), { users: ['u1', u], requestedBy: 'u1', status, names: {} });
+    await setDoc(doc(db, 'users/u1/game/playing'), { on: true });
+    await setDoc(doc(db, 'playerDirectory/u1'), { name: 'Kyle', nameLower: 'kyle' });
+    await setDoc(doc(db, 'scorecards/s1'), { ownerUid: 'u1', status: 'playing' });
+    await setDoc(doc(db, 'scorecards/s1/claimed/1'), { uid: 'u3' });
+  });
+  for (const u of ['u1', 'u2', 'u3', 'u4', 'u5']) await device(u, u + 'phone');
+}
+await t('a round that starts reaches every friend who is not on the card, in one run', async () => {
+  await round();
+  await playing();
+  await started();
+  assert.deepEqual(await work(), ['spread', 'sent', 'sent']);
+  assert.deepEqual(sent.map((m) => m.token).sort(), [token('u2phone'), token('u4phone')]);
+  assert.deepEqual(sent[0].data, { title: 'Kyle started a round', body: 'Royal Durban · Tap to follow', url: '#friends/u1', tag: 'playing-u1' });
+  assert.deepEqual(await work(), []);
+});
+await t('a round that was sent late says how far it is, and one that ended or was hidden is not sent', async () => {
+  await round();
+  await playing({ played: 5, toPar: 3 });
+  await started();
+  await work();
+  assert.deepEqual([sent[0].data.title, sent[0].data.body], ['Kyle is playing a round', 'Royal Durban · After 5 holes']);
+  sent = [];
+  await started();
+  await deleteDoc(doc(as('u1'), 'playing/u1'));
+  await work();
+  assert.equal(sent.length, 0);
+  assert.equal(await at('outbox/s1_started'), null);
+});
+await t('a device gets only what it wants', async () => {
+  await round();
+  await setDoc(doc(as('u2'), 'users/u2/devices/u2phone'), { token: token('u2phone'), started: false, invite: true, at: serverTimestamp() });
+  await setDoc(doc(as('u4'), 'users/u4/devices/u4phone'), { token: token('u4phone'), started: true, invite: false, at: serverTimestamp() });
+  await playing();
+  await started();
+  await entry();
+  await note();
+  await work();
+  assert.deepEqual(sent.map((m) => [m.token, m.data.tag]).sort(), [[token('u2phone'), 'invite-s1'], [token('u4phone'), 'playing-u1']]);
 });
 
 await env.cleanup();

@@ -988,6 +988,22 @@ await check('nobody reads or removes notifications, and a stranger who joined wi
   await ok(join('u3', 2));
   await no(askFor('u1', 'u3'));
 });
+await check('friends can be told only about a round of your own that is being played and that they can see', async () => {
+  const tell = (by, data = {}, id = 's1_started') => setDoc(doc(as(by), 'outbox', id), { kind: 'started', from: by, card: 's1', at: serverTimestamp(), ...data });
+  await no(tell('u1')); // not shown to friends
+  await seed(async (db) => {
+    for (const u of ['u1', 'u2']) await setDoc(doc(db, 'playing', u), playingNow());
+  });
+  await ok(tell('u1'));
+  await no(tell('u2')); // somebody else's round
+  await no(tell('u1', { from: 'u2' }));
+  await no(tell('u1', { title: 'Anything' }));
+  await no(tell('u1', { kind: 'playing' }));
+  await no(tell('u1', { kind: 'playing', to: 'u2', title: 'Anything', body: 'Anything' }, 's1_playing_u2'));
+  await no(tell('u1', {}, 'another'));
+  await seed((db) => updateDoc(doc(db, 'scorecards/s1'), { status: 'finished' }));
+  await no(tell('u1'));
+});
 await check('where a player gets notifications is theirs alone', async () => {
   const device = (by, uid = by, data = {}) => setDoc(doc(as(by), 'users', uid, 'devices/d1'), { token: 'x'.repeat(150), at: serverTimestamp(), ...data });
   await ok(device('u1'));
@@ -998,6 +1014,8 @@ await check('where a player gets notifications is theirs alone', async () => {
   await no(device('u1', 'u1', { token: 'short' }));
   await no(device('u1', 'u1', { token: 'x'.repeat(5000) }));
   await no(device('u1', 'u1', { more: 1 }));
+  await ok(device('u1', 'u1', { invite: false, started: true }));
+  await no(device('u1', 'u1', { started: 'no' }));
   await ok(getDocs(collection(as('u1'), 'users/u1/devices')));
   await no(deleteDoc(doc(as('u2'), 'users/u1/devices/d1')));
   await ok(deleteDoc(doc(as('u1'), 'users/u1/devices/d1')));

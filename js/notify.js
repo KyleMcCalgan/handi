@@ -1,6 +1,6 @@
 // What the Notifications panel in Settings shows on this device (pure; js/notify-view.js draws it and does the work).
 
-import { deviceKind } from './install.js?v=20261225-3';
+import { deviceKind } from './install.js?v=20261225-4';
 
 /**
  * { state, note }. `supported`: the browser has notifications; `permission`: its own answer; `on`: turned on here.
@@ -28,5 +28,13 @@ export function notifyHelp({ supported = false, permission = 'default', on = fal
   return { state: 'off', note: 'Only for this device. Your phone asks you to allow them.' };
 }
 
-/** The scorecard a notification opens, as an address in the app, or '' for anything else. */
-export const openedBy = (hash) => (/^#scorecards\/[A-Za-z0-9_%-]{1,80}$/.test(hash || '') ? hash : '');
+/** What there are notifications about, each with its own switch. */
+export const KINDS = [
+  ['invite', 'Invites', 'A friend adds you to a scorecard.'],
+  ['started', 'Friends who start a round', 'Only friends who show when they are playing. Not for a round you are on.'],
+];
+/** What a device wants, from what was kept on it: everything it never turned off. */
+export const wantsOf = (kept) => Object.fromEntries(KINDS.map(([key]) => [key, kept?.[key] !== false]));
+
+/** The page a notification opens, a scorecard or a friend, as an address in the app, or '' for anything else. */
+export const openedBy = (hash) => (/^#(scorecards|friends)\/[A-Za-z0-9_%-]{1,80}$/.test(hash || '') ? hash : '');

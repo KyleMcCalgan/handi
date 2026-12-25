@@ -5,14 +5,14 @@
 //   idToken()     proves to the Worker who is asking
 //   openAt(hash)  goes to a page of the app
 //
-// Whether they are on is kept on the device, for one player: { uid, id, token, at }. After signing out there is no token,
+// Whether they are on is kept on the device, for one player: { uid, id, token, at, wants }. After signing out there is no token,
 // and it is asked for again when the same player signs in.
 
-import { notifyHelp, openedBy } from './notify.js?v=20261225-3';
-import { VAPID_KEY, NOTIFIER_URL } from './notify-config.js?v=20261225-3';
-import { saveDevice, removeDevice, queueInvite, deviceToken } from './notify-firebase.js?v=20261225-3';
-import { isInstalled } from './offline.js?v=20261225-3';
-import { showToast } from './dialog.js?v=20261225-3';
+import { notifyHelp, openedBy, wantsOf, KINDS } from './notify.js?v=20261225-4';
+import { VAPID_KEY, NOTIFIER_URL } from './notify-config.js?v=20261225-4';
+import { saveDevice, removeDevice, queueInvite, queueStarted, deviceToken } from './notify-firebase.js?v=20261225-4';
+import { isInstalled } from './offline.js?v=20261225-4';
+import { showToast } from './dialog.js?v=20261225-4';
 
 const KEY = 'handi.notify';
 const DAY_MS = 24 * 60 * 60 * 1000; // the address can change, so it is looked at once a day
@@ -57,6 +57,9 @@ function render() {
   button.classList.toggle('primary', help.state !== 'on');
   button.disabled = busy;
   $('notifyNote').textContent = problem || help.note;
+  $('notifyKinds').hidden = help.state !== 'on';
+  const wants = wantsOf(mine()?.wants);
+  $('notifyKinds').querySelectorAll('input').forEach((x) => (x.checked = wants[x.dataset.notifyKind]));
 }
 
 /** Gets this device's address and saves it for the player. */
@@ -65,8 +68,9 @@ async function register(player) {
   if (uid !== player) return; // signed out meanwhile
   const was = mine();
   const id = was?.id || crypto.randomUUID();
-  await within(saveDevice(player, id, token), WAIT_MS);
-  if (uid === player) keep({ uid: player, id, token, at: Date.now() });
+  const wants = wantsOf(was?.wants);
+  await within(saveDevice(player, id, token, wants), WAIT_MS);
+  if (uid === player) keep({ uid: player, id, token, at: Date.now(), wants: mine()?.wants || wants });
 }
 
 /** This device stops listening, also when the server cannot be told. */
@@ -101,6 +105,15 @@ async function onButton() {
   render();
 }
 
+/** One of the switches. */
+function onKind({ target }) {
+  const now = mine();
+  if (!now || !target.dataset.notifyKind) return;
+  const wants = { ...wantsOf(now.wants), [target.dataset.notifyKind]: target.checked };
+  keep({ ...now, wants });
+  if (now.token) saveDevice(uid, now.id, now.token, wants).catch(quietly('save what this device wants')); // waits without signal
+}
+
 function refresh() {
   const now = mine();
   if (!now || permission() !== 'granted' || (now.token && Date.now() - now.at < DAY_MS)) return;
@@ -110,6 +123,8 @@ function refresh() {
 export function initNotify(callbacks) {
   host = callbacks;
   $('notifyBtn').addEventListener('click', onButton);
+  $('notifyKinds').innerHTML = KINDS.map(([key, name, text]) => `<label class="toggle"><input type="checkbox" data-notify-kind="${key}" checked><span><strong>${name}</strong><div class="hint">${text}</div></span></label>`).join('');
+  $('notifyKinds').addEventListener('change', onKind);
   // a tap on a notification while Handi is open (sw.js)
   navigator.serviceWorker?.addEventListener('message', ({ data }) => {
     const hash = openedBy(data?.open);
@@ -146,10 +161,10 @@ export async function leaveNotify() {
   if (now?.token) await within(removeDevice(uid, now.id), SIGN_OUT_MS).catch(quietly('remove this device'));
 }
 
-/** Tells a friend about an invite that was just written. The invite never waits for this, or fails with it. */
-export async function notifyInvite(friend, card) {
+/** Saves a note for the Worker and wakes it. What it is about never waits for this, or fails with it. */
+async function ask(saved) {
   try {
-    await queueInvite(uid, friend, card);
+    await saved;
     if (!NOTIFIER_URL || /(^|\.)localhost$|^127\./.test(window.location.hostname)) return; // the checks
     const token = await host.idToken();
     if (token) await fetch(NOTIFIER_URL, { method: 'POST', headers: { authorization: `Bearer ${token}` }, keepalive: true });
@@ -157,3 +172,8 @@ export async function notifyInvite(friend, card) {
     quietly('ask for a notification')(e); // the Worker looks for itself every minute
   }
 }
+
+/** Tells a friend about an invite that was just written. */
+export const notifyInvite = (friend, card) => ask(queueInvite(uid, friend, card));
+/** Tells friends about a round that they can see now. */
+export const notifyStarted = (card) => ask(queueStarted(uid, card));

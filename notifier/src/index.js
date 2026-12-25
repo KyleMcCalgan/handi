@@ -9,18 +9,19 @@
 import { accessToken, readUser } from './google.js';
 import { createStore } from './firestore.js';
 
-const LOOK_AT = 10; // notes read in one run
-const MOST = 3; // notes sent in one run: a free Worker may make 50 requests in all
+const LOOK_AT = 20; // notes read at a time
+const REQUESTS = 47; // in one run: a free Worker may make 50, and answering the app takes up to two
 export const DEVICES = 5; // for each player, the newest first
+const NOTE = 4 + 2 * DEVICES; // the most requests one note takes
 export const CLAIM_MS = 2 * 60 * 1000;
 export const GIVE_UP_MS = 60 * 60 * 1000;
-const KEEP_S = 6 * 60 * 60; // how long a phone without signal can still get it
+const HOUR_S = 60 * 60;
+const FRIENDS = 100;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** What a note says, { title, body, url, tag }, or null when it no longer matters. */
-export async function messageFor(note, store, now) {
-  if (note.kind !== 'invite') return null;
+/** The invite a note is about: { title, body, url, tag, ttl }, or null when it no longer matters. */
+async function inviteMessage(note, store, now) {
   const entry = await store.get(`users/${note.to}/scorecards/${note.card}`);
   if (!entry || entry.data.joined || entry.data.ownerUid !== note.from) return null; // taken back, or answered already
   if (Date.parse(entry.data.date) < now - 2 * DAY_MS) return null; // it waited for signal for days
@@ -29,15 +30,42 @@ export async function messageFor(note, store, now) {
     body: `${entry.data.courseName} · Tap to join`,
     url: `#scorecards/${encodeURIComponent(note.card)}`,
     tag: `invite-${note.card}`,
+    ttl: 6 * HOUR_S,
   };
 }
 
+/** A friend is playing. The words are in the note, which this Worker made itself (see tellFriends). */
+const playingMessage = (note) => ({ title: note.title, body: note.body, url: `#friends/${encodeURIComponent(note.from)}`, tag: `playing-${note.from}`, ttl: 2 * HOUR_S });
+
+// The kinds of notes for one player, and the switch in Settings that each goes by (a device without it wants them).
+const KINDS = {
+  invite: { wants: 'invite', message: inviteMessage },
+  playing: { wants: 'started', message: playingMessage },
+};
+
+/** "Somebody started a round" becomes a note for each friend who is not on the card, for the same run or a later one. */
+async function tellFriends(ctx, note) {
+  const { store } = ctx;
+  const { from, card } = note.data;
+  const [playing, name] = await Promise.all([store.get('playing/' + from), store.get('playerDirectory/' + from)]);
+  // turned off or finished since, or it waited for signal until long after
+  if (!playing || !name || playing.data.asOf < ctx.now() - GIVE_UP_MS) return void (await store.remove(note));
+  const [friendships, claimed, people] = await Promise.all([store.having('friendships', 'users', from, FRIENDS), store.all(`scorecards/${card}/claimed`, 10), store.all(`scorecards/${card}/people`, 50)]);
+  const onCard = new Set([...claimed.map((d) => d.data.uid), ...people.map((d) => d.name.split('/').pop())]);
+  const { played, courseName } = playing.data;
+  const words = played
+    ? { title: `${name.data.name} is playing a round`, body: `${courseName} · After ${played} ${played === 1 ? 'hole' : 'holes'}` }
+    : { title: `${name.data.name} started a round`, body: `${courseName} · Tap to follow` };
+  const friends = friendships.filter((d) => d.data.status === 'accepted').map((d) => d.data.users.find((u) => u !== from)).filter((u) => u && !onCard.has(u));
+  await store.replace(note, friends.map((to) => ({ path: `outbox/${card}_playing_${to}`, data: { kind: 'playing', from, to, card, ...words, at: new Date(ctx.now()) } })));
+}
+
 /** Sends to one device: 'sent', 'gone' (it no longer listens) or 'later'. */
-async function send(ctx, token, data) {
+async function send(ctx, token, { ttl, ...data }) {
   const response = await ctx.fetch(`https://fcm.googleapis.com/v1/projects/${ctx.project}/messages:send`, {
     method: 'POST',
     headers: { authorization: `Bearer ${await ctx.token()}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ message: { token, data, webpush: { headers: { TTL: String(KEEP_S), Urgency: 'high' } } } }),
+    body: JSON.stringify({ message: { token, data, webpush: { headers: { TTL: String(ttl), Urgency: 'high' } } } }),
   });
   if (response.ok) return 'sent';
   const text = await response.text();
@@ -50,8 +78,11 @@ async function handle(ctx, note) {
   const { store } = ctx;
   const claimed = await store.claim(note, ctx.now());
   if (!claimed) return 'taken'; // by another run
-  const message = ctx.now() - note.data.at > GIVE_UP_MS ? null : await messageFor(note.data, store, ctx.now());
-  const devices = message ? await store.newest(`users/${note.data.to}/devices`, 'at', DEVICES) : [];
+  const old = ctx.now() - note.data.at > GIVE_UP_MS;
+  if (note.data.kind === 'started' && !old) return void (await tellFriends(ctx, claimed)) || 'spread';
+  const kind = KINDS[note.data.kind];
+  const message = old || !kind ? null : await kind.message(note.data, store, ctx.now());
+  const devices = message ? (await store.newest(`users/${note.data.to}/devices`, 'at', DEVICES)).filter((d) => d.data[kind.wants] !== false) : [];
   const results = await Promise.all(devices.map((d) => send(ctx, d.data.token, message)));
   await Promise.all(devices.filter((_, i) => results[i] === 'gone').map((d) => store.remove(d)));
   // once anybody has it, a second try would only show it twice
@@ -60,20 +91,31 @@ async function handle(ctx, note) {
   return results.includes('sent') ? 'sent' : 'nobody';
 }
 
-/** One run: what became of each note. */
+/** One run: what became of each note. It goes on while there are notes, and requests left for them. */
 export async function run(ctx) {
-  const notes = await ctx.store.oldest('outbox', 'at', LOOK_AT);
-  const free = notes.filter((n) => !(n.data.claimed > ctx.now() - CLAIM_MS)).slice(0, MOST);
-  const done = await Promise.allSettled(free.map((n) => handle(ctx, n)));
-  done.filter((x) => x.status === 'rejected').forEach((x) => console.error('could not handle a note', x.reason));
-  return done.map((x) => x.value ?? 'failed');
+  const results = [];
+  const seen = new Set();
+  for (;;) {
+    const most = Math.floor((REQUESTS - 1 - ctx.used()) / NOTE);
+    if (most < 1) return results;
+    const notes = await ctx.store.oldest('outbox', 'at', LOOK_AT);
+    const free = notes.filter((n) => !(n.data.claimed > ctx.now() - CLAIM_MS) && !seen.has(n.name + n.updateTime)).slice(0, most);
+    if (!free.length) return results;
+    free.forEach((n) => seen.add(n.name + n.updateTime));
+    const done = await Promise.allSettled(free.map((n) => handle(ctx, n)));
+    done.filter((x) => x.status === 'rejected').forEach((x) => console.error('could not handle a note', x.reason));
+    results.push(...done.map((x) => x.value ?? 'failed'));
+  }
 }
 
 /** What a run needs. The checks give their own `fetch`, `now` and Firestore address. */
 export function contextOf(env, { fetch: get = (...a) => fetch(...a), now = Date.now, firestore, token } = {}) {
   const account = token ? null : JSON.parse(env.SERVICE_ACCOUNT);
-  const bearer = token || (() => accessToken(account, get, now));
-  return { project: env.PROJECT_ID, fetch: get, now, token: bearer, store: createStore({ project: env.PROJECT_ID, fetch: get, token: bearer, base: firestore }) };
+  let used = 0;
+  const counted = (...a) => (used++, get(...a));
+  let signedIn; // once, also when several requests start together
+  const bearer = token || (() => (signedIn ||= accessToken(account, counted, now)));
+  return { project: env.PROJECT_ID, fetch: counted, now, token: bearer, used: () => used, store: createStore({ project: env.PROJECT_ID, fetch: counted, token: bearer, base: firestore }) };
 }
 
 export async function answer(request, env, waitUntil, tools = {}) {

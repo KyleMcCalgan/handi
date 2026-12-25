@@ -10,7 +10,7 @@
 //   notifications         js/notify-firebase.js, notifier/
 //   on the device         js/live-store.js, sw.js, and every use of localStorage
 
-import { APP_NAME, OWNER, UPDATED } from './legal-details.js?v=20261225-3';
+import { APP_NAME, OWNER, UPDATED } from './legal-details.js?v=20261225-4';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const link = (href, text) => `<a href="${esc(href)}"${/^https:/.test(href) ? ' target="_blank" rel="noopener noreferrer"' : ''}>${text}</a>`;
@@ -49,7 +49,7 @@ function privacy(app, o) {
         ['Scorecards', 'The course, date, names and scores of everybody on a card you score live, up to four people. This includes names you type for people who have no account. If a game is played on the card, also which game it is and, with handicap shots on, how many each player gets. A new card also keeps the handicap each player had at the start, if it is known.'],
         ['Joining before the start', `If you join a round that has not started, your name and handicap, until the round starts or the invite is cancelled. If neither happens, they are removed when the scorer next opens ${app} on that phone after that day.`],
         ['Friends', 'Friend requests, friendships, and a copy of your statistics and rounds for friends to see. While you are playing a live round and sharing is on: the course, how many holes you have played, your score against par, your last three holes and how many others play with you. Also whether sharing is on, and which scorer may send it for you.'],
-        ['Notifications', `Only if you turn them on: for each device, an address from your browser’s maker that a notification can be sent to. When you invite a friend, a note that they are to be told, with both account numbers, until it is sent, normally within minutes.`],
+        ['Notifications', `Only if you turn them on: for each device, an address from your browser’s maker that a notification can be sent to. Also which kinds you want there. When you invite a friend, or start a round while showing friends that you play, a note that they are to be told, with your account numbers, until it is sent, normally within minutes.`],
         ['Handi Golf', 'Your results, progress, statistics and game settings.'],
         ['Shared courses', 'Courses, tees, ratings and scorecards you add, with your account number, and in most cases your display name. Also whether you marked a rating right or wrong, and any note you wrote about it.'],
       ]),
@@ -60,7 +60,7 @@ function privacy(app, o) {
       'Who can see it',
       rows([
         ['Only you', 'Your settings, notes, putts, fairways, balls lost, hole scores, yardage book, starred courses and own ratings. Hole scores, putts, fairways and balls lost on a live scorecard are also seen by the people on that card.'],
-        ['Friends you accepted', `Your name, handicap and Handi Golf statistics, and every round with its date, course, tees, score, rating and differential, whether it counts, and your handicap after it. A rating you kept for yourself is left out. They also see your result in the Daily game. While you are playing: the course, holes played, your score against par, your last three holes, when it was updated, and how many people you are with. If somebody you are with is also their friend and shares it too, ${app} shows them that you play together. Nobody else is named. If another person scores for you, that person’s phone sends it.`],
+        ['Friends you accepted', `Your name, handicap and Handi Golf statistics, and every round with its date, course, tees, score, rating and differential, whether it counts, and your handicap after it. A rating you kept for yourself is left out. They also see your result in the Daily game. While you are playing: the course, holes played, your score against par, your last three holes, when it was updated, and how many people you are with. They can get a notification when you start. If somebody you are with is also their friend and shares it too, ${app} shows them that you play together. Nobody else is named. If another person scores for you, that person’s phone sends it.`],
         ['Everybody signed in', 'Your display name, which can be searched. What you added to the shared courses. The number of players on each Daily score, without names.'],
         ['People on a scorecard', 'Everybody who joins a card sees all of it. Somebody signed in who has its code or link can first see the course, the date, who is scoring and the players’ names, and can then join. The scorer sees who joined, and can change or turn off the code. In a game with handicap shots, everybody on the card sees how many each player gets. Everybody on the card also sees the handicap each player had at the start: your friends’ apps share theirs with the scorer, somebody who joins before the start brings their own, and the scorer can enter or change it. This includes people who are not your friends. Nobody’s notes are on the card. Before the start, whoever has the code sees the course, the date and the players’ names; only the scorer sees the handicaps.'],
         ['Players in a nine-hole round', 'In Handi Golf rounds you are invited to, the other players see your name and finished scorecard.'],
@@ -72,10 +72,10 @@ function privacy(app, o) {
       rows([
         ['Google', `Accounts and data are kept in Google’s Firebase service${o.dataLocation ? `. The database is ${esc(o.dataLocation)}` : ''}. Google can also handle your information outside South Africa, for example when you sign in. See ${link('https://firebase.google.com/support/privacy', 'privacy and security in Firebase')}.`],
         ['GitHub', `The app’s own files come from GitHub Pages. Your golf data does not go there. See ${link('https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement', 'GitHub’s privacy statement')}.`],
-        ['Cloudflare', `A small program at Cloudflare reads an invite and sends it as a notification, through Google and the maker of your browser or phone, such as Apple. It says who invited you and the course. ${app} keeps nothing there. See ${link('https://www.cloudflare.com/privacypolicy/', 'Cloudflare’s privacy policy')}.`],
+        ['Cloudflare', `A small program at Cloudflare reads that you invited a friend or started a round, and sends it as a notification, through Google and the maker of your browser or phone, such as Apple. It says the friend’s name and the course. ${app} keeps nothing there. See ${link('https://www.cloudflare.com/privacypolicy/', 'Cloudflare’s privacy policy')}.`],
         ['Your device', `A copy of your data stays in your browser so that ${app} opens without signal. <strong>Signing out does not remove it.</strong> On a device you share, sign out and then clear this site’s data in the browser’s settings.`],
       ]),
-      p(`Like any website, Google, GitHub and, when you invite a friend, Cloudflare receive your internet address and browser type when your device connects to them. ${app} sets no cookies of its own; Google’s sign-in window may set some of Google’s.`),
+      p(`Like any website, Google, GitHub and, when you invite a friend or show that you play, Cloudflare receive your internet address and browser type when your device connects to them. ${app} sets no cookies of its own; Google’s sign-in window may set some of Google’s.`),
       p('The connection is encrypted, and the database checks who is asking before it answers. No system is completely safe, so use a password you do not use anywhere else.'),
     ),
     section(
