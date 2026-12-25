@@ -114,3 +114,41 @@ function score(ticks, landed, low) {
     /* no sound */
   }
 }
+
+// what each grade of badge plays, [pitch, seconds after the start]: a Common badge is quiet
+const BADGE_TUNES = {
+  2: { notes: [[G5, 0], [C6, 0.09]], ring: 0.45 },
+  3: { notes: [[C5, 0], [E5, 0.11], [G5, 0.22], [C6, 0.33], [E6, 0.5]], ring: 0.9 },
+  4: { notes: [[C5, 0], [G5, 0], [C5, 0.18], [E5, 0.3], [G5, 0.42], [C6, 0.54], [G5, 0.8], [C6, 0.95], [E6, 1.1], [G6, 1.1]], ring: 1.6 },
+};
+
+/** The sound of a badge of grade 1 to 4: short for Rare, longer for Epic, the longest for Legendary. */
+export function playBadge(grade) {
+  const tune = BADGE_TUNES[grade];
+  if (!tune || !soundOn() || !ctx) return;
+  hush();
+  const mine = ++turn;
+  if (ctx.state === 'running') return void fanfare(tune);
+  const asked = Date.now();
+  try {
+    ctx.resume().then(() => mine === turn && Date.now() - asked < LATE_MS && fanfare(tune), () => {});
+  } catch {
+    /* no sound */
+  }
+}
+
+function fanfare({ notes, ring }) {
+  try {
+    playing = ctx.createGain();
+    playing.gain.value = 0.55;
+    playing.connect(ctx.destination);
+    const now = ctx.currentTime + 0.02;
+    notes.forEach(([pitch, after], i) => {
+      const length = i >= notes.length - 2 ? ring : 0.4;
+      note(now + after, { pitch, length, volume: 0.13 });
+      note(now + after, { pitch: pitch * 2, length: 0.2, volume: 0.022 }); // a little brightness, like a bell
+    });
+  } catch {
+    /* no sound */
+  }
+}
