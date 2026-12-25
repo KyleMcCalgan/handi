@@ -8,13 +8,13 @@
 //   actions         { live, hit, whatIf, daily, statistics(panelId?), forecast }
 //   saveGoal(goal | null), open(id), close(id)
 
-import * as hc from './handicap.js?v=20261225-5';
-import { handicapRange } from './stats.js?v=20261225-5';
-import { lineChart } from './charts.js?v=20261225-5';
-import { roundList } from './round-list.js?v=20261225-5';
-import { modeSwitch } from './mode-switch.js?v=20261225-5';
-import { createTarget } from './home-target.js?v=20261225-5';
-import { recentForm, goalMode, goalProgress, goalProblem, makeGoal, dailyLine } from './home-stats.js?v=20261225-5';
+import * as hc from './handicap.js?v=20261225-7';
+import { handicapRange } from './stats.js?v=20261225-7';
+import { lineChart } from './charts.js?v=20261225-7';
+import { roundList } from './round-list.js?v=20261225-7';
+import { modeSwitch } from './mode-switch.js?v=20261225-7';
+import { createTarget } from './home-target.js?v=20261225-7';
+import { recentForm, goalMode, goalProgress, goalProblem, makeGoal, dailyLine } from './home-stats.js?v=20261225-7';
 
 const $ = (id) => document.getElementById(id);
 const fmt = (n) => (Number.isFinite(n) ? n.toFixed(1) : '—');

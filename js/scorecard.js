@@ -1,8 +1,9 @@
 // A course's scorecard (par and stroke index of each hole): the table and the form that edits it. The data lives
 // on the shared venue document as `card`; the checks on it are in js/courses.js.
 
-import { greensHit, hasFairway } from './hole-stats.js?v=20261225-5';
-import { HOLE_PARS, validHolePars, validStrokeIndex } from './courses.js?v=20261225-5';
+import { greensHit, hasFairway } from './hole-stats.js?v=20261225-7';
+import { markHTML } from './marks.js?v=20261225-7';
+import { HOLE_PARS, validHolePars, validStrokeIndex } from './courses.js?v=20261225-7';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -29,12 +30,12 @@ export function scorecardTable(card, { vsPar = null, total = null, putts = null,
   const blocks = [];
   for (let from = 0; from < count; from += 9) {
     const pick = (a) => a.slice(from, from + 9);
-    const row = (label, values, end = '', cls = '') =>
-      `<tr class="${cls}"><th scope="row">${label}</th>${values.map((v) => `<td>${esc(v)}</td>`).join('')}<td class="sc-sum">${esc(end)}</td></tr>`;
+    const row = (label, values, end = '', cls = '', show = esc) =>
+      `<tr class="${cls}"><th scope="row">${label}</th>${values.map((v, i) => `<td>${show(v, from + i)}</td>`).join('')}<td class="sc-sum">${esc(end)}</td></tr>`;
     const rows = [row('Hole', pick(Array.from({ length: count }, (_, i) => i + 1)), count > 9 ? (from ? 'In' : 'Out') : 'Total', 'sc-holes')];
     if (card) rows.push(row('Par', pick(card.pars), sum(pick(card.pars))));
     if (card && card.strokeIndex) rows.push(row('Stroke', pick(card.strokeIndex)));
-    if (gross) rows.push(row('Score', pick(gross), sum(pick(gross)), 'sc-score'));
+    if (gross) rows.push(row('Score', pick(gross), sum(pick(gross)), 'sc-score', (v, i) => markHTML(v, card.pars[i])));
     else if (round) rows.push(row('To par', pick(round).map(signed), signed(sum(pick(round))), 'sc-score'));
     if (fits(putts)) rows.push(row('Putts', pick(putts).map(blank), sum(pick(putts).filter((v) => v !== null))));
     if (drives) {

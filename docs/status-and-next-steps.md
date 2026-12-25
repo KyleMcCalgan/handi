@@ -4,6 +4,10 @@ Last updated 23 December 2026. The live site is version `20261223-18`. The publi
 
 ## Done
 
+### Marks on scores (25 December 2026)
+
+Score entry, the full scorecard, a round's own table and the shared picture mark each score: one circle for each shot under par, one square for each shot over, a gold star for an albatross or a hole in one, and a red stop sign from four over. The rule is in `js/marks.js`, the looks are `.mk` in `css/styles.css`, and the picture has its own copy of the colours in `js/scorecard-image.js`.
+
 ### Notifications (25 December 2026)
 
 | Area | What exists now |

@@ -8,7 +8,7 @@
 //     {from}_{to}_request           request   { to }             a friend request
 //     {from}_{to}_accepted          accepted  { to }             the yes to one
 
-import { getDb } from './firebase.js?v=20261225-5';
+import { getDb } from './firebase.js?v=20261225-7';
 import { doc, setDoc, deleteDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
 const deviceRef = (uid, id) => doc(getDb(), 'users', uid, 'devices', id);

@@ -5,9 +5,10 @@
 //   drawPicture(picture)          a Promise of a PNG Blob
 //   captionFor(card, link)        the text sent with it
 
-import { totals, holeNumber } from './live.js?v=20261225-5';
-import { codeText } from './codes.js?v=20261225-5';
-import { shortNames, standing } from './formats.js?v=20261225-5';
+import { totals, holeNumber } from './live.js?v=20261225-7';
+import { markOf } from './marks.js?v=20261225-7';
+import { codeText } from './codes.js?v=20261225-7';
+import { shortNames, standing } from './formats.js?v=20261225-7';
 
 export { shortNames };
 
@@ -60,6 +61,16 @@ const WIDE = 1080;
 const EDGE = 48;
 const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 const FACES = [['#215a42', '#fff'], ['#f6dfb4', '#6f4a10'], ['#cfdff3', '#28507f'], ['#f3d2cb', '#863526']];
+// the colours of .mk in css/styles.css
+const MARKS = {
+  u1: { fill: '#e3f3e8', line: '#2b7955', ink: '#215a42' },
+  u2: { fill: '#e2ecf9', line: '#3d6cab', ink: '#28507f' },
+  star: { fill: '#f0bd45', ink: '#4a2f00' },
+  o1: { fill: '#fdf3df', line: '#c08a35', ink: '#6f4a10' },
+  o2: { fill: '#fdeadf', line: '#c96a35', ink: '#8a3f14' },
+  o3: { fill: '#fae3e0', line: '#b5483a', ink: '#8a2c20' },
+  stop: { fill: '#96281d', ink: '#fff' },
+};
 const ROW = 64;
 const PLAYER = 92;
 const HEAD = 224;
@@ -91,6 +102,34 @@ export function drawPicture(picture) {
     do g.font = `${weight} ${at}px ${FONT}`;
     while (most && at > 16 && g.measureText(value).width > most && (at -= 2));
     g.fillText(value, x, y);
+  };
+  /** A score's mark (js/marks.js): circles under par, squares over, one for each shot. */
+  const badge = (mark, x, y) => {
+    const { fill, line } = MARKS[mark];
+    g.fillStyle = fill;
+    if (!line) {
+      const [points, inner, turn] = mark === 'star' ? [24, 0.84, 0] : [8, 1, Math.PI / 8];
+      g.beginPath();
+      for (let k = 0; k < points; k++) {
+        const far = 28 * (k % 2 ? inner : 1);
+        const angle = (k * 2 * Math.PI) / points + turn;
+        g.lineTo(x + far * Math.sin(angle), y - far * Math.cos(angle));
+      }
+      g.closePath();
+      g.fill();
+      return;
+    }
+    g.strokeStyle = line;
+    g.lineWidth = 2.5;
+    for (let k = 0; k < Number(mark[1]); k++) {
+      const far = 26 - k * 5;
+      if (mark[0] === 'u') {
+        g.beginPath();
+        g.arc(x, y, far, 0, Math.PI * 2);
+      } else box(x - far, y - far, far * 2, far * 2, 7 - k * 2);
+      if (!k) g.fill();
+      g.stroke();
+    }
   };
   const green = (x, y, w, h) => {
     const fill = g.createLinearGradient(x, y, x + w, y + h);
@@ -173,18 +212,9 @@ export function drawPicture(picture) {
       text(label, EDGE + 20, middle, { ...style, most: first - 28 });
       cells.forEach((v, i) => {
         const x = EDGE + first + each * (i + 0.5);
-        const over = at > 1 && v !== null && nine.pars[i] !== null ? v - nine.pars[i] : 0;
-        // as on a paper card: a circle is under par, a square is over
-        if (over) {
-          g.strokeStyle = over < 0 ? '#2b7955' : '#dcbf8c';
-          g.lineWidth = 3;
-          if (over < 0) {
-            g.beginPath();
-            g.arc(x, middle, 24, 0, Math.PI * 2);
-          } else box(x - 23, middle - 23, 46, 46, 8);
-          g.stroke();
-        }
-        text(v === null ? '–' : String(v), x, middle + 1, { ...style, align: 'center' });
+        const mark = at > 1 ? markOf(v, nine.pars[i]) : '';
+        if (mark) badge(mark, x, middle);
+        text(v === null ? '–' : String(v), x, middle + 1, { ...style, ...(mark && { colour: MARKS[mark].ink, size: 28 }), align: 'center' });
       });
       text(end === null ? '–' : String(end), EDGE + inner - last / 2, middle + 1, { ...style, weight: 800, align: 'center' });
     };

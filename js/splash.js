@@ -5,7 +5,7 @@
 //   handi.live     '1' while a live round is being scored on this phone: then Handi opens without the splash
 // The script also reads handi.signedIn (js/firebase.js) and handi.join (js/app.js).
 
-import { splashLines, inTurn } from './splash-lines.js?v=20261225-5';
+import { splashLines, inTurn } from './splash-lines.js?v=20261225-7';
 
 const LINES = 'handi.splash';
 const LIVE = 'handi.live';

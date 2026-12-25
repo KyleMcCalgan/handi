@@ -5,8 +5,8 @@
 // appears. Whatever else changed in the same moment (another device's round, the mode, a stroke index) is in both, so
 // only the round can make a difference. Everything is compared as it is shown, with one decimal.
 
-import { calculate, handicapSeries, valueOf } from './handicap.js?v=20261225-5';
-import { countedScores } from './hole-limit.js?v=20261225-5';
+import { calculate, handicapSeries, valueOf } from './handicap.js?v=20261225-7';
+import { countedScores } from './hole-limit.js?v=20261225-7';
 
 const shown = (n) => Number(n.toFixed(1)); // the same rounding as on the page
 const MOST_STEPS = 16;

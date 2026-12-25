@@ -20,20 +20,21 @@
 //   begun(id, card, friends, invited), share(id, kind), friends(), picker   joining (js/join-view.js)
 //   formatPicker, shared(uid)   the game the group plays (js/format-picker.js, js/live-start.js)
 
-import * as cd from './course-data.js?v=20261225-5';
-import * as sc from './scorecards-firebase.js?v=20261225-5';
-import * as lv from './live.js?v=20261225-5';
-import { describeError } from './firebase.js?v=20261225-5';
-import { cardFor, myRatingKey } from './courses.js?v=20261225-5';
-import { readKept, keep, deviceId } from './live-store.js?v=20261225-5';
-import { noteLive } from './splash.js?v=20261225-5';
-import { createLiveStart, avatar } from './live-start.js?v=20261225-5';
-import { cardTable, showSwitch } from './scorecards-view.js?v=20261225-5';
-import { buildFormat, handicapText, readHandicap, shotsOnTee } from './format-picker.js?v=20261225-5';
-import { lineHTML, waitingHTML, dotsHTML, needsIndex, wolfHTML, bingoHTML, wolfMark, bingoMark, gameHTML, resultHTML } from './format-view.js?v=20261225-5';
-import { showToast, confirmDialog, alertDialog, withUndo } from './dialog.js?v=20261225-5';
-import { ballsText } from './lost-balls.js?v=20261225-5';
-import { savedText } from './connection.js?v=20261225-5';
+import * as cd from './course-data.js?v=20261225-7';
+import * as sc from './scorecards-firebase.js?v=20261225-7';
+import * as lv from './live.js?v=20261225-7';
+import { markOf } from './marks.js?v=20261225-7';
+import { describeError } from './firebase.js?v=20261225-7';
+import { cardFor, myRatingKey } from './courses.js?v=20261225-7';
+import { readKept, keep, deviceId } from './live-store.js?v=20261225-7';
+import { noteLive } from './splash.js?v=20261225-7';
+import { createLiveStart, avatar } from './live-start.js?v=20261225-7';
+import { cardTable, showSwitch } from './scorecards-view.js?v=20261225-7';
+import { buildFormat, handicapText, readHandicap, shotsOnTee } from './format-picker.js?v=20261225-7';
+import { lineHTML, waitingHTML, dotsHTML, needsIndex, wolfHTML, bingoHTML, wolfMark, bingoMark, gameHTML, resultHTML } from './format-view.js?v=20261225-7';
+import { showToast, confirmDialog, alertDialog, withUndo } from './dialog.js?v=20261225-7';
+import { ballsText } from './lost-balls.js?v=20261225-7';
+import { savedText } from './connection.js?v=20261225-7';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -453,13 +454,12 @@ export function createLive(root, host) {
     const par = card.pars[i];
     const strokes = x.strokes[i];
     const result = lv.resultName(strokes, par);
-    const mark = !result || strokes === par ? '' : strokes < par ? 'under' : 'over';
     const total = t.toPar === null ? '' : t.toPar === 0 ? 'level' : signed(t.toPar);
     const sides = [['left', 'L'], ['centre', 'C'], ['right', 'R']].map(([side, name]) => `<button type="button" class="${x.fairways[i] === side ? 'on' : ''}" aria-pressed="${x.fairways[i] === side}" data-live-side="${side}" data-player="${p}" aria-label="Fairway ${side}">${name}</button>`);
     const extras = card.extras
       ? `<div class="lv-extras"><span>Putts</span>${stepper('putts', p, x.putts[i], `Putts, ${x.name}`)}${par === 3 ? '' : `<div class="lv-sides" role="group" aria-label="Fairway, ${esc(x.name)}">${sides.join('')}</div>`}</div><div class="lv-extras lv-lost"><span aria-hidden="true">Lost</span>${stepper('lost', p, lv.countsLost(x) ? (x.lost[i] ?? 0) : null, `Balls lost, ${x.name}`)}</div>`
       : '';
-    return `<div class="lv-player"><div class="lv-main">${avatar(x.name, p)}<div class="lv-name">${card.format?.shots ? `<div class="gm-named"><strong>${esc(x.name)}</strong><span class="gm-dots" data-dots="${p}">${dotsHTML(card, p, i)}</span></div>` : `<strong>${esc(x.name)}</strong>`}<span>${[total && `<b>${total}</b>`, result].filter(Boolean).join(' · ') || 'No score yet'}</span></div>${stepper('strokes', p, strokes, `Strokes, ${x.name}`, mark)}</div>${extras}</div>`;
+    return `<div class="lv-player"><div class="lv-main">${avatar(x.name, p)}<div class="lv-name">${card.format?.shots ? `<div class="gm-named"><strong>${esc(x.name)}</strong><span class="gm-dots" data-dots="${p}">${dotsHTML(card, p, i)}</span></div>` : `<strong>${esc(x.name)}</strong>`}<span>${[total && `<b>${total}</b>`, result].filter(Boolean).join(' · ') || 'No score yet'}</span></div>${stepper('strokes', p, strokes, `Strokes, ${x.name}`, `mk ${markOf(strokes, par)}`)}</div>${extras}</div>`;
   }
 
   // The course has no scorecard: par, and the stroke index if it is known, are filled in on the way round.

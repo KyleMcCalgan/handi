@@ -2,11 +2,11 @@
 // frame of the centerline (docs/game.md 5.3), plus the tee box (5.4). Pure.
 // Side index 0 is left (lat < 0), 1 is right (lat > 0).
 
-import { GEN, CLUBS } from './constants.js?v=20261225-5';
-import { dsin, dcos, clamp, lerp, smoothstep } from './math.js?v=20261225-5';
-import { makeNoise } from './rng.js?v=20261225-5';
-import { toWorld } from './centerline.js?v=20261225-5';
-import { roundPoly, removeLoops } from './geometry.js?v=20261225-5';
+import { GEN, CLUBS } from './constants.js?v=20261225-7';
+import { dsin, dcos, clamp, lerp, smoothstep } from './math.js?v=20261225-7';
+import { makeNoise } from './rng.js?v=20261225-7';
+import { toWorld } from './centerline.js?v=20261225-7';
+import { roundPoly, removeLoops } from './geometry.js?v=20261225-7';
 
 function bump(t) {
   if (t <= -1 || t >= 1) return 0;

@@ -7,10 +7,11 @@
 //   esc, signed, dateShort
 // Its buttons (data-live-continue, data-live-correct, data-card-delete, data-round-go) are heard by js/app.js.
 
-import { totals, countsLost, holeNumber, lastHolePlayed, roundIdFor } from './live.js?v=20261225-5';
-import { ballsText } from './lost-balls.js?v=20261225-5';
-import { greensHit } from './hole-stats.js?v=20261225-5';
-import { gameHTML, gameName } from './format-view.js?v=20261225-5';
+import { totals, countsLost, holeNumber, lastHolePlayed, roundIdFor } from './live.js?v=20261225-7';
+import { markHTML } from './marks.js?v=20261225-7';
+import { ballsText } from './lost-balls.js?v=20261225-7';
+import { greensHit } from './hole-stats.js?v=20261225-7';
+import { gameHTML, gameName } from './format-view.js?v=20261225-7';
 
 const SHOWS = [['strokes', 'Strokes'], ['putts', 'Putts'], ['fairways', 'Fairways'], ['lost', 'Lost']];
 let host = null;
@@ -36,7 +37,8 @@ export function cardTable(card, { esc, signed, chosen = 'strokes', tap = false }
     if (chosen === 'lost') return countsLost(player) ? player.lost[i] || '·' : '–';
     const v = player[chosen][i];
     if (chosen === 'fairways') return card.pars[i] === 3 ? '' : v === null ? '–' : v[0].toUpperCase();
-    return v === null ? '–' : v;
+    if (v === null) return '–';
+    return chosen === 'strokes' ? markHTML(v, card.pars[i]) : v;
   };
   const value = (p, holes) => {
     const t = totals(card, p, holes);

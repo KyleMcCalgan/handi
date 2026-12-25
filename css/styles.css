@@ -4279,6 +4279,10 @@ body.on-flow .bottomnav {
 .sc-sum {
   font-weight: 800;
 }
+.sc-score td {
+  height: 34px;
+  padding: 3px 0;
+}
 .sc-form .hole-grid {
   margin: 10px 0;
 }
@@ -4920,15 +4924,100 @@ body.on-play .offline-bar {
 .lv-step output.none {
   color: var(--muted);
 }
-/* as on a paper card: a circle is under par, a square is over */
-.lv-step output.under {
-  border-color: var(--green2);
-  border-radius: 50%;
-  color: var(--green);
+/* A score's mark (js/marks.js), as on a paper card: circles are under par, squares over, one for each shot. An
+   albatross or a hole in one is a gold star, four over or worse a stop sign. --ring is a line, --gap what is between two. */
+.mk {
+  --ring: 1.5px;
+  --gap: 1.2px;
 }
-.lv-step output.over {
-  border-color: #dcbf8c;
+.sc-table .mk {
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 25px;
+  max-width: calc(100% - 2px);
+  aspect-ratio: 1;
+  font-size: 12px;
+  line-height: 1;
+  vertical-align: middle;
+}
+.card-wide .mk {
+  --ring: 1px;
+  --gap: 1px;
+}
+.lv-step output.mk {
+  --ring: 2px;
+  --gap: 2px;
+  width: 42px;
+  height: 42px;
+  margin: 0 3px;
+  border: 0;
+}
+.lv-step output:is(.o3, .u2, .star, .stop) {
+  font-size: 20px;
+}
+.mk:is(.u1, .u2, .o1, .o2, .o3) {
+  background: var(--fill);
+  box-shadow: inset 0 0 0 var(--ring) var(--line);
+  color: var(--ink);
+}
+.mk:is(.u2, .o2) {
+  box-shadow:
+    inset 0 0 0 var(--ring) var(--line),
+    inset 0 0 0 calc(var(--ring) + var(--gap)) var(--fill),
+    inset 0 0 0 calc(var(--ring) * 2 + var(--gap)) var(--line);
+}
+.mk.o3 {
+  box-shadow:
+    inset 0 0 0 var(--ring) var(--line),
+    inset 0 0 0 calc(var(--ring) + var(--gap)) var(--fill),
+    inset 0 0 0 calc(var(--ring) * 2 + var(--gap)) var(--line),
+    inset 0 0 0 calc(var(--ring) * 2 + var(--gap) * 2) var(--fill),
+    inset 0 0 0 calc(var(--ring) * 3 + var(--gap) * 2) var(--line);
+}
+.mk:is(.u1, .u2) {
+  border-radius: 50%;
+}
+.mk:is(.o1, .o2, .o3) {
+  border-radius: 4px;
+}
+.lv-step output:is(.o1, .o2, .o3) {
   border-radius: 8px;
+}
+.mk.u1 {
+  --fill: #e3f3e8;
+  --line: var(--green2);
+  --ink: var(--green);
+}
+.mk.u2 {
+  --fill: #e2ecf9;
+  --line: #3d6cab;
+  --ink: #28507f;
+}
+.mk.o1 {
+  --fill: #fdf3df;
+  --line: #c08a35;
+  --ink: #6f4a10;
+}
+.mk.o2 {
+  --fill: #fdeadf;
+  --line: #c96a35;
+  --ink: #8a3f14;
+}
+.mk.o3 {
+  --fill: #fae3e0;
+  --line: #b5483a;
+  --ink: #8a2c20;
+}
+.mk.star {
+  background: #f0bd45;
+  color: #4a2f00;
+  clip-path: polygon(50% 0%, 60.9% 9.4%, 75% 6.7%, 79.7% 20.3%, 93.3% 25%, 90.6% 39.1%, 100% 50%, 90.6% 60.9%, 93.3% 75%, 79.7% 79.7%, 75% 93.3%, 60.9% 90.6%, 50% 100%, 39.1% 90.6%, 25% 93.3%, 20.3% 79.7%, 6.7% 75%, 9.4% 60.9%, 0% 50%, 9.4% 39.1%, 6.7% 25%, 20.3% 20.3%, 25% 6.7%, 39.1% 9.4%);
+}
+.mk.stop {
+  background: #96281d;
+  color: #fff;
+  clip-path: polygon(29% 0, 71% 0, 100% 29%, 100% 71%, 71% 100%, 29% 100%, 0 71%, 0 29%);
 }
 .lv-extras {
   justify-content: space-between;
