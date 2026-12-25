@@ -6,7 +6,7 @@
 // ivory and gold on the dark Legendary badge, greys on a badge that is not earned. Every shape has an ink outline, like an
 // enamel pin (x: a bare ink line, gold on the dark one); the ones made with flat(), dot() and oval() have none.
 
-import { BADGES, GRADES, badgeOf, plateOf, ringPart, spokenBadge } from './badge-list.js?v=20261225-13';
+import { BADGES, GRADES, badgeOf, plateOf, ringPart, spokenBadge } from './badge-list.js?v=20261225-14';
 
 /* ---------------------------------------------------------------- colours */
 

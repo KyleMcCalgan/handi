@@ -12,17 +12,17 @@
 // profile or round by its address, status() of the connection, and playing (js/playing-now.js) and
 // sharing (js/playing-share.js) for friends who are playing now.
 
-import * as social from './social.js?v=20261225-13';
-import { decodeCounts } from './badge-list.js?v=20261225-13';
-import { friendBadgesHTML, pinsHTML } from './badges-view.js?v=20261225-13';
-import { confirmDialog } from './dialog.js?v=20261225-13';
-import { company, friendHTML, switchHTML } from './playing.js?v=20261225-13';
-import { esc, avatar, listHTML, playingHTML, checkHTML, checkedText, cardsHTML } from './friends-list.js?v=20261225-13';
-import { timeAgo, liveDailyStreak, signedOver, comparable, fromShared } from './profile.js?v=20261225-13';
-import { roundGroups } from './round-list.js?v=20261225-13';
-import { roundDetailHTML } from './round-detail.js?v=20261225-13';
-import { scoreRecord } from './stats.js?v=20261225-13';
-import { lineChart } from './charts.js?v=20261225-13';
+import * as social from './social.js?v=20261225-14';
+import { decodeCounts } from './badge-list.js?v=20261225-14';
+import { friendBadgesHTML, pinsHTML } from './badges-view.js?v=20261225-14';
+import { confirmDialog } from './dialog.js?v=20261225-14';
+import { company, friendHTML, switchHTML } from './playing.js?v=20261225-14';
+import { esc, avatar, listHTML, playingHTML, checkHTML, checkedText, cardsHTML } from './friends-list.js?v=20261225-14';
+import { timeAgo, liveDailyStreak, signedOver, comparable, fromShared } from './profile.js?v=20261225-14';
+import { roundGroups } from './round-list.js?v=20261225-14';
+import { roundDetailHTML } from './round-detail.js?v=20261225-14';
+import { scoreRecord } from './stats.js?v=20261225-14';
+import { lineChart } from './charts.js?v=20261225-14';
 
 const $ = (id) => document.getElementById(id);
 const todayUtc = () => new Date().toISOString().slice(0, 10);
@@ -462,6 +462,8 @@ async function onClick(evt) {
   }
   const card = evt.target.closest('.round-row[data-round]');
   if (card && viewing) {
+    // the page is drawn again at once, so js/app.js would no longer see that this card was in #friendsPage
+    evt.stopPropagation();
     host.go({ friend: viewing, round: card.dataset.round });
     return;
   }

@@ -9,11 +9,11 @@
 // A lobby goes when the round starts, and its code is then the code of the card.
 // Writes resolve only when the server confirms them, and wait on the phone while there is no connection.
 
-import { getDb } from './firebase.js?v=20261225-13';
-import { listenAgain } from './connection.js?v=20261225-13';
-import { roundData } from './course-data.js?v=20261225-13';
+import { getDb } from './firebase.js?v=20261225-14';
+import { listenAgain } from './connection.js?v=20261225-14';
+import { roundData } from './course-data.js?v=20261225-14';
 import { doc, collection, query, where, onSnapshot, getDocs, getDocFromServer, getDocsFromServer, setDoc, updateDoc, deleteDoc, writeBatch, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
-import { readCard, toDocument } from './live.js?v=20261225-13';
+import { readCard, toDocument } from './live.js?v=20261225-14';
 
 const cardRef = (id) => doc(getDb(), 'scorecards', id);
 const entryRef = (uid, id) => doc(getDb(), 'users', uid, 'scorecards', id);

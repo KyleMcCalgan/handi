@@ -1733,6 +1733,27 @@ const goTo = (hash) => { window.location.hash = hash; window.dispatchEvent(new w
 const swap = async (uid, name, friends = []) => { globalThis.__fireUser(null); globalThis.__friends = friends; await signIn(uid, name); };
 const FRIEND = [{ id: 'u1_u8', uid: 'u8', name: 'Ann', status: 'friend' }];
 
+await t('friends: tapping a friend\'s round opens that round', async () => {
+  const before = globalThis.__shared;
+  globalThis.__shared = { u8: { name: 'Ann', level: 'full', mode: 'differential', handicap: 10, roundsCount: 2, qualifyingCount: 2 } };
+  const shared = (i, d, c) => ({ i, d, c, ci: 'friendlinks', t: 'White', ti: 'white', h: 18, s: 85, p: 72, q: true, v: 12.1, n: true });
+  globalThis.__sharedRounds = { u8: { rounds: [shared('f2', '2026-10-12', 'Friend Links'), shared('f1', '2026-10-05', 'Friend Links')] } };
+  await swap('u1', 'Una', FRIEND);
+  goTo('#friends/u8');
+  const card = await until(() => q('#friendsPage .round-row[data-round=f1]'), "the friend's rounds");
+  click(card.firstElementChild); // a tap lands on something inside the card
+  assert.equal(window.location.hash, '#friends/u8/f1');
+  assert.match(text(q('#friendsPage [data-friend-round]')), /Friend Links/);
+  click(q('#friendsPage [data-round-go=f2]'));
+  assert.equal(window.location.hash, '#friends/u8/f2');
+  click(q('#friendsPage [data-round-back]'));
+  assert.equal(window.location.hash, '#friends/u8');
+  globalThis.__shared = before;
+  delete globalThis.__sharedRounds;
+  goTo('#dashboard');
+  await swap('u1', 'Una');
+});
+
 const outboxOf = async (id) => { let d; await seed(async (db) => (d = (await getDoc(doc(db, 'outbox', id))).data())); return d; };
 await t('joining: a friend picked at the start is invited, and the code shows on the first hole', async () => {
   await seed(async (db) => {

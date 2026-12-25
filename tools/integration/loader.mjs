@@ -1,6 +1,6 @@
 // Node module-resolution hooks for the integration checks (see README.md in this folder):
 //  - the app's CDN Firebase imports resolve to the npm SDK
-//  - firebase.js and the Play / Friends / auth modules resolve to small stubs
+//  - firebase.js and the Play / auth / account / social modules resolve to small stubs
 
 const HERE = new URL('./', import.meta.url);
 const REPO = new URL('../../js/', import.meta.url).href;
@@ -11,7 +11,6 @@ const stubs = {
   'play.js': new URL('./stub-misc.mjs', HERE).href,
   'auth-ui.js': new URL('./stub-misc.mjs', HERE).href,
   'social.js': new URL('./stub-misc.mjs', HERE).href,
-  'friends.js': new URL('./stub-misc.mjs', HERE).href,
   'account.js': new URL('./stub-misc.mjs', HERE).href,
 };
 
