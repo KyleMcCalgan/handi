@@ -2,8 +2,8 @@
 //
 // "Value" and `settings` mean the same as in js/handicap.js. Rounds are qualifying 18-hole rounds, oldest first.
 
-import { calculate, valueOf } from './handicap.js?v=20261225-11';
-import { mean, recentVsPrevious } from './stats.js?v=20261225-11';
+import { calculate, valueOf } from './handicap.js?v=20261225-12';
+import { mean, recentVsPrevious } from './stats.js?v=20261225-12';
 
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 const tenth = (n) => Math.round(n * 10) / 10;

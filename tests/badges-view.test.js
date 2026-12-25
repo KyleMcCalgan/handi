@@ -275,7 +275,7 @@ test('an unearned badge: what it takes, no button, no rounds', () => {
 });
 
 test('a long list of rounds shows ten, then more', () => {
-  const badge = { ...RESULT.badges.get('greens'), rounds: Array.from({ length: 23 }, (_, i) => ({ id: `x${i}`, date: '2026-01-01', grade: 1, n: 1 })) };
+  const badge = { ...RESULT.badges.get('greens'), rounds: Array.from({ length: 23 }, (_, i) => ({ id: `x${i}`, date: '2026-01-01', grade: 3, n: 1 })) };
   const result = { ...RESULT, badges: new Map([...RESULT.badges, ['greens', badge]]) };
   const { view, root, press } = page({ result, seen: true });
   view.show('greens');
@@ -285,6 +285,39 @@ test('a long list of rounds shows ten, then more', () => {
   press('more');
   assert.equal(count(root.innerHTML, 'href="#rounds/'), 23);
   assert.doesNotMatch(root.innerHTML, /Show more/);
+});
+
+test('the rounds are those of the open tier only', () => {
+  const p = open('greens');
+  assert.match(p.root.innerHTML, /<h2>Epic rounds<\/h2>/);
+  assert.equal(count(p.root.innerHTML, 'href="#rounds/'), 1);
+  assert.match(p.root.innerHTML, /href="#rounds\/sc-3"/);
+  for (const [grade, title, id] of [['2', 'Rare', 'r-2'], ['4', 'Legendary', '']]) {
+    p.press('tier', grade);
+    p.state.pins = p.state.pins.length ? [] : ['greens']; // so that the page is drawn again
+    p.view.render();
+    assert.match(p.root.innerHTML, new RegExp(`<h2>${title} rounds</h2>`));
+    assert.equal(count(p.root.innerHTML, 'href="#rounds/'), id ? 1 : 0);
+    if (id) assert.ok(p.root.innerHTML.includes(`#rounds/${id}"`));
+    else assert.match(p.root.innerHTML, /No round has earned Legendary yet\./);
+  }
+  assert.match(open('birdie').root.innerHTML, /<h2>Rounds<\/h2>.*<b>×2<\/b>/s, 'one tier: no need to name it');
+});
+
+test('non-qualifying rounds are left out until asked for, and only offered where there are any', () => {
+  const at = (id) => ({ id, date: '2026-12-20', grade: 1, n: 1 });
+  const game = { ...RESULT.badges.get('game'), rounds: [at('r-4'), at('sc-3')] };
+  const p = open('game', { result: { ...RESULT, badges: new Map([...RESULT.badges, ['game', game]]) } });
+  assert.equal(count(p.root.innerHTML, 'href="#rounds/'), 1);
+  assert.match(p.root.innerHTML, /data-bp="others" \/><span>Include non-qualifying rounds/);
+  p.press('others');
+  assert.equal(count(p.root.innerHTML, 'href="#rounds/'), 2);
+  assert.match(p.root.innerHTML, /data-bp="others" checked/);
+  p.press('others');
+  assert.equal(count(p.root.innerHTML, 'href="#rounds/'), 1);
+  const only = open('game', { result: { ...RESULT, badges: new Map([['game', { ...game, rounds: [at('r-4')] }]]) } });
+  assert.match(only.root.innerHTML, /Only non-qualifying rounds have earned it\./);
+  assert.doesNotMatch(open('greens').root.innerHTML, /data-bp="others"/);
 });
 
 test('pins: put on, take off, and no fourth one', () => {

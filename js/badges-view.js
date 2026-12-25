@@ -8,9 +8,9 @@
 
 import {
   BADGES, GROUPS, GRADES, MAX_PINS, badgeOf, needsText, topGrade, topCount, spokenBadge, cleanPins, pinsToShow, hardestFirst,
-} from './badge-list.js?v=20261225-11';
-import { badgeHTML, tierArtHTML, TICK, LOCK } from './badge-art.js?v=20261225-11';
-import { wake, playBadge } from './sound.js?v=20261225-11';
+} from './badge-list.js?v=20261225-12';
+import { badgeHTML, tierArtHTML, TICK, LOCK } from './badge-art.js?v=20261225-12';
+import { wake, playBadge } from './sound.js?v=20261225-12';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const SHOWN_ROUNDS = 10;
@@ -119,12 +119,24 @@ function overviewHTML(host, result, first) {
   return `<div class="bp">${first ? firstHTML(result, rounds, earned) : ''}${pinsSectionHTML(host, result, earned)}<p class="bp-sum" tabindex="-1">${sum} <button type="button" class="info-trigger" data-help="badges" aria-expanded="false" aria-label="About badges">i</button></p>${groups.join('')}</div>`;
 }
 
-function roundsHTML(host, data, limit) {
-  const list = data?.rounds || [];
-  if (!list.length) return '<section class="panel"><h2>Rounds</h2><p class="hint">No round has earned it yet.</p></section>';
-  const courses = new Map(host.rounds().map((r) => [r.id, r.course]));
-  const rows = list.slice(0, limit).map((x) => `<li><a href="#rounds/${esc(encodeURIComponent(x.id))}"><span>${esc(courses.get(x.id) || 'Round')}</span><span class="hint">${esc(host.dateShort(x.date))}</span><b>${GRADES[x.grade]}${x.n > 1 ? ` ×${x.n}` : ''}</b></a></li>`);
-  return `<section class="panel"><h2>Rounds</h2><ul class="bd-rounds">${rows.join('')}</ul>${list.length > limit ? '<button type="button" class="btn" data-bp="more">Show more</button>' : ''}</section>`;
+/**
+ * The rounds that earned one tier. The golf badges only come from qualifying rounds; the Handi badges from any, so there
+ * the others are left out until `others` asks for them.
+ */
+function roundsHTML(host, b, data, grade, limit, others) {
+  const known = new Map(host.rounds().map((r) => [r.id, r]));
+  const extra = (x) => {
+    const r = known.get(x.id);
+    return Boolean(r) && (!r.qualifying || r.holes === 9);
+  };
+  const all = (data?.rounds || []).filter((x) => x.grade === grade);
+  const list = others ? all : all.filter((x) => !extra(x));
+  const several = tiersOf(b).length > 1;
+  const title = several ? `${GRADES[grade]} rounds` : 'Rounds';
+  const toggle = all.some(extra) ? `<label class="toggle bd-others"><input type="checkbox" data-bp="others"${others ? ' checked' : ''} /><span>Include non-qualifying rounds</span></label>` : '';
+  const none = all.length ? 'Only non-qualifying rounds have earned it.' : several && topGrade(data?.counts) ? `No round has earned ${GRADES[grade]} yet.` : 'No round has earned it yet.';
+  const rows = list.slice(0, limit).map((x) => `<li><a href="#rounds/${esc(encodeURIComponent(x.id))}"><span>${esc(known.get(x.id)?.course || 'Round')}</span><span class="hint">${esc(host.dateShort(x.date))}</span>${x.n > 1 ? `<b>×${x.n}</b>` : ''}</a></li>`);
+  return `<section class="panel bd-list"><h2>${title}</h2>${toggle}${rows.length ? `<ul class="bd-rounds">${rows.join('')}</ul>` : `<p class="hint">${none}</p>`}${list.length > limit ? '<button type="button" class="btn" data-bp="more">Show more</button>' : ''}</section>`;
 }
 
 /* ------------------------------------------------------------ one badge: a card for each tier */
@@ -176,8 +188,9 @@ const currentTier = (b, data, picked) => {
   return tiers.includes(top) ? top : tiers[0];
 };
 
-function oneHTML(host, result, b, limit, picked) {
+function oneHTML(host, result, b, limit, picked, others) {
   const data = result.badges.get(b.id);
+  const open = currentTier(b, data, picked);
   const grade = topGrade(data?.counts);
   const next = nextGrade(b, grade);
   const needs = needsText(b);
@@ -189,8 +202,8 @@ function oneHTML(host, result, b, limit, picked) {
     pin = `<button type="button" class="btn" data-bp="pin"${why ? ' aria-disabled="true" aria-describedby="bdWhy"' : ''}>${on ? 'Stop showing beside my name' : 'Show beside my name'}</button>${why ? `<p class="hint" id="bdWhy">${why}</p>` : ''}`;
   }
   return `<div class="bd"><a class="link-btn back-link" href="#badges">‹ Badges</a>
-    <section class="panel bd-hero"><h2>${esc(b.name)}</h2><p>${esc(b.line)}</p>${needs ? `<p class="hint">${esc(needs)}</p>` : ''}${tiersHTML(host, b, data, currentTier(b, data, picked))}${next ? `<p class="bd-next">Next: ${GRADES[next]}, ${esc(lowerFirst(b.takes[next - 1]))}</p>` : ''}${pin}</section>
-    ${roundsHTML(host, data, limit)}</div>`;
+    <section class="panel bd-hero"><h2>${esc(b.name)}</h2><p>${esc(b.line)}</p>${needs ? `<p class="hint">${esc(needs)}</p>` : ''}${tiersHTML(host, b, data, open)}${next ? `<p class="bd-next">Next: ${GRADES[next]}, ${esc(lowerFirst(b.takes[next - 1]))}</p>` : ''}${pin}</section>
+    ${roundsHTML(host, b, data, open, limit, others)}</div>`;
 }
 
 /**
@@ -200,6 +213,8 @@ function oneHTML(host, result, b, limit, picked) {
 export function createBadgesPage(root, host) {
   let openId = '';
   let limit = SHOWN_ROUNDS;
+  let others = false; // the rounds that do not qualify are listed too
+  let listed = 0; // the tier whose rounds are listed
   let drawn = null; // what is on the page, whichever tier is open: the same again is not drawn, so nothing loses its place
   let summary = false; // the first-visit summary has been on screen
   let dismissed = false; // and it has been read, though seen() may not say so yet
@@ -232,8 +247,22 @@ export function createBadgesPage(root, host) {
   /** Where the track is scrolled to when `slide` is in the middle. */
   const leftOf = (t, slide) => slide.offsetLeft - (t.clientWidth - slide.offsetWidth) / 2;
 
-  /** Everything that says which tier is open. */
+  /** The list of rounds again, for the open tier: nothing else on the page is touched. */
+  function drawRounds() {
+    const b = badgeOf(openId);
+    const list = b && root.querySelector('.bd-list');
+    if (!list) return false;
+    listed = current();
+    list.outerHTML = roundsHTML(host, b, host.result().badges.get(b.id), listed, limit, others);
+    return true;
+  }
+
+  /** Everything that says which tier is open. `picked` is already that tier. */
   function mark(grade) {
+    if (grade !== listed) {
+      limit = SHOWN_ROUNDS;
+      drawRounds();
+    }
     const list = slides();
     const at = list.findIndex((s) => Number(s.dataset.grade) === grade);
     list.forEach((s, i) => {
@@ -362,12 +391,16 @@ export function createBadgesPage(root, host) {
     const first = !b && !dismissed && host.loaded() && !host.seen() && BADGES.some((x) => topGrade(countsOf(result, x.id)));
     if (first) summary = true;
     // whichever tier is open, so that going to another one is not a reason to draw again
-    const key = b ? oneHTML(host, result, b, limit, 0) : overviewHTML(host, result, first);
+    const data = b && result.badges.get(b.id);
+    const key = b
+      ? oneHTML(host, result, b, 0, 0, true) + tiersOf(b).map((g) => roundsHTML(host, b, data, g, Infinity, true)).join('')
+      : overviewHTML(host, result, first);
     if (key === drawn && root.firstElementChild) return;
     const active = root.ownerDocument?.activeElement;
     const focus = active && active !== root && root.contains(active) ? keyOf(active) : '';
     stopCards();
-    root.innerHTML = b && picked ? oneHTML(host, result, b, limit, picked) : key;
+    root.innerHTML = b ? oneHTML(host, result, b, limit, picked, others) : key;
+    listed = b ? current() : 0;
     drawn = key;
     if (focus) root.querySelector(focus)?.focus({ preventScroll: true });
     if (b) place();
@@ -399,6 +432,13 @@ export function createBadgesPage(root, host) {
     if (next && drawn === before) place(); // back to the same badge: the browser may have lost the place
   }
 
+  /** After "Show more" or the switch for non-qualifying rounds. */
+  function redrawRounds() {
+    if (drawRounds()) return;
+    drawn = null;
+    render();
+  }
+
   function togglePin() {
     const result = host.result();
     const picks = pinsOf(host, result);
@@ -416,6 +456,7 @@ export function createBadgesPage(root, host) {
     if (grade !== current()) {
       const t = track();
       if (!t?.clientWidth || t.scrollWidth > t.clientWidth + 1) return goTo(grade); // the edge of the card beside
+      picked = grade;
       mark(grade); // a wide screen shows every card: there is nowhere to glide to, so it plays at once
       played = grade;
     }
@@ -434,6 +475,15 @@ export function createBadgesPage(root, host) {
       leave();
       render();
       root.querySelector('.bp-sum')?.focus();
+    } else if (!act) {
+      // anywhere on a card opens its tier
+      const card = e.target.closest?.('.bd-slide');
+      if (card && Number(card.dataset.grade) !== current()) goTo(Number(card.dataset.grade));
+    } else if (act === 'others') {
+      others = !others;
+      limit = SHOWN_ROUNDS;
+      redrawRounds();
+      root.querySelector('[data-bp="others"]')?.focus({ preventScroll: true });
     } else if (act === 'pin') togglePin();
     else if (act === 'press') pressed(Number(el.dataset.grade));
     else if (act === 'tier') goTo(Number(el.dataset.grade));
@@ -442,7 +492,7 @@ export function createBadgesPage(root, host) {
     else if (act === 'more') {
       const from = limit;
       limit += SHOWN_ROUNDS;
-      render();
+      redrawRounds();
       // the button goes with the last of them: the focus moves to the first of the new ones
       if (!root.querySelector('[data-bp="more"]')) root.querySelectorAll('.bd-rounds a')[from]?.focus();
     }
@@ -495,8 +545,8 @@ export function createBadgesPage(root, host) {
     openId = '';
     limit = SHOWN_ROUNDS;
     drawn = null;
-    summary = dismissed = enter = gone = false;
-    picked = played = 0;
+    summary = dismissed = enter = gone = others = false;
+    picked = played = listed = 0;
     stopCards();
     root.innerHTML = '';
   }

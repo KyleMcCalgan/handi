@@ -934,6 +934,14 @@
   .bd-rail {
     display: none;
   }
+  /* which one is open, for the rounds below */
+  .bd-tiers:not(.one) .bd-slide {
+    cursor: pointer;
+  }
+  .bd-tiers:not(.one) .bd-slide.on {
+    border: 2px solid var(--green);
+    box-shadow: inset 0 0 0 2px var(--mint);
+  }
   .bd-hero .bd-sum {
     margin-top: 16px;
   }
@@ -1477,6 +1485,11 @@
 .bd-rounds {
   margin-top: 8px;
 }
+.bd-others {
+  margin: 12px 0 4px;
+  font-size: 13px;
+  cursor: pointer;
+}
 .bd-rounds li + li {
   border-top: 1px solid var(--border);
 }
@@ -1497,7 +1510,7 @@
   white-space: nowrap;
 }
 .bd-rounds b {
-  min-width: 78px;
+  min-width: 30px;
   color: var(--green2);
   font-size: 12px;
   text-align: right;

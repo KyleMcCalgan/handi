@@ -17,11 +17,11 @@
 //   format                        the game the group plays, described in formats.js. Not there: just scoring
 // Every function returns a new card and leaves the one it was given alone.
 
-import { validHoleScores } from './prince.js?v=20261225-11';
-import { MOST_PUTTS, validPutts, validFairways } from './hole-stats.js?v=20261225-11';
-import { MOST_LOST, validLost, validLostTotal } from './lost-balls.js?v=20261225-11';
-import { validHolePars, validStrokeIndex } from './courses.js?v=20261225-11';
-import { readFormat } from './formats.js?v=20261225-11';
+import { validHoleScores } from './prince.js?v=20261225-12';
+import { MOST_PUTTS, validPutts, validFairways } from './hole-stats.js?v=20261225-12';
+import { MOST_LOST, validLost, validLostTotal } from './lost-balls.js?v=20261225-12';
+import { validHolePars, validStrokeIndex } from './courses.js?v=20261225-12';
+import { readFormat } from './formats.js?v=20261225-12';
 
 export const MAX_PLAYERS = 4;
 export const MOST_STROKES = 15;

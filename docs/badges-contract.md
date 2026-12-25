@@ -270,8 +270,9 @@ One badge
       <div class="bd-rail"><button class="bd-tab g1 [off]" data-bp="tier" data-grade="1" [aria-current]>{badge s}<span>Common</span><i class="bd-mark">tick or padlock</i></button></div>
       <p class="bd-sum">2 of 4 tiers unlocked</p><p class="sr-only bd-said" role="status"></p></div>
     <p class="bd-next">Next: Legendary, 12 greens in regulation</p> <button class="btn">Show beside my name</button></section>
-  <section class="panel"><h2>Rounds</h2><ul class="bd-rounds"> <li><a href="#rounds/{id}"><span>course</span><span class="hint">date</span><b>Epic</b></a></li> </ul><button class="btn" >Show more</button></section></div>
-       A badge with one grade: one card, no arrows, rail or summary.
+  <section class="panel bd-list"><h2>Epic rounds</h2>[<label class="toggle bd-others"><input type="checkbox" data-bp="others"> Include non-qualifying rounds</label>]<ul class="bd-rounds"> <li><a href="#rounds/{id}"><span>course</span><span class="hint">date</span>[<b>×2</b>]</a></li> </ul><button class="btn" >Show more</button></section></div>
+       A badge with one grade: one card, no arrows, rail or summary, and the list is called Rounds.
+       The list has the rounds of the open tier only. The switch is there when one of them does not qualify, and starts off.
 
 Earned in this round
 <section class="panel rb"><h2>Earned in this round</h2><ul class="rb-list"> <li><a href="#badges/greens">{badge m, count = n}<strong>Greens</strong><span class="rb-grade g3">Epic</span><span class="hint">9 greens</span></a></li> </ul></section>
