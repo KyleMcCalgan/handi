@@ -10,12 +10,12 @@
 // What was sent is kept on the phone (js/live-store.js, under share:{uid}), so that a restart neither sends it again nor
 // makes a new `group`. waited:{uid} is the code this player last joined with before the start.
 
-import * as fire from './playing-firebase.js?v=20261225-12';
-import { watchPeople } from './scorecards-firebase.js?v=20261225-12';
-import { newGroup, summaryOf, maySend, noteChange } from './playing.js?v=20261225-12';
-import { readKept, keep } from './live-store.js?v=20261225-12';
-import { isRefused } from './connection.js?v=20261225-12';
-import { confirmDialog, showToast } from './dialog.js?v=20261225-12';
+import * as fire from './playing-firebase.js?v=20261225-13';
+import { watchPeople } from './scorecards-firebase.js?v=20261225-13';
+import { newGroup, summaryOf, maySend, noteChange } from './playing.js?v=20261225-13';
+import { readKept, keep } from './live-store.js?v=20261225-13';
+import { isRefused } from './connection.js?v=20261225-13';
+import { confirmDialog, showToast } from './dialog.js?v=20261225-13';
 
 const RETRY = 2500; // the card may not have reached the server yet
 const CLEAR_MS = 700; // between two looks at whether something else is on screen

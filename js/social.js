@@ -10,9 +10,9 @@
 //
 // No DOM in here. The views call these functions and render the results.
 
-import { createGameBackend } from './game-firebase.js?v=20261225-12';
-import { askAgain, isRefused } from './connection.js?v=20261225-12';
-import { buildShared, buildSharedRounds, signature } from './profile.js?v=20261225-12';
+import { createGameBackend } from './game-firebase.js?v=20261225-13';
+import { askAgain, isRefused } from './connection.js?v=20261225-13';
+import { buildShared, buildSharedRounds, signature } from './profile.js?v=20261225-13';
 
 const PUBLISH_DELAY_MS = 2000;
 const BADGES_WAIT_MS = 15000; // how long the summary waits for the badges, so friends never see too few for a moment

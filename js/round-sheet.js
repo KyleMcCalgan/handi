@@ -18,7 +18,7 @@
 //   navigate(step)     moves to a step's address (the app then calls show(step))
 //   cancel()           leave without saving;  done(roundId, edited)  leave after saving
 
-import * as cd from './course-data.js?v=20261225-12';
+import * as cd from './course-data.js?v=20261225-13';
 import {
   SET_LABEL,
   TEE_NAMES,
@@ -37,12 +37,12 @@ import {
   teeKey,
   myRatingKey,
   cardFor,
-} from './courses.js?v=20261225-12';
-import { createCourseSearch, courseListHTML, teeListHTML, playedTees } from './course-picker.js?v=20261225-12';
-import { modeSwitch } from './mode-switch.js?v=20261225-12';
-import { MOST_LOST, MOST_LOST_ROUND, validLost, validLostTotal } from './lost-balls.js?v=20261225-12';
-import { MOST_PUTTS, FAIRWAYS, validPutts, validFairways, hasFairway, puttsProblem } from './hole-stats.js?v=20261225-12';
-import { HOLE_COUNT, LOWEST_HOLE, HIGHEST_HOLE, validHoleScores } from './prince.js?v=20261225-12';
+} from './courses.js?v=20261225-13';
+import { createCourseSearch, courseListHTML, teeListHTML, playedTees } from './course-picker.js?v=20261225-13';
+import { modeSwitch } from './mode-switch.js?v=20261225-13';
+import { MOST_LOST, MOST_LOST_ROUND, validLost, validLostTotal } from './lost-balls.js?v=20261225-13';
+import { MOST_PUTTS, FAIRWAYS, validPutts, validFairways, hasFairway, puttsProblem } from './hole-stats.js?v=20261225-13';
+import { HOLE_COUNT, LOWEST_HOLE, HIGHEST_HOLE, validHoleScores } from './prince.js?v=20261225-13';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);

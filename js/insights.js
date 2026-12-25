@@ -16,11 +16,11 @@
 import {
   summarize, rolling, recentVsPrevious, handicapRange, beatRate, streaks, personalBests, byCategory, monthOf,
   weekdayOf, monthCounts, activity, qualifyingSplit, groupByCourse, MONTHS, WEEKDAYS,
-} from './stats.js?v=20261225-12';
-import { countsAs } from './hole-limit.js?v=20261225-12';
-import { lineChart, barChart } from './charts.js?v=20261225-12';
-import { renderLost } from './lost-panel.js?v=20261225-12';
-import { renderShots, initShots } from './shot-panel.js?v=20261225-12';
+} from './stats.js?v=20261225-13';
+import { countsAs } from './hole-limit.js?v=20261225-13';
+import { lineChart, barChart } from './charts.js?v=20261225-13';
+import { renderLost } from './lost-panel.js?v=20261225-13';
+import { renderShots, initShots } from './shot-panel.js?v=20261225-13';
 
 const $ = (id) => document.getElementById(id);
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);

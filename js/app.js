@@ -1,5 +1,5 @@
-import * as fb from './firebase.js?v=20261225-12';
-import * as cd from './course-data.js?v=20261225-12';
+import * as fb from './firebase.js?v=20261225-13';
+import * as cd from './course-data.js?v=20261225-13';
 import {
   teeKey,
   myRatingKey,
@@ -14,67 +14,67 @@ import {
   sourceLabel,
   sourceClass,
   cardFor,
-} from './courses.js?v=20261225-12';
-import { createRoundSheet } from './round-sheet.js?v=20261225-12';
-import { createLibrary } from './course-library.js?v=20261225-12';
-import { createCoursePage } from './course-page.js?v=20261225-12';
-import { createAdmin } from './admin.js?v=20261225-12';
-import { showPlay, hidePlay, resetPlay } from './play.js?v=20261225-12';
-import { initAuth, showAuth, showApp, showInvite } from './auth-ui.js?v=20261225-12';
-import { startSocial, stopSocial, subscribeFriends, getFriends, updateRounds, fetchShared, peekShared, pausePublishing, resumePublishing, getProfile, getBackend, subscribeProfile } from './social.js?v=20261225-12';
-import { initFriends, setFriends, showFriends, resetFriends, renderFriends } from './friends.js?v=20261225-12';
-import { initAccount, renderAccountPage, resetAccount } from './account.js?v=20261225-12';
-import { acceptTerms, askTerms, showLegal, showSignedOutLegal } from './legal-view.js?v=20261225-12';
-import { initHelpPage } from './help-page.js?v=20261225-12';
-import { initImportGuide } from './import-guide.js?v=20261225-12';
-import { renderStats, initStats } from './insights.js?v=20261225-12';
-import { createEstimator } from './estimator.js?v=20261225-12';
-import { roundList, roundGroups } from './round-list.js?v=20261225-12';
-import { countedScores, countsAs } from './hole-limit.js?v=20261225-12';
-import { roundDetailHTML } from './round-detail.js?v=20261225-12';
-import * as hc from './handicap.js?v=20261225-12';
-import { scoreRecord } from './stats.js?v=20261225-12';
-import { createHome } from './home.js?v=20261225-12';
-import { normalizeGoals, goalMode, usualCourses } from './home-stats.js?v=20261225-12';
-import { initPopover } from './popover.js?v=20261225-12';
-import { helpFor } from './help.js?v=20261225-12';
-import { createFormatPicker } from './format-picker.js?v=20261225-12';
-import { formatOf } from './formats.js?v=20261225-12';
-import { modeSwitch } from './mode-switch.js?v=20261225-12';
-import { validHoleScores, holesMatchScore } from './prince.js?v=20261225-12';
-import { validPutts, validFairways, puttsProblem, roundHoleStats } from './hole-stats.js?v=20261225-12';
-import { createConnection, createFreshStart, isRefused, barText, savedText, backText } from './connection.js?v=20261225-12';
-import { scorecardTable } from './scorecard.js?v=20261225-12';
-import { isScorecardFile, planScorecards } from './scorecard-import.js?v=20261225-12';
-import { initPrince, renderPrince } from './prince-view.js?v=20261225-12';
-import { initHoles, renderHoles } from './holes-view.js?v=20261225-12';
-import { lostFields, lostOf } from './lost-balls.js?v=20261225-12';
-import { initYardage, renderYardage, resetYardage } from './yardage-view.js?v=20261225-12';
-import { normalizeClub, validUnit, UNIT_NAMES, MAX_CLUBS } from './yardage.js?v=20261225-12';
-import { createLive } from './live-view.js?v=20261225-12';
-import { readCode } from './joining.js?v=20261225-12';
-import { createPlayerPicker } from './player-picker.js?v=20261225-12';
-import { createJoining } from './join-view.js?v=20261225-12';
-import { initScorecards, showScorecards, renderScorecards } from './scorecards-view.js?v=20261225-12';
-import { initMobile, showBottomNav, showPanel } from './mobile.js?v=20261225-12';
-import { initOffline } from './offline.js?v=20261225-12';
-import { initInstall } from './install-view.js?v=20261225-12';
-import { initUpdate } from './update-view.js?v=20261225-12';
-import { initNotify, startNotify, stopNotify, leaveNotify, notifyInvite, notifyStarted, notifyRound, notifyReady, notifyFriend } from './notify-view.js?v=20261225-12';
-import { keepSplash, forgetSplash } from './splash.js?v=20261225-12';
-import { showToast, confirmDialog, alertDialog, withUndo } from './dialog.js?v=20261225-12';
-import { createCelebration } from './celebrate-view.js?v=20261225-12';
-import { createSharing } from './playing-share.js?v=20261225-12';
-import { createPlayingNow } from './playing-now.js?v=20261225-12';
-import { fetchPlaying } from './playing-firebase.js?v=20261225-12';
-import { homeHTML as playingHomeHTML } from './playing.js?v=20261225-12';
-import { evaluateSafely } from './badges.js?v=20261225-12';
-import { encodeCounts, cleanPins } from './badge-list.js?v=20261225-12';
-import { validPlayed } from './played.js?v=20261225-12';
-import { createKeeper } from './played-keeper.js?v=20261225-12';
-import { createBadgesPage, roundBadgesHTML } from './badges-view.js?v=20261225-12';
-import { createBadgeMoment } from './badges-moment.js?v=20261225-12';
-import { gamesHelpHTML, guideHTML } from './games-view.js?v=20261225-12';
+} from './courses.js?v=20261225-13';
+import { createRoundSheet } from './round-sheet.js?v=20261225-13';
+import { createLibrary } from './course-library.js?v=20261225-13';
+import { createCoursePage } from './course-page.js?v=20261225-13';
+import { createAdmin } from './admin.js?v=20261225-13';
+import { showPlay, hidePlay, resetPlay } from './play.js?v=20261225-13';
+import { initAuth, showAuth, showApp, showInvite } from './auth-ui.js?v=20261225-13';
+import { startSocial, stopSocial, subscribeFriends, getFriends, updateRounds, fetchShared, peekShared, pausePublishing, resumePublishing, getProfile, getBackend, subscribeProfile } from './social.js?v=20261225-13';
+import { initFriends, setFriends, showFriends, resetFriends, renderFriends } from './friends.js?v=20261225-13';
+import { initAccount, renderAccountPage, resetAccount } from './account.js?v=20261225-13';
+import { acceptTerms, askTerms, showLegal, showSignedOutLegal } from './legal-view.js?v=20261225-13';
+import { initHelpPage } from './help-page.js?v=20261225-13';
+import { initImportGuide } from './import-guide.js?v=20261225-13';
+import { renderStats, initStats } from './insights.js?v=20261225-13';
+import { createEstimator } from './estimator.js?v=20261225-13';
+import { roundList, roundGroups } from './round-list.js?v=20261225-13';
+import { countedScores, countsAs } from './hole-limit.js?v=20261225-13';
+import { roundDetailHTML } from './round-detail.js?v=20261225-13';
+import * as hc from './handicap.js?v=20261225-13';
+import { scoreRecord } from './stats.js?v=20261225-13';
+import { createHome } from './home.js?v=20261225-13';
+import { normalizeGoals, goalMode, usualCourses } from './home-stats.js?v=20261225-13';
+import { initPopover } from './popover.js?v=20261225-13';
+import { helpFor } from './help.js?v=20261225-13';
+import { createFormatPicker } from './format-picker.js?v=20261225-13';
+import { formatOf } from './formats.js?v=20261225-13';
+import { modeSwitch } from './mode-switch.js?v=20261225-13';
+import { validHoleScores, holesMatchScore } from './prince.js?v=20261225-13';
+import { validPutts, validFairways, puttsProblem, roundHoleStats } from './hole-stats.js?v=20261225-13';
+import { createConnection, createFreshStart, isRefused, barText, savedText, backText } from './connection.js?v=20261225-13';
+import { scorecardTable } from './scorecard.js?v=20261225-13';
+import { isScorecardFile, planScorecards } from './scorecard-import.js?v=20261225-13';
+import { initPrince, renderPrince } from './prince-view.js?v=20261225-13';
+import { initHoles, renderHoles } from './holes-view.js?v=20261225-13';
+import { lostFields, lostOf } from './lost-balls.js?v=20261225-13';
+import { initYardage, renderYardage, resetYardage } from './yardage-view.js?v=20261225-13';
+import { normalizeClub, validUnit, UNIT_NAMES, MAX_CLUBS } from './yardage.js?v=20261225-13';
+import { createLive } from './live-view.js?v=20261225-13';
+import { readCode } from './joining.js?v=20261225-13';
+import { createPlayerPicker } from './player-picker.js?v=20261225-13';
+import { createJoining } from './join-view.js?v=20261225-13';
+import { initScorecards, showScorecards, renderScorecards } from './scorecards-view.js?v=20261225-13';
+import { initMobile, showBottomNav, showPanel } from './mobile.js?v=20261225-13';
+import { initOffline } from './offline.js?v=20261225-13';
+import { initInstall } from './install-view.js?v=20261225-13';
+import { initUpdate } from './update-view.js?v=20261225-13';
+import { initNotify, startNotify, stopNotify, leaveNotify, notifyInvite, notifyStarted, notifyRound, notifyReady, notifyFriend } from './notify-view.js?v=20261225-13';
+import { keepSplash, forgetSplash } from './splash.js?v=20261225-13';
+import { showToast, confirmDialog, alertDialog, withUndo } from './dialog.js?v=20261225-13';
+import { createCelebration } from './celebrate-view.js?v=20261225-13';
+import { createSharing } from './playing-share.js?v=20261225-13';
+import { createPlayingNow } from './playing-now.js?v=20261225-13';
+import { fetchPlaying } from './playing-firebase.js?v=20261225-13';
+import { homeHTML as playingHomeHTML } from './playing.js?v=20261225-13';
+import { evaluateSafely } from './badges.js?v=20261225-13';
+import { encodeCounts, cleanPins } from './badge-list.js?v=20261225-13';
+import { validPlayed } from './played.js?v=20261225-13';
+import { createKeeper } from './played-keeper.js?v=20261225-13';
+import { createBadgesPage, roundBadgesHTML } from './badges-view.js?v=20261225-13';
+import { createBadgeMoment } from './badges-moment.js?v=20261225-13';
+import { gamesHelpHTML, guideHTML } from './games-view.js?v=20261225-13';
 
 let rounds = []; // derived: this user's rounds
 let settings = {
@@ -1336,7 +1336,7 @@ function switchView(v, { history: record = 'push', param = null } = {}) {
   document.body.classList.toggle('on-play', v === 'play');
   document.body.classList.toggle('on-flow', v === 'roundFlow' || v === 'live');
   document.body.classList.toggle('on-live', v === 'live');
-  $('moreToggle').classList.toggle('active', !['dashboard', 'rounds', 'courses'].includes(navView));
+  $('moreToggle').classList.toggle('active', !['dashboard', 'rounds'].includes(navView) && section !== 'analysis');
   showBottomNav();
   const actions = PAGE_ACTIONS[v] || [];
   ['estimateTop', 'liveTop', 'addTop'].forEach((id) => ($(id).hidden = !actions.includes(id)));
@@ -1912,7 +1912,7 @@ function boot() {
     },
   });
   buildEstimators();
-  initMobile({ addRound: () => startAddRound(), onUnfold: renderCharts });
+  initMobile({ addRound: () => startAddRound(), newCard: startLive, playing: () => live.playing(), onUnfold: renderCharts });
   // the name and friend code can arrive after a page that shows them is already open
   subscribeProfile(() => {
     renderAccount();

@@ -228,7 +228,7 @@ for (const [screen, options] of Object.entries(SCREENS)) {
   });
 
   if (options.hasTouch) await offline(`${screen}: the course list in Add round moves with a swipe`, async () => {
-    await page.evaluate(() => document.getElementById('addFab').click());
+    await page.evaluate(() => document.getElementById('addMenuRound').click());
     await page.waitForSelector('#rsResults');
     await page.evaluate(() => {
       const row = '<button type="button" class="rs-row"><span><strong>Course</strong></span></button>';
@@ -1560,7 +1560,7 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     await mia.open();
     const layer = '.cel-backdrop:not(.leave)';
     const add = async (score, { counts = true } = {}) => {
-      await p.evaluate(() => document.getElementById(document.getElementById('addFab').offsetParent ? 'addFab' : 'addTop').click());
+      await p.evaluate(() => document.getElementById(document.getElementById('addFab').offsetParent ? 'addMenuRound' : 'addTop').click());
       await p.click('[data-pick-mine]');
       await p.fill('#rsScore', String(score));
       await p.click('#flowNext:not([disabled])');

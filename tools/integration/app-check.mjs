@@ -322,17 +322,36 @@ await t('results by course open into tee sets', async () => {
   click(q('.sidebar [data-view=dashboard]'));
 });
 
-await t('the phone bar: + adds a round, More opens the menu, and a round line opens that round', async () => {
+await t('the phone bar: + offers a scorecard or a round, More opens the menu, and a round line opens that round', async () => {
   click($('addFab'));
+  assert.ok($('addMenu').classList.contains('open') && !$('addBackdrop').hidden);
+  assert.equal($('addFab').getAttribute('aria-expanded'), 'true');
+  click($('addFab'));
+  assert.ok(!$('addMenu').classList.contains('open') && $('addBackdrop').hidden, '+ again closes it');
+  click($('addFab'));
+  click($('addBackdrop'));
+  assert.ok(!$('addMenu').classList.contains('open'), 'a tap outside closes it');
+  click($('addFab'));
+  assert.equal(text($('addMenuCardName')), 'New scorecard');
+  click($('addMenuCard'));
+  await until(() => $('live').classList.contains('active'), 'the new scorecard page');
+  assert.ok(!$('addMenu').classList.contains('open'));
+  window.history.back();
+  await until(() => !$('live').classList.contains('active'), 'to leave the new scorecard page');
+  click($('addFab'));
+  click($('addMenuRound'));
   await until(() => $('roundFlow').classList.contains('active') && q('#rsQuery'), 'the add round page');
   assert.ok(document.body.classList.contains('on-flow'));
   click($('flowClose'));
   await until(() => !$('roundFlow').classList.contains('active'), 'to leave the add round page');
   click($('moreToggle'));
   assert.ok($('sidebar').classList.contains('menu-open'));
-  click(q('.sidebar [data-view=analysis]'));
+  click(q('.sidebar [data-view=courses]'));
   assert.ok(!$('sidebar').classList.contains('menu-open'), 'choosing a page closes the menu');
   assert.ok($('moreToggle').classList.contains('active'));
+  click(q('#bottomNav [data-view=analysis]'));
+  assert.equal(q('.view.active').id, 'analysis');
+  assert.ok(q('#bottomNav [data-view=analysis]').classList.contains('active') && !$('moreToggle').classList.contains('active'));
   click(q('#bottomNav [data-view=rounds]'));
   assert.equal(q('.view.active').id, 'rounds');
   snap('rounds');
