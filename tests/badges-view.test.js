@@ -49,8 +49,8 @@ test('pins: the picked ones, or the hardest three, never more, nothing unknown',
   assert.equal(pinsHTML(['ace'], undefined), '');
   const picked = pinsHTML(['snowman', 'future', 'albatross'], theirs);
   assert.match(picked, /^<span class="pins" role="group" aria-label="Badges">/);
-  assert.equal(count(picked, 'class="bdg'), 1);
-  assert.equal(count(pinsHTML([], theirs), 'class="bdg'), 3);
+  assert.equal(count(picked, 'class="bdg '), 1);
+  assert.equal(count(pinsHTML([], theirs), 'class="bdg '), 3);
   const quiet = pinsHTML([], theirs, { quiet: true });
   assert.match(quiet, /^<span class="pins" aria-hidden="true">/);
   assert.doesNotMatch(quiet, /aria-label/);
