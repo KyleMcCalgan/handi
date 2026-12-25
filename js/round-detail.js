@@ -21,7 +21,7 @@
 //   older, newer   ids of the neighbouring rounds, or ''
 //   backLabel, readOnly, esc, signed, dateShort
 
-import { scoreBehind } from './hole-limit.js?v=20261225-10';
+import { scoreBehind } from './hole-limit.js?v=20261225-11';
 
 const WEEKDAY = (date) => {
   const [y, m, d] = String(date).split('-').map(Number);
@@ -101,7 +101,9 @@ export function roundDetailHTML(d) {
     ? `<div class="rd-status ${e(d.status.tone || 'plain')}"><strong>${e(d.status.title)}</strong><span>${e(d.status.text || '')}</span></div>`
     : '';
 
-  return `<div class="rd">
+  const more = [d.badges, here, notes].filter(Boolean).join('');
+
+  return `<div class="rd rd-round">
     <div class="rd-bar"><button type="button" class="link-btn back-link" data-round-back>‹ ${e(d.backLabel || 'Rounds')}</button>${actions}</div>
     <section class="panel rd-hero">
       <div class="rd-when">${e(WEEKDAY(r.date))}</div>
@@ -112,8 +114,8 @@ export function roundDetailHTML(d) {
     </section>
     <div class="cards cards3">${cards.join('')}</div>
     ${d.holesTable || d.lost ? `<div class="panel stack"><div class="panel-head"><div><h2>${d.holesTable ? 'Hole by hole' : 'On the course'}</h2></div></div>${holeStatBoxes(d.holeStats || {}, d.lost)}${d.holesTable || ''}${limitText(d.limited, r.score, counted)}</div>` : ''}
-    ${d.badges || ''}
-    ${here}${notes}${nav}
+    ${more ? `<div class="rd-more">${more}</div>` : ''}
+    ${nav}
     ${d.readOnly ? '' : `<div class="rd-danger"><button type="button" class="btn danger" data-delete-round="${e(r.id)}">Delete round</button></div>`}
   </div>`;
 }

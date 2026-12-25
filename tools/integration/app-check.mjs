@@ -1039,6 +1039,24 @@ await t('importing an older backup files the rounds under White tees and shares 
   assert.equal((await getDoc(doc(db, 'users/u1'))).data().ratingSet, 'men', 'the account keeps its rating table');
 });
 
+await t('Help has the import file format, and its example imports with every detail', async () => {
+  window.location.hash = '#help/import';
+  window.dispatchEvent(new window.Event('hashchange'));
+  await until(() => q('.view.active')?.id === 'importGuide', 'the page of the format');
+  assert.ok(q('#importGuide a[href="#help"]'));
+  const file = JSON.parse(q('#importGuide .ig-code[aria-label="Example of an import file"]').textContent);
+  // the settings are the ones the later checks expect, and the clubs stay as they are
+  const prepared = await globalThis.__accountHost.prepareImport({ name: 'handi-import.json', text: async () => JSON.stringify({ ...file, settings: base, clubs: [] }) });
+  assert.deepEqual([prepared.summary.rounds, prepared.summary.newRounds, prepared.summary.newCourses, prepared.summary.skipped], [2, 2, 1, 0]);
+  await prepared.commit();
+  const [full, nine] = [await saved(file.rounds[0].id), await saved(file.rounds[1].id)];
+  for (const key of ['date', 'score', 'par', 'holes', 'ratingSet', 'qualifying', 'rating', 'slope', 'notes', 'holeScores', 'putts', 'fairways', 'lost']) assert.deepEqual(full[key], file.rounds[0][key], key);
+  assert.deepEqual([full.courseName, full.teeName], ['Example Golf Club', 'White']);
+  assert.deepEqual([nine.holes, nine.score, nine.par, nine.qualifying, nine.lostTotal], [9, 44, 36, false, 2]);
+  for (const r of file.rounds) await deleteDoc(doc(globalThis.__db, 'users/u1/rounds/' + r.id));
+  await until(() => !q(`#historyTable .round-row[data-round="${file.rounds[0].id}"]`), 'the example to be gone');
+});
+
 /* ---------------------------------------------- hole by hole and Prince of Wales */
 await t('hole by hole scores are entered on the score step, fill in the score, and are saved with the round', async () => {
   const before = (await getDocs(collection(globalThis.__db, 'users/u1/rounds'))).docs.map((d) => d.id);

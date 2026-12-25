@@ -4,8 +4,8 @@
 // Anything about playing is inside an element with data-pn="<part>", which js/friends.js draws again by itself after a
 // check, so that a name or code that is being typed is left alone. Every name comes from another person and is escaped.
 
-import { avatarColors, initial } from './profile.js?v=20261225-10';
-import { company, rowHTML, switchHTML } from './playing.js?v=20261225-10';
+import { avatarColors, initial } from './profile.js?v=20261225-11';
+import { company, rowHTML, switchHTML } from './playing.js?v=20261225-11';
 
 export const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);

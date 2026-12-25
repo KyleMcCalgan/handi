@@ -1667,14 +1667,14 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     if (!(await page.isVisible('.shell'))) await appShown(page);
     for (const width of screen === 'phone' ? [320, 360, 412] : [760, 1000, 1280]) {
       await page.setViewportSize({ width, height: 860 });
-      for (const name of ['account', 'settings', 'help', 'privacy', 'terms']) {
+      for (const name of ['account', 'settings', 'help', 'help/import', 'privacy', 'terms']) {
         await page.evaluate((h) => (location.hash = '#' + h), name);
         await page.waitForTimeout(150);
-        await page.evaluate((h) => { if (h === 'account' || h === 'help') document.querySelectorAll('.view.active details').forEach((d) => (d.open = true)); }, name);
+        await page.evaluate((h) => { if (h === 'account' || h.startsWith('help')) document.querySelectorAll('.view.active details').forEach((d) => (d.open = true)); }, name);
         assert.deepEqual(await tooWide(page, '.view.active'), [], `${name} at ${width}`);
         if (process.env.SHOTS) {
           await page.waitForTimeout(200);
-          await page.screenshot({ path: join(process.env.SHOTS, `${screen}-${width}-${name}.png`), fullPage: true });
+          await page.screenshot({ path: join(process.env.SHOTS, `${screen}-${width}-${name.replace('/', '-')}.png`), fullPage: true });
         }
         await page.evaluate(() => document.querySelectorAll('.view.active details').forEach((d) => (d.open = false)));
       }

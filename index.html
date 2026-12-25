@@ -12,10 +12,10 @@
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%23d6edcc'/%3E%3Cg fill='none' stroke='%2320533c' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M30 82V20'/%3E%3Cpath d='M32 22h40L58 36l14 14H32'/%3E%3Cpath d='M20 82h60'/%3E%3C/g%3E%3C/svg%3E"
     />
-    <link rel="stylesheet" href="css/styles.css?v=20261225-10" />
-    <link rel="stylesheet" href="css/badges.css?v=20261225-10" />
-    <link rel="stylesheet" href="css/games.css?v=20261225-10" />
-    <link rel="stylesheet" href="game/game.css?v=20261225-10" />
+    <link rel="stylesheet" href="css/styles.css?v=20261225-11" />
+    <link rel="stylesheet" href="css/badges.css?v=20261225-11" />
+    <link rel="stylesheet" href="css/games.css?v=20261225-11" />
+    <link rel="stylesheet" href="game/game.css?v=20261225-11" />
   </head>
   <body>
     <!-- The splash screen. This script is all it needs, so it is right in the first paint and goes away even when the
@@ -466,7 +466,8 @@
           <div id="friendsPage"></div>
         </section>
         <section id="account" class="view">
-          <div class="settings">
+          <div class="settings settings-two">
+            <div class="set-col">
             <div class="panel">
               <div class="panel-head"><div><h2>Profile</h2></div></div>
               <form id="nameForm" class="set-block" novalidate>
@@ -522,12 +523,14 @@
                 <button class="btn" type="button" id="accountSignOut">Sign out</button>
               </div>
             </div>
-
+            </div>
+            <div class="set-col">
             <div class="panel">
               <div class="panel-head">
                 <div>
                   <h2>Backup</h2>
                   <p>A file with your rounds, yardage book, own ratings and settings. Scorecards, starred courses, friends and Handi Golf are not in it.</p>
+                  <p><a class="link-btn" href="#help/import">Import rounds from another golf app</a></p>
                 </div>
               </div>
               <div class="set-actions">
@@ -568,12 +571,14 @@
                 </form>
               </details>
             </div>
+            </div>
             <p class="legal-links"><a href="#privacy">Privacy notice</a><a href="#terms">Terms of use</a></p>
           </div>
         </section>
 
         <section id="settings" class="view">
-          <div class="settings">
+          <div class="settings settings-two">
+            <div class="set-col">
             <div class="panel" id="calcSettings">
               <div class="panel-head">
                 <div>
@@ -621,7 +626,8 @@
               </div>
               <div class="seg" id="settingsUnit" role="group" aria-label="Distances in"></div>
             </div>
-
+            </div>
+            <div class="set-col">
             <div class="panel" id="soundPanel">
               <div class="panel-head">
                 <div>
@@ -685,13 +691,16 @@
               <a class="cl-row" href="#privacy"><span class="cl-main"><strong>Privacy notice</strong></span><span class="cl-go" aria-hidden="true">›</span></a>
               <a class="cl-row" href="#terms"><span class="cl-main"><strong>Terms of use</strong></span><span class="cl-go" aria-hidden="true">›</span></a>
             </div>
+            </div>
           </div>
         </section>
+        <section id="importGuide" class="view"></section>
         <section id="guide" class="view">
           <div class="help">
             <input id="helpSearch" class="field search" type="search" placeholder="Search help" aria-label="Search help" autocomplete="off" />
             <p class="hint" id="helpFound" role="status"></p>
 
+            <div class="help-col">
             <section class="help-group">
               <h2>Getting started</h2>
               <div class="panel help-list">
@@ -1021,7 +1030,8 @@
                 </details>
               </div>
             </section>
-
+            </div>
+            <div class="help-col">
             <section class="help-group">
               <h2>Games and their rules</h2>
               <div class="panel help-list" id="helpGames"></div>
@@ -1123,6 +1133,16 @@
                     </p>
                   </div>
                 </details>
+                <details class="fold" data-words="ai chatgpt claude csv json format file convert transfer move switch spreadsheet">
+                  <summary>Bring in rounds from another golf app</summary>
+                  <div class="guide-content fold-body">
+                    <p>
+                      Give the data from your old app to an AI, together with instructions that Handi has ready for you. It makes a
+                      file for <strong>Import backup</strong> on the <a href="#account">Account</a> page.
+                      <a href="#help/import">See the steps and the exact file format</a>.
+                    </p>
+                  </div>
+                </details>
                 <details class="fold" data-words="remove close leave data gdpr popia">
                   <summary>Delete my account</summary>
                   <div class="guide-content fold-body">
@@ -1137,6 +1157,7 @@
                 </details>
               </div>
             </section>
+            </div>
             <p class="legal-links"><a href="#privacy">Privacy notice</a><a href="#terms">Terms of use</a></p>
           </div>
         </section>
@@ -1261,6 +1282,6 @@
       </div>
     </div>
     <div id="toast" class="toast" role="status"></div>
-    <script type="module" src="js/app.js?v=20261225-10"></script>
+    <script type="module" src="js/app.js?v=20261225-11"></script>
   </body>
 </html>

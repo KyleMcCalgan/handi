@@ -8,9 +8,9 @@
 
 import {
   BADGES, GROUPS, GRADES, MAX_PINS, badgeOf, needsText, topGrade, topCount, spokenBadge, cleanPins, pinsToShow, hardestFirst,
-} from './badge-list.js?v=20261225-10';
-import { badgeHTML, tierArtHTML, TICK, LOCK } from './badge-art.js?v=20261225-10';
-import { wake, playBadge } from './sound.js?v=20261225-10';
+} from './badge-list.js?v=20261225-11';
+import { badgeHTML, tierArtHTML, TICK, LOCK } from './badge-art.js?v=20261225-11';
+import { wake, playBadge } from './sound.js?v=20261225-11';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const SHOWN_ROUNDS = 10;
@@ -413,7 +413,12 @@ export function createBadgesPage(root, host) {
 
   /** A press on a big badge. */
   function pressed(grade) {
-    if (grade !== current()) return goTo(grade); // the edge of the card beside
+    if (grade !== current()) {
+      const t = track();
+      if (!t?.clientWidth || t.scrollWidth > t.clientWidth + 1) return goTo(grade); // the edge of the card beside
+      mark(grade); // a wide screen shows every card: there is nowhere to glide to, so it plays at once
+      played = grade;
+    }
     picked = grade;
     const slide = slideOf(grade);
     if (stateOf(host.result().badges.get(openId), grade) !== 'unlocked') return run(slide, 'shake');

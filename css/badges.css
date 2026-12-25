@@ -911,6 +911,33 @@
   margin: 8px 0 0;
   font-weight: 650;
 }
+/* a wide screen has room for every tier at once: nothing to swipe, so no arrows and no rail */
+@media (min-width: 1280px) {
+  .bd {
+    max-width: none;
+  }
+  .bd-tiers {
+    margin: 18px 0 0;
+  }
+  .bd-track,
+  .one .bd-track {
+    justify-content: center;
+    gap: 14px;
+    padding: 2px 0;
+    overflow: hidden;
+  }
+  .bd-slide {
+    flex: 1 1 0;
+    max-width: 420px;
+  }
+  .bd-arrow,
+  .bd-rail {
+    display: none;
+  }
+  .bd-hero .bd-sum {
+    margin-top: 16px;
+  }
+}
 
 @keyframes pm-beat {
   30% {

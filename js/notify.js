@@ -1,6 +1,6 @@
 // What the Notifications panel in Settings shows on this device (pure; js/notify-view.js draws it and does the work).
 
-import { deviceKind } from './install.js?v=20261225-10';
+import { deviceKind } from './install.js?v=20261225-11';
 
 /**
  * { state, note }. `supported`: the browser has notifications; `permission`: its own answer; `on`: turned on here.

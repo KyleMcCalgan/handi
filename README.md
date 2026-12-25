@@ -200,6 +200,7 @@ Importing adds courses to the shared catalogue when they are new, reuses ones th
 │   ├── account.js        The Account page
 │   ├── delete-account.js Deletes everything kept about a player, and takes their name out of what others still need
 │   ├── help-page.js      Searching the Help page (its text is in index.html)
+│   ├── import-guide.js   The page #help/import: the format of an import file, and the text to give to an AI
 │   ├── legal.js          The privacy notice and terms (draft); legal-details.js holds what only the owner can supply
 │   ├── legal-view.js     Shows them in the app and while signed out
 │   ├── offline.js        Registers sw.js and looks for new versions

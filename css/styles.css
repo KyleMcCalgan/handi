@@ -1995,10 +1995,27 @@ body.on-play .main {
 }
 
 /* ---- Settings ------------------------------------------------------------------ */
-.settings {
+.settings,
+.set-col {
   display: grid;
   gap: 18px;
+}
+.settings {
   max-width: 760px;
+}
+.set-col {
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+}
+/* a wide screen: the panels of Settings and Account stand in two columns */
+@media (min-width: 1280px) {
+  .settings-two {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-width: none;
+  }
+  .settings-two > .legal-links {
+    grid-column: 1 / -1;
+  }
 }
 .import-preview {
   margin-top: 16px;
@@ -3649,6 +3666,32 @@ body.dlg-open {
 }
 .rd .cards {
   margin: 0;
+}
+.rd-more {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+/* a wide screen: the score beside its numbers, the holes over the whole width, and the rest beside each other */
+@media (min-width: 1280px) {
+  .rd-round {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    max-width: none;
+  }
+  .rd-round > :not(.rd-hero, .cards) {
+    grid-column: 1 / -1;
+  }
+  .rd-round .stack {
+    margin-bottom: 0;
+  }
+  .rd-more {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+  .rd-more > * {
+    flex: 1 1 400px;
+  }
 }
 .rd-notes {
   margin: 0;
@@ -7464,6 +7507,27 @@ a.cl-row {
   margin: 6px 2px 0;
   font-size: 12.5px;
 }
+.help-col {
+  min-width: 0;
+}
+/* a wide screen: the groups stand in two columns, each its own, so opening an answer moves nothing in the other */
+@media (min-width: 1280px) {
+  .help {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 24px;
+    align-items: start;
+    max-width: none;
+  }
+  .help > .search,
+  .help > #helpFound,
+  .help > .legal-links {
+    grid-column: 1 / -1;
+  }
+  /* a search that leaves one column empty: the other starts at the left */
+  .help-col:not(:has(> .help-group:not([hidden]))) {
+    display: none;
+  }
+}
 .help-group {
   margin-bottom: 22px;
 }
@@ -7493,6 +7557,78 @@ a.cl-row {
 }
 .help-list .guide-steps li {
   align-items: center;
+}
+/* the import file format (js/import-guide.js) */
+.ig,
+.ig-col {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  align-content: start;
+}
+.ig {
+  max-width: 760px;
+}
+.ig .guide-content {
+  font-size: 14px;
+  line-height: 1.6;
+}
+#importGuide > .back-link {
+  display: inline-block;
+  margin-bottom: 16px;
+}
+.ig .guide-content h2 {
+  margin-bottom: 0;
+  color: var(--text);
+}
+.ig .guide-content > p {
+  color: inherit;
+  font-size: 14px;
+}
+.ig-steps {
+  margin: 0;
+  padding-left: 22px;
+}
+.ig-steps li + li {
+  margin-top: 6px;
+}
+.ig-folds > .fold + .fold {
+  border-top: 1px solid var(--border);
+}
+.ig-rows {
+  margin: 0;
+}
+.ig-rows dt .hint {
+  display: block;
+  font-weight: 400;
+}
+.ig-rows dt,
+.ig-rows dd {
+  overflow-wrap: anywhere;
+}
+.ig-code {
+  max-height: 620px;
+  margin: 12px 0;
+  padding: 14px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #f6f9f6;
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ig-code:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+@media (min-width: 1280px) {
+  .ig {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-width: none;
+  }
 }
 .lg-tabs a {
   border-radius: 7px;
