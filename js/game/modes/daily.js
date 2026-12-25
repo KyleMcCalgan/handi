@@ -2,10 +2,10 @@
 // resumable draft, result, friends leaderboard, streak and share text
 // (docs/game.md 7). DOM-touching, but the helpers at the top are pure.
 
-import { GEN_VERSION } from '../constants.js?v=20261225-7';
-import { dailyHoles } from '../generate.js?v=20261225-7';
-import { newHoleState, replay, scoreName, isValidInput } from '../rules.js?v=20261225-7';
-import { h, createPlay, resultCard, formatVsPar, toneFor } from '../ui.js?v=20261225-7';
+import { GEN_VERSION } from '../constants.js?v=20261225-8';
+import { dailyHoles } from '../generate.js?v=20261225-8';
+import { newHoleState, replay, scoreName, isValidInput } from '../rules.js?v=20261225-8';
+import { h, createPlay, resultCard, formatVsPar, toneFor } from '../ui.js?v=20261225-8';
 
 export const DRAFT_VERSION = 1;
 const LEADERBOARD_CAP = 30;

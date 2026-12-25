@@ -10,9 +10,9 @@
 //
 // No DOM in here. The views call these functions and render the results.
 
-import { createGameBackend } from './game-firebase.js?v=20261225-7';
-import { askAgain, isRefused } from './connection.js?v=20261225-7';
-import { buildShared, buildSharedRounds, signature } from './profile.js?v=20261225-7';
+import { createGameBackend } from './game-firebase.js?v=20261225-8';
+import { askAgain, isRefused } from './connection.js?v=20261225-8';
+import { buildShared, buildSharedRounds, signature } from './profile.js?v=20261225-8';
 
 const PUBLISH_DELAY_MS = 2000;
 const SHARED_TTL_MS = 60 * 1000;
