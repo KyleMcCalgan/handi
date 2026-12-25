@@ -8,8 +8,8 @@
 // Without hole scores a round counts in full. Without a stroke index nobody knows which holes the extra shots fall on, so
 // every hole gets one: the limit is then never too strict. Before there is a handicap it is par + 5, as in the WHS rules.
 
-import { calculate } from './handicap.js?v=20261225-14';
-import { courseHandicap } from './courses.js?v=20261225-14';
+import { calculate } from './handicap.js?v=20261225-15';
+import { courseHandicap } from './courses.js?v=20261225-15';
 
 const FIRST_LIMIT = 5;
 const MODES = [['rating', true], ['overPar', false]];

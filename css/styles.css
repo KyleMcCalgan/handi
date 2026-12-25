@@ -3184,70 +3184,82 @@ label.rs-label {
   .add-backdrop[hidden] {
     display: none;
   }
+  /* two separate blocks that spring up one after the other, the lower one first */
   .add-menu {
     display: grid;
-    gap: 4px;
+    gap: 16px;
     position: fixed;
     left: 50%;
-    bottom: calc(70px + env(safe-area-inset-bottom));
+    bottom: calc(82px + env(safe-area-inset-bottom));
     z-index: 46;
-    width: min(300px, calc(100vw - 28px));
-    padding: 6px;
-    border-radius: 16px;
-    background: #123e2d;
-    box-shadow: 0 10px 30px #09241666;
-    transform: translate(-50%, 16px) scale(0.6);
-    transform-origin: 50% 100%;
-    opacity: 0;
+    width: min(330px, calc(100vw - 28px));
+    transform: translateX(-50%);
+    pointer-events: none;
     visibility: hidden;
-    transition:
-      transform 0.15s,
-      opacity 0.15s,
-      visibility 0s 0.15s;
+    transition: visibility 0s 0.15s;
   }
   .add-menu.open {
-    transform: translate(-50%, 0) scale(1);
-    opacity: 1;
     visibility: visible;
-    /* overshoots a little, then settles */
-    transition:
-      transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1),
-      opacity 0.15s;
+    transition: none;
   }
   .add-menu button {
     display: flex;
     align-items: center;
-    gap: 12px;
-    min-height: 56px;
-    padding: 8px 12px;
-    border: 0;
-    border-radius: 11px;
-    background: #1c5039;
+    gap: 16px;
+    min-height: 92px;
+    padding: 16px 18px;
+    border: 1px solid #ffffff26;
+    border-radius: 20px;
+    background: #123e2d;
+    box-shadow: 0 12px 30px #06180d66;
     color: #fff;
     text-align: left;
+    opacity: 0;
+    transform: translateY(28px) scale(0.85);
+    transition:
+      transform 0.15s,
+      opacity 0.15s;
   }
   .add-menu button:active {
     background: #286148;
   }
+  .add-menu.open button {
+    pointer-events: auto;
+    opacity: 1;
+    transform: none;
+    /* overshoots a little, then settles */
+    transition:
+      transform 0.32s cubic-bezier(0.34, 1.56, 0.64, 1),
+      opacity 0.15s;
+  }
+  .add-menu.open button:first-child {
+    transition-delay: 0.06s;
+  }
   .add-menu svg {
     flex: none;
-    width: 22px;
-    height: 22px;
-    color: #d6edcc;
+    width: 56px;
+    height: 56px;
+    padding: 14px;
+    border-radius: 50%;
+    background: #d6edcc;
+    color: #20533c;
   }
   .add-menu span {
     display: grid;
+    gap: 4px;
   }
   .add-menu strong {
-    font-size: 15px;
+    font-size: 17px;
   }
   .add-menu small {
     color: #b5cfbf;
-    font-size: 12px;
+    font-size: 13px;
+    line-height: 1.35;
   }
   @media (prefers-reduced-motion: reduce) {
     .add-menu,
-    .add-menu.open,
+    .add-menu button,
+    .add-menu.open button,
     .bottomnav .bn-add span {
       transition: none;
     }

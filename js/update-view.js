@@ -1,6 +1,6 @@
 // The "Updates" panel in Settings: looks for a new version of Handi, and starts it.
 
-import { findUpdate, offlineSupported, VERSION } from './offline.js?v=20261225-14';
+import { findUpdate, offlineSupported, VERSION } from './offline.js?v=20261225-15';
 
 const KEY = 'handi.updating'; // set just before starting the new version, to say so afterwards
 const $ = (id) => document.getElementById(id);

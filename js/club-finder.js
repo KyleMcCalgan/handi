@@ -3,7 +3,7 @@
 // host: { clubs() -> clubs in metres, or null while they load, unit() -> 'm' | 'yd', openBook?() }
 // With `openBook`, a player with no distances yet gets a button that goes to the yardage book.
 
-import { WINDS, MISSES, fromMetres, toMetres, playsLike, shotsFor } from './yardage.js?v=20261225-14';
+import { WINDS, MISSES, fromMetres, toMetres, playsLike, shotsFor } from './yardage.js?v=20261225-15';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
