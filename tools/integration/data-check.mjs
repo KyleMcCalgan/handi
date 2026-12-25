@@ -304,6 +304,31 @@ await t('updateRoundSnapshots can change the rating and the rating set of a roun
 
 /* --------------------------------------------------- deleting an account */
 
+await t('writeNotes changes nothing but the note, and never brings back a deleted round', async () => {
+  const { writeNotes } = await import(new URL('../../js/played-firebase.js', import.meta.url).href);
+  await env.clearFirestore();
+  const db = as('u1');
+  const saved = {
+    date: '2026-12-01', courseId: 'royaldurban', teeId: 'white', courseName: 'Royal Durban', teeName: 'White', holes: 18,
+    ratingSet: 'men', score: 90, par: 72, qualifying: true, notes: 'windy', holeScores: Array(18).fill(1),
+  };
+  const at = (id) => doc(db, 'users/u1/rounds/' + id);
+  const stored = async (id) => (await getDoc(at(id))).data();
+  await setDoc(at('a'), saved);
+  await setDoc(at('b'), saved);
+  const note = { mode: 'overPar', before: 15.2, after: 15, value: 18 };
+  // one of the batch is gone and one note is wrong: the others are still written
+  const refused = await writeNotes('u1', [{ id: 'a', played: note }, { id: 'deleted', played: note }, { id: 'b', played: { handi: 9 } }]);
+  assert.deepEqual(refused.sort(), ['b', 'deleted']);
+  assert.deepEqual(await stored('a'), { ...saved, played: note });
+  assert.deepEqual(await stored('b'), saved);
+  assert.equal(await stored('deleted'), undefined);
+  assert.deepEqual(await writeNotes('u1', [{ id: 'a', played: { players: 2, scored: 1 } }]), []);
+  assert.deepEqual(await stored('a'), { ...saved, played: { players: 2, scored: 1 } });
+  assert.deepEqual(await writeNotes('u1', [{ id: 'a', played: null }]), []);
+  assert.deepEqual(await stored('a'), saved);
+});
+
 const { deletePlayerData } = await import(new URL('../../js/delete-account.js', import.meta.url).href);
 
 // Two players with something in every place the app keeps anything. `zed` deletes the account; `pal` stays.

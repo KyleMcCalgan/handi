@@ -6,7 +6,8 @@
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebase/rules-unit-testing';
 import { FORMATS, newFormat } from '../js/formats.js';
-import { doc, setDoc, updateDoc, getDoc, getDocs, deleteDoc, collection, collectionGroup, query, where, writeBatch, serverTimestamp, Timestamp } from 'firebase/firestore';
+import { BADGES, encodeCounts } from '../js/badge-list.js';
+import { doc, setDoc, updateDoc, getDoc, getDocs, deleteDoc, collection, collectionGroup, query, where, writeBatch, serverTimestamp, Timestamp, deleteField } from 'firebase/firestore';
 
 const [host, port] = (process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8080').split(':');
 const env = await initializeTestEnvironment({
@@ -1050,6 +1051,76 @@ await check('where a player gets notifications is theirs alone', async () => {
   await ok(getDocs(collection(as('u1'), 'users/u1/devices')));
   await no(deleteDoc(doc(as('u2'), 'users/u1/devices/d1')));
   await ok(deleteDoc(doc(as('u1'), 'users/u1/devices/d1')));
+});
+
+/* ---- badges: the note on a round, what a player keeps about them, and what friends read ---- */
+
+await reset();
+const note = { mode: 'differential', best: 8, of: 20, before: 15.2, after: 14.1, value: -0.2, players: 4, scored: 3, handi: 3, game: 'match', won: true };
+const mine = (id) => doc(as('u1'), 'users/u1/rounds/' + id);
+const everyHole = { holeScores: Array(18).fill(1), putts: Array(18).fill(2), fairways: Array(18).fill('left'), lost: Array(18).fill(9) };
+await check('a round can carry a whole note, part of one, or none (an older version)', async () => {
+  await ok(setDoc(mine('n1'), round({ ...everyHole, scorecardId: 'x'.repeat(100), notes: 'n'.repeat(500), played: note })));
+  await ok(setDoc(mine('n2'), round({ played: { mode: 'overPar' } })));
+  await ok(setDoc(mine('n3'), round({ played: { players: 1, scored: 0 } })));
+  await ok(setDoc(mine('n4'), round()));
+  for (const f of FORMATS) await ok(setDoc(mine('g'), round({ played: { game: f.type, won: false } })));
+});
+await check('a note that is not right is refused', async () => {
+  const bad = [
+    'x', [], {}, { more: 1 }, { mode: 'x' }, { before: 1 }, { after: 1 }, { value: 1 }, { best: 8, of: 20 },
+    { mode: 'overPar', best: 8 }, { mode: 'overPar', of: 20 }, { mode: 'overPar', best: 0, of: 20 }, { mode: 'overPar', best: 8, of: 21 }, { mode: 'overPar', best: 1.5, of: 20 },
+    { mode: 'overPar', before: '1' }, { mode: 'overPar', after: 10000 }, { mode: 'overPar', value: null },
+    { players: 0 }, { players: 5 }, { players: 1.5 }, { scored: 4 }, { scored: -1 }, { handi: 4 }, { handi: '1' },
+    { game: 'chess' }, { won: true }, { game: 'skins', won: 1 },
+  ];
+  for (const played of bad) await no(setDoc(mine('bad'), round({ played })));
+});
+await check('the note alone can be changed or taken off, and never makes a round', async () => {
+  await ok(setDoc(mine('n4'), round(everyHole)));
+  await ok(updateDoc(mine('n4'), { played: note }));
+  await ok(updateDoc(mine('n4'), { played: { players: 2, scored: 1 } }));
+  await no(updateDoc(mine('n4'), { played: { handi: 9 } }));
+  await ok(updateDoc(mine('n4'), { played: deleteField() }));
+  await no(updateDoc(mine('nothing'), { played: note }));
+  await no(updateDoc(doc(as('u2'), 'users/u1/rounds/n4'), { played: note }));
+});
+await check('an older version still writes the whole round over one with a note', async () => {
+  await ok(setDoc(mine('n1'), round(everyHole)));
+  await ok(updateDoc(mine('n2'), { rating: 70, slope: 120, ratingSource: 'mine' }));
+});
+
+await check('the badges a player keeps are theirs alone', async () => {
+  const at = doc(as('u1'), 'users/u1/game/badges');
+  const kept = Object.fromEntries(Array.from({ length: 200 }, (_, i) => ['sc-' + i, { players: 4, scored: 3, handi: 3, game: 'match', won: true }]));
+  await ok(setDoc(at, { pins: ['ace', 'greens', 'birdie'], seen: true }, { merge: true }));
+  await ok(setDoc(at, { kept }, { merge: true }));
+  await ok(setDoc(at, { kept: { 'sc-1': { players: 2, scored: 1, game: deleteField(), won: deleteField() } } }, { merge: true }));
+  await ok(getDoc(at));
+  await no(getDoc(doc(as('u2'), 'users/u1/game/badges')));
+  await no(setDoc(doc(as('u2'), 'users/u1/game/badges'), { seen: true }, { merge: true }));
+  await no(deleteDoc(doc(as('u2'), 'users/u1/game/badges')));
+  await ok(deleteDoc(at));
+});
+
+const stats = (extra = {}) => ({
+  name: 'N'.repeat(24), level: 'full', handicap: -10.5, mode: 'differential', roundsCount: 99999, qualifyingCount: 99999,
+  best: { over: -10, score: 62, par: 72, date: '2026-12-01', course: 'C'.repeat(80) },
+  recent: Array(5).fill({ date: '2026-12-01', course: 'C'.repeat(80), score: 90, par: 72, q: true }),
+  game: { holes: 99999, avgVsPar: 1.25, bestStreak: 99, birdies: 999, eagles: 99, holesInOne: 9, dailyStreak: 99, dailyBest: 99, dailyLast: '2026-12-01' },
+  updatedAt: serverTimestamp(), ...extra,
+});
+const all = encodeCounts(Object.fromEntries(BADGES.map((b) => [b.id, [99999, 99999, 99999, 99999]])));
+const share = (extra) => setDoc(doc(as('u1'), 'sharedStats/u1'), stats(extra));
+await check('the largest summary there is, with every badge and three pins, is within the steps the rules may take', async () => {
+  await ok(share({ badges: all, pins: ['coursebest', 'threeputt', 'weekender'] }));
+});
+await check('a summary without the new fields is still accepted (an older version)', () => ok(share()));
+await check('badges and pins that are not right are refused', async () => {
+  await ok(share({ badges: 'ace 0 0 0 1', pins: ['ace'] }));
+  for (const badges of ['', 'ace', 'ace 0 0 0', 'ace 0 0 0 1,', 'Ace 0 0 0 1', 'ace 0 0 0 100000', 'ace 0 0 0 1 2', '<b> 0 0 0 1', 1, ['ace 0 0 0 1'], Array(120).fill('ace 0 0 0 1').join(',') + ','.repeat(1500)])
+    await no(share({ badges }));
+  for (const pins of [[], ['a'], ['ace', 'birdie', 'eagle', 'greens'], ['Ace'], ['ace '], [1], 'ace', { ace: 1 }]) await no(share({ pins }));
 });
 
 await env.cleanup();

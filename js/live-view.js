@@ -12,6 +12,7 @@
 //   context()                 see courseContext() in js/app.js
 //   chooseRatingSet(set), savedRound(id), status(), openHit(), changed()
 //   adding(id)                a round is about to be saved, new or corrected
+//   claimed(cardId)           optional: the places on a card held by an account, when known without asking, else null
 //   added(round)              a new one is on its way;  ready(id, players)  and these others on the card can add theirs
 //   deleteRound(id, words)    asks first; `words` replace the usual question
 //   go(sub, history)          '' | hole number | 'card' | 'finish'
@@ -23,6 +24,7 @@
 import * as cd from './course-data.js?v=20261225-8';
 import * as sc from './scorecards-firebase.js?v=20261225-8';
 import * as lv from './live.js?v=20261225-8';
+import { cardPart, withCardPart } from './played.js?v=20261225-8';
 import { markOf } from './marks.js?v=20261225-8';
 import { describeError } from './firebase.js?v=20261225-8';
 import { cardFor, myRatingKey } from './courses.js?v=20261225-8';
@@ -410,6 +412,11 @@ export function createLive(root, host) {
     const fresh = lv.playerRound(id, card, 0, { ratingSet, rating: ratingFor(card) || (fix ? null : kept) });
     // A correction updates the saved round. One that was deleted stays deleted, unless there never was one.
     const round = !fix || fix.before.players[0].save === 'none' ? fresh : !saved ? null : saved.holes === 9 && fresh.holes === 18 ? { ...fresh, notes: saved.notes } : lv.correctedRound(saved, card);
+    // what the badges need from the card (js/played.js). Who is on it is used only if it is known already: nothing waits
+    if (round) {
+      const played = withCardPart(saved?.played, cardPart(card, 0, host.claimed?.(id) ?? null));
+      if (played) round.played = played;
+    }
 
     const { teeId, teeName } = card.players[0];
     const entry = {

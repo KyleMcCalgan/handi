@@ -20,6 +20,7 @@
 import * as cd from './course-data.js?v=20261225-8';
 import * as sc from './scorecards-firebase.js?v=20261225-8';
 import * as jn from './joining.js?v=20261225-8';
+import { cardPart } from './played.js?v=20261225-8';
 import { pictureOf, drawPicture, captionFor, pictureName } from './scorecard-image.js?v=20261225-8';
 import { newCode } from './codes.js?v=20261225-8';
 import { MAX_PLAYERS, handicapOf, playerRound, roundIdFor, saveKind } from './live.js?v=20261225-8';
@@ -348,6 +349,8 @@ export function createJoining(root, host) {
       const context = host.context();
       if (uid !== mine || !context) return;
       const round = playerRound(id, card, entry.player, { ratingSet: context.ratingSet, rating: cd.ratingOn(card.courseId, tees.teeId, context) });
+      // for the badges. Who else is on the card is not known here; it is filled in later (js/played-keeper.js)
+      round.played = cardPart(card, entry.player, null);
       host.adding(round.id);
       sc.addRound(uid, round).catch(problem('Could not add the round'));
       host.added(round);
@@ -761,6 +764,8 @@ export function createJoining(root, host) {
     },
     begun,
     share,
+    /** The places on a card of yours that an account holds, when its list is being watched, else null. */
+    claimed: (id) => (on?.id === id && on.claims ? on.claims.map((c) => c.player) : null),
     paint,
     boxHTML,
     invitesHTML,
