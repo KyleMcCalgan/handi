@@ -5644,6 +5644,30 @@ body.on-play .offline-bar {
 #formatOverlay .modal {
   padding: 20px;
 }
+/* the rules of a game, over whatever was open: the window scrolls, and its close button stays */
+#guideOverlay .modal {
+  max-height: calc(100vh - 40px);
+  max-height: calc(100dvh - 40px);
+  padding: 0 20px 20px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+#guideOverlay .modal-header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  margin: 0 -20px 12px;
+  padding: 16px 20px 12px;
+  background: #fff;
+}
+#helpGames .btn {
+  min-height: 44px;
+  margin-top: 10px;
+}
+#guideOverlay .iconbtn {
+  width: 44px;
+  height: 44px;
+}
 #formatOverlay .modal-header {
   margin-bottom: 12px;
 }
@@ -5710,6 +5734,11 @@ body.on-play .offline-bar {
 .fp-tile small {
   color: #566a5e;
   font-size: 13px;
+}
+.fp-tile .gm-rules {
+  align-self: stretch;
+  min-width: 52px;
+  font-size: 14px;
 }
 .fp-tile .fp-needs {
   color: #8a5f1d;
@@ -6002,6 +6031,10 @@ body.on-play .offline-bar {
   min-height: 32px;
   margin-left: auto;
   font-size: 14px;
+}
+.gm-top .gm-rules {
+  min-height: 44px;
+  margin-left: 0;
 }
 .gm-panel p {
   margin: 0;

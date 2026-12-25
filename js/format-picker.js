@@ -1,6 +1,7 @@
 // The window for choosing the game a group plays and setting it up: the sides, and the handicap shots.
 // js/live-start.js and js/live-view.js open it with show(options):
-//   game          { type, pairs, on } or null for just scoring; `on` is the handicap switch
+//   game          { type, pairs, on, wolfFirst } or null for just scoring; `on` is the handicap switch, and `wolfFirst`
+//                 is only there when the wolf tees off first
 //   seats         one object per player, in the order of the card. Done writes the choices back into them:
 //                   name
 //                   handicap, mode   the text in the field, and how it was worked out (see toShots in js/formats.js)
@@ -12,13 +13,14 @@
 //   done(game)    the choice, in the same form as `game`
 // Closing the window in any other way changes nothing. `host` is { open(id), close(id), closeHelp() }.
 
-import { FORMATS, GROUPS, LEAST_SHOTS, MOST_SHOTS, formatOf, fits, hasShots, inPairs, mayPair, newFormat, readFormat, toShots } from './formats.js?v=20261225-9';
-import { RATING_MIN, blockFor, effectiveRating } from './courses.js?v=20261225-9';
+import { FORMATS, GROUPS, LEAST_SHOTS, MOST_SHOTS, formatOf, fits, hasShots, inPairs, mayPair, newFormat, readFormat, toShots } from './formats.js?v=20261225-10';
+import { RATING_MIN, blockFor, effectiveRating } from './courses.js?v=20261225-10';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 export const listed = (names) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
-export const helpButton = (type, name) => `<button type="button" class="info-trigger" data-help="game-${type}" aria-expanded="false" aria-label="The rules of ${esc(name)}">i</button>`;
+/** Opens the rules of a game in a window (js/app.js hears it). */
+export const rulesButton = (type, name) => `<button type="button" class="link-btn gm-rules" data-game-rules="${type}" aria-haspopup="dialog" aria-label="Rules of ${esc(name)}">Rules</button>`;
 
 /* ------------------------------------------------------------- the seats */
 
@@ -46,7 +48,7 @@ const evenSides = (seats) => seats.length === 4 && seats.every((x) => x.side ===
 export function buildFormat(game, seats, { holes, nineIndex = false, marks = null, shotsFor }) {
   if (!game) return null;
   const at = { players: seats.length, holes };
-  const format = newFormat(game.type, { ...at, pairs: game.pairs, nineIndex });
+  const format = newFormat(game.type, { ...at, pairs: game.pairs, nineIndex, wolfFirst: game.wolfFirst });
   if (format.sides && evenSides(seats)) format.sides = seats.map((x) => x.side);
   if (format.marks && marks) format.marks = marks;
   if (game.on && hasShots(game.type)) format.shots = seats.map((x, p) => (x.byHand ? x.shots : shotsFor(x, p)));
@@ -69,7 +71,7 @@ export function createFormatPicker(host) {
   let error = '';
 
   const shotsOf = (p) => (seats[p].byHand ? seats[p].shots : o.shotsFor(seats[p], p));
-  const chosen = () => (game.type ? { type: game.type, pairs: mayPair(game.type, seats.length) && game.pairs, on: hasShots(game.type) && game.on } : null);
+  const chosen = () => (game.type ? { type: game.type, pairs: mayPair(game.type, seats.length) && game.pairs, on: hasShots(game.type) && game.on, ...(game.type === 'wolf' && game.wolfFirst ? { wolfFirst: true } : {}) } : null);
   const twoSides = () => inPairs(game.type, seats.length) || (mayPair(game.type, seats.length) && game.pairs);
 
   /* ---- what a game needs */
@@ -82,6 +84,9 @@ export function createFormatPicker(host) {
   const pairsHTML = () =>
     `<div class="rs-seg lv-wide" role="group" aria-label="Alone or in pairs">${[[false, 'Everybody alone'], [true, 'In pairs']].map(([v, name]) => `<button type="button" class="${game.pairs === v ? 'on' : ''}" aria-pressed="${game.pairs === v}" data-format-pairs="${v ? 1 : ''}">${name}</button>`).join('')}</div>`;
 
+  const wolfTeeHTML = () =>
+    `<div class="fp-tee"><span id="fpTee">The wolf tees off</span><div class="rs-seg lv-wide" role="group" aria-labelledby="fpTee">${[[false, 'Last'], [true, 'First']].map(([v, name]) => `<button type="button" class="${Boolean(game.wolfFirst) === v ? 'on' : ''}" aria-pressed="${Boolean(game.wolfFirst) === v}" data-format-wolf="${v ? 1 : ''}">${name}</button>`).join('')}</div></div>`;
+
   const shown = (n) => (n === null ? '–' : n);
   const shotRow = (x, p) => {
     const n = shotsOf(p);
@@ -93,7 +98,7 @@ export function createFormatPicker(host) {
     `<label class="toggle"><input type="checkbox" data-format-switch${game.on ? ' checked' : ''}><span><strong>Handicap shots</strong><span class="hint">Everybody on the card sees the shots.</span></span></label>${game.on ? `<ul class="fp-seats">${seats.map(shotRow).join('')}</ul>` : ''}`;
 
   function setupHTML() {
-    const parts = [mayPair(game.type, seats.length) ? pairsHTML() : '', twoSides() ? sidesHTML() : '', hasShots(game.type) ? shotsHTML() : ''].join('');
+    const parts = [mayPair(game.type, seats.length) ? pairsHTML() : '', twoSides() ? sidesHTML() : '', game.type === 'wolf' ? wolfTeeHTML() : '', hasShots(game.type) ? shotsHTML() : ''].join('');
     return parts && `<div class="fp-setup">${parts}</div>`;
   }
 
@@ -101,7 +106,7 @@ export function createFormatPicker(host) {
 
   function tile(f, needs = '') {
     const on = game.type === f.type;
-    return `<li class="fp-game${on ? ' on' : ''}"><div class="fp-tile"><button type="button" data-format="${f.type}" aria-pressed="${on}"${needs ? ' disabled' : ''}><strong>${esc(f.name)}</strong><small>${esc(f.line)}</small>${needs ? `<small class="fp-needs">${esc(needs)}</small>` : ''}</button>${helpButton(f.type, f.name)}</div>${on ? setupHTML() : ''}</li>`;
+    return `<li class="fp-game${on ? ' on' : ''}"><div class="fp-tile"><button type="button" data-format="${f.type}" aria-pressed="${on}"${needs ? ' disabled' : ''}><strong>${esc(f.name)}</strong><small>${esc(f.line)}</small>${needs ? `<small class="fp-needs">${esc(needs)}</small>` : ''}</button>${rulesButton(f.type, f.name)}</div>${on ? setupHTML() : ''}</li>`;
   }
 
   function render() {
@@ -190,6 +195,9 @@ export function createFormatPicker(host) {
     else if ((el = hit('-pairs'))) {
       game.pairs = Boolean(el.dataset.formatPairs);
       redraw(`[data-format-pairs="${el.dataset.formatPairs}"]`);
+    } else if ((el = hit('-wolf'))) {
+      game.wolfFirst = Boolean(el.dataset.formatWolf);
+      redraw(`[data-format-wolf="${el.dataset.formatWolf}"]`);
     } else if ((el = hit('-shots'))) stepShots(Number(el.dataset.formatShots), Number(el.dataset.by));
     else if (hit('-done')) done();
   });

@@ -156,7 +156,7 @@ const HELP = {
     title: 'Badges',
     text:
       'Worked out from your rounds, so past rounds count, and correcting or deleting a round corrects them. The grades are Common, Rare, Epic and Legendary. A number such as ×3 is how often you earned the grade shown, and the ring fills up to 5, 10, 25, 50 and 100.\n\n' +
-      'Friends see all of yours with their counts, and up to three you pick beside your name. Tap a badge to see what it takes, or to pick it.',
+      'Friends see all of yours with their counts, and up to three you pick beside your name. Tap a badge to swipe through its grades and see what each takes, or to pick it.',
   }),
 };
 

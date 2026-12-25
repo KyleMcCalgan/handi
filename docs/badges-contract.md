@@ -222,7 +222,9 @@ It is kept as a tool, like `tools/balance.mjs`.
 Pure strings, works in Node without a DOM. All ids inside an SVG are unique per call, because many are on one page.
 
 ```
-badgeHTML(id, { grade, count = 0, ring = false, size = 'm', plate = true, quiet = false })
+badgeHTML(id, { grade, count = 0, ring = false, size = 'm', plate = true, quiet = false, moves = false })
+tierArtHTML(id, { grade, count = 0, locked = false })     the big badge of one tier's card, for a <button>
+TICK, LOCK                                              the two marks, as SVG
 MOMENT = { 1: { sound, closes }, 2: …, 3: …, 4: … }       ms from the start
 momentHTML({ best, beside, more, still })
 ```
@@ -233,7 +235,9 @@ momentHTML({ best, beside, more, still })
 - The plate shows `×3` from 2 up, on the lower edge. Its look is `plateOf(count)`. With `ring`, a ring outside the frame is filled by `ringPart(count)`. At size `s`: plate, no ring.
 - Badges of the group `handi` are green in every grade and carry Handi's flag, so they read as a set.
 - Each of the 56 pictures says what the badge is, at 72 px, and can still be told apart at 28 px. No letters that a screen reader or translator would miss, numbers are fine.
-- No filter or blur that is slow on a phone; at most transforms and opacity are animated. Nothing moves on the badges page but the shine of Epic and Legendary. With `prefers-reduced-motion`, or inside `.still`, nothing moves.
+- No filter or blur that is slow on a phone; at most transforms and opacity are animated. On the overview only the shine of Epic and Legendary moves; on one badge's page only the open card does (its entrance, the picture's movement, then one faint one: a float, or that shine). With `prefers-reduced-motion`, or inside `.still`, nothing moves.
+- **Movement inside a picture.** Every picture has parts marked with `mv(kind, vars, inside)` in `js/badge-art.js`: `<g class="pm pm-<kind>" style="--x --y --r --d --t --o">`. `badgeHTML` takes the classes off again unless `moves` is true, so at rest every badge is the same drawing and carries no animation class. Each part ends where it is drawn. They run on the big badge of the open card (`.bd-slide.play`) and on the best badge of the moment (`.bm-show .bm-face`), once, in about a second and a half. A transform of the drawing itself stays on a group of its own: CSS moves only the `pm` wrapper.
+- **Nothing is cut.** A picture stays inside its `viewBox` through its movement, and what stands round a big badge (rays, beams, halo, stars, flecks) fits inside its card at 320 px.
 - Colours: the theme in `css/styles.css` (`--green`, `--gold`, `--panel`, …). The app has only a light theme.
 
 ### Classes
@@ -254,9 +258,20 @@ Badges page
 
 One badge
 <div class="bd"><a class="link-btn back-link" href="#badges">‹ Badges</a>
-  <section class="panel bd-hero">{badge xl, ring}<h2>Greens</h2><p>line</p><p class="hint">needs</p> <p class="bd-next">Next: Legendary, 12 greens in regulation</p> <button class="btn">Show beside my name</button></section>
-  <section class="panel"><h2>Grades</h2><ol class="bd-grades"> <li class="g1 [off]">{badge m of that grade}<div><strong>Common</strong><span>3 greens in regulation</span><small>First 12/03/2025 · last 02/12/2026</small></div><b>×24</b></li> </ol></section>
+  <section class="panel bd-hero"><h2>Greens</h2><p>line</p><p class="hint">needs</p>
+    <div class="bd-tiers [one]" role="group" aria-roledescription="carousel" aria-label="Greens tiers">
+      <div class="bd-view"><div class="bd-track">                        native scroll-snap; one slide for each grade the badge has
+        <div class="bd-slide g1 [locked] [skipped] [on]" role="group" aria-roledescription="slide" aria-label="Common, 1 of 4, unlocked">
+          <span class="bd-worn">Your badge</span>                        the highest grade only
+          <button class="bd-press" data-bp="press" data-grade="1">{tierArtHTML}</button>   tabindex -1 unless `on`
+          <strong class="bd-tier">Common</strong><span class="bd-takes">3 greens in regulation</span>
+          <span class="bd-state">Unlocked<b class="bd-times">×24</b></span><span class="bd-note">First … · last …</span></div>
+      </div><button class="bd-arrow prev">‹</button><button class="bd-arrow next">›</button></div>    for a mouse only
+      <div class="bd-rail"><button class="bd-tab g1 [off]" data-bp="tier" data-grade="1" [aria-current]>{badge s}<span>Common</span><i class="bd-mark">tick or padlock</i></button></div>
+      <p class="bd-sum">2 of 4 tiers unlocked</p><p class="sr-only bd-said" role="status"></p></div>
+    <p class="bd-next">Next: Legendary, 12 greens in regulation</p> <button class="btn">Show beside my name</button></section>
   <section class="panel"><h2>Rounds</h2><ul class="bd-rounds"> <li><a href="#rounds/{id}"><span>course</span><span class="hint">date</span><b>Epic</b></a></li> </ul><button class="btn" >Show more</button></section></div>
+       A badge with one grade: one card, no arrows, rail or summary.
 
 Earned in this round
 <section class="panel rb"><h2>Earned in this round</h2><ul class="rb-list"> <li><a href="#badges/greens">{badge m, count = n}<strong>Greens</strong><span class="rb-grade g3">Epic</span><span class="hint">9 greens</span></a></li> </ul></section>
@@ -280,7 +295,7 @@ The layer and its timing are of Screens; everything inside comes from `momentHTM
 
 ```
 js/badges-view.js
-  createBadgesPage(root, host) -> { show(id = ''), render() }
+  createBadgesPage(root, host) -> { show(id = ''), render(), leave(), reset() }
       host: result() (evaluate) · rounds() · pins() · setPins(ids) · seen() · markSeen() · loaded() · dateShort · toast(text)
   roundBadgesHTML(items)                              items of byRound; '' when there are none
   friendBadgesHTML({ name, theirs, pins, mine })      theirs and mine are all counts; '' when they have none
@@ -293,6 +308,9 @@ js/badges-moment.js
 
 - **The page** has the address `#badges`, one badge `#badges/{id}`; an unknown id shows the page. The first-visit summary shows while `seen()` is false and `loaded()` is true, the button or leaving the page
   calls `markSeen()`. With no rounds: a friendly empty page that still shows every badge in grey.
+- **The tiers of one badge**: a card each, swiped (CSS scroll-snap, no script needed) or gone to by the rail, the arrows or Left and Right. It opens on the highest unlocked grade, else the first. A card is
+  *unlocked* (×count with the ring, first and last date), *locked* (its real frame, dimmed, with a padlock and what it takes) or, for a lower grade passed over, *not earned on its own* ("You already have a higher one.").
+  The open card's badge moves once when the card becomes open and again on each press (with `playBadge(grade)`, only when unlocked); a locked one only shakes its padlock. A redraw keeps the open card, and replays nothing; another badge starts afresh.
 - **Pins**: "Show beside my name" / "Stop showing beside my name" on an earned badge. With three picked the button says "Show beside my name", is `aria-disabled`, and explains "You have three already. Stop showing one first."
 - **Order on a friend's page**: hardest first. The viewer's own grade and count beside each; "You: not yet" without one. Badges that only the viewer has are not listed.
 - **The moment** plays only for a **new** round (`adding(id)`, the same three pages as the handicap celebration) with `isRecent()` of `js/notify.js`. Not for edits. It waits for the round to appear at most 10 seconds,

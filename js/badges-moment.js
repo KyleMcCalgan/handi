@@ -8,10 +8,10 @@
 // `host` is what the app provides: rounds() oldest first, resultWith(rounds) (evaluate), after(fn): runs fn when no
 // handicap celebration is on screen, at once if there is none
 
-import { GRADES, badgeOf, orderOf, topGrade, isRing, nextRing } from './badge-list.js?v=20261225-9';
-import { momentHTML, MOMENT } from './badge-art.js?v=20261225-9';
-import { playBadge, hush } from './sound.js?v=20261225-9';
-import { isRecent } from './notify.js?v=20261225-9';
+import { GRADES, badgeOf, orderOf, topGrade, isRing, nextRing } from './badge-list.js?v=20261225-10';
+import { momentHTML, MOMENT } from './badge-art.js?v=20261225-10';
+import { playBadge, hush } from './sound.js?v=20261225-10';
+import { isRecent } from './notify.js?v=20261225-10';
 
 const WAIT_MS = 10000; // a round that has not appeared by then gets no moment
 const TOO_SOON_MS = 300; // the second half of a double tap on Save

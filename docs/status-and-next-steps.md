@@ -286,6 +286,29 @@ Built, checked and published, version `20261223-14`. The Firestore rules were pu
 - [ ] Play a few holes of wolf, and miss one pick: the line says which hole.
 - [ ] Change the game after six holes, then remove it.
 
+### Help for every game on the hole screen (25 December 2026, `game-helpers-plan.md`)
+
+Built and checked, published with the rules window and the badge grades below. The Firestore rules were published before the site (the new `wolfFirst` field).
+
+| Area | What exists now |
+| --- | --- |
+| Hole screen | A card above the scores for the tee (folds to one line) and one under them: what the last score would do, and what the hole paid and why. `js/game-helper.js` (the texts, pure) and `js/game-helper-view.js`. |
+| Wolf | The wolf tees off last, unless the group chooses **First** when setting up the game. |
+| Followers | The Game panel of a round being played shows the last hole and why. |
+| Firestore rules | `wolfFirst` in `validFormat`. The three `is list` checks on strokes, putts and fairways went, to make room: `hasOnly()` refuses anything but a list. |
+
+**To try on real phones**
+
+- [ ] A few holes of wolf and of Stableford: is the card above the scores in the way?
+- [ ] Fold it, close Handi, open it again.
+
+### The rules of every game, and the grades of a badge (25 December 2026)
+
+| Area | What exists now |
+| --- | --- |
+| Rules of the games | **Rules** beside each game opens a window with how it works and scored examples. Help has every game under **Games and their rules**. The texts and example cards are in `js/games-guide.js`, drawn by `js/games-view.js`; `tests/games-guide.test.js` works the examples out with `js/formats.js`. |
+| Badges | A badge opens on a row of its grades to swipe through, with what is unlocked and what the locked ones take. Each picture has its own small movement (`badges-contract.md`, sections 6 and 7). |
+
 ### Signing back in, and a friend's handicap (23 December 2026, `joining-and-handicaps-plan.md`)
 
 Built, checked and published, version `20261223-16`. The Firestore rules did not change.

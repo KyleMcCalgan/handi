@@ -159,6 +159,8 @@ Say **game** on screen. (`js/game/` and "Handi Golf" are the mini golf game and 
 
 ### While playing
 
+(The hole screen also has help for every hole, above and under the scores: see `game-helpers-plan.md`.)
+
 - On the hole screen, **one line** with how the game stands, under the hole strip. It never pushes the score buttons off a small phone.
 - A dot for each shot a player receives, beside their name.
 - Wolf: who is the wolf, and a button for each possible partner and "Alone". Bingo bango bongo: three rows of player buttons. Only on these games.
@@ -186,6 +188,7 @@ format: {
   sides: [0, 1, 0, 1],       // only for games in pairs: the side of each player, two of each
   shots: [0, 12, 18, 5],     // only with the switch on: one whole number per player, for 18 holes
   nineIndex: true,           // only when the course's stroke indexes go from 1 to 9
+  wolfFirst: true,           // only for wolf, when the group chose that the wolf tees off first. Absent: the wolf tees off last
   marks: ['1', 'x', '', …],  // only for wolf and bingo: one text per hole
 }
 ```
@@ -200,7 +203,8 @@ format: {
 ### Security rules
 
 - `validScorecard` in `firestore.rules` gets `format` in its list of keys, and as few checks as possible. A write may take 1,000 steps and
-  the largest card already uses 700 to 800.
+  the largest card is now within a few steps of that limit, so anything added to the
+  rules has to make room (see `game-helpers-plan.md`).
 - Check: only these keys, a known `type`, `sides` and `shots` as long as `players`, `shots` within limits, `marks` as long as `holes` with little text in all.
   Use whole-list checks (`hasOnly`, `size`, `join('').size()`), not one per player.
 - `tools/course-rules-check.mjs` has "the largest card, sent with the owner's round". Add the largest game to it. It has to pass with room to spare: also

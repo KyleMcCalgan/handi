@@ -8,6 +8,7 @@ export const showInvite = (code) => {
   globalThis.__invite = code;
 };
 export const showApp = () => {
+  document.querySelector('.shell').hidden = false; // as js/auth-ui.js does: nothing in a hidden page takes the focus
   globalThis.__appShown = true;
 };
 export const startSocial = () => {};

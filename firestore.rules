@@ -317,7 +317,8 @@ service cloud.firestore {
     // which phone is scoring: only that one can write, until another takes over by adding one to `turn`.
     // The rules may take 1,000 steps for a write, and a full card of four players has to fit well within that. So the
     // strokes, putts and fairways are one list each for all players, and there is no separate check for a missing
-    // field or for text that is not text: reading it the way the lines below do refuses the write.
+    // field or for text that is not text: reading it the way the lines below do refuses the write. For the same reason
+    // there is no `is list` for those three: only a list has hasOnly(), so anything else is refused anyway.
     function validLivePlayer(p) {
       return p.keys().hasOnly(['name', 'uid', 'teeId', 'teeName', 'save', 'handicap', 'mode'])
         && p.name.matches('^.{1,40}$')
@@ -335,7 +336,7 @@ service cloud.firestore {
     // The game the group plays (js/formats.js), if any. Only what keeps it small and free of other text: the reader
     // checks the rest, and leaves out a game that is not right.
     function validFormat(f, d) {
-      return f.keys().hasOnly(['type', 'sides', 'shots', 'nineIndex', 'marks'])
+      return f.keys().hasOnly(['type', 'sides', 'shots', 'nineIndex', 'wolfFirst', 'marks'])
         && f.type in ['match', 'stableford', 'skins', 'stroke', 'nassau', 'bestball', 'sixes', 'highlow', 'vegas', 'wolf',
                       'nines', 'bingo', 'rabbit', 'par']
         && (!('sides' in f) || (f.sides.size() == d.players.size() && f.sides.hasOnly([0, 1])))
@@ -344,6 +345,7 @@ service cloud.firestore {
               16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39,
               40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54])))
         && f.get('nineIndex', true) == true
+        && (!('wolfFirst' in f) || (f.type == 'wolf' && f.wolfFirst == true))
         && (!('marks' in f) || (f.marks.size() == d.holes && f.marks.join('').matches('^[-x0-3]{0,54}$')));
     }
 
@@ -369,11 +371,11 @@ service cloud.firestore {
         && d.turn is int && d.turn >= 1
         && validName2(d.device, 1, 40)
         && d.players is list && d.players.size() >= 1 && d.players.size() <= 4
-        && d.strokes is list && d.strokes.size() == d.holes * d.players.size()
+        && d.strokes.size() == d.holes * d.players.size()
         && d.strokes.hasOnly([null, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15])
-        && d.putts is list && d.putts.size() == d.strokes.size()
+        && d.putts.size() == d.strokes.size()
         && d.putts.hasOnly([null, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])
-        && d.fairways is list && d.fairways.size() == d.strokes.size()
+        && d.fairways.size() == d.strokes.size()
         && d.fairways.hasOnly([null, 'left', 'centre', 'right'])
         && (!('lost' in d) || (d.lost.size() == d.strokes.size() && d.lost.hasOnly([null, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9])))
         && validLivePlayer(d.players[0]) && d.players[0].uid == request.auth.uid

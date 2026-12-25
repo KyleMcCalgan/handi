@@ -21,22 +21,24 @@
 //   begun(id, card, friends, invited), share(id, kind), friends(), picker   joining (js/join-view.js)
 //   formatPicker, shared(uid)   the game the group plays (js/format-picker.js, js/live-start.js)
 
-import * as cd from './course-data.js?v=20261225-9';
-import * as sc from './scorecards-firebase.js?v=20261225-9';
-import * as lv from './live.js?v=20261225-9';
-import { cardPart, withCardPart } from './played.js?v=20261225-9';
-import { markOf } from './marks.js?v=20261225-9';
-import { describeError } from './firebase.js?v=20261225-9';
-import { cardFor, myRatingKey } from './courses.js?v=20261225-9';
-import { readKept, keep, deviceId } from './live-store.js?v=20261225-9';
-import { noteLive } from './splash.js?v=20261225-9';
-import { createLiveStart, avatar } from './live-start.js?v=20261225-9';
-import { cardTable, showSwitch } from './scorecards-view.js?v=20261225-9';
-import { buildFormat, handicapText, readHandicap, shotsOnTee } from './format-picker.js?v=20261225-9';
-import { lineHTML, waitingHTML, dotsHTML, needsIndex, wolfHTML, bingoHTML, wolfMark, bingoMark, gameHTML, resultHTML } from './format-view.js?v=20261225-9';
-import { showToast, confirmDialog, alertDialog, withUndo } from './dialog.js?v=20261225-9';
-import { ballsText } from './lost-balls.js?v=20261225-9';
-import { savedText } from './connection.js?v=20261225-9';
+import * as cd from './course-data.js?v=20261225-10';
+import * as sc from './scorecards-firebase.js?v=20261225-10';
+import * as lv from './live.js?v=20261225-10';
+import { cardPart, withCardPart } from './played.js?v=20261225-10';
+import { markOf } from './marks.js?v=20261225-10';
+import { describeError } from './firebase.js?v=20261225-10';
+import { cardFor, myRatingKey } from './courses.js?v=20261225-10';
+import { readKept, keep, deviceId } from './live-store.js?v=20261225-10';
+import { noteLive } from './splash.js?v=20261225-10';
+import { createLiveStart, avatar } from './live-start.js?v=20261225-10';
+import { cardTable, showSwitch } from './scorecards-view.js?v=20261225-10';
+import { buildFormat, handicapText, readHandicap, shotsOnTee } from './format-picker.js?v=20261225-10';
+import { lineHTML, waitingHTML, dotsHTML, needsIndex, wolfHTML, bingoHTML, wolfMark, bingoMark, gameHTML, resultHTML } from './format-view.js?v=20261225-10';
+import { showToast, confirmDialog, alertDialog, withUndo } from './dialog.js?v=20261225-10';
+import { gameHelp } from './game-helper.js?v=20261225-10';
+import { teeHTML, underHTML, spoken, setHelpOpen } from './game-helper-view.js?v=20261225-10';
+import { ballsText } from './lost-balls.js?v=20261225-10';
+import { savedText } from './connection.js?v=20261225-10';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -72,6 +74,8 @@ export function createLive(root, host) {
   let indexAsked = ''; // the card whose game asked for stroke indexes: they can still be corrected once all are there
   let error = '';
   let storageWarned = false;
+  let saying = 0; // the timer of what a screen reader is about to hear about the game
+  let sayNext = '';
   const turned = window.matchMedia?.(TURNED) || null;
 
   const at = () => fix || live;
@@ -112,6 +116,28 @@ export function createLive(root, host) {
   function change(card) {
     at().card = card;
     if (!fix) storeLive();
+  }
+
+  /* ----------------------------------------------- what a screen reader hears */
+
+  function hush() {
+    clearTimeout(saying);
+    saying = 0;
+    const el = document.getElementById('gameSaid');
+    if (el) el.textContent = '';
+  }
+
+  /** What the game says about a hole, before and after a tap. Said once, a moment after the last tap, from outside the page. */
+  function say(before, now) {
+    const next = now !== before ? now : saying ? sayNext : '';
+    clearTimeout(saying);
+    saying = 0;
+    if (!next) return;
+    sayNext = next;
+    saying = setTimeout(() => {
+      saying = 0;
+      document.getElementById('gameSaid').textContent = sayNext;
+    }, 900);
   }
 
   /** Sends the round so far. Without a connection it waits on the phone; a refusal shows up in the watcher below. */
@@ -352,7 +378,7 @@ export function createLive(root, host) {
       shots: format?.shots?.[p] ?? null, byHand: Boolean(format?.shots), side: format?.sides?.[p] ?? null,
     }));
     host.formatPicker.show({
-      game: format ? { type: format.type, pairs: Boolean(format.sides), on: Boolean(format.shots) } : null,
+      game: format ? { type: format.type, pairs: Boolean(format.sides), on: Boolean(format.shots), ...(format.wolfFirst ? { wolfFirst: true } : {}) } : null,
       seats,
       holes: card.holes,
       shotsFor,
@@ -376,6 +402,11 @@ export function createLive(root, host) {
   function paintGame(card, i) {
     root.querySelectorAll('[data-dots]').forEach((el) => (el.innerHTML = dotsHTML(card, Number(el.dataset.dots), i)));
     for (const [cls, html] of [['.gm-line > span', lineHTML(card)], ['.gm-waiting', waitingHTML(card, i, unscored(card, i))]]) if (root.querySelector(cls)) root.querySelector(cls).innerHTML = html;
+    const help = gameHelp(card, i);
+    const tee = root.querySelector('.gh-tee');
+    if (tee) tee.outerHTML = teeHTML(help);
+    const under = root.querySelector('.gh-under');
+    if (under) under.innerHTML = underHTML(help);
   }
 
   /* -------------------------------------------------------------- finish */
@@ -490,12 +521,13 @@ export function createLive(root, host) {
     const last = i === card.holes - 1;
     const any = card.players.some((x) => x.strokes[i] !== null || x.putts[i] !== null || x.fairways[i] !== null || x.lost?.[i]) || Boolean(card.format?.marks?.[i]);
     const line = lineHTML(card);
+    const help = gameHelp(card, i);
     page(
       'live-hole',
       `<header class="lv-hero"><div class="lv-top"><span>${fix ? 'Correcting · ' : ''}${esc(card.courseName)}</span><button type="button" data-live-close aria-label="${fix ? 'Close without saving' : 'Close. The round is kept'}">×</button></div>
         <div class="lv-hole"><button type="button" data-live-step="-1" aria-label="Previous hole"${i ? '' : ' disabled'}>‹</button><div><h3>Hole ${n}</h3><span>${facts}</span></div><button type="button" data-live-step="1" aria-label="Next hole"${last ? ' disabled' : ''}>›</button></div>
         <div class="lv-strip" aria-hidden="true">${strip}</div>${line ? `<button type="button" class="gm-line" data-live-card><span>${line}</span><i aria-hidden="true">›</i></button>` : ''}</header>`,
-      `<div class="flow-step ${direction}">${before.length ? `<p class="lv-missing">Score missing on ${listed(before)}</p>` : ''}${!fix && i === 0 && lv.holesPlayed(card) < 2 ? host.share(at().id, 'banner') : ''}${line ? `<div class="gm-waiting">${waitingHTML(card, i, missed)}</div>` : ''}${typedHTML(card, i)}${wolfHTML(card, i)}<div class="lv-players">${card.players.map((x, p) => playerHTML(card, x, p, i)).join('')}</div>${bingoHTML(card, i)}
+      `<div class="flow-step ${direction}">${before.length ? `<p class="lv-missing">Score missing on ${listed(before)}</p>` : ''}${!fix && i === 0 && lv.holesPlayed(card) < 2 ? host.share(at().id, 'banner') : ''}${line ? `<div class="gm-waiting">${waitingHTML(card, i, missed)}</div>` : ''}${typedHTML(card, i)}${fix ? '' : teeHTML(help)}${wolfHTML(card, i)}<div class="lv-players">${card.players.map((x, p) => playerHTML(card, x, p, i)).join('')}</div>${bingoHTML(card, i)}${help ? `<div class="gh-under">${underHTML(help)}</div>` : ''}
       <div class="lv-under"><button type="button" class="link-btn" data-live-hit>What do I hit?</button>${any ? '<button type="button" class="link-btn" data-live-clear>Clear this hole</button>' : ''}</div></div>`,
       `<button type="button" class="btn" data-live-card>Scorecard</button>${last ? '<button type="button" class="btn primary" data-live-finish>Check and finish</button>' : `<button type="button" class="btn primary" data-live-step="1">Hole ${n + 1} ›</button>`}`,
     );
@@ -582,6 +614,7 @@ export function createLive(root, host) {
   /** Leaves a hole: sends a copy when enough holes are done. `n` is the number of the hole to go to. */
   function goTo(n, history = 'replace') {
     error = '';
+    hush();
     if (!fix && live && lv.copyDue(live.card, live.copied)) copy();
     if (!fix && live) host.scoring(live.id, live.card);
     host.go(n, history);
@@ -645,11 +678,13 @@ export function createLive(root, host) {
     const i = card.hole;
     const redraw = (next) => {
       const { liveStrokes, livePutts, liveLost, liveSide, livePar, liveWolf, liveBingo, by, player } = el.dataset;
+      const was = spoken(gameHelp(card, i));
       change(next);
       render();
       // the button that was pressed keeps the focus
       const again = liveStrokes ? `[data-live-strokes="${liveStrokes}"][data-by="${by}"]` : livePutts ? `[data-live-putts="${livePutts}"][data-by="${by}"]` : liveLost ? `[data-live-lost="${liveLost}"][data-by="${by}"]` : liveSide ? `[data-live-side="${liveSide}"][data-player="${player}"]` : livePar ? `[data-live-par="${livePar}"]` : liveWolf ? `[data-live-wolf="${liveWolf}"]` : liveBingo ? `[data-live-bingo="${liveBingo}"][data-player="${player}"]` : '';
       if (again) root.querySelector(again)?.focus({ preventScroll: true });
+      say(was, spoken(gameHelp(at().card, i)));
     };
     if ((el = hit('strokes'))) redraw(lv.stepStrokes(card, Number(el.dataset.liveStrokes), i, Number(el.dataset.by)));
     else if ((el = hit('putts'))) redraw(lv.stepPutts(card, Number(el.dataset.livePutts), i, Number(el.dataset.by)));
@@ -659,6 +694,12 @@ export function createLive(root, host) {
     else if ((el = hit('wolf'))) redraw(lv.setMark(card, i, wolfMark(card, i, el.dataset.liveWolf)));
     else if ((el = hit('bingo'))) redraw(lv.setMark(card, i, bingoMark(card, i, Number(el.dataset.liveBingo), Number(el.dataset.player))));
     else if (hit('game')) chooseGame();
+    else if ((el = hit('helper'))) {
+      // what is on screen, not helpOpen(): until somebody chooses, that follows the height of the window, which may have changed
+      setHelpOpen(el.getAttribute('aria-expanded') !== 'true');
+      render();
+      root.querySelector('[data-live-helper]')?.focus({ preventScroll: true });
+    }
     else if ((el = hit('step'))) stepHole(Number(el.dataset.liveStep));
     else if ((el = hit('hole'))) goTo(lv.holeNumber(card, Number(el.dataset.liveHole)));
     else if ((el = hit('go'))) goTo(Number(el.dataset.liveGo));
@@ -810,6 +851,7 @@ export function createLive(root, host) {
       deleted.clear();
       sub = null;
       start.reset();
+      hush();
     },
     /** Shows a screen; `part` is the end of the address: '', a hole number, 'card' or 'finish'. */
     show(part = '') {
@@ -820,6 +862,7 @@ export function createLive(root, host) {
     },
     hide() {
       sub = null;
+      hush();
       document.body.classList.remove('on-card');
     },
     carryOn,

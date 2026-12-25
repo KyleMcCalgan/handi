@@ -2470,8 +2470,31 @@ await t('games: three players at a nine-hole course, whose stroke indexes and ra
   await until(async () => !(await myCard(id)), 'the card to go');
 });
 
+await t('games: Help has every game, and opens its full rules', async () => {
+  for (const { type } of FORMATS) assert.ok(q(`#helpGames [data-game-rules="${type}"]`), type);
+  click(q('#helpGames [data-game-rules="wolf"]'));
+  assert.equal(text($('guideTitle')), 'Wolf');
+  click(q('[data-close=guideOverlay]'));
+  assert.ok(!$('guideOverlay').classList.contains('show'));
+});
+
 await t('games: a game that no longer fits goes back to Just score, and a card with a broken one is just a card', async () => {
   await startAt('gamelinks');
+  // the rules open over the window to choose a game, and closing them leaves that as it was
+  tap('[data-live-game]');
+  const info = q('[data-game-rules="skins"]', F);
+  info.focus();
+  click(info);
+  const guide = $('guideOverlay');
+  assert.ok(guide.classList.contains('show') && $('formatOverlay').classList.contains('show'));
+  assert.equal(text($('guideTitle')), 'Skins');
+  assert.ok(q('table', $('guideBody')));
+  window.document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  assert.ok(!guide.classList.contains('show') && $('formatOverlay').classList.contains('show'), 'the window under it stays');
+  assert.equal(window.document.body.style.overflow, 'hidden');
+  assert.equal(window.document.activeElement, info);
+  click(q('[data-close=formatOverlay]'));
+  assert.equal(window.document.body.style.overflow, '');
   addNamed('Bea');
   click(q('#playerBody [data-pick-done]'));
   pickGame('nassau');
@@ -2492,6 +2515,205 @@ await t('games: a game that no longer fits goes back to Just score, and a card w
   await until(() => q('.full-card', S), 'the card');
   assert.ok(!q('.gm-panel', S));
   assert.equal(FORMATS.length, 14);
+});
+
+/* ---- the help for a game on the hole screen (js/game-helper-view.js) */
+const teeCard = () => text(q('.gh-tee', L));
+const underCard = () => text(q('.gh-under', L));
+const helper = () => q('[data-live-helper]', L);
+const gameSaid = () => text($('gameSaid'));
+const startWith = async (course, names, game, set = () => {}) => {
+  await startAt(course);
+  for (const name of names) addNamed(name);
+  click(q('#playerBody [data-pick-done]'));
+  pickGame(game);
+  set();
+  gameDone();
+};
+const started = async () => {
+  const had = await knownCards();
+  tap('[data-live-start]');
+  const id = await newCardFrom(had);
+  await until(() => q('.lv-hole', L), 'the first hole');
+  return id;
+};
+const discardRound = async (id) => {
+  tap('[data-live-card]');
+  tap('[data-live-finish]');
+  tap('[data-live-discard]');
+  click(await until(() => q('.dlg [data-dlg=ok]'), 'the question'));
+  await until(async () => !(await myCard(id)), 'the card to go');
+};
+
+let helped = '';
+await t('games: the card above the scores says what the hole is worth, and the one under them what it paid', async () => {
+  await swap('g1', 'Gus', [{ id: 'g1_g2', uid: 'g2', name: 'Ann', status: 'friend' }]);
+  await startWith('gamelinks', ['Bea', 'Cat'], 'skins');
+  helped = await started();
+  assert.match(teeCard(), /1 skin on this hole/);
+  assert.equal(underCard(), '');
+  scoreHole([4, 4, 5]);
+  assert.match(underCard(), /Tied, so the next hole is worth 2 skins/);
+  assert.match(teeCard(), /1 skin on this hole/, 'the card on the tee does not change while the hole is scored');
+  tap('[data-live-step="1"]');
+  assert.match(teeCard(), /2 skins on this hole.*Hole 1: Tied/);
+});
+
+await t('games: the help folds to one line, and stays folded on the next hole and after opening the round again', async () => {
+  assert.equal(helper().getAttribute('aria-expanded'), 'true');
+  tap('[data-live-helper]');
+  assert.equal(helper().getAttribute('aria-expanded'), 'false');
+  assert.ok($('ghMore').hidden);
+  assert.equal(window.document.activeElement, helper(), 'the focus stays on it');
+  tap('[data-live-step="1"]');
+  assert.equal(helper().getAttribute('aria-expanded'), 'false');
+  tap('[data-live-close]');
+  goTo('#live');
+  await until(() => helper(), 'the hole again');
+  assert.equal(helper().getAttribute('aria-expanded'), 'false');
+  tap('[data-live-helper]');
+  assert.equal(helper().getAttribute('aria-expanded'), 'true');
+});
+
+await t('games: wolf starts the tee order with the wolf, asks for the pick, and explains the hole', async () => {
+  tap('[data-live-card]');
+  tap('.gm-add [data-live-game], .gm-panel [data-live-game]');
+  click(q('[data-format=wolf]', F));
+  gameDone();
+  click(q('.gm-panel [data-live-go="1"]', L));
+  tap('[data-live-wolf="x"]');
+  tap('[data-live-step="1"]');
+  assert.match(teeCard(), /Tee order: Cat, Gus, Bea\./, 'the wolf of the hole last');
+  assert.ok(q('.gh-tee + .gm-wolf', L), 'the pick is right under it');
+  scoreHole([4, 5, 5]);
+  assert.match(underCard(), /Mark the wolf’s pick to see what this hole pays/);
+  tap('[data-live-wolf="x"]');
+  assert.match(underCard(), /beat the wolf, 1 point each/);
+});
+
+await t('games: a tap that completes the hole is read out once, a moment later', async () => {
+  tap('[data-live-step="1"]');
+  tap('[data-live-wolf="x"]');
+  scoreHole([5, 6]); // Cat’s two taps then make 3 and 4: par on this hole is 3
+  assert.equal(gameSaid(), '');
+  const heard = [];
+  const ear = new window.MutationObserver(() => gameSaid() && heard.push(gameSaid()));
+  ear.observe($('gameSaid'), { childList: true, characterData: true, subtree: true });
+  tap('[data-live-strokes="2"][data-by="1"]');
+  tap('[data-live-strokes="2"][data-by="1"]');
+  await sleep(1200);
+  ear.disconnect();
+  assert.equal(heard.length, 1, heard.join(' | '));
+  assert.match(heard[0], /Cat wins alone, 4 points\. Cat \d+ beats/);
+  tap('[data-live-step="1"]');
+  assert.equal(gameSaid(), '');
+});
+
+await t('games: a round without a game has no help, and taking the game off takes the help along', async () => {
+  tap('[data-live-card]');
+  pickGame('');
+  gameDone();
+  tap('[data-live-go]');
+  assert.ok(!q('.gh-tee', L) && !q('.gh-under', L) && !q('.gh-result', L));
+  await discardRound(helped);
+});
+
+await t('games: typing a stroke index brings both cards up to date, and the field keeps the focus', async () => {
+  await seed((db) => setDoc(doc(db, 'courses/barelinks'), { name: 'Bare Links', nameLower: 'bare links', nameTokens: [], source: 'official', createdBy: 'admin1', createdAt: ts, card: { pars: GPARS, addedBy: 'admin1', addedByName: 'K', addedAt: ts } }));
+  await seed((db) => setDoc(doc(db, 'courses/barelinks/tees/white'), { name: 'White', holes: 18, source: 'official', createdBy: 'admin1', createdAt: ts, men: block(71.2, 128, 72) }));
+  await seed((db) => setDoc(doc(db, 'users/g1/rounds/bare'), { date: '2026-10-09', courseId: 'barelinks', teeId: 'white', courseName: 'Bare Links', teeName: 'White', holes: 18, ratingSet: 'men', score: 92, par: 72, qualifying: true, notes: '', rating: 71.2, slope: 128, ratingSource: 'official' }));
+  await swap('g1', 'Gus');
+  await startWith('barelinks', ['Bea'], 'skins', () => {
+    flip(q('[data-format-switch]', F), true);
+    type($('fpHandicap0'), '0');
+    type($('fpHandicap1'), '30');
+  });
+  const id = await started();
+  scoreHole([4, 4]);
+  assert.match(underCard(), /Enter the stroke index to see what this hole counts/);
+  const field = $('lvIndex');
+  field.focus();
+  type(field, '1');
+  assert.match(underCard(), /Bea takes 1 skin.*Bea net 2 \(4 with 2 shots\) beats Gus 4\./);
+  assert.match(teeCard(), /Shots here: Bea 2\./);
+  assert.equal(window.document.activeElement, field);
+  assert.equal($('lvIndex'), field);
+  await discardRound(id);
+});
+
+await t('games: the group can have the wolf tee off first, and it is still so when the round is opened again', async () => {
+  await swap('g1', 'Gus');
+  await startWith('gamelinks', ['Bea', 'Cat'], 'wolf', () => {
+    assert.equal(q('[data-format-wolf=""]', F).getAttribute('aria-pressed'), 'true', 'last, until somebody says otherwise');
+    click(q('[data-format-wolf="1"]', F));
+    assert.equal(window.document.activeElement, q('[data-format-wolf="1"]', F));
+    // it goes with another game, and is there again with wolf
+    click(q('[data-format=skins]', F));
+    assert.ok(!q('[data-format-wolf]', F));
+    click(q('[data-format=wolf]', F));
+  });
+  assert.match(text($('lvGame')), /The wolf tees off first/);
+  const id = await started();
+  assert.equal((await myCard(id)).format.wolfFirst, true);
+  assert.match(teeCard(), /Tee order: Gus, Bea, Cat\./);
+  tap('[data-live-close]');
+  goTo('#live');
+  await until(() => helper(), 'the hole again');
+  assert.match(teeCard(), /Tee order: Gus, Bea, Cat\./);
+  tap('[data-live-card]');
+  tap('.gm-panel [data-live-game]');
+  assert.equal(q('[data-format-wolf="1"]', F).getAttribute('aria-pressed'), 'true');
+  click(q('[data-format-wolf=""]', F));
+  gameDone();
+  await until(async () => !('wolfFirst' in (await myCard(id)).format), 'the others to hear of it');
+  tap('[data-live-go]');
+  assert.match(teeCard(), /Tee order: Bea, Cat, Gus\./);
+  await discardRound(id);
+});
+
+let friendly = '';
+await t('games: a friend who follows sees the last hole and why, until the round is finished', async () => {
+  await swap('g1', 'Gus', [{ id: 'g1_g2', uid: 'g2', name: 'Ann', status: 'friend' }]);
+  await startAt('gamelinks');
+  tap('[data-live-add]');
+  click(q('#playerBody [data-pick-friend=g2]'));
+  click(q('#playerBody [data-pick-done]'));
+  pickGame('match');
+  gameDone();
+  friendly = await started();
+  for (const scores of [[4, 5], [5, 5], [3, 4]]) {
+    scoreHole(scores);
+    tap('[data-live-step="1"]');
+  }
+  await until(async () => (await myCard(friendly)).strokes.filter((v) => v !== null).length >= 6, 'the copy');
+  await swap('g2', 'Ann');
+  goTo('#scorecards');
+  click(await until(() => q('[data-join=accept]'), 'the invite'));
+  await until(() => q('.gm-panel .gh-result', S), 'the last hole');
+  assert.match(text(q('.gm-panel .gh-result', S)), /^Hole 3: Gus wins the hole ?Gus 3 beats Ann 4\.$/);
+  assert.ok(!q('.gh-tee', S), 'no help for the tee');
+  await swap('g1', 'Gus', [{ id: 'g1_g2', uid: 'g2', name: 'Ann', status: 'friend' }]);
+  goTo('#live');
+  await until(() => q('.lv-hole', L), 'the round');
+  tap('[data-live-card]');
+  tap('[data-live-finish]');
+  tap('[data-live-done]');
+  await until(async () => (await myCard(friendly)).status === 'finished', 'the finished card');
+  await swap('g2', 'Ann');
+  goTo('#scorecards/' + friendly);
+  await until(() => q('.gm-panel', S) && /Gus/.test(text(q('.gm-said', S))), 'the finished card');
+  assert.ok(!q('.gh-result', S));
+});
+
+await t('games: while correcting there is what each hole paid, and nothing for the tee', async () => {
+  await swap('g1', 'Gus');
+  goTo('#scorecards/' + friendly);
+  click(await until(() => q('[data-live-correct]', S), 'Correct scores'));
+  tap('.card-wide [data-live-hole="0"] button');
+  assert.match(underCard(), /Gus wins the hole/);
+  assert.ok(!q('.gh-tee', L));
+  tap('[data-live-close]');
+  await until(() => q('.gm-panel', S), 'the card again');
 });
 
 /* ------------------- joining before the start: l1 scores, l2 is a friend, l3 and l4 are not */
@@ -3032,9 +3254,11 @@ await t('badges: the page shows the first visit once, earned badges with their c
   assert.ok(!q('#badgesPage .bp-first'));
 });
 
-await t('badges: one badge has its grades and rounds, and pinning it is saved and published', async () => {
+await t('badges: one badge has its tiers and rounds, and pinning it is saved and published', async () => {
   await bdGo('#badges/birdie', () => q('#badgesPage .bd'), 'one badge');
-  assert.match(text(q('#badgesPage .bd-grades')), /Common.*First 01\/10\/2026 · last 06\/10\/2026/);
+  assert.equal(qa('#badgesPage .bd-slide').length, 1); // a Birdie has one tier: one card and no rail
+  assert.ok(!q('#badgesPage .bd-rail'));
+  assert.match(text(q('#badgesPage .bd-slide')), /Common.*Unlocked.*First 01\/10\/2026 · last 06\/10\/2026/);
   assert.equal(qa('#badgesPage .bd-rounds a').length, 6);
   click(q('#badgesPage [data-bp=pin]'));
   await until(async () => (await bdStored('users/bd1/game/badges')).pins?.[0] === 'birdie', 'the pin');

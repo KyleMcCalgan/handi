@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { badgeHTML, momentHTML, MOMENT, DRAWN } from '../js/badge-art.js';
+import { badgeHTML, momentHTML, tierArtHTML, MOMENT, DRAWN } from '../js/badge-art.js';
 import { BADGES } from '../js/badge-list.js';
 
 const css = readFileSync(new URL('../css/badges.css', import.meta.url), 'utf8');
@@ -71,8 +71,45 @@ test('the moment: words, what stands beside, and nothing that moves when still',
   assert.equal(momentHTML({ best: item('future', 1), beside: [], more: 0 }), '');
 });
 
+test('the art of a tier’s card: each grade its own, and nothing round a locked one', () => {
+  for (const grade of [1, 2, 3, 4]) {
+    const html = tierArtHTML('greens', { grade, count: 3 });
+    wellFormed(html);
+    assert.doesNotMatch(html, /<div|undefined|NaN/, 'it stands inside a button');
+    const locked = tierArtHTML('greens', { grade, locked: true });
+    wellFormed(locked);
+    assert.match(locked, /bd-lock/);
+    assert.doesNotMatch(locked, /bd-rays|bd-beams|bd-halo|bd-stars|bd-gleam|bm-bits|bdg-n/);
+  }
+  assert.match(tierArtHTML('greens', { grade: 2, count: 3 }), /bd-gleam/);
+  assert.match(tierArtHTML('greens', { grade: 3, count: 3 }), /bd-rays.*bm-bits/s);
+  assert.match(tierArtHTML('greens', { grade: 4, count: 3 }), /bd-beams.*bd-halo.*bd-stars/s);
+  assert.equal(tierArtHTML('future', { grade: 1 }), '');
+});
+
+test('every picture has a movement of its own, and a badge at rest carries none', () => {
+  for (const b of BADGES) {
+    for (const grade of gradesOf(b)) {
+      for (const more of [{}, { size: 's' }, { size: 'l', ring: true, count: 9 }, { size: 'xl' }]) {
+        assert.doesNotMatch(badgeHTML(b.id, { grade, ...more }), /class="pm|--[a-z]:/, `${b.id} ${grade}`);
+      }
+    }
+    const top = gradesOf(b).at(-1);
+    const moving = badgeHTML(b.id, { grade: top, size: 'xl', moves: true });
+    wellFormed(moving);
+    assert.match(moving, /<g class="pm pm-[a-z]+" style="[^"]*">/, `${b.id} moves`);
+    assert.equal(moving.replace(/<g class="pm [^>]*>/g, '<g>').replace(/ba[0-9a-z]+/g, ''), badgeHTML(b.id, { grade: top, size: 'xl' }).replace(/ba[0-9a-z]+/g, ''), 'at rest it is the same drawing');
+    for (const [, kind] of moving.matchAll(/class="pm pm-([a-z]+)"/g)) {
+      assert.ok(css.includes(`.bd-slide.play .pm-${kind},`) && css.includes(`@keyframes pm-${kind} {`), kind);
+    }
+    assert.doesNotMatch(badgeHTML(b.id, { size: 'xl', moves: true }), /class="pm/, 'not earned: still');
+    assert.doesNotMatch(tierArtHTML(b.id, { grade: top, locked: true }), /class="pm/, 'locked: still');
+  }
+});
+
 test('every class has a look, and only transform and opacity move', () => {
-  const html = BADGES.flatMap((b) => gradesOf(b).map((grade) => badgeHTML(b.id, { grade, count: 60, ring: true }))).join('') + [1, 2, 3, 4].map((grade) => momentHTML({ best: { id: 'ace', grade, count: 5, kind: 'ring', ring: 5 }, beside: [{ id: 'ace', grade: 4, count: 1, kind: 'new' }], more: 2 })).join('');
+  const tiers = BADGES.flatMap((b) => gradesOf(b).slice(1).flatMap((grade) => [tierArtHTML(b.id, { grade, count: 60 }), tierArtHTML(b.id, { grade, locked: true })])).join('');
+  const html = tiers + BADGES.flatMap((b) => gradesOf(b).map((grade) => badgeHTML(b.id, { grade, count: 60, ring: true }))).join('') + [1, 2, 3, 4].map((grade) => momentHTML({ best: { id: 'ace', grade, count: 5, kind: 'ring', ring: 5 }, beside: [{ id: 'ace', grade: 4, count: 1, kind: 'new' }], more: 2 })).join('');
   const plain = new Set(['g0', 'm', 'ringed', 'k0', 'is-ring', 'full', 'bm-text']);
   for (const [, names] of html.matchAll(/class="([^"]*)"/g)) for (const name of names.split(' ').filter(Boolean)) assert.ok(plain.has(name) || css.includes(`.${name}`), name);
   for (const [, body] of css.matchAll(/@keyframes [\w-]+ \{(.*?)\n\}/gs)) for (const [, what] of body.matchAll(/^\s+([\w-]+):/gm)) assert.match(what, /^(transform|opacity)$/);

@@ -59,12 +59,12 @@ test('pins: the picked ones, or the hardest three, never more, nothing unknown',
 /* The page, with just enough of an element to draw on. */
 function page(over = {}) {
   const state = { pins: [], seen: false, loaded: true, rounds: ROUNDS, result: RESULT, marked: 0, toasts: [], ...over };
-  let click;
+  const on = {};
   const root = {
     innerHTML: '',
     firstElementChild: null,
     ownerDocument: null,
-    addEventListener: (type, fn) => (click = fn),
+    addEventListener: (type, fn) => (on[type] ||= fn),
     querySelector: () => null,
     querySelectorAll: () => [],
     contains: () => false,
@@ -80,8 +80,9 @@ function page(over = {}) {
     dateShort: (d) => `on ${d}`,
     toast: (t) => state.toasts.push(t),
   });
-  const press = (act) => click({ target: { closest: () => ({ dataset: { bp: act } }) } });
-  return { view, root, state, press };
+  const press = (act, grade) => on.click({ target: { closest: () => ({ dataset: { bp: act, grade } }) } });
+  const key = (name, more = {}) => on.keydown({ key: name, preventDefault: () => (state.stopped = name), target: { closest: (s) => (s === '.bd-tiers' ? {} : null) }, ...more });
+  return { view, root, state, press, key };
 }
 const NONE = { badges: new Map(), counts: {}, byRound: new Map() };
 
@@ -128,7 +129,127 @@ test('no rounds: every badge in grey and a friendly line, no summary', () => {
   assert.equal(state.marked, 0);
 });
 
-test('one badge: grades, next, rounds with names escaped', () => {
+/** One tier's card, by its grade. */
+const slide = (html, grade) => html.match(new RegExp(`<div class="bd-slide g${grade}[ "].*?</div>`, 's'))[0];
+const open = (id, over) => {
+  const p = page({ seen: true, ...over });
+  p.view.show(id);
+  return p;
+};
+const openTier = (html) => Number(html.match(/class="bd-slide[^"]* on" [^>]*data-grade="(\d)"/)[1]);
+
+test('a card for each tier the badge has, and a rail to them', () => {
+  for (const b of BADGES) {
+    const tiers = b.takes.filter((t) => t !== null).length;
+    const html = open(b.id).root.innerHTML;
+    assert.equal(count(html, 'aria-roledescription="slide"'), tiers, b.id);
+    assert.equal(count(html, 'data-bp="tier"'), tiers > 1 ? tiers : 0, b.id);
+    assert.equal(count(html, 'class="bd-arrow'), tiers > 1 ? 2 : 0, b.id);
+    assert.doesNotMatch(html, /undefined|NaN|bd-grades/, b.id);
+  }
+});
+
+test('a badge with one tier: one card, no swipe controls, no summary', () => {
+  const html = open('birdie').root.innerHTML;
+  assert.doesNotMatch(html, /bd-rail|bd-arrow|bd-sum|carousel|data-bp="tier"/);
+  assert.match(html, /aria-label="Common, 1 of 1, unlocked"/);
+  assert.match(html, /aria-label="Play the Common badge">/);
+});
+
+test('unlocked: the count, the ring, the dates, and the top one is yours', () => {
+  const html = open('greens').root.innerHTML;
+  const common = slide(html, 1);
+  assert.match(common, /<span class="bd-state">Unlocked<b class="bd-times"><span aria-hidden="true">×24<\/span><span class="sr-only">24 times<\/span>/);
+  assert.match(common, /<strong class="bd-tier">Common<\/strong><span class="bd-takes">3 greens in regulation<\/span>/);
+  assert.match(common, /First on 2026-10-10 · last on 2026-12-19/);
+  assert.match(common, /bdg g1 xl ringed.*bdg-track/s);
+  assert.doesNotMatch(common, /Your badge|bd-lock/);
+  assert.match(slide(html, 3), /<span class="bd-worn">Your badge<\/span>/);
+  assert.match(slide(open('newlow').root.innerHTML, 2), />Earned |First on/);
+});
+
+test('locked: its own frame with a padlock, and what it takes, with no fanfare to draw', () => {
+  const html = open('greens').root.innerHTML;
+  const top = slide(html, 4);
+  assert.match(top, /class="bd-slide g4 locked" role="group" aria-roledescription="slide" aria-label="Legendary, 4 of 4, locked"/);
+  assert.match(top, /aria-label="Legendary badge, locked" tabindex="-1"/);
+  assert.match(top, /bdg g4 xl.*class="bd-lock".*<span class="bd-state">Locked<\/span>/s);
+  assert.match(top, /12 greens in regulation/);
+  assert.doesNotMatch(top, /bm-bits|bd-beams|bd-halo|bd-times|bd-note|bdg-n/);
+});
+
+test('a lower tier that was passed over is not a failure', () => {
+  const html = open('eagle').root.innerHTML; // one tier only, earned
+  assert.doesNotMatch(html, /Not earned on its own/);
+  const full = open('full').root.innerHTML;
+  assert.doesNotMatch(full, /Not earned on its own/);
+  const badges = new Map([...RESULT.badges, ['greens', { ...RESULT.badges.get('greens'), counts: [2, 0, 1, 0], grades: [RESULT.badges.get('greens').grades[0], null, RESULT.badges.get('greens').grades[2], null] }]]);
+  const skipped = open('greens', { result: { ...RESULT, badges } }).root.innerHTML;
+  const rare = slide(skipped, 2);
+  assert.match(rare, /class="bd-slide g2 locked skipped"/);
+  assert.match(rare, /aria-label="Rare, 2 of 4, not earned on its own"/);
+  assert.match(rare, /<span class="bd-state">Not earned on its own<\/span><span class="bd-note">You already have a higher one\.<\/span>/);
+  assert.doesNotMatch(rare, />Locked</);
+  assert.match(slide(skipped, 4), />Locked</);
+  assert.match(skipped, /2 of 4 tiers unlocked/);
+});
+
+test('it opens on your highest tier, or the first one', () => {
+  assert.equal(openTier(open('greens').root.innerHTML), 3);
+  assert.equal(openTier(open('birdie').root.innerHTML), 1);
+  assert.equal(openTier(open('streak').root.innerHTML), 2, 'no Common of this one, nothing unlocked');
+  assert.equal(openTier(open('greens', { rounds: [], result: NONE }).root.innerHTML), 1);
+  for (const id of ['greens', 'streak']) {
+    const html = open(id).root.innerHTML;
+    assert.equal(count(html, 'tabindex="-1" aria-label') + count(html, ' tabindex="-1">'), count(html, 'class="bd-slide ') - 1, 'only the open card can be reached');
+  }
+});
+
+test('the summary and the labels of the rail', () => {
+  const html = open('greens').root.innerHTML;
+  assert.match(html, /<p class="bd-sum">3 of 4 tiers unlocked<\/p><p class="sr-only bd-said" role="status"><\/p>/);
+  assert.match(html, /role="group" aria-roledescription="carousel" aria-label="Greens tiers"/);
+  assert.match(html, /data-bp="tier" data-grade="3" aria-current="true">/);
+  assert.equal(count(html, 'aria-current="true"'), 1);
+  assert.match(html, /<span>Epic<\/span><i class="bd-mark">.*?<\/i><span class="sr-only">, unlocked<\/span>/);
+  assert.match(html, /<span>Legendary<\/span><i class="bd-mark">.*?<\/i><span class="sr-only">, locked<\/span>/);
+  assert.match(html, /aria-label="Previous tier"><span/);
+  assert.match(html, /aria-label="Next tier"><span/);
+});
+
+test('the tier gone to stays through a redraw, and another badge starts afresh', () => {
+  const p = open('greens');
+  p.press('tier', '1');
+  assert.equal(openTier(p.root.innerHTML), 3, 'going to a tier draws nothing again');
+  p.state.pins = ['greens'];
+  p.view.render();
+  assert.equal(openTier(p.root.innerHTML), 1);
+  p.press('next');
+  p.key('ArrowRight');
+  assert.equal(p.state.stopped, 'ArrowRight');
+  p.key('ArrowLeft', { altKey: true });
+  p.state.pins = [];
+  p.view.render();
+  assert.equal(openTier(p.root.innerHTML), 3);
+  assert.match(p.root.innerHTML, /data-bp="next" aria-label="Next tier"|class="bd-arrow next"/);
+  p.press('prev');
+  p.view.show('pars');
+  assert.equal(openTier(p.root.innerHTML), 3);
+  p.view.show('greens');
+  assert.equal(openTier(p.root.innerHTML), 3);
+});
+
+test('a badge is pressed, and a locked one, with nowhere to play', () => {
+  const p = open('greens');
+  p.press('press', '3');
+  p.press('press', '4');
+  p.press('press', '4');
+  p.view.leave();
+  p.view.reset();
+  assert.equal(p.root.innerHTML, '');
+});
+
+test('one badge: tiers, next, rounds with names escaped', () => {
   const rounds = ROUNDS.map((r) => ({ ...r, course: '<i>Oak</i>' }));
   const { view, root } = page({ rounds, seen: true });
   view.show('greens');
@@ -136,8 +257,6 @@ test('one badge: grades, next, rounds with names escaped', () => {
   assert.match(html, /<a class="link-btn back-link" href="#badges">‹ Badges<\/a>/);
   assert.match(html, /<p class="bd-next">Next: Legendary, 12 greens in regulation<\/p>/);
   assert.match(html, /Needs a score on every hole and putts on all 18 holes\./);
-  assert.equal(count(html, '<li class="g'), 4);
-  assert.match(html, /<li class="g4 off">/);
   assert.match(html, /First on 2026-10-10 · last on 2026-12-19/);
   assert.match(html, /href="#rounds\/sc-3"><span>&lt;i&gt;Oak&lt;\/i&gt;<\/span>/);
   assert.doesNotMatch(html, /Show more|<i>Oak/);
@@ -151,7 +270,7 @@ test('an unearned badge: what it takes, no button, no rounds', () => {
   view.show('ace');
   assert.match(root.innerHTML, /Next: Legendary, a hole in one\. Every one counts/);
   assert.match(root.innerHTML, /No round has earned it yet\./);
-  assert.equal(count(root.innerHTML, '<li class="g'), 1);
+  assert.equal(count(root.innerHTML, 'aria-roledescription="slide"'), 1);
   assert.doesNotMatch(root.innerHTML, /data-bp="pin"/);
 });
 

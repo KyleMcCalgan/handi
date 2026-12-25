@@ -67,6 +67,8 @@ the first tee.
 - Fairway: **C** is a hit, **L** and **R** are misses. Hidden on par 3s. Tap again to clear.
 - Putts and fairways are optional. Putts can never be more than the strokes.
 - Swipe or use the arrows to change hole. A missing score is marked but never blocks you.
+- While the group plays a game there is a card above the scores with help for the tee, which folds to one line, and a card under them
+  that says what the last score would do and what the hole paid and why (`game-helpers-plan.md`).
 
 ### The whole scorecard
 

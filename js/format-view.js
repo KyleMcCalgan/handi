@@ -3,10 +3,11 @@
 // js/formats.js, whose texts hold the players' names: everything that comes out of it is escaped here.
 // js/live-view.js hears the buttons: data-live-card, data-live-go, data-live-game, data-live-wolf, data-live-bingo.
 
-import { standing, gaps, gameNames, fullNames, shotsOn, wolfOn, formatOf } from './formats.js?v=20261225-9';
-import { holeNumber } from './live.js?v=20261225-9';
-import { avatar } from './live-start.js?v=20261225-9';
-import { listed, helpButton } from './format-picker.js?v=20261225-9';
+import { standing, gaps, gameNames, fullNames, shotsOn, wolfOn, formatOf } from './formats.js?v=20261225-10';
+import { holeNumber } from './live.js?v=20261225-10';
+import { avatar } from './live-start.js?v=20261225-10';
+import { listed, rulesButton } from './format-picker.js?v=20261225-10';
+import { lastHoleHTML } from './game-helper-view.js?v=20261225-10';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -135,8 +136,8 @@ export function gameHTML(card, { edit = false } = {}) {
   const said = now.result || now.headline;
   const names = fullNames(card);
   const rows = now.rows.map((x) => `<li class="${x.lead ? 'lead' : ''}"><span class="gm-who">${x.players.map((p) => avatar(card.players[p].name, p)).join('')}<span><strong>${esc(listed(x.players.map((p) => names[p])))}</strong>${x.detail ? `<small>${esc(x.detail)}</small>` : ''}</span></span><b>${esc(x.score)}</b></li>`);
-  return `<section class="gm-panel" aria-label="Game"><div class="gm-top"><h3>${esc(now.name)}</h3>${helpButton(now.type, now.name)}${edit ? '<button type="button" class="link-btn" data-live-game>Change</button>' : ''}</div>
-    ${said ? `<p class="gm-said">${esc(said)}</p>` : ''}${missingHTML(card, now, edit)}${partsHTML(now)}${rows.length ? `<ul class="gm-rows">${rows.join('')}</ul>` : ''}${holesHTML(card, now)}</section>`;
+  return `<section class="gm-panel" aria-label="Game"><div class="gm-top"><h3>${esc(now.name)}</h3>${rulesButton(now.type, now.name)}${edit ? '<button type="button" class="link-btn" data-live-game>Change</button>' : ''}</div>
+    ${said ? `<p class="gm-said">${esc(said)}</p>` : ''}${missingHTML(card, now, edit)}${partsHTML(now)}${!edit && card.status === 'playing' ? lastHoleHTML(card) : ''}${rows.length ? `<ul class="gm-rows">${rows.join('')}</ul>` : ''}${holesHTML(card, now)}</section>`;
 }
 
 /** The result above the players on the finish page, with what is missing. */

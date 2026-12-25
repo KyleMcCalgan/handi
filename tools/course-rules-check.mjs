@@ -442,11 +442,14 @@ await check('a scorecard holds one to four players with sensible scores and noth
     players: [long('A', { uid: 'u1' }), long('B'), long('C'), long('D')],
     format: { type: 'par', sides: [0, 1, 0, 1], shots: [-10, 54, 54, 54], nineIndex: true, marks: Array(18).fill('333') },
   };
-  for (const status of ['playing', 'finished']) {
-    const batch = writeBatch(as('u1'));
-    batch.set(doc(batch._firestore, 'scorecards/largest'), { ...largest, status });
-    batch.set(doc(batch._firestore, 'users/u1/rounds/sc-largest'), round({ scorecardId: 'largest', holeScores: Array(18).fill(1), putts: Array(18).fill(2), fairways: Array(18).fill('left'), lost: Array(18).fill(9) }));
-    await ok(batch.commit());
+  // wolf is the only game with `wolfFirst`, so it has its own
+  for (const [id, format] of [['largest', largest.format], ['largestwolf', { ...largest.format, type: 'wolf', wolfFirst: true }]]) {
+    for (const status of ['playing', 'finished']) {
+      const batch = writeBatch(as('u1'));
+      batch.set(doc(batch._firestore, 'scorecards', id), { ...largest, format, status });
+      batch.set(doc(batch._firestore, 'users/u1/rounds', 'sc-' + id), round({ scorecardId: id, holeScores: Array(18).fill(1), putts: Array(18).fill(2), fairways: Array(18).fill('left'), lost: Array(18).fill(9) }));
+      await ok(batch.commit());
+    }
   }
   await ok(setDoc(liveRef('u1', 'nine'), live('u1', { holes: 9, first: 10, pars: none(9), strokeIndex: none(9), typed: 'card', players: [me], ...scores(1, 9) })));
   await bad({ players: [], ...scores(0) });
@@ -459,6 +462,8 @@ await check('a scorecard holds one to four players with sensible scores and noth
   await bad({ players: [me, livePlayer('')] });
   await ok(setDoc(liveRef('u1', 'hands'), live('u1', { players: [{ ...me, handicap: 15.2, mode: 'differential' }, livePlayer('Dave')] })));
   for (const x of [{ handicap: 15.2 }, { handicap: '15', mode: 'overPar' }, { handicap: 100, mode: 'overPar' }, { handicap: 5, mode: 'x' }]) await bad({ players: [me, livePlayer('Dave', x)] });
+  // they are lists: a text or a map of the right size is not one
+  for (const key of ['strokes', 'putts', 'fairways']) for (const value of ['1'.repeat(18), Object.fromEntries(Array.from({ length: 18 }, (_, i) => [String(i), null])), null]) await bad({ [key]: value });
   await bad(scored('strokes', 0));
   await bad(scored('strokes', 16));
   await bad(scored('putts', 13));
@@ -487,6 +492,7 @@ await check('a scorecard can have a game, which can be changed and taken off', a
   await ok(save(format('match', 2, 18, { shots: [0, 9] })));
   await ok(save(format('bingo', 2, 18, { marks: ['01-', '---', ...Array(16).fill('')] })));
   await ok(save({ ...group(3), ...format('wolf', 3, 18, { shots: [10, 49, 50], marks: ['1', 'x', ...Array(16).fill('')] }) }));
+  await ok(save({ ...group(3), ...format('wolf', 3, 18, { wolfFirst: true }) })); // the wolf tees off first
   await ok(save({}));
 });
 await check('a game on a scorecard holds nothing else', async () => {
@@ -495,6 +501,8 @@ await check('a game on a scorecard holds nothing else', async () => {
   for (const format of [null, 'match', [], {}, { type: 'golf' }, { type: null }, { type: ['match'] }]) await bad(format);
   await bad({ type: 'match', name: 'Ann' });
   await bad({ type: 'match', nineIndex: false });
+  for (const wolfFirst of [false, 'true', 1, null]) await bad({ type: 'wolf', marks: Array(18).fill(''), wolfFirst });
+  await bad({ type: 'match', wolfFirst: true });
   await bad({ type: 'match', nineIndex: 'Ann' });
   for (const sides of [[], [0], [0, 0, 1, 1], [0, 2], ['0', '1'], ['Ann', 1], 'ab', null]) await bad({ type: 'match', sides });
   for (const shots of [[], [0], [0, 1, 2], [0, 55], [-11, 0], [0, 100], [0, 1.5], [0, null], ['Ann', 0], 'ab', null]) await bad({ type: 'match', shots });

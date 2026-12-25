@@ -1008,10 +1008,15 @@ for (const [screen, options] of Object.entries(SCREENS)) {
   const inReach = async (what) => {
     if (screen !== 'phone') return;
     await page.setViewportSize({ width: 320, height: 568 });
+    // a screen this short draws the help for a game folded, so it is folded here too
+    const helper = page.locator('#livePage [data-live-helper]');
+    const open = (await helper.count()) > 0 && (await helper.getAttribute('aria-expanded')) === 'true';
+    if (open) await helper.click();
     await page.evaluate(() => window.scrollTo(0, 0));
     const [bottom, foot] = await page.evaluate(() => [document.querySelector('[data-live-strokes="0"]').getBoundingClientRect().bottom, document.querySelector('#livePage .flow-foot').getBoundingClientRect().top]);
     assert.ok(bottom <= foot, `${what}: the first score button ends at ${bottom}, the bar starts at ${foot}`);
     await page.setViewportSize(options.viewport);
+    if (open) await helper.click();
   };
 
   await t(`${screen}: games: wolf with shots and no signal, with a pick that was forgotten, and the friend sees the same`, async () => {
@@ -1035,6 +1040,16 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     await page.click('#playerBody [data-pick-done]');
     await tap('[data-live-game]');
     await page.click('#formatBody [data-format=wolf]');
+    // who tees off last or first: it fits the smallest phone
+    if (screen === 'phone') {
+      await page.setViewportSize({ width: 320, height: 568 });
+      await page.locator('#formatBody .fp-tee').scrollIntoViewIfNeeded();
+      await fits('the wolf’s place');
+      await page.setViewportSize({ width: 320, height: 568 });
+      assert.deepEqual(await tooWide(page, '#formatBody .fp-tee'), []);
+      await shot(page, 'phone-game-wolf-choice');
+      await page.setViewportSize(options.viewport);
+    }
     await page.click('#formatBody [data-format-switch]');
     await page.waitForFunction(() => document.getElementById('fpHandicap1').value === '7.4');
     assert.equal(await gameText(page, '[data-format-out="1"]'), '7', 'a handicap over par is strokes already');
@@ -1154,6 +1169,104 @@ for (const [screen, options] of Object.entries(SCREENS)) {
       await page.waitForSelector('#scorecardsBody [data-live-correct]');
     }
     await env.withSecurityRulesDisabled(async (c) => { const db = c.firestore(); await Promise.all(cards.map(([id]) => deleteDoc(doc(db, 'scorecards', id)))); });
+  });
+
+  await t(`${screen}: games: the help on a round in progress fits every game, keeps the buttons in reach and does not move them`, async () => {
+    const { FORMATS, newFormat } = await import('../../js/formats.js');
+    const names = ['Maximiliana-Constantinopoulou-Wetherby', 'Bartholomew Featherstone', 'Wilhelmina McGillicuddy-', 'Christophermaximilianvii'];
+    const tee = { teeId: 'championshipblue', teeName: 'Championship Blue' };
+    const phone = screen === 'phone';
+    const sizes = phone ? [[320, 568], [360, 740], [412, 915]] : [[1280, 860]];
+    const room = {};
+    /** From the end of the first + button to the bar at the bottom. */
+    const spare = async (width, height) => {
+      await page.setViewportSize({ width, height });
+      await page.evaluate(() => window.scrollTo(0, 0));
+      return page.evaluate(() => Math.floor(document.querySelector('#livePage .flow-foot').getBoundingClientRect().top - document.querySelector('[data-live-strokes="0"][data-by="1"]').getBoundingClientRect().bottom));
+    };
+    const top = () => page.evaluate(() => Math.round(document.querySelector('[data-live-strokes="0"]').getBoundingClientRect().top + window.scrollY));
+    const helper = async (open) => {
+      const button = page.locator('#livePage [data-live-helper]');
+      if ((await button.getAttribute('aria-expanded')) !== String(open)) await button.click();
+    };
+    for (const [n, { type, players: can }] of FORMATS.entries()) {
+      const count = Math.min(4, Math.max(...can));
+      const all = (fn) => Array.from({ length: count }, (_, p) => PARS.map((par, i) => fn(par, i, p))).flat();
+      const format = newFormat(type, { players: count });
+      if (type !== 'bingo') format.shots = [5, 23, 40, -2].slice(0, count);
+      if (format.marks) format.marks = format.marks.map((_, i) => (i > 6 ? '' : type === 'wolf' ? (i % 2 ? 'x' : String((i + 1) % count)) : `${i % count}${(i + 1) % count}${(i + 2) % count}`));
+      const id = `part-${screen}-${type}`;
+      await env.withSecurityRulesDisabled((c) => setDoc(doc(c.firestore(), 'scorecards', id), {
+        ownerUid: uid, courseId: 'royaldurban', courseName: 'Royal Durban', date: '2026-12-22', startedAt: n + 1, status: 'playing', holes: 18, first: 1,
+        pars: PARS, strokeIndex: PARS.map((_, i) => i + 1), typed: '', extras: true, hole: 6, turn: 1, device: 'x', updatedAt: new Date(), format,
+        players: names.slice(0, count).map((name, p) => ({ name, ...tee, ...(p ? {} : { uid }), save: 'full' })),
+        // six holes, and the seventh with everybody but the last player
+        strokes: all((par, i, p) => (i < 6 || (i === 6 && p < count - 1) ? par + ((i * 7 + p * 5) % 4) : null)), putts: all(() => null), fairways: all(() => null),
+      }));
+      await context.setOffline(false);
+      await page.evaluate((x) => (location.hash = '#scorecards/' + x), id);
+      await page.click(`#scorecardsBody [data-live-continue="${id}"]`);
+      await page.click('.dlg [data-dlg=ok]');
+      await page.waitForSelector('#livePage .gh-tee');
+      for (const offline of phone ? [false, true] : [false]) {
+        await context.setOffline(offline);
+        if (offline) await page.waitForSelector('#offlineBar:not([hidden])');
+        for (const open of [false, true]) {
+          const what = `${type}, ${open ? 'open' : 'folded'}${offline ? ', offline' : ''}`;
+          await helper(open);
+          await fits(what);
+          if (phone) {
+            const [width, height] = open ? [360, 740] : [320, 568];
+            const left = await spare(width, height);
+            room[what] = left;
+            assert.ok(left >= 0, `${what} at ${width} by ${height}: the first + ends ${-left} px under the bar`);
+          }
+          if (process.env.SHOTS && !offline && ['wolf', 'stableford', 'nassau', 'sixes'].includes(type)) {
+            await page.evaluate(() => document.getElementById('toast').classList.remove('show')); // the last card’s "Round discarded"
+            for (const [width, height] of sizes) {
+              await page.setViewportSize({ width, height });
+              await page.evaluate(() => window.scrollTo(0, 0));
+              await shot(page, `${screen}-help-${type}-${open ? 'open' : 'folded'}-${width}`);
+            }
+          }
+          await page.setViewportSize(options.viewport);
+        }
+      }
+      // the last score of the hole brings the card under the scores, and moves nothing above them: on this hole folded on
+      // the smallest phone, and on the next one open
+      await context.setOffline(false);
+      await page.waitForSelector('#offlineBar', { state: 'hidden' }); // it takes a line of its own, which would move the page
+      const plus = (p) => `#livePage [data-live-strokes="${p}"][data-by="1"]`;
+      for (const [round, [width, height]] of (phone ? [[320, 568], [390, 844]] : [[1280, 860], [1280, 860]]).entries()) {
+        await page.setViewportSize({ width, height });
+        if (round) {
+          await page.click('#livePage .flow-foot [data-live-step="1"]');
+          for (let p = 0; p < count - 1; p++) await page.click(plus(p));
+        }
+        await helper(Boolean(round));
+        const before = await top();
+        await page.click(plus(count - 1));
+        await page.waitForSelector('#livePage .gh-result.done');
+        assert.equal(await top(), before, `${type} at ${width}: the first button moved`);
+        await fits(type + ' with the hole explained');
+        await page.setViewportSize({ width, height });
+        if (process.env.SHOTS && ['wolf', 'stableford', 'nassau', 'sixes'].includes(type)) {
+          await page.locator('#livePage .gh-result').scrollIntoViewIfNeeded();
+          await shot(page, `${screen}-help-${type}-result-${width}-${round ? 'open' : 'folded'}`);
+          await page.evaluate(() => window.scrollTo(0, 0));
+        }
+      }
+      await page.setViewportSize(options.viewport);
+      await page.click('#livePage [data-live-card]');
+      await page.click('#livePage [data-live-finish]');
+      await page.click('#livePage [data-live-discard]');
+      await page.click('.dlg [data-dlg=ok]');
+      await wait(async () => !(await at('scorecards/' + id)), 'the card to go');
+    }
+    await page.evaluate(() => localStorage.removeItem('handi-game-help'));
+    if (!phone) return;
+    const least = (part) => Object.entries(room).filter(([k]) => part(k)).sort((a, b) => a[1] - b[1])[0];
+    return ['folded', 'open'].flatMap((s) => [false, true].map((off) => least((k) => k.includes(s) && k.includes('offline') === off).join(' ') + ' px')).join('; ');
   });
 
   await t(`${screen}: stats: putts and fairways fit in Statistics and on a course's page`, async () => {

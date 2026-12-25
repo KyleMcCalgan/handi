@@ -12,16 +12,16 @@
 //   refresh()      shows this page again, if it is the one on screen
 //   keep(value)    remembers it on this phone, or nothing with null
 
-import * as cd from './course-data.js?v=20261225-9';
-import { cleanName, docId, teeKey, myRatingKey, cardFor, effectiveRating, courseHandicap, shotsText } from './courses.js?v=20261225-9';
-import { createCourseSearch, courseListHTML, playedTees } from './course-picker.js?v=20261225-9';
-import { MAX_PLAYERS } from './live.js?v=20261225-9';
-import { friendsFirst, seatPeople, lobbyPlayers, codeText } from './joining.js?v=20261225-9';
-import { createLobby, today } from './lobby.js?v=20261225-9';
-import { showToast, confirmDialog } from './dialog.js?v=20261225-9';
-import { isInstalled } from './offline.js?v=20261225-9';
-import { fits, formatOf, inPairs, mayPair } from './formats.js?v=20261225-9';
-import { buildFormat, handicapText, listed, readHandicap, shotsOnTee, withoutShots } from './format-picker.js?v=20261225-9';
+import * as cd from './course-data.js?v=20261225-10';
+import { cleanName, docId, teeKey, myRatingKey, cardFor, effectiveRating, courseHandicap, shotsText } from './courses.js?v=20261225-10';
+import { createCourseSearch, courseListHTML, playedTees } from './course-picker.js?v=20261225-10';
+import { MAX_PLAYERS } from './live.js?v=20261225-10';
+import { friendsFirst, seatPeople, lobbyPlayers, codeText } from './joining.js?v=20261225-10';
+import { createLobby, today } from './lobby.js?v=20261225-10';
+import { showToast, confirmDialog } from './dialog.js?v=20261225-10';
+import { isInstalled } from './offline.js?v=20261225-10';
+import { fits, formatOf, inPairs, mayPair } from './formats.js?v=20261225-10';
+import { buildFormat, handicapText, listed, readHandicap, shotsOnTee, withoutShots } from './format-picker.js?v=20261225-10';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -229,7 +229,7 @@ export function createLiveStart(root, host) {
     const format = theFormat();
     const missing = withoutShots(s.game, list, shotsFor);
     const side = (n) => listed(list.filter((_, p) => format?.sides[p] === n).map((x) => x.name.trim()));
-    const facts = [format?.sides ? `${side(0)} v ${side(1)}` : '', s.game.on ? 'With handicap shots' : ''].filter(Boolean);
+    const facts = [format?.sides ? `${side(0)} v ${side(1)}` : '', s.game.on ? 'With handicap shots' : '', format?.wolfFirst ? 'The wolf tees off first' : ''].filter(Boolean);
     return `<strong>${esc(formatOf(s.game.type).name)}</strong>${facts.map((x) => `<small>${esc(x)}</small>`).join('')}${missing.length ? `<small class="lv-missing">Shots missing for ${esc(listed(missing))}</small>` : ''}`;
   }
   const gameHTML = () => `<section class="lv-part"><h4>Game</h4><div class="gm-choice"><div id="lvGame">${gameNowHTML()}</div><button type="button" class="btn" data-live-game aria-label="Change the game">Change</button></div></section>`;
