@@ -87,7 +87,7 @@ test('what the notice says about the code is still true', () => {
   assert.doesNotMatch(everything, /clearIndexedDbPersistence/);
   // everything that deleting an account has to look at
   const deleting = read('js/delete-account.js');
-  for (const name of ['rounds', 'myCourses', 'myRatings', 'clubs', 'game', 'courseChecks', 'dailyScores', 'friendships', 'gameRounds', 'scorecards', 'scorecardCodes', 'lobbies', 'friendCodes', 'playerDirectory', 'sharedStats', 'sharedRounds', 'roles', 'courses', 'tees', 'history'])
+  for (const name of ['rounds', 'myCourses', 'myRatings', 'clubs', 'game', 'devices', 'courseChecks', 'dailyScores', 'friendships', 'gameRounds', 'scorecards', 'scorecardCodes', 'lobbies', 'friendCodes', 'playerDirectory', 'sharedStats', 'sharedRounds', 'roles', 'courses', 'tees', 'history'])
     assert.ok(deleting.includes(`'${name}'`), name);
   // the words in place of a name and a title are written down in the rules as well
   const rules = read('firestore.rules');

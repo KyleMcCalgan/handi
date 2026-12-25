@@ -960,6 +960,49 @@ await check('leaving: what is a player\'s own can be found, and nobody else\'s',
   await no(getDocs(collectionGroup(env.unauthenticatedContext().firestore(), 'tees')));
 });
 
+/* ------------------------------------------------------- notifications */
+await joining();
+const askFor = (by, to = 'u2', data = {}, id = 's1_' + to) => setDoc(doc(as(by), 'outbox', id), { kind: 'invite', from: by, to, card: 's1', at: serverTimestamp(), ...data });
+await check('a notification can be asked for only about an open invite of your own to a friend', async () => {
+  await no(askFor('u1')); // not invited yet
+  await ok(invite('u1', 'u2', 1));
+  await ok(askFor('u1'));
+  await ok(askFor('u1')); // invited again
+  await no(askFor('u3'));
+  await no(askFor('u2', 'u1'));
+  await no(askFor('u3', 'u2', { from: 'u1' }));
+  await no(askFor('u1', 'u4'));
+  await no(askFor('u1', 'u2', { text: 'Anything' }));
+  await no(askFor('u1', 'u2', { kind: 'other' }));
+  await no(askFor('u1', 'u2', { at: Timestamp.fromMillis(0) }));
+  await no(askFor('u1', 'u2', {}, 'another'));
+  await ok(accept('u2', 1));
+  await no(askFor('u1')); // answered
+});
+await check('nobody reads or removes notifications, and a stranger who joined with the code gets none', async () => {
+  for (const uid of ['u1', 'u2']) {
+    await no(getDoc(doc(as(uid), 'outbox/s1_u2')));
+    await no(getDocs(collection(as(uid), 'outbox')));
+    await no(deleteDoc(doc(as(uid), 'outbox/s1_u2')));
+  }
+  await ok(join('u3', 2));
+  await no(askFor('u1', 'u3'));
+});
+await check('where a player gets notifications is theirs alone', async () => {
+  const device = (by, uid = by, data = {}) => setDoc(doc(as(by), 'users', uid, 'devices/d1'), { token: 'x'.repeat(150), at: serverTimestamp(), ...data });
+  await ok(device('u1'));
+  await ok(device('u1'));
+  await no(device('u2', 'u1'));
+  await no(getDoc(doc(as('u2'), 'users/u1/devices/d1')));
+  await no(getDocs(collection(as('u2'), 'users/u1/devices')));
+  await no(device('u1', 'u1', { token: 'short' }));
+  await no(device('u1', 'u1', { token: 'x'.repeat(5000) }));
+  await no(device('u1', 'u1', { more: 1 }));
+  await ok(getDocs(collection(as('u1'), 'users/u1/devices')));
+  await no(deleteDoc(doc(as('u2'), 'users/u1/devices/d1')));
+  await ok(deleteDoc(doc(as('u1'), 'users/u1/devices/d1')));
+});
+
 await env.cleanup();
 console.log(`\n${passed} rules checks passed, ${failures.length} failed.`);
 if (failures.length) {

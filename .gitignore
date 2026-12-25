@@ -13,3 +13,9 @@ node_modules/
 *-debug.log
 firebase.emulator.json
 firebase.check-*.json
+
+# The notifications Worker: its local files, and keys, which must never be committed
+.wrangler/
+.dev.vars*
+handi-golf-*.json
+*service-account*.json

@@ -9,7 +9,7 @@
 
 import {
   DEFAULT_COUNT, HOLE_COUNT, princeOfWales, selectRounds, usableRounds, coursesWithHoles, missingHoleScores, roundToPar,
-} from './prince.js?v=20261224-8';
+} from './prince.js?v=20261225-2';
 
 const $ = (id) => document.getElementById(id);
 const signed = (n) => (n > 0 ? '+' + n : n < 0 ? '−' + Math.abs(n) : '0');

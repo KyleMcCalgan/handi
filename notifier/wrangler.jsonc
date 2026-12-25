@@ -1,0 +1,13 @@
+{
+  // The Cloudflare Worker that sends Handi's notifications. See README.md in this folder.
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  "name": "handi-notifier",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  // every minute: whatever the app could not ask for itself, such as an invite that waited for signal
+  "triggers": { "crons": ["* * * * *"] },
+  "vars": { "PROJECT_ID": "handi-golf", "SITE": "https://kylemccalgan.github.io" }
+  // SERVICE_ACCOUNT is a secret: `npx wrangler secret put SERVICE_ACCOUNT`. It is never in this file.
+}

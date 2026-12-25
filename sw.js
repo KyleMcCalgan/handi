@@ -6,19 +6,21 @@
 //    ?v= stamp, so it can only ever be given its own version; the previous version is kept for a page still loading.
 //  - The page itself has no stamp, so opening or reloading Handi is what moves to the newest saved version.
 //  - Only the files listed here are handled. Firebase's sign-in and database traffic goes straight to the network.
+//  - A notification from the Worker in notifier/ is shown, and a tap on it opens its page in Handi.
 //  - On localhost the network comes first, so an edit shows without a new version. Use another name for this
 //    machine, such as http://handi.localhost:8000, to see what players get.
 //
 // `npm run bump` writes the block below (tools/bump-version.mjs). Without it nobody gets a change to the site.
 
 /* bump:start */
-const VERSION = '20261224-8';
+const VERSION = '20261225-2';
 const FILES = [
   'css/styles.css',
   'game/game.css',
   'game/index.html',
   'game/local-adapters.js',
   'icons/apple-touch-icon.png',
+  'icons/badge-96.png',
   'icons/icon-192.png',
   'icons/icon-512.png',
   'icons/icon-maskable-512.png',
@@ -101,6 +103,10 @@ const FILES = [
   'js/lost-panel.js',
   'js/mobile.js',
   'js/mode-switch.js',
+  'js/notify-config.js',
+  'js/notify-firebase.js',
+  'js/notify-view.js',
+  'js/notify.js',
   'js/offline.js',
   'js/play.js',
   'js/player-picker.js',
@@ -215,4 +221,45 @@ self.addEventListener('activate', (event) => event.waitUntil(removeOldVersions()
 self.addEventListener('fetch', (event) => {
   const key = keyFor(event.request);
   if (key) event.respondWith(answer(event.request, key));
+});
+
+/* -------------------------------------------------------- notifications */
+
+// Always shows something: a browser stops notifications from a site that gets one and stays silent.
+async function show(message) {
+  let data = {};
+  try {
+    data = message.json().data || {};
+  } catch {
+    /* not one of ours */
+  }
+  await self.registration.showNotification(data.title || 'Handi', {
+    body: data.body || 'Something new in Handi.',
+    icon: new URL('icons/icon-192.png', BASE).href,
+    badge: new URL('icons/badge-96.png', BASE).href, // the small one in Android's status bar
+    tag: data.tag || 'handi', // the same news twice shows once
+    data: { url: data.url || '' },
+  });
+}
+
+async function openPage(address) {
+  const url = new URL(address, BASE);
+  const target = url.href.startsWith(BASE.href) ? url : BASE;
+  const pages = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+  const page = pages.find((c) => new URL(c.url).pathname.replace(/index\.html$/, '') === BASE.pathname);
+  if (page) {
+    try {
+      await page.focus();
+      return page.postMessage({ open: target.hash }); // js/notify-view.js
+    } catch {
+      /* it is closing: open another */
+    }
+  }
+  return self.clients.openWindow(target.href);
+}
+
+self.addEventListener('push', (event) => event.waitUntil(show(event.data)));
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil(openPage(event.notification.data?.url || ''));
 });

@@ -9,7 +9,7 @@ test('a change runs the checks it needs and no others', () => {
   assert.deepEqual(partsFor(['js/friends.js']), ['app', 'layout', 'friends']);
   assert.deepEqual(partsFor(['js/playing-share.js']), ['app', 'friends']);
   assert.deepEqual(partsFor(['js/join-view.js']), ['app', 'joining']);
-  assert.deepEqual(partsFor(['js/social.js', 'firestore.rules']), ['rules', 'data', 'app', 'joining', 'offline', 'tabs']);
+  assert.deepEqual(partsFor(['js/social.js', 'firestore.rules']), ['rules', 'notify', 'data', 'app', 'joining', 'offline', 'tabs']);
   assert.ok(partsFor(['js/something-new.js']).includes('app'));
   assert.ok(Object.keys(PARTS).every((p) => /^[a-z]+$/.test(p)));
 });

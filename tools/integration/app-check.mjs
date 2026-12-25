@@ -1729,6 +1729,9 @@ await t('joining: a friend picked at the start is invited, and the code shows on
   await until(() => text(q('.jn-banner', L)).includes(code.slice(0, 4) + ' ' + code.slice(4)), 'the code on hole 1');
   assert.ok(!('uid' in (await cardsOf('u1')).find((c) => c.id === cardId).players[1]), 'the card carries no accounts');
   assert.deepEqual([(await until(() => entryOf('u8'), 'the invite')).player, (await entryOf('u8')).joined], [1, false]);
+  const note = () => new Promise((done) => seed(async (db) => done((await getDoc(doc(db, 'outbox', cardId + '_u8'))).data())));
+  const { at, ...asked } = await until(note, 'the notification to be asked for');
+  assert.deepEqual(asked, { kind: 'invite', from: 'u1', to: 'u8', card: cardId });
   snap('join-banner');
   tap('[data-live-card]');
   await until(() => /Ann.*Invited/.test(text(row('Ann'))), 'who is on the card');

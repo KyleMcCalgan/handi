@@ -8,7 +8,7 @@
 // Everything is looked up before anything is deleted. Stopping halfway is safe: doing it again finds what is left.
 
 import { doc, collection, collectionGroup, query, where, getDoc, getDocs, writeBatch } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
-import { GONE, withoutName } from './live.js?v=20261224-8';
+import { GONE, withoutName } from './live.js?v=20261225-2';
 
 export const ROUND_TITLE = 'Nine-hole round'; // in place of the title of a round this player set up
 
@@ -31,7 +31,7 @@ export async function deletePlayerData(db, uid) {
 
   const [code, own, checks, daily, friendships, hosted, invites, joined, cards, codes, library, waiting] = await Promise.all([
     getDoc(profile).then((d) => d.data()?.code),
-    Promise.all(['rounds', 'myCourses', 'myRatings', 'clubs', 'game'].map((name) => all('users', uid, name))).then((x) => x.flat()),
+    Promise.all(['rounds', 'myCourses', 'myRatings', 'clubs', 'game', 'devices'].map((name) => all('users', uid, name))).then((x) => x.flat()),
     mine(collection(db, 'courseChecks'), 'uid'),
     mine(collection(db, 'dailyScores'), 'uid'),
     getDocs(query(collection(db, 'friendships'), where('users', 'array-contains', uid))).then((s) => s.docs),

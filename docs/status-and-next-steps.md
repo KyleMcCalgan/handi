@@ -4,6 +4,19 @@ Last updated 23 December 2026. The live site is version `20261223-18`. The publi
 
 ## Done
 
+### Notifications, step 1: invites (25 December 2026)
+
+| Area | What exists now |
+| --- | --- |
+| For players | Settings → Notifications, off until turned on, for each device. A friend's invite to a scorecard arrives also while Handi is closed, and a tap opens it. An iPhone needs iOS 16.4 and Handi on the Home Screen. |
+| How | The app writes to `outbox`; the Cloudflare Worker in `notifier/` sends through Firebase Cloud Messaging; `sw.js` shows it. See `notifier/README.md`. No card is linked to Firebase or Cloudflare. |
+| Firestore rules | `outbox` and `users/{uid}/devices`. Published. |
+| Checks | `npm run check notify`, `tests/notify.test.js`, `tests/notifier.test.js`. |
+
+- [ ] On a real Android phone and a real iPhone: turn on, get an invite with Handi closed, tap it.
+- [ ] Next: a friend starts a round (once for each round, only when they share that they play), and a friend logs a round (not for edits or imports). Each with its own switch.
+- [ ] Known: the app check "a course opens on my numbers" fails on the focus of a tab with jsdom 31.3.0, also before this change.
+
 ### Earlier phases (see `ui-rework-plan.md`)
 
 - Six pages with one home for each feature, a single place for the calculation settings, the phone layout with a bottom bar, and the wording and empty-state clean-up.

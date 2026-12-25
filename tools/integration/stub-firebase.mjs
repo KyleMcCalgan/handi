@@ -11,6 +11,7 @@ export const onUser = (cb) => {
   return () => {};
 };
 export const logOut = async () => globalThis.__fireUser(null);
+export const idToken = async () => '';
 export const describeError = (e) => (e && e.message) || 'error';
 export const accountInfo = () => ({ uid: globalThis.__uid, email: 'x@example.com', hasPassword: true, hasGoogle: false });
 

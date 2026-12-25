@@ -10,13 +10,14 @@
  *   users/{uid}/myCourses/{venueId}    venues the user has starred
  *   users/{uid}/myRatings/{id}         the user's own rating/slope for a tee set, overriding the shared one
  *   users/{uid}/clubs/{clubId}         the user's yardage book: one club and its distances, in metres
+ *   users/{uid}/devices, outbox        notifications: see js/notify-firebase.js
  *   scorecards/{id}                    scorecards of live rounds: see js/live.js and js/scorecards-firebase.js, which
  *                                      also describes users/{uid}/scorecards and scorecardCodes
  *   courses/...  roles/...             the shared library and roles: see js/course-data.js and js/courses.js
  */
-import { deletePlayerData } from './delete-account.js?v=20261224-8';
-import { firebaseConfig } from './firebase-config.js?v=20261224-8';
-import { listenAgain } from './connection.js?v=20261224-8';
+import { deletePlayerData } from './delete-account.js?v=20261225-2';
+import { firebaseConfig } from './firebase-config.js?v=20261225-2';
+import { listenAgain } from './connection.js?v=20261225-2';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import {
   getAuth,
@@ -147,6 +148,8 @@ export const signInWithEmail = (email, password) => signInWithEmailAndPassword(a
 export const createAccount = (email, password) => createUserWithEmailAndPassword(auth, email, password);
 export const sendReset = (email) => sendPasswordResetEmail(auth, email);
 export const logOut = () => signOut(auth);
+/** Proves to another service (notifier/) who is signed in. */
+export const idToken = async () => (auth.currentUser ? auth.currentUser.getIdToken() : '');
 
 /* -------------------------------------------------------------- account */
 

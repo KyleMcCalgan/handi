@@ -7,9 +7,10 @@
 //   who can read it       firestore.rules, and what friends see in js/profile.js
 //   what deleting leaves  js/delete-account.js
 //   what a backup holds   currentBackup() in js/app.js
+//   notifications         js/notify-firebase.js, notifier/
 //   on the device         js/live-store.js, sw.js, and every use of localStorage
 
-import { APP_NAME, OWNER, UPDATED } from './legal-details.js?v=20261224-8';
+import { APP_NAME, OWNER, UPDATED } from './legal-details.js?v=20261225-2';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const link = (href, text) => `<a href="${esc(href)}"${/^https:/.test(href) ? ' target="_blank" rel="noopener noreferrer"' : ''}>${text}</a>`;
@@ -48,6 +49,7 @@ function privacy(app, o) {
         ['Scorecards', 'The course, date, names and scores of everybody on a card you score live, up to four people. This includes names you type for people who have no account. If a game is played on the card, also which game it is and, with handicap shots on, how many each player gets. A new card also keeps the handicap each player had at the start, if it is known.'],
         ['Joining before the start', `If you join a round that has not started, your name and handicap, until the round starts or the invite is cancelled. If neither happens, they are removed when the scorer next opens ${app} on that phone after that day.`],
         ['Friends', 'Friend requests, friendships, and a copy of your statistics and rounds for friends to see. While you are playing a live round and sharing is on: the course, how many holes you have played, your score against par, your last three holes and how many others play with you. Also whether sharing is on, and which scorer may send it for you.'],
+        ['Notifications', `Only if you turn them on: for each device, an address from your browser’s maker that a notification can be sent to. When you invite a friend, a note that they are to be told, with both account numbers, until it is sent, normally within minutes.`],
         ['Handi Golf', 'Your results, progress, statistics and game settings.'],
         ['Shared courses', 'Courses, tees, ratings and scorecards you add, with your account number, and in most cases your display name. Also whether you marked a rating right or wrong, and any note you wrote about it.'],
       ]),
@@ -70,16 +72,18 @@ function privacy(app, o) {
       rows([
         ['Google', `Accounts and data are kept in Google’s Firebase service${o.dataLocation ? `. The database is ${esc(o.dataLocation)}` : ''}. Google can also handle your information outside South Africa, for example when you sign in. See ${link('https://firebase.google.com/support/privacy', 'privacy and security in Firebase')}.`],
         ['GitHub', `The app’s own files come from GitHub Pages. Your golf data does not go there. See ${link('https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement', 'GitHub’s privacy statement')}.`],
+        ['Cloudflare', `A small program at Cloudflare reads an invite and sends it as a notification, through Google and the maker of your browser or phone, such as Apple. It says who invited you and the course. ${app} keeps nothing there. See ${link('https://www.cloudflare.com/privacypolicy/', 'Cloudflare’s privacy policy')}.`],
         ['Your device', `A copy of your data stays in your browser so that ${app} opens without signal. <strong>Signing out does not remove it.</strong> On a device you share, sign out and then clear this site’s data in the browser’s settings.`],
       ]),
-      p(`Like any website, Google and GitHub receive your internet address and browser type when your device connects to them. ${app} sets no cookies of its own; Google’s sign-in window may set some of Google’s.`),
+      p(`Like any website, Google, GitHub and, when you invite a friend, Cloudflare receive your internet address and browser type when your device connects to them. ${app} sets no cookies of its own; Google’s sign-in window may set some of Google’s.`),
       p('The connection is encrypted, and the database checks who is asking before it answers. No system is completely safe, so use a password you do not use anywhere else.'),
     ),
     section(
       'How long it is kept',
       p('Until you delete it. Deleting a round or a scorecard removes it from the database. Removing a friend stops them seeing your statistics and rounds.'),
+      p('A device’s address for notifications is deleted when you turn them off or sign out there, or when it no longer works.'),
       p('What friends see while you play is deleted when the round is finished or discarded. If that does not happen, friends can no longer see it three hours after the last update, and the next round replaces it.'),
-      p('<strong>Deleting your account</strong> removes your sign-in, profile, rounds, yardage book, settings, own ratings, starred courses, rating checks, friendships, what friends could see, also while you play, scorecards you scored, and your Handi Golf results and statistics. These stay, without your name or account number:'),
+      p('<strong>Deleting your account</strong> removes your sign-in, profile, rounds, yardage book, settings, own ratings, starred courses, addresses for notifications, rating checks, friendships, what friends could see, also while you play, scorecards you scored, and your Handi Golf results and statistics. These stay, without your name or account number:'),
       list([
         'Courses, tees, ratings and scorecards you added to the shared library, because other players’ rounds use them.',
         'Your scores, and any handicap shots but not your handicap, on other people’s scorecards you were on with your account.',

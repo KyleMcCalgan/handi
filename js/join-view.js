@@ -10,22 +10,23 @@
 //   openCard(id, history), openJoin(code, history), openStart(history), changed()
 //   picker                    the window to choose a friend in, see js/player-picker.js
 //   open(id), close(id)       a window of index.html
+//   invited(uid, id)          a friend was just invited to a card of yours (js/notify-view.js)
 //   waiting(ownerUid, code), notWaiting(code), removed(id, uid)   showing friends that you play (js/playing-share.js)
 //
 // Sharing is shown in three places, so it is drawn into any element with data-card-share="<card id>" and drawn again
 // there when something changes. A round that has not started has only a code (js/lobby.js): whoever joins it waits on the
 // Join page, and the scorer's phone invites them to the card when it starts. Buttons anywhere with data-join="<action>" are heard here.
 
-import * as cd from './course-data.js?v=20261224-8';
-import * as sc from './scorecards-firebase.js?v=20261224-8';
-import * as jn from './joining.js?v=20261224-8';
-import { pictureOf, drawPicture, captionFor, pictureName } from './scorecard-image.js?v=20261224-8';
-import { newCode } from './codes.js?v=20261224-8';
-import { MAX_PLAYERS, handicapOf, playerRound, roundIdFor, saveKind } from './live.js?v=20261224-8';
-import { describeError } from './firebase.js?v=20261224-8';
-import { avatar } from './live-start.js?v=20261224-8';
-import { showToast, confirmDialog, alertDialog } from './dialog.js?v=20261224-8';
-import { savedText, askAgain } from './connection.js?v=20261224-8';
+import * as cd from './course-data.js?v=20261225-2';
+import * as sc from './scorecards-firebase.js?v=20261225-2';
+import * as jn from './joining.js?v=20261225-2';
+import { pictureOf, drawPicture, captionFor, pictureName } from './scorecard-image.js?v=20261225-2';
+import { newCode } from './codes.js?v=20261225-2';
+import { MAX_PLAYERS, handicapOf, playerRound, roundIdFor, saveKind } from './live.js?v=20261225-2';
+import { describeError } from './firebase.js?v=20261225-2';
+import { avatar } from './live-start.js?v=20261225-2';
+import { showToast, confirmDialog, alertDialog } from './dialog.js?v=20261225-2';
+import { savedText, askAgain } from './connection.js?v=20261225-2';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -159,6 +160,7 @@ export function createJoining(root, host) {
 
   function invite(id, card, player, friend, code = '') {
     sc.inviteFriend(uid, who(), id, card, player, friend, code).catch(problem(`Could not invite ${card.players[player].name}`));
+    if (!code) host.invited(friend, id); // with a code they are on the Join page already, waiting for this
     paint();
   }
 

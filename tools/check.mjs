@@ -18,6 +18,7 @@ const browser = (part) => ({ script: 'tools/integration/offline-check.mjs', part
 /** Each part, and what it runs. `alone`: it is about timing, so nothing else runs beside it. */
 export const PARTS = {
   rules: [{ script: 'tools/course-rules-check.mjs' }],
+  notify: [{ script: 'tools/integration/notify-check.mjs' }],
   data: [{ script: 'tools/integration/data-check.mjs' }],
   app: [{ script: 'tools/integration/app-check.mjs', part: 'rest' }],
   games: [{ script: 'tools/integration/app-check.mjs', part: 'games' }, browser('games')],
@@ -30,7 +31,8 @@ export const PARTS = {
 
 // The parts for a changed file: every line that matches counts.
 const NEEDS = [
-  [/^firestore\.rules$/, 'rules data joining'],
+  [/^firestore\.rules$/, 'rules notify data joining'],
+  [/^(notifier\/|tools\/integration\/notify-check)/, 'notify'],
   [/^tools\/course-rules-check/, 'rules'],
   [/^tools\/integration\/data-check/, 'data'],
   [/^tools\/integration\/(app-check|dom|loader|stub)/, 'app games'],

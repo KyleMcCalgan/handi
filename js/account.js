@@ -9,8 +9,8 @@
 //   afterDeleteFailed()   undo that if deleting did not go through
 //   toast(text)
 
-import * as fb from './firebase.js?v=20261224-8';
-import { subscribeProfile, getProfile, renameSelf } from './social.js?v=20261224-8';
+import * as fb from './firebase.js?v=20261225-2';
+import { subscribeProfile, getProfile, renameSelf } from './social.js?v=20261225-2';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) =>
@@ -245,7 +245,7 @@ export function initAccount(callbacks) {
   $('importBtn').addEventListener('click', () => $('importFile').click());
   $('importFile').addEventListener('change', onPickFile);
   $('pwForm').addEventListener('submit', onChangePassword);
-  $('accountSignOut').addEventListener('click', () => fb.logOut());
+  $('accountSignOut').addEventListener('click', () => host.signOut());
   $('deleteConfirm').addEventListener('input', syncDeleteButton);
   $('deleteForm').addEventListener('submit', onDelete);
   subscribeProfile(renderAccountPage);

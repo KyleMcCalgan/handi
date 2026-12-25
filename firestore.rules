@@ -22,6 +22,9 @@ rules_version = '2';
 //   users/{uid}/myCourses/{venueId}  starred venues, private to that user
 //   users/{uid}/myRatings/{id}       personal rating/slope overrides, private to that user
 //   users/{uid}/clubs/{clubId}       yardage book (a club and how far it goes), private to that user
+//   users/{uid}/devices/{id}         where this player's notifications go, private to that user
+//   outbox/{cardId_uid}              a notification to send; written by who invites, read and deleted only by the Worker
+//                                    in notifier/, which these rules do not apply to
 //   users/{uid}/game/{docId}         Handi Golf stats, settings and profile, private to that user
 //   sharedStats/{uid}                what friends see of a player (handicap, recent rounds, game stats); written by
 //                                    the owner, readable by the owner and accepted friends
@@ -912,6 +915,17 @@ service cloud.firestore {
         allow delete: if isOwner(uid) || (signedIn() && resource.data.ownerUid == request.auth.uid);
       }
 
+      // A device that gets this player's notifications (js/notify-firebase.js).
+      match /devices/{deviceId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && deviceId.size() <= 64
+          && request.resource.data.keys().hasOnly(['token', 'at'])
+          && request.resource.data.token is string
+          && request.resource.data.token.size() >= 20 && request.resource.data.token.size() <= 4096
+          && request.resource.data.at == request.time;
+      }
+
       match /gameRounds/{roundId} {
         allow read, delete: if isOwner(uid);
         allow create: if roundHost(roundId)
@@ -923,6 +937,21 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hostUid'])
           && request.resource.data.hostUid == '';
       }
+    }
+
+    // Notifications to send. Only about an invite of the writer's own that a friend has not answered, so nobody can send
+    // anything else, or to anybody else. The words come from the invite. Writing it again asks for another one.
+    match /outbox/{noteId} {
+      allow create, update: if signedIn()
+        && request.resource.data.keys().hasOnly(['kind', 'from', 'to', 'card', 'at'])
+        && request.resource.data.kind == 'invite'
+        && request.resource.data.from == request.auth.uid
+        && request.resource.data.to is string && request.resource.data.card is string
+        && noteId == request.resource.data.card + '_' + request.resource.data.to
+        && request.resource.data.at == request.time
+        && get(entryPath(request.resource.data.to, request.resource.data.card)).data.ownerUid == request.auth.uid
+        && get(entryPath(request.resource.data.to, request.resource.data.card)).data.joined == false
+        && areFriends(request.resource.data.to);
     }
 
     // Invitation membership controls access to a round and its scorecards.
