@@ -3,8 +3,8 @@
 //   users/{uid}/game/badges              { pins, seen, kept: { [roundId]: card part } }, always merged
 //   scorecards/{id}/claimed/{n}          read, to know who on a card has their own Handi
 
-import { getDb } from './firebase.js?v=20261225-16';
-import { listenAgain } from './connection.js?v=20261225-16';
+import { getDb } from './firebase.js?v=20261225-17';
+import { listenAgain } from './connection.js?v=20261225-17';
 import { doc, collection, onSnapshot, getDocsFromServer, setDoc, updateDoc, writeBatch, deleteField } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
 const BATCH = 100;

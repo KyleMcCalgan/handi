@@ -13,7 +13,7 @@
 // `npm run bump` writes the block below (tools/bump-version.mjs). Without it nobody gets a change to the site.
 
 /* bump:start */
-const VERSION = '20261225-16';
+const VERSION = '20261225-17';
 const FILES = [
   'css/badges.css',
   'css/games.css',

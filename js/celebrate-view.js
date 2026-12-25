@@ -7,8 +7,8 @@
 //
 // `host` is what the app provides: rounds() oldest first, settings(), strokeIndexOf(round)
 
-import { dropFrom, planFor, spokenResult } from './celebrate.js?v=20261225-16';
-import { soundOn, setSound, wake, hush, playDrop } from './sound.js?v=20261225-16';
+import { dropFrom, planFor, spokenResult } from './celebrate.js?v=20261225-17';
+import { soundOn, setSound, wake, hush, playDrop } from './sound.js?v=20261225-17';
 
 const WAIT_MS = 10000; // a round that has not appeared by then is not celebrated any more
 const TOO_SOON_MS = 300; // the second half of a double tap on Save

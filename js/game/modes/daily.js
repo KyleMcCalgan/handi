@@ -2,10 +2,10 @@
 // resumable draft, result, friends leaderboard, streak and share text
 // (docs/game.md 7). DOM-touching, but the helpers at the top are pure.
 
-import { GEN_VERSION } from '../constants.js?v=20261225-16';
-import { dailyHoles } from '../generate.js?v=20261225-16';
-import { newHoleState, replay, scoreName, isValidInput } from '../rules.js?v=20261225-16';
-import { h, createPlay, resultCard, formatVsPar, toneFor } from '../ui.js?v=20261225-16';
+import { GEN_VERSION } from '../constants.js?v=20261225-17';
+import { dailyHoles } from '../generate.js?v=20261225-17';
+import { newHoleState, replay, scoreName, isValidInput } from '../rules.js?v=20261225-17';
+import { h, createPlay, resultCard, formatVsPar, toneFor } from '../ui.js?v=20261225-17';
 
 export const DRAFT_VERSION = 1;
 const LEADERBOARD_CAP = 30;
@@ -99,6 +99,25 @@ export function nextStreak(prev, date) {
   return { streak, best: Math.max(p.best || 0, streak), lastDate: date };
 }
 
+
+// Your own stats as [label, value], the same ones friends see on your page (js/friends.js). A streak that was not
+// kept up, by `date` or the day before, counts as 0.
+export function statTiles(life, date) {
+  const s = life || {};
+  const tiles = [];
+  if (s.holes > 0) {
+    const avg = (s.strokes - s.par) / s.holes;
+    tiles.push(['Holes played', s.holes], ['Average vs par', (avg > 0 ? '+' : '') + avg.toFixed(2)],
+      ['Best par-or-better streak', s.bestStreak || 0], ['Birdies', s.birdies || 0], ['Eagles', s.eagles || 0], ['Holes in one', s.holesInOne || 0]);
+  }
+  const d = s.daily;
+  if (d && d.lastDate) {
+    const days = (n) => n + (n === 1 ? ' day' : ' days');
+    const live = d.lastDate === date || d.lastDate === dayBefore(date);
+    tiles.push(['Daily streak', days(live ? d.streak || 0 : 0)], ['Best Daily streak', days(d.best || 0)]);
+  }
+  return tiles;
+}
 
 const scoreEmoji = (d) => (d <= -2 ? '🦅' : d === -1 ? '🐦' : d === 0 ? '🟢' : d === 1 ? '🟡' : d === 2 ? '🟠' : '🔴');
 
@@ -222,6 +241,18 @@ export function createDaily(root, env) {
     return box;
   }
 
+  async function statsPanel() {
+    let life = null;
+    try { life = await storage.loadLifetime(); } catch (e) {
+      console.warn('could not load your stats', e);
+      return h('div', { class: 'hg-panel' }, h('h3', { text: 'Your stats' }), h('p', { class: 'hg-note', text: 'Could not load your stats.' }));
+    }
+    const tiles = statTiles(life, date);
+    return h('div', { class: 'hg-panel' }, h('h3', { text: 'Your stats' }), tiles.length
+      ? h('div', { class: 'hg-statgrid' }, tiles.map(([k, v]) => h('div', { class: 'hg-stat' }, h('b', { text: String(v) }), h('span', { text: k }))))
+      : h('p', { class: 'hg-note', text: 'Finish today’s round, or play in Endless, and your stats show here.' }));
+  }
+
   function holeIndex() {
     for (let i = 0; i < 3; i++) if (!states[i].done) return i;
     return 3;
@@ -245,6 +276,7 @@ export function createDaily(root, env) {
         go,
         countdown()));
     el.append(view);
+    view.append(await statsPanel());
     view.append(await leaderboard());
   }
 
@@ -343,6 +375,7 @@ export function createDaily(root, env) {
         h('pre', { class: 'hg-share hg-select', tabindex: '0', 'aria-label': 'Result text to share', text }),
         copy, status));
     el.append(view);
+    view.append(await statsPanel());
     const glob = await globalPanel(result.total);
     if (alive && glob) view.append(glob);
     const board = await leaderboard();

@@ -6,7 +6,7 @@
 //   show   the holes (counted from 0) in its table; without it, every hole that has a score
 //   rest   said under the table about the holes left out: 'halved' | 'tied'. 'before' says how it stood before the first shown
 
-import { newFormat } from './formats.js?v=20261225-16';
+import { newFormat } from './formats.js?v=20261225-17';
 
 const NAMES = ['Ann', 'Ben', 'Cat', 'Dan'];
 // one made-up course for every example

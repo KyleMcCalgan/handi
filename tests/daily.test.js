@@ -5,7 +5,7 @@ import { dailyHoles } from '../js/game/generate.js';
 import { newHoleState, applyShot, aimCentre } from '../js/game/rules.js';
 import { makeRng } from '../js/game/rng.js';
 import {
-  emptyDraft, checkDraft, statesFromDraft, buildResult, rankLeaderboard, nextStreak,
+  emptyDraft, checkDraft, statesFromDraft, buildResult, rankLeaderboard, nextStreak, statTiles,
   shareText, msToReset, formatCountdown, percentile,
 } from '../js/game/modes/daily.js';
 import { createLocalAdapters, FAKE_FRIENDS, fakeScore } from '../game/local-adapters.js';
@@ -101,6 +101,17 @@ test('leaderboard ranks by strokes, then fewer penalties, then earlier submissio
   const many = [];
   for (let i = 0; i < 50; i++) many.push({ uid: 'u' + i, name: 'U' + i, total: 10 + i, penalties: 0, createdAt: i });
   assert.equal(rankLeaderboard(many).length, 30);
+});
+
+test('your own stats: the ones friends see, and a streak that was not kept up is 0', () => {
+  assert.deepEqual(statTiles(null, '2026-11-12'), []);
+  const life = { holes: 4, strokes: 18, par: 16, bestStreak: 2, birdies: 1, daily: { streak: 3, best: 5, lastDate: '2026-11-11' } };
+  const tiles = Object.fromEntries(statTiles(life, '2026-11-12'));
+  assert.equal(tiles['Average vs par'], '+0.50');
+  assert.equal(tiles['Holes in one'], 0);
+  assert.equal(tiles['Daily streak'], '3 days');
+  assert.equal(Object.fromEntries(statTiles(life, '2026-11-14'))['Daily streak'], '0 days');
+  assert.equal(statTiles({ daily: { streak: 1, best: 1, lastDate: '2026-11-12' } }, '2026-11-12').length, 2);
 });
 
 test('streak counts consecutive UTC days and is idempotent', () => {

@@ -5,8 +5,8 @@
 // ctx: { ratingMode, value(round) -> number | null, signed(n), dateShort(d), esc(s), handicap?, waiting(id)?, badge(round)? }
 // `waiting` says a round is saved on this device but not sent yet; `badge` is a short word on the round, or ''.
 
-import { MONTHS } from './stats.js?v=20261225-16';
-import { countsAs } from './hole-limit.js?v=20261225-16';
+import { MONTHS } from './stats.js?v=20261225-17';
+import { countsAs } from './hole-limit.js?v=20261225-17';
 
 const SET_NAMES = { men: "Men's", women: "Women's" };
 const FULL_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];

@@ -3,8 +3,8 @@
 // The sums are in js/lost-balls.js (pure, unit-tested). js/insights.js passes in the same context as the other panels:
 // { all, venueOf, esc, dateShort }. Every counted round is used, qualifying or not: a lost ball is a lost ball.
 
-import { lostTotals, lostTrend, ballEaters, ballsText } from './lost-balls.js?v=20261225-16';
-import { lineChart, barChart } from './charts.js?v=20261225-16';
+import { lostTotals, lostTrend, ballEaters, ballsText } from './lost-balls.js?v=20261225-17';
+import { lineChart, barChart } from './charts.js?v=20261225-17';
 
 const $ = (id) => document.getElementById(id);
 const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;

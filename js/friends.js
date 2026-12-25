@@ -12,17 +12,17 @@
 // profile or round by its address, status() of the connection, and playing (js/playing-now.js) and
 // sharing (js/playing-share.js) for friends who are playing now.
 
-import * as social from './social.js?v=20261225-16';
-import { decodeCounts } from './badge-list.js?v=20261225-16';
-import { friendBadgesHTML, pinsHTML } from './badges-view.js?v=20261225-16';
-import { confirmDialog } from './dialog.js?v=20261225-16';
-import { company, friendHTML, switchHTML } from './playing.js?v=20261225-16';
-import { esc, avatar, listHTML, playingHTML, checkHTML, checkedText, cardsHTML } from './friends-list.js?v=20261225-16';
-import { timeAgo, liveDailyStreak, signedOver, comparable, fromShared } from './profile.js?v=20261225-16';
-import { roundGroups } from './round-list.js?v=20261225-16';
-import { roundDetailHTML } from './round-detail.js?v=20261225-16';
-import { scoreRecord } from './stats.js?v=20261225-16';
-import { lineChart } from './charts.js?v=20261225-16';
+import * as social from './social.js?v=20261225-17';
+import { decodeCounts } from './badge-list.js?v=20261225-17';
+import { friendBadgesHTML, pinsHTML } from './badges-view.js?v=20261225-17';
+import { confirmDialog } from './dialog.js?v=20261225-17';
+import { company, friendHTML, switchHTML } from './playing.js?v=20261225-17';
+import { esc, avatar, listHTML, playingHTML, checkHTML, checkedText, cardsHTML } from './friends-list.js?v=20261225-17';
+import { timeAgo, liveDailyStreak, signedOver, comparable, fromShared } from './profile.js?v=20261225-17';
+import { roundGroups } from './round-list.js?v=20261225-17';
+import { roundDetailHTML } from './round-detail.js?v=20261225-17';
+import { scoreRecord } from './stats.js?v=20261225-17';
+import { lineChart } from './charts.js?v=20261225-17';
 
 const $ = (id) => document.getElementById(id);
 const todayUtc = () => new Date().toISOString().slice(0, 10);

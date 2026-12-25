@@ -9,10 +9,10 @@
 //   openCourse(venueId, tab)        open a course's page
 //   fire(promise, what), toast(text)
 
-import * as cd from './course-data.js?v=20261225-16';
-import { cleanName, docId, effectiveRating, myRatingKey, sortMyCourses, COURSE_ORDERS } from './courses.js?v=20261225-16';
-import { courseRecord } from './hole-totals.js?v=20261225-16';
-import { esc, tag, formError, teeFields, teeNameChanged, readTee, localTee } from './course-forms.js?v=20261225-16';
+import * as cd from './course-data.js?v=20261225-17';
+import { cleanName, docId, effectiveRating, myRatingKey, sortMyCourses, COURSE_ORDERS } from './courses.js?v=20261225-17';
+import { courseRecord } from './hole-totals.js?v=20261225-17';
+import { esc, tag, formError, teeFields, teeNameChanged, readTee, localTee } from './course-forms.js?v=20261225-17';
 
 const PAGE_SIZE = 20;
 const ORDER_KEY = 'handi.library.order';

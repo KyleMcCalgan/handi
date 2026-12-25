@@ -2,8 +2,8 @@
 // line, and one under them for the last scores and for what the hole paid. The looks are in css/games.css (.gh-*).
 // js/live-view.js hears data-live-helper.
 
-import { playGame } from './formats.js?v=20261225-16';
-import { gameHelp, lastResult } from './game-helper.js?v=20261225-16';
+import { playGame } from './formats.js?v=20261225-17';
+import { gameHelp, lastResult } from './game-helper.js?v=20261225-17';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const KEY = 'handi-game-help'; // 'open' or 'folded', on this device
