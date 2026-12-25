@@ -21,22 +21,22 @@
 //   begun(id, card, friends, invited), share(id, kind), friends(), picker   joining (js/join-view.js)
 //   formatPicker, shared(uid)   the game the group plays (js/format-picker.js, js/live-start.js)
 
-import * as cd from './course-data.js?v=20261225-8';
-import * as sc from './scorecards-firebase.js?v=20261225-8';
-import * as lv from './live.js?v=20261225-8';
-import { cardPart, withCardPart } from './played.js?v=20261225-8';
-import { markOf } from './marks.js?v=20261225-8';
-import { describeError } from './firebase.js?v=20261225-8';
-import { cardFor, myRatingKey } from './courses.js?v=20261225-8';
-import { readKept, keep, deviceId } from './live-store.js?v=20261225-8';
-import { noteLive } from './splash.js?v=20261225-8';
-import { createLiveStart, avatar } from './live-start.js?v=20261225-8';
-import { cardTable, showSwitch } from './scorecards-view.js?v=20261225-8';
-import { buildFormat, handicapText, readHandicap, shotsOnTee } from './format-picker.js?v=20261225-8';
-import { lineHTML, waitingHTML, dotsHTML, needsIndex, wolfHTML, bingoHTML, wolfMark, bingoMark, gameHTML, resultHTML } from './format-view.js?v=20261225-8';
-import { showToast, confirmDialog, alertDialog, withUndo } from './dialog.js?v=20261225-8';
-import { ballsText } from './lost-balls.js?v=20261225-8';
-import { savedText } from './connection.js?v=20261225-8';
+import * as cd from './course-data.js?v=20261225-9';
+import * as sc from './scorecards-firebase.js?v=20261225-9';
+import * as lv from './live.js?v=20261225-9';
+import { cardPart, withCardPart } from './played.js?v=20261225-9';
+import { markOf } from './marks.js?v=20261225-9';
+import { describeError } from './firebase.js?v=20261225-9';
+import { cardFor, myRatingKey } from './courses.js?v=20261225-9';
+import { readKept, keep, deviceId } from './live-store.js?v=20261225-9';
+import { noteLive } from './splash.js?v=20261225-9';
+import { createLiveStart, avatar } from './live-start.js?v=20261225-9';
+import { cardTable, showSwitch } from './scorecards-view.js?v=20261225-9';
+import { buildFormat, handicapText, readHandicap, shotsOnTee } from './format-picker.js?v=20261225-9';
+import { lineHTML, waitingHTML, dotsHTML, needsIndex, wolfHTML, bingoHTML, wolfMark, bingoMark, gameHTML, resultHTML } from './format-view.js?v=20261225-9';
+import { showToast, confirmDialog, alertDialog, withUndo } from './dialog.js?v=20261225-9';
+import { ballsText } from './lost-balls.js?v=20261225-9';
+import { savedText } from './connection.js?v=20261225-9';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);

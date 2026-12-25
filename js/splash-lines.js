@@ -6,7 +6,7 @@
 //
 // Rounds are qualifying 18-hole rounds, oldest first; `settings` as in js/handicap.js; `today` is 'YYYY-MM-DD'.
 
-import { calculate, sinceLastRound } from './handicap.js?v=20261225-8';
+import { calculate, sinceLastRound } from './handicap.js?v=20261225-9';
 
 const DROP_SOON = 5; // "17 rounds to go" is no news
 const shown = (handicap) => Number(handicap.toFixed(1)) || 0; // as Home shows it, and never -0.0

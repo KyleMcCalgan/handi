@@ -8,8 +8,8 @@
 
 import {
   BADGES, GROUPS, GRADES, MAX_PINS, badgeOf, needsText, topGrade, topCount, spokenBadge, cleanPins, pinsToShow, hardestFirst,
-} from './badge-list.js?v=20261225-8';
-import { badgeHTML } from './badge-art.js?v=20261225-8';
+} from './badge-list.js?v=20261225-9';
+import { badgeHTML } from './badge-art.js?v=20261225-9';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const SHOWN_ROUNDS = 10;

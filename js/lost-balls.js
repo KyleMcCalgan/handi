@@ -5,8 +5,8 @@
 //   lostTotal  one number for the whole round, for somebody who only remembers that (and for 9-hole rounds)
 // A round with neither was not counted, which is not the same as losing none: that is a 0.
 
-import { HOLE_COUNT, validHoleScores } from './prince.js?v=20261225-8';
-import { mean } from './stats.js?v=20261225-8';
+import { HOLE_COUNT, validHoleScores } from './prince.js?v=20261225-9';
+import { mean } from './stats.js?v=20261225-9';
 
 export const MOST_LOST = 9; // on one hole
 export const MOST_LOST_ROUND = 99;
