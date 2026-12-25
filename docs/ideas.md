@@ -183,7 +183,7 @@ for the Friends page. The original notes:
 
 ### Home and Rounds
 
-- Milestones: first round under 90, new low, 50 rounds (S)
+- Milestones: first round under 90, new low, 50 rounds (S). Now part of [`badges-plan.md`](badges-plan.md)
 - Weather, playing partners and tags such as "competition" or "scramble" on a round (S)
 - Calendar view (M)
 
