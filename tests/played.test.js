@@ -183,7 +183,7 @@ const settle = async () => {
 /** An app with a database: writes come back to the rounds, as Firestore's listeners bring them. */
 function world(rounds, { cards = [], joined = [], claimed = {}, badges = {}, refuse = [] } = {}) {
   const w = {
-    rounds, cards, joined, ready: true, settings: WHS, writes: [], saves: [], reads: [], drawn: 0, listening: null,
+    rounds, cards, joined, ready: true, courses: true, strokeIndexOf: none, settings: WHS, writes: [], saves: [], reads: [], drawn: 0, listening: null,
     badges: { pins: [], seen: false, kept: {}, ...badges },
   };
   globalThis.__db = {
@@ -216,7 +216,8 @@ function world(rounds, { cards = [], joined = [], claimed = {}, badges = {}, ref
   w.keeper = createKeeper({
     rounds: () => w.rounds,
     settings: () => w.settings,
-    strokeIndexOf: none,
+    strokeIndexOf: (r) => w.strokeIndexOf(r),
+    courses: () => w.courses,
     ownCards: () => w.cards,
     joinedCards: () => w.joined,
     ready: () => w.ready,
@@ -315,6 +316,37 @@ test('keeper: nothing is filled in until ready and the cards are there, but a co
   w.ready = false;
   await w.change(w.rounds.map((r, i) => (i === 1 ? { ...r, score: 72 } : r)));
   assert.equal(w.writes.length, 2);
+  w.keeper.stop();
+});
+
+test('keeper: without the courses nothing is followed or written, and a correction seen meanwhile is followed later', async () => {
+  const w = await start(world(many(5)));
+  assert.equal(w.writes.length, 1);
+  w.courses = false;
+  await w.change(w.rounds.map((r, i) => (i === 1 ? { ...r, score: 72 } : r)));
+  await w.change();
+  assert.equal(w.writes.length, 1);
+  w.courses = true;
+  await w.change();
+  assert.equal(w.writes.length, 2);
+  assert.ok(w.writes[1].some((x) => x.id === 'r0001'));
+  w.keeper.stop();
+});
+
+test('keeper: an old copy of the rounds, then the server\'s, writes nothing worked out without stroke indexes', async () => {
+  const w = world(many(3));
+  w.courses = false;
+  w.ready = false;
+  await start(w);
+  w.ready = true;
+  await w.change(many(5)); // the server has more than the phone had
+  assert.equal(w.writes.length + w.saves.length, 0);
+  let asked = 0;
+  w.strokeIndexOf = () => (asked++, null);
+  w.courses = true;
+  await w.change();
+  assert.equal(w.writes.length, 1);
+  assert.equal(w.writes[0].length, 5);
   w.keeper.stop();
 });
 

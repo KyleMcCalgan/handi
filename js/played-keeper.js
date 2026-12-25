@@ -6,6 +6,8 @@
 //   settings(), strokeIndexOf(round)
 //   ownCards(), joinedCards()   live.cards() and joining.cards(), or null while they load
 //   ready()                  signed in, rounds confirmed by the server, online, and the courses loaded
+//   courses()                every course of these rounds is loaded (from the server or the device's own copy), so no
+//                            stroke index is missing. False while they load and after a failed load
 //   changed()                pins, seen or the notes changed: draw again
 
 import { completeNotes, missingNotes, followingNotes, toKeep, validPlayed, cardKeys, lacksCard, mayRise } from './played.js?v=20261225-8';
@@ -134,6 +136,9 @@ export function createKeeper(host) {
     wasReady = ready;
     const rounds = host.rounds();
     if (!stored || !rounds.length) return; // nothing is written before users/{uid}/game/badges has answered
+    // Without its course's stroke indexes a handicap comes out wrong. Nothing is followed or written until they are all
+    // there, and the baseline stays, so that a correction seen meanwhile is followed then.
+    if (!host.courses()) return;
 
     const notesOut = new Map();
     for (const x of followingNotes(baseline || rounds, rounds, { strokeIndexOf: host.strokeIndexOf })) notesOut.set(x.id, x.played);

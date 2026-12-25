@@ -70,6 +70,13 @@ export function getVenue(id) {
   return v || undefined;
 }
 
+/** Has this course been looked up (found, or not there)? For a merged one, the course it went into as well. */
+export function venueKnown(id) {
+  let v = venues.get(id);
+  for (let hops = 0; v && v.mergedInto && hops < 3; hops++) v = venues.get(v.mergedInto);
+  return v !== undefined;
+}
+
 export const getTees = (venueId) => teeLists.get(getVenue(venueId)?.id) || [];
 export const getTee = (venueId, teeId) => getTees(venueId).find((t) => t.id === teeId) || null;
 
