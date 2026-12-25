@@ -10,8 +10,19 @@
 
 export const SLOW_MS = 5000;
 
+/* A round whose only unsent change is the note `played` (js/played-keeper.js) is nothing the player is waiting for: it is
+ * not counted or marked, and however long it takes it does not mean there is no connection. The database does not say
+ * which field is unsent, so a waiting round is compared with what was there before. */
+const NOTE_ONLY = 'handi.noteOnly'; // those rounds, remembered for when the app is opened again with them still unsent
+const ordered = (v) =>
+  !v || typeof v !== 'object' ? v : Array.isArray(v) ? v.map(ordered) : Object.fromEntries(Object.keys(v).sort().map((k) => [k, ordered(v[k])]));
+const withoutNote = (doc) => {
+  const { played, ...rest } = doc.data();
+  return JSON.stringify(ordered(rest));
+};
+
 /** `onChange({ status, waiting, back })`: `back` is null, or { rounds } once when everything has been sent again. */
-export function createConnection({ onChange, now = Date.now, later = setTimeout, cancel = clearTimeout }) {
+export function createConnection({ onChange, now = Date.now, later = setTimeout, cancel = clearTimeout, storage = () => globalThis.localStorage }) {
   let online = true;
   let cachedSince = null; // when the database last stopped confirming what is on screen
   let pending = new Map(); // round id -> when it was first seen waiting
@@ -20,6 +31,38 @@ export function createConnection({ onChange, now = Date.now, later = setTimeout,
   let owed = new Set(); // rounds that waited while there was no connection
   let told = '';
   let timer = 0;
+  let last = null; // id -> the round's document in the last snapshot
+  let counted = new Set(); // the waiting rounds that the player saved
+
+  function remembered() {
+    try {
+      return new Set(JSON.parse(storage().getItem(NOTE_ONLY)) || []);
+    } catch {
+      return new Set();
+    }
+  }
+
+  /** The ids in `ids` that wait for more than a note. `docs` is id -> { data() }, or nothing: then they all do. */
+  function saved(ids, docs) {
+    if (!docs) return ids;
+    const before = last;
+    const old = before ? null : remembered();
+    last = docs;
+    const note = [];
+    const out = ids.filter((id) => {
+      const only = before ? !counted.has(id) && before.has(id) && withoutNote(before.get(id)) === withoutNote(docs.get(id)) : old.has(id);
+      if (only) note.push(id);
+      return !only;
+    });
+    counted = new Set(out);
+    try {
+      if (note.length) storage().setItem(NOTE_ONLY, JSON.stringify(note));
+      else storage().removeItem(NOTE_ONLY);
+    } catch {
+      /* no storage: they count again after the app is opened again */
+    }
+    return out;
+  }
 
   const overdue = (since) => since !== null && now() - since >= SLOW_MS;
   const waitingIds = () => (status === 'online' ? [] : [...pending.keys()]);
@@ -59,8 +102,12 @@ export function createConnection({ onChange, now = Date.now, later = setTimeout,
       online = on;
       update();
     },
-    /** From the database: is the list only this device's copy, which rounds are not confirmed, and all their ids. */
-    rounds({ fromCache, pending: ids, all }) {
+    /**
+     * From the database: is the list only this device's copy, which rounds are not confirmed, all their ids, and their
+     * documents (id -> { data() }).
+     */
+    rounds({ fromCache, pending: unsent, all, docs }) {
+      const ids = saved(unsent, docs);
       if (cachedSince !== null && !fromCache) heard = true;
       cachedSince = fromCache ? (cachedSince ?? now()) : null;
       pending = new Map(ids.map((id) => [id, pending.get(id) ?? now()]));
@@ -76,6 +123,8 @@ export function createConnection({ onChange, now = Date.now, later = setTimeout,
       owed = new Set();
       status = 'online';
       told = '';
+      last = null;
+      counted = new Set();
     },
   };
 }

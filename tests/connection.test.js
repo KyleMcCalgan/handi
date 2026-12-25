@@ -245,3 +245,67 @@ test('where nothing can be remembered the page never starts afresh', () => {
     p.loaded();
   }
 });
+
+/* ------------------------------------------------------ rounds waiting for a note only */
+
+const memory = () => {
+  const kept = new Map();
+  return { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v), removeItem: (k) => kept.delete(k) };
+};
+const docs = (rounds) => new Map(Object.entries(rounds).map(([id, data]) => [id, { data: () => data }]));
+const round = (score, played) => ({ date: '2026-01-01', score, ...(played ? { played } : {}) });
+
+function noted(storage = memory()) {
+  let time = 1000;
+  let timers = [];
+  const seen = [];
+  const c = createConnection({ onChange: (x) => seen.push(x), now: () => time, later: (fn, ms) => (timers = [{ fn, at: time + ms }]), cancel: () => (timers = []), storage: () => storage });
+  const pass = (ms) => {
+    time += ms;
+    const due = timers.filter((t) => t.at <= time);
+    timers = timers.filter((t) => t.at > time);
+    due.forEach((t) => t.fn());
+  };
+  const db = (rounds, pending = [], fromCache = false) => c.rounds({ fromCache, pending, all: Object.keys(rounds), docs: docs(rounds) });
+  return { c, seen, pass, db, storage, last: () => seen[seen.length - 1] };
+}
+
+test('a note that is slow to send is not waited for: no mark, and not offline', () => {
+  const { c, seen, pass, db } = noted();
+  db({ a: round(90), b: round(91) });
+  db({ a: round(90, { mode: 'overPar' }), b: round(91, { mode: 'overPar' }) }, ['a', 'b']);
+  pass(SLOW_MS * 3);
+  assert.equal(c.status(), 'online');
+  assert.equal(c.isWaiting('a'), false);
+  assert.ok(seen.every((x) => x.status === 'online' && !x.back));
+});
+
+test('offline, only the rounds the player saved are counted, a note on them or not', () => {
+  const { c, db, last } = noted();
+  db({ a: round(90), b: round(91), c: round(92) });
+  c.browser(false);
+  // 'a' is edited, the keeper follows with notes on 'a' and 'b', 'c' has a note only, 'd' is new
+  db({ a: round(85), b: round(91), c: round(92) }, ['a']);
+  db({ a: round(85, { mode: 'overPar' }), b: round(91, { mode: 'overPar' }), c: round(92, { mode: 'overPar' }), d: round(80) }, ['a', 'b', 'c', 'd']);
+  assert.equal(last().waiting, 2);
+  assert.deepEqual(['a', 'b', 'c', 'd'].map(c.isWaiting), [true, false, false, true]);
+  // a round with only a note that is edited afterwards counts from then on
+  db({ a: round(85, { mode: 'overPar' }), b: round(70), c: round(92, { mode: 'overPar' }), d: round(80) }, ['a', 'b', 'c', 'd']);
+  assert.equal(last().waiting, 3);
+  c.browser(true);
+  db({ a: round(85), b: round(70), c: round(92), d: round(80) });
+  assert.deepEqual(last().back, { rounds: 3 });
+});
+
+test('opened again with a note still unsent, it is still not counted; a round saved then is', () => {
+  const storage = memory();
+  const first = noted(storage);
+  first.db({ a: round(90), b: round(91) });
+  first.c.browser(false);
+  first.db({ a: round(90, { mode: 'overPar' }), b: round(80) }, ['a', 'b']);
+  const again = noted(storage);
+  again.c.browser(false);
+  again.db({ a: round(90, { mode: 'overPar' }), b: round(80) }, ['a', 'b'], true);
+  assert.equal(again.last().waiting, 1);
+  assert.deepEqual(['a', 'b'].map(again.c.isWaiting), [false, true]);
+});
