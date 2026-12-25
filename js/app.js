@@ -67,7 +67,7 @@ import { createSharing } from './playing-share.js?v=20261225-8';
 import { createPlayingNow } from './playing-now.js?v=20261225-8';
 import { fetchPlaying } from './playing-firebase.js?v=20261225-8';
 import { homeHTML as playingHomeHTML } from './playing.js?v=20261225-8';
-import { evaluate } from './badges.js?v=20261225-8';
+import { evaluateSafely } from './badges.js?v=20261225-8';
 import { encodeCounts, cleanPins } from './badge-list.js?v=20261225-8';
 import { validPlayed } from './played.js?v=20261225-8';
 import { createKeeper } from './played-keeper.js?v=20261225-8';
@@ -123,6 +123,7 @@ let badgesPage = null; // the Badges page (js/badges-view.js)
 let moment = null; // the badges of a new round (js/badges-moment.js)
 let badgeCache = null; // what evaluate() gave, until the rounds, their courses or their cards change
 let roundsConfirmed = false; // the server has answered with the rounds, not only this device's copy
+let settingsConfirmed = false; // and with the settings
 let badgesScroll = 0; // how far down the Badges page was when a badge was opened
 const connection = createConnection({
   onChange: ({ status, waiting, back }) => {
@@ -247,7 +248,7 @@ function onDataChange() {
   renderAccount();
   renderAll();
   celebration.check();
-  moment.check(); // after it: the badges wait for the handicap celebration
+  safely(() => moment.check()); // after it: the badges wait for the handicap celebration
 }
 // The library is read on demand, so load the venues and tee sets this player uses (it is small).
 function preloadLibrary() {
@@ -268,13 +269,22 @@ function loadMissingCourses() {
 const coursesKnown = () => rounds.every((r) => !r.courseId || cd.venueKnown(r.courseId));
 // ---- Badges ----------------------------------------------------------------
 const venueOf = (r) => venueIdOf(r.courseId);
-const evaluateRounds = (list) => evaluate(list, { parsOf, venueOf, notes: keeper.notes() });
+// Badges are an extra: a fault in them must not keep anybody on the splash screen or stop a page or a save.
+function safely(fn, otherwise) {
+  try {
+    return fn();
+  } catch (error) {
+    console.warn('badges', error);
+    return otherwise;
+  }
+}
+const evaluateRounds = (list) => evaluateSafely(list, { parsOf, venueOf, notes: () => keeper.notes() });
 /** Every badge of your rounds (js/badges.js). Worked out when asked for, and only then. */
 const badgeResult = () => (badgeCache ||= evaluateRounds(ordered()));
 /** Rounds, courses or cards changed. */
 function badgesChanged() {
   badgeCache = null;
-  keeper?.changed();
+  safely(() => keeper?.changed());
 }
 /** The notes, the pins or "seen" changed (js/played-keeper.js), so it must not be told. */
 function badgesKept() {
@@ -286,13 +296,14 @@ function badgesKept() {
   publishToFriends();
 }
 function renderBadges() {
-  if (currentView === 'badges') badgesPage.render();
+  if (currentView === 'badges') safely(() => badgesPage.render());
 }
 /** What friends see of them. Null while not everything has loaded: js/social.js then waits, and asks `late` at last. */
 function sharedBadges(late) {
   const known = keeper.loaded() && coursesKnown() && live?.cards() && joining?.cards();
   if (!known && !late) return null;
-  const { counts } = badgeResult();
+  const { counts, failed } = badgeResult();
+  if (failed) return false; // not known is not the same as none
   return { badges: encodeCounts(counts), pins: cleanPins(keeper.pins(), counts) };
 }
 let courseRefresh = 0;
@@ -422,6 +433,10 @@ function startSession(user) {
       connection.rounds(state);
       if (news) badgesChanged();
     },
+    settingsConfirmed: () => {
+      settingsConfirmed = true;
+      badgesChanged(); // what is filled in depends on them
+    },
     clubsError: (error) => {
       console.error(error);
       clubsFailed = true;
@@ -437,17 +452,18 @@ function startSession(user) {
   renderAccount();
   live.start(uid);
   joining.start(uid);
-  keeper.start(uid);
+  safely(() => keeper.start(uid));
   sharing.start(uid);
   startNotify(uid);
 }
 function stopSession() {
   celebration?.reset();
-  moment?.reset();
-  keeper?.stop();
-  badgesPage?.reset();
+  safely(() => moment?.reset());
+  safely(() => keeper?.stop());
+  safely(() => badgesPage?.reset());
   badgeCache = null;
   roundsConfirmed = false;
+  settingsConfirmed = false;
   badgesScroll = 0;
   live?.stop();
   joining?.stop();
@@ -1050,7 +1066,7 @@ function renderRoundDetail() {
   if (currentView !== 'roundDetail') return;
   const r = rounds.find((x) => x.id === detailId);
   $('roundDetailBody').innerHTML = r
-    ? roundDetailHTML({ ...roundInfo(r), badges: roundBadgesHTML(badgeResult().byRound.get(r.id)) })
+    ? roundDetailHTML({ ...roundInfo(r), badges: safely(() => roundBadgesHTML(badgeResult().byRound.get(r.id)), '') })
     : `<div class="panel stack welcome"><h2>Round not found</h2><p>It may have been deleted.</p><button type="button" class="btn primary" data-round-back>Back to rounds</button></div>`;
 }
 // ---- Analysis: Forecast ------------------------------------------------------
@@ -1296,7 +1312,7 @@ function switchView(v, { history: record = 'push', param = null } = {}) {
   const wasList = currentView === 'badges' && !/^#badges\//.test(currentHash);
   const backToBadges = v === 'badges' && !badge && currentView === 'badges' && !wasList;
   if (badge && wasList) badgesScroll = window.scrollY;
-  if (currentView === 'badges' && v !== 'badges') badgesPage.leave();
+  if (currentView === 'badges' && v !== 'badges') safely(() => badgesPage.leave());
   currentView = v;
   const hash = '#' + hashFor(v, param);
   currentHash = hash;
@@ -1336,7 +1352,7 @@ function switchView(v, { history: record = 'push', param = null } = {}) {
   if (v === 'roundDetail') renderRoundDetail();
   if (v === 'courseDetail') coursePage.show(courseAt);
   if (v === 'scorecards') showScorecards(param?.id);
-  if (v === 'badges') badgesPage.show(badge);
+  if (v === 'badges') safely(() => badgesPage.show(badge));
   if (sessionReady) {
     renderCalcBar();
     renderOmittedNotice();
@@ -1698,7 +1714,7 @@ function boot() {
     strokeIndexOf,
     ownCards: () => live?.cards() ?? null,
     joinedCards: () => joining?.cards() ?? null,
-    ready: () => Boolean(session) && roundsConfirmed && connection.status() === 'online' && coursesKnown(),
+    ready: () => Boolean(session) && roundsConfirmed && settingsConfirmed && connection.status() === 'online' && coursesKnown(),
     courses: coursesKnown,
     changed: badgesKept,
   });
@@ -1721,7 +1737,7 @@ function boot() {
   // a new round: the celebration of the handicap first, then its badges
   const adding = (id) => {
     celebration.adding(id);
-    moment.adding(id);
+    safely(() => moment.adding(id));
   };
   home = createHome({
     data: homeData,
@@ -1886,6 +1902,10 @@ function boot() {
   initOffline();
   connection.browser(navigator.onLine !== false);
   for (const name of ['online', 'offline']) window.addEventListener(name, () => connection.browser(name === 'online'));
+  // a correction not yet followed is followed now: the app may be closed before it gets an idle moment
+  const putAway = () => safely(() => keeper.flush());
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && putAway());
+  window.addEventListener('pagehide', putAway);
   initInstall();
   initUpdate();
   initNotify({
@@ -1910,10 +1930,12 @@ function boot() {
     beforeDelete: () => {
       pausePublishing();
       sharing.pause();
+      safely(() => keeper.stop()); // no note or pin is written into what is being deleted
     },
     afterDeleteFailed: () => {
       resumePublishing();
       sharing.resume();
+      safely(() => keeper.start(session.uid));
     },
   });
   initFriends({

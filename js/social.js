@@ -128,7 +128,8 @@ export function subscribeProfile(fn) {
 /**
  * The app tells us its latest rounds and handicap; this is the only input from outside. `badges(late)`, if given, returns
  * { badges, pins } for buildShared(), and is only called when publishing. It returns null while they are not known yet:
- * the summary then waits, and when it has waited long enough asks with `late`, for the best that is known.
+ * the summary then waits, and when it has waited long enough asks with `late`, for the best that is known. False, or an
+ * error, means they cannot be worked out: the summary is not sent, so that friends keep what they have.
  */
 export function updateRounds(next) {
   input = next;
@@ -163,9 +164,17 @@ function publish() {
   const late = heldSince > 0 && Date.now() - heldSince >= BADGES_WAIT_MS;
   let earned = {};
   try {
-    if (input.badges) earned = input.badges(late) || (late ? {} : null);
+    if (input.badges) {
+      const known = input.badges(late);
+      earned = known === false ? false : known || (late ? {} : null);
+    }
   } catch (e) {
     console.warn('could not work out your badges', e);
+    earned = false;
+  }
+  if (earned === false) {
+    heldSince = 0;
+    return;
   }
   if (!earned) {
     heldSince ||= Date.now();

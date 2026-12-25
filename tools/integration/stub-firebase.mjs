@@ -24,11 +24,14 @@ const settingsDoc = (s) => {
   return d;
 };
 
-export function watchUserData(uid, { settings, rounds, myCourses, myRatings, clubs, clubsError, connection, error }) {
+export function watchUserData(uid, { settings, rounds, myCourses, myRatings, clubs, clubsError, connection, settingsConfirmed, error }) {
   const db = getDb();
   const idMap = (snap) => new Map(snap.docs.map((d) => [d.id, d.data()]));
   const stops = [
-    onSnapshot(settingsRef(uid), (s) => settings(s.exists() ? s.data() : {}), error),
+    onSnapshot(settingsRef(uid), (s) => {
+      settings(s.exists() ? s.data() : {});
+      if (!s.metadata.fromCache) settingsConfirmed?.();
+    }, error),
     onSnapshot(collection(db, 'users', uid, 'rounds'), (s) => {
       rounds(s.docs.map((d) => ({ id: d.id, ...d.data() })));
       // only that the server has answered: the checks never say a round is still waiting

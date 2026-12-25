@@ -253,16 +253,19 @@ const settingsDoc = (settings) => {
  * cache) and again whenever anything changes. Returns a function that stops all the listeners.
  * The yardage book reports its own failure (`clubsError`), so a problem there never keeps the player out of the app.
  * `connection` hears, whenever it changes, whether the rounds are only this device's copy and which are not yet confirmed
- * by the server: { fromCache, pending: [id], all: [id] } (see js/connection.js).
+ * by the server: { fromCache, pending: [id], all: [id], docs } (see js/connection.js).
+ * `settingsConfirmed` is called once the server itself has answered for the settings, not only this device's copy.
  * `loaded` is called once the server itself has answered for everything but the yardage book.
  * A refusal is tried again first (listenAgain in js/connection.js), so `error` and `clubsError` are only for one that lasts.
  * (The shared course library is not subscribed to as a whole: it is read on demand, see js/course-data.js.)
  */
-export function watchUserData(uid, { settings, rounds, myCourses, myRatings, clubs, clubsError, connection, loaded, error }) {
+export function watchUserData(uid, { settings, rounds, myCourses, myRatings, clubs, clubsError, connection, settingsConfirmed, loaded, error }) {
   const idMap = (snapshot) => new Map(snapshot.docs.map((d) => [d.id, d.data()]));
   const unheard = new Set(['settings', 'rounds', 'myCourses', 'myRatings']);
   const heard = (name, { metadata }) => {
-    if (!metadata.fromCache && unheard.delete(name) && !unheard.size) loaded();
+    if (metadata.fromCache || !unheard.delete(name)) return;
+    if (name === 'settings') settingsConfirmed?.();
+    if (!unheard.size) loaded();
   };
   // Asks for the metadata too, to know when the server has answered. `changed` only hears the first answer and real changes.
   const watch = (name, from, changed, always = () => {}) =>
@@ -303,7 +306,13 @@ export function watchUserData(uid, { settings, rounds, myCourses, myRatings, clu
       'rounds',
       mine('rounds'),
       (s) => rounds(s.docs.map((d) => ({ id: d.id, ...d.data() }))),
-      (s) => connection({ fromCache: s.metadata.fromCache, pending: s.docs.filter((d) => d.metadata.hasPendingWrites).map((d) => d.id), all: s.docs.map((d) => d.id) }),
+      (s) =>
+        connection({
+          fromCache: s.metadata.fromCache,
+          pending: s.docs.filter((d) => d.metadata.hasPendingWrites).map((d) => d.id),
+          all: s.docs.map((d) => d.id),
+          docs: new Map(s.docs.map((d) => [d.id, d])),
+        }),
     ),
     watch('myCourses', mine('myCourses'), (s) => myCourses(idMap(s))),
     watch('myRatings', mine('myRatings'), (s) => myRatings(idMap(s))),

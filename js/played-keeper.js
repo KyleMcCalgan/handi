@@ -45,13 +45,19 @@ export function createKeeper(host) {
     const mine = generation;
     idle(() => {
       if (mine !== generation) return;
-      queued = false;
-      try {
-        run();
-      } catch (e) {
-        console.error('could not keep the notes of your rounds', e);
-      }
+      flush();
     });
+  }
+
+  /** Does a job that is waiting at once: the app is being put away, and may not come back. */
+  function flush() {
+    if (!queued) return;
+    queued = false;
+    try {
+      run();
+    } catch (e) {
+      console.warn('could not keep the notes of your rounds', e);
+    }
   }
 
   /** What a round was made from: { card, player, claimed }, or null. */
@@ -205,10 +211,19 @@ export function createKeeper(host) {
     },
     stop,
     changed,
-    /** Map id -> the whole note of each round. Worked out when asked for, and kept until something changes. */
+    flush,
+    /**
+     * Map id -> the whole note of each round. Worked out when asked for, and kept until something changes. When that
+     * goes wrong it is empty and marked `failed`.
+     */
     notes() {
       if (!uid) return new Map();
-      return (notes ||= completeNotes(host.rounds(), { ...sources(), now: Date.now() }));
+      try {
+        return (notes ||= completeNotes(host.rounds(), { ...sources(), now: Date.now() }));
+      } catch (e) {
+        console.warn('could not read the notes of your rounds', e);
+        return Object.assign(new Map(), { failed: true });
+      }
     },
     pins: () => stored?.pins || [],
     seen: () => Boolean(stored?.seen),

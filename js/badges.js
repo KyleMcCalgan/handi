@@ -391,3 +391,19 @@ export function evaluate(rounds, { parsOf, venueOf, notes } = {}) {
   }
   return { byRound, badges, counts };
 }
+
+/**
+ * evaluate() for the app, where a fault in here must not stop anything else: it gives no badges, with `failed` set, so
+ * that the app can also tell this apart from a player who has none. `notes` is a function; a Map it marks `failed` counts.
+ */
+export function evaluateSafely(rounds, { notes, ...options } = {}) {
+  try {
+    const map = notes?.();
+    const result = evaluate(rounds, { ...options, notes: map });
+    if (map?.failed) result.failed = true;
+    return result;
+  } catch (error) {
+    console.warn('could not work out your badges', error);
+    return { byRound: new Map(), badges: new Map(), counts: {}, failed: true };
+  }
+}

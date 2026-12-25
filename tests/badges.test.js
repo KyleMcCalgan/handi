@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { evaluate } from '../js/badges.js';
+import { evaluate, evaluateSafely } from '../js/badges.js';
 import { BADGES, badgeOf, orderOf, encodeCounts, decodeCounts, topGrade, topCount } from '../js/badge-list.js';
 import { ROUNDS, PARS_OF, VENUE_OF } from './badges-sample.js';
 
@@ -418,4 +418,16 @@ test('500 rounds with everything filled in are quick', () => {
   for (let i = 0; i < 10; i++) run(rounds);
   const each = (performance.now() - from) / 10;
   assert.ok(each < 150, `${each.toFixed(1)} ms`);
+});
+
+test('in the app, a fault in here gives no badges and says so, and never throws', (t) => {
+  const warn = t.mock.method(console, 'warn', () => {});
+  const rounds = ROUNDS;
+  const fine = evaluateSafely(rounds, { parsOf: PARS_OF, venueOf: VENUE_OF, notes: () => new Map() });
+  assert.deepEqual([fine.counts, fine.failed], [evaluate(rounds, { parsOf: PARS_OF, venueOf: VENUE_OF, notes: new Map() }).counts, undefined]);
+  const broken = evaluateSafely(rounds, { parsOf: () => { throw new Error('no'); }, venueOf: VENUE_OF });
+  assert.deepEqual(broken, { byRound: new Map(), badges: new Map(), counts: {}, failed: true });
+  assert.equal(warn.mock.callCount(), 1);
+  // notes that could not be read
+  assert.equal(evaluateSafely(rounds, { parsOf: PARS_OF, venueOf: VENUE_OF, notes: () => Object.assign(new Map(), { failed: true }) }).failed, true);
 });

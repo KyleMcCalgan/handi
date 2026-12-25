@@ -405,3 +405,44 @@ test('what friends read carries the badges and the pins only when the rules woul
   const bad = buildShared({ name: 'A', badges: 'x'.repeat(2501), pins: ['Ace 1'] });
   assert.ok(!('badges' in bad) && !('pins' in bad));
 });
+
+test('keeper: a waiting job runs at once when the app is put away, and only once', async () => {
+  const w = await start(world(many(8)));
+  const base = w.rounds;
+  const n = w.writes.length;
+  w.rounds = base.map((r, i) => (i === 4 ? { ...r, score: 72 } : r));
+  w.keeper.changed();
+  w.keeper.flush(); // before any idle time
+  assert.equal(w.writes.length, n + 1);
+  w.keeper.flush();
+  await settle();
+  assert.equal(w.writes.length, n + 1);
+  w.keeper.stop();
+});
+
+test('keeper: stopped, as while an account is deleted, it writes nothing; started again it carries on', async () => {
+  const w = world(many(6));
+  w.keeper.start('u1');
+  w.keeper.stop();
+  await settle();
+  w.keeper.changed();
+  w.keeper.flush();
+  w.keeper.setPins(['ace']);
+  await settle();
+  assert.deepEqual([w.writes.length, w.saves.length], [0, 0]);
+  await start(w);
+  assert.equal(w.writes.length, 1);
+  w.keeper.stop();
+});
+
+test('keeper: notes that cannot be read are empty and marked, not an error', async (t) => {
+  t.mock.method(console, 'warn', () => {});
+  const w = world(many(6));
+  w.courses = false;
+  await start(w);
+  Object.defineProperty(w, 'settings', { get: () => { throw new Error('no'); } });
+  w.keeper.changed();
+  const notes = w.keeper.notes();
+  assert.deepEqual([notes.size, notes.failed], [0, true]);
+  w.keeper.stop();
+});

@@ -59,3 +59,18 @@ test('what friends see of you waits for your badges, and is sent once they are k
     mock.timers.reset();
   }
 });
+
+test('badges that cannot be worked out are never sent as none: the summary stays as friends have it', async (t) => {
+  t.mock.method(console, 'warn', () => {});
+  mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  try {
+    for (const badges of [() => false, () => { throw new Error('no'); }]) {
+      await publishing(badges);
+      await tick(20000);
+      assert.equal(sent.length, 0);
+      social.stopSocial();
+    }
+  } finally {
+    mock.timers.reset();
+  }
+});
