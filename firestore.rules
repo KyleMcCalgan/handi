@@ -26,6 +26,7 @@ rules_version = '2';
 //   outbox/{id}                      a notification to send; written by who did it, read and deleted only by the Worker
 //                                    in notifier/, which these rules do not apply to
 //   users/{uid}/game/{docId}         Handi Golf stats, settings and profile, private to that user
+//                                    (game/badges: the badges a player picked, and what their rounds keep)
 //   sharedStats/{uid}                what friends see of a player (handicap, recent rounds, game stats); written by
 //                                    the owner, readable by the owner and accepted friends
 //   sharedRounds/{uid}               every round, for friends
@@ -236,12 +237,37 @@ service cloud.firestore {
       return l is list && l.size() == 18 && l.hasOnly([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
     }
 
+    // The note `played` on a round: what the badges need that the round does not say (js/played.js, validPlayed). It is
+    // optional, because phones on an older version write rounds without it.
+    function validNoteNumber(v) {
+      return v is number && v > -10000 && v < 10000;
+    }
+
+    function validPlayedNote(p) {
+      return p is map
+        && p.size() > 0
+        && p.keys().hasOnly(['mode', 'best', 'of', 'before', 'after', 'value', 'players', 'scored', 'handi', 'game', 'won'])
+        && ('mode' in p || !p.keys().hasAny(['best', 'of', 'before', 'after', 'value']))
+        && (!('mode' in p) || p.mode in ['differential', 'overPar'])
+        && (('best' in p) == ('of' in p))
+        && (!('best' in p) || (p.best is int && p.best >= 1 && p.best <= 20 && p.of is int && p.of >= 1 && p.of <= 20))
+        && (!('before' in p) || validNoteNumber(p.before))
+        && (!('after' in p) || validNoteNumber(p.after))
+        && (!('value' in p) || validNoteNumber(p.value))
+        && (!('players' in p) || (p.players is int && p.players >= 1 && p.players <= 4))
+        && (!('scored' in p) || (p.scored is int && p.scored >= 0 && p.scored <= 3))
+        && (!('handi' in p) || (p.handi is int && p.handi >= 0 && p.handi <= 3))
+        && (!('game' in p) || p.game in ['match', 'stableford', 'skins', 'stroke', 'nassau', 'bestball', 'sixes', 'highlow',
+                                         'vegas', 'wolf', 'nines', 'bingo', 'rabbit', 'par'])
+        && (!('won' in p) || (p.won is bool && 'game' in p));
+    }
+
     // A round points at a venue and a tee set, and carries a snapshot of the names and of the rating it
     // was scored with, so later corrections to the shared library never rewrite someone's history.
     function validRound(data) {
       return data.keys().hasOnly(['date', 'courseId', 'teeId', 'courseName', 'teeName', 'holes', 'ratingSet',
                                   'rating', 'slope', 'ratingSource', 'score', 'par', 'qualifying', 'notes', 'holeScores',
-                                  'putts', 'fairways', 'lost', 'lostTotal', 'scorecardId'])
+                                  'putts', 'fairways', 'lost', 'lostTotal', 'scorecardId', 'played'])
         && data.keys().hasAll(['date', 'courseId', 'teeId', 'courseName', 'teeName', 'holes', 'ratingSet',
                                'score', 'par', 'qualifying', 'notes'])
         && data.courseName is string && data.courseName.size() >= 2 && data.courseName.size() <= 80
@@ -254,6 +280,7 @@ service cloud.firestore {
         && (!('lost' in data) || (data.holes == 18 && validLost(data.lost) && !('lostTotal' in data)))
         && (!('lostTotal' in data) || (data.lostTotal is int && data.lostTotal >= 0 && data.lostTotal <= 99))
         && (!('scorecardId' in data) || validName2(data.scorecardId, 1, 100))
+        && (!('played' in data) || validPlayedNote(data.played))
         && data.ratingSet in ['men', 'women']
         && (('rating' in data) == ('slope' in data))
         && (('rating' in data) == ('ratingSource' in data))
@@ -687,9 +714,20 @@ service cloud.firestore {
         && (!('dailyLast' in g) || g.dailyLast.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'));
     }
 
+    // The badges a player has, as one text ('greens 24 11 3 0,birdie 12 0 0 0', js/badge-list.js), and the up to three
+    // they show beside their name. One text and one match each cost few of the 1000 steps.
+    function validBadges(b) {
+      return b is string && b.size() <= 2500
+        && b.matches('^[a-z]{2,12}( [0-9]{1,5}){4}(,[a-z]{2,12}( [0-9]{1,5}){4})*$');
+    }
+
+    function validPins(p) {
+      return p is list && p.size() >= 1 && p.size() <= 3 && p.join(',').matches('^[a-z]{2,12}(,[a-z]{2,12})*$');
+    }
+
     function validShared(d) {
       return d.keys().hasOnly(['name', 'level', 'handicap', 'mode', 'roundsCount', 'qualifyingCount', 'best',
-                               'recent', 'game', 'updatedAt'])
+                               'recent', 'game', 'badges', 'pins', 'updatedAt'])
         && d.keys().hasAll(['name', 'updatedAt'])
         && validName(d.name)
         && (!('level' in d) || d.level in ['none', 'mixed', 'full'])
@@ -700,7 +738,9 @@ service cloud.firestore {
         && (!('roundsCount' in d) || (d.roundsCount is int && d.qualifyingCount is int))
         && (!('best' in d) || validBest(d.best))
         && (!('recent' in d) || validRecent(d.recent))
-        && (!('game' in d) || validGame(d.game));
+        && (!('game' in d) || validGame(d.game))
+        && (!('badges' in d) || validBadges(d.badges))
+        && (!('pins' in d) || validPins(d.pins));
     }
 
     // Roles. Only an admin writes these, and only ever the 'adder' role: the first admin is set by hand
@@ -857,7 +897,7 @@ service cloud.firestore {
       match /game/{docId} {
         allow read, delete: if isOwner(uid);
         allow create, update: if isOwner(uid)
-          && docId in ['lifetime', 'settings', 'profile', 'privacy', 'waiting', 'playing']
+          && docId in ['lifetime', 'settings', 'profile', 'privacy', 'waiting', 'playing', 'badges']
           && request.resource.data.keys().size() <= 40;
       }
 

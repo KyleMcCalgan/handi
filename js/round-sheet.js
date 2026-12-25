@@ -65,6 +65,7 @@ export function createRoundSheet(host) {
     s = {
       editId: round ? round.id : '',
       scorecardId: round ? round.scorecardId || '' : '',
+      played: round?.played || null, // an edit keeps the note (js/played.js)
       orig: round ? { courseId: round.courseId, teeId: round.teeId, set: round.ratingSet } : null,
       date: round ? round.date : new Date().toLocaleDateString('en-CA'),
       ratingSet: '',
@@ -957,6 +958,9 @@ export function createRoundSheet(host) {
       };
       if (holeScores) round.holeScores = holeScores;
       if (s.scorecardId) round.scorecardId = s.scorecardId;
+      // the newest: it may have been filled in while the sheet was open
+      const played = (s.editId && host.context().rounds.find((r) => r.id === s.editId)?.played) || s.played;
+      if (played) round.played = played;
       Object.assign(round, sides);
       if (snap) {
         round.rating = snap.rating;

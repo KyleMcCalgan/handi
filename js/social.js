@@ -122,7 +122,10 @@ export function subscribeProfile(fn) {
 
 /* ------------------------------------------------------------- publishing */
 
-/** The app tells us its latest rounds and handicap; this is the only input from outside. */
+/**
+ * The app tells us its latest rounds and handicap; this is the only input from outside. `badges()`, if given, returns
+ * { badges, pins } for buildShared(), and is only called when publishing.
+ */
 export function updateRounds(next) {
   input = next;
   schedulePublish();
@@ -153,7 +156,13 @@ function publish() {
   if (paused || !backend || !input || !profile) return;
   // neither waits for the other: without signal a write only finishes once there is some
   send('rounds', buildSharedRounds(input.detailedRounds()), backend.publishSharedRounds);
-  send('stats', buildShared({ name: profile.name, handicap: input.handicap, mode: input.mode, rounds: input.rounds, lifetime }), backend.publishShared);
+  let earned = null;
+  try {
+    earned = input.badges?.();
+  } catch (e) {
+    console.warn('could not work out your badges', e);
+  }
+  send('stats', buildShared({ name: profile.name, handicap: input.handicap, mode: input.mode, rounds: input.rounds, lifetime, badges: earned?.badges, pins: earned?.pins }), backend.publishShared);
 }
 
 /** Stops publishing, for example while the account is being deleted. */

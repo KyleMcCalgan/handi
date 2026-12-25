@@ -12,6 +12,8 @@ import { dayNumber } from './stats.js?v=20261225-8';
 export const MAX_RECENT = 5;
 export const MAX_SHARED_ROUNDS = 1000;
 export const MAX_NAME = 24;
+export const MAX_BADGES_TEXT = 2500;
+const BADGES_TEXT = /^[a-z]{2,12}( [0-9]{1,5}){4}(,[a-z]{2,12}( [0-9]{1,5}){4})*$/;
 
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 const round1 = (n) => Math.round(n * 10) / 10;
@@ -25,8 +27,9 @@ export const nameSearchKey = (s) => shortName(s).toLowerCase().slice(0, MAX_NAME
 // rounds: [{ id, date, course, score, par, qualifying }] (all recorded rounds)
 // handicap: number | null     mode: 'differential' | 'overPar'
 // lifetime: the game's lifetime stats (js/game/modes/endless.js) or null
+// badges: the text of encodeCounts() (js/badge-list.js)     pins: the badges picked to show beside the name
 // `level` is left from when it was a choice: the rules let friends read the rounds only while it says "full".
-export function buildShared({ name, handicap, mode, rounds = [], lifetime = null }) {
+export function buildShared({ name, handicap, mode, rounds = [], lifetime = null, badges = '', pins = [] }) {
   const doc = { name: shortName(name) || 'Golfer', level: 'full' };
 
   if (isNum(handicap)) {
@@ -75,6 +78,11 @@ export function buildShared({ name, handicap, mode, rounds = [], lifetime = null
     }
     if (Object.keys(g).length) doc.game = g;
   }
+
+  // anything firestore.rules would refuse is left out, so that the rest still reaches friends
+  if (badges && badges.length <= MAX_BADGES_TEXT && BADGES_TEXT.test(badges)) doc.badges = badges;
+  const picked = (Array.isArray(pins) ? pins : []).filter((id) => /^[a-z]{2,12}$/.test(id)).slice(0, 3);
+  if (picked.length) doc.pins = picked;
   return doc;
 }
 

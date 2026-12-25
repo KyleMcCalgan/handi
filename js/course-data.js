@@ -36,6 +36,7 @@ import { validHoleScores } from './prince.js?v=20261225-8';
 import { askAgain } from './connection.js?v=20261225-8';
 import { validPutts, validFairways } from './hole-stats.js?v=20261225-8';
 import { lostFields } from './lost-balls.js?v=20261225-8';
+import { validPlayed } from './played.js?v=20261225-8';
 import { cleanName, docId, nameTokens, checkId, myRatingKey, effectiveRating, RATING_SETS, prepareVenue, searchPrepared } from './courses.js?v=20261225-8';
 
 const db = () => getDb();
@@ -333,6 +334,7 @@ export const roundData = (r) => {
     d.ratingSource = r.ratingSource;
   }
   if (r.scorecardId) d.scorecardId = r.scorecardId;
+  if (validPlayed(r.played)) d.played = r.played; // what the badges need (js/played.js)
   return d;
 };
 
