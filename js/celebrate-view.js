@@ -37,6 +37,7 @@ const scene = (low) => `<svg class="cel-scene" viewBox="0 0 320 128" preserveAsp
 export function createCelebration(host) {
   let waiting = null; // { id, until }: the new round that is about to appear
   let open = null; // the one on screen: { close }
+  let queued = []; // what waits until no celebration is on screen
 
   /** Round `id` is about to be saved. One that is there already is an edit. */
   function adding(id) {
@@ -60,8 +61,14 @@ export function createCelebration(host) {
     }
   }
 
+  /** Runs `fn` once no celebration is on screen: at once when there is none. */
+  function after(fn) {
+    if (open) queued.push(fn);
+    else fn();
+  }
+
   function show(drop) {
-    open?.close();
+    open?.close(true);
     const { from, to, by, low } = drop;
     const still = Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
     const { steps, landed, closes } = planFor(drop, { still });
@@ -91,7 +98,7 @@ export function createCelebration(host) {
     ];
     playDrop({ ticks: steps.slice(0, -1).map((s) => s.at), landed, low });
 
-    function close() {
+    function close(replaced = false) {
       if (open?.close !== close) return;
       open = null;
       timers.forEach(clearTimeout);
@@ -101,6 +108,8 @@ export function createCelebration(host) {
       layer.classList.add('leave');
       setTimeout(() => layer.remove(), still ? 0 : 180);
       if (held) giveBack(previous);
+      // after the focus has gone back, so that what comes next can take it
+      if (replaced !== true) queued.splice(0).forEach((fn) => fn());
     }
     function onKey(e) {
       if (document.querySelector('.dlg-backdrop')) return; // a message came up over it
@@ -138,9 +147,11 @@ export function createCelebration(host) {
     init,
     adding,
     check,
+    after,
     close: () => open?.close(),
     reset() {
       waiting = null;
+      queued = [];
       open?.close();
     },
   };

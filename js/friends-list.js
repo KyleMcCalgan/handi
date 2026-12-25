@@ -37,12 +37,12 @@ export const checkHTML = ({ loading }) => `<button class="link-btn fr-check" typ
 export const checkedText = ({ rows, offline }) =>
   offline ? 'Could not check. No connection' : !rows.length ? 'None of your friends are playing now' : rows.length === 1 ? '1 friend is playing' : `${rows.length} friends are playing`;
 
-/** The cards of your friends; those who are playing come first. */
-export function cardsHTML({ friends, state, name, meta }) {
+/** The cards of your friends; those who are playing come first. `pins(uid)`, when given, is the badges beside a name. */
+export function cardsHTML({ friends, state, name, meta, pins }) {
   const playing = new Set(state.rows.map((r) => r.uid));
   return accepted(friends)
     .sort((a, b) => playing.has(b.uid) - playing.has(a.uid))
-    .map((f) => `<button class="friend-card" type="button" data-open="${esc(f.uid)}">${avatar(f.uid, name(f.uid), 'lg')}<span class="friend-meta"><strong>${esc(name(f.uid))}</strong>${playing.has(f.uid) ? '<span class="pn-pill"><i class="pn-dot" aria-hidden="true"></i>Playing now</span>' : `<span class="hint">${esc(meta(f))}</span>`}</span><span class="chev" aria-hidden="true">›</span></button>`)
+    .map((f) => `<button class="friend-card" type="button" data-open="${esc(f.uid)}">${avatar(f.uid, name(f.uid), 'lg')}<span class="friend-meta"><span class="friend-who"><strong>${esc(name(f.uid))}</strong>${pins?.(f.uid) || ''}</span>${playing.has(f.uid) ? '<span class="pn-pill"><i class="pn-dot" aria-hidden="true"></i>Playing now</span>' : `<span class="hint">${esc(meta(f))}</span>`}</span><span class="chev" aria-hidden="true">›</span></button>`)
     .join('');
 }
 
@@ -58,7 +58,7 @@ function requestsHTML(incoming, outgoing) {
     .map((f) => row(f, `<span class="fr-answers"><button class="btn primary small" type="button" data-act="accept" data-id="${esc(f.id)}" aria-label="Accept ${esc(f.name)}">Accept</button><button class="btn small" type="button" data-act="remove" data-id="${esc(f.id)}" aria-label="Decline ${esc(f.name)}">Decline</button></span>`))
     .join('');
   return panel('<h2 id="frRequests" tabindex="-1">Requests</h2>', `${theirs}${mine ? `<h3 class="fr-sent">Sent</h3>${mine}` : ''}`, {
-    text: incoming.length ? 'If you accept, you see each other’s handicap, every round and Handi Golf statistics.' : '',
+    text: incoming.length ? 'If you accept, you see each other’s handicap, every round, badges and Handi Golf statistics.' : '',
   });
 }
 
@@ -94,7 +94,7 @@ const codeHTML = (profile, me) =>
 
 /**
  * The whole page. `v`: { friends, profile, me, state (js/playing-now.js), sharing (its state()), search: { term, results,
- * busy }, code, message, name(uid), meta(friend) }.
+ * busy }, code, message, name(uid), meta(friend), pins(uid) }.
  */
 export function listHTML(v) {
   const incoming = v.friends.filter((f) => f.status === 'incoming');
@@ -110,7 +110,7 @@ export function listHTML(v) {
         ? `<div class="friend-grid" data-pn="cards">${cardsHTML(v)}</div>`
         : '<div class="empty fr-empty">No friends yet. Search for a name or enter a code. Once they accept, you see each other here.</div>', {
         info: '<button class="info-trigger" type="button" data-help="friends" aria-expanded="false" aria-label="About what friends see">i</button>',
-        text: n ? 'You see each other’s handicap, every round and Handi Golf statistics.' : '',
+        text: n ? 'You see each other’s handicap, every round, badges and Handi Golf statistics.' : '',
       })}
     </div><div class="fr-col">
       ${n ? wanted + add : add + wanted}

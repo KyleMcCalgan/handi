@@ -13,6 +13,7 @@
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%23d6edcc'/%3E%3Cg fill='none' stroke='%2320533c' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M30 82V20'/%3E%3Cpath d='M32 22h40L58 36l14 14H32'/%3E%3Cpath d='M20 82h60'/%3E%3C/g%3E%3C/svg%3E"
     />
     <link rel="stylesheet" href="css/styles.css?v=20261225-8" />
+    <link rel="stylesheet" href="css/badges.css?v=20261225-8" />
     <link rel="stylesheet" href="game/game.css?v=20261225-8" />
   </head>
   <body>
@@ -176,6 +177,7 @@
             <button class="nav" type="button" data-view="courses"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 14V2.5"></path><path d="M3.5 3H12L9.5 5.1 12 7.2H3.5"></path><path d="M2 14h12"></path></svg></span>Courses</button>
             <button class="nav" type="button" data-view="yardage"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 2H13v12H4.5A1.5 1.5 0 0 1 3 12.5v-9A1.5 1.5 0 0 1 4.5 2z"></path><path d="M3 12.5A1.5 1.5 0 0 1 4.5 11H13M6.5 5h3.5"></path></svg></span>Yardage book</button>
             <button class="nav" type="button" data-view="analysis"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13V8.5M8 13V3.5M13 13V6.5"></path></svg></span>Analysis</button>
+            <button class="nav" type="button" data-view="badges"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="6" r="4"></circle><path d="M5.7 9.3L4.8 14 8 12.3l3.2 1.7-.9-4.7"></path></svg></span>Badges</button>
             <button class="nav" type="button" data-view="play"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6"></circle><path d="M6.5 5.5v5l4-2.5z"></path></svg></span>Play</button>
             <button class="nav" type="button" data-view="friends"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.5"></circle><path d="M1.8 13c.4-2.4 2.2-3.7 4.2-3.7s3.8 1.3 4.2 3.7"></path><circle cx="11.4" cy="5.2" r="1.9"></circle><path d="M11.6 9c1.6.1 3 1.2 3.3 3.2"></path></svg></span>Friends<span class="nav-badge friends-badge" hidden></span></button>
           </nav>
@@ -448,6 +450,10 @@
           </div>
         </section>
 
+        <section id="badges" class="view">
+          <div id="badgesPage"></div>
+        </section>
+
         <section id="admin" class="view">
           <div id="adminPanel" class="admin-panel"></div>
         </section>
@@ -476,7 +482,7 @@
                   <output class="friend-code" id="setCode" aria-labelledby="codeLabel">…</output>
                   <button class="btn" type="button" id="copyCode">Copy</button>
                 </div>
-                <div class="hint">Send it to somebody so they can ask to be your friend. Friends see each other’s handicap and every round.</div>
+                <div class="hint">Send it to somebody so they can ask to be your friend. Friends see each other’s handicap, every round and badges.</div>
               </div>
             </div>
 
@@ -1011,6 +1017,34 @@
             </section>
 
             <section class="help-group">
+              <h2>Badges</h2>
+              <div class="panel help-list">
+                <details class="fold" data-words="badge grade common rare epic legendary count ring number plate achievement award">
+                  <summary>What are badges?</summary>
+                  <div class="guide-content fold-body">
+                    <p>After you save a new round, Handi shows the badges it earned. They are all on <a href="#badges">Badges</a>, in the menu (under <strong>More</strong> on a phone). The ones you have not earned are grey and say what they take.</p>
+                    <p>Most have grades: <strong>Common</strong>, <strong>Rare</strong>, <strong>Epic</strong> and <strong>Legendary</strong>. A round earns the highest grade it reached, and your badge wears the highest you ever reached.</p>
+                    <p>The number plate, such as ×3, counts how often you earned the grade it shows. The ring fills up to the next round number: 5, 10, 25, 50, 100. Tap a badge to see every grade, when you earned it and in which rounds.</p>
+                    <p>The golf badges need a qualifying 18-hole round, and many need more, such as a score on every hole or your putts. The green badges with Handi’s flag are for using Handi, and 9-hole rounds count for them too.</p>
+                  </div>
+                </details>
+                <details class="fold" data-words="past old rounds correct delete edit wrong missing lost">
+                  <summary>Do past rounds count?</summary>
+                  <div class="guide-content fold-body">
+                    <p>Yes. Badges are worked out from your rounds, so the ones you have played count too, and correcting or deleting a round corrects your badges. Only a new round of the last seven days plays the screen with the badges.</p>
+                  </div>
+                </details>
+                <details class="fold" data-words="pin show name friends privacy private hole scores snowman">
+                  <summary>Which badges do friends see?</summary>
+                  <div class="guide-content fold-body">
+                    <p>All of them, with how often you earned each, the joke ones too. They do not see which round a badge came from. Your hole scores stay private, but badges give away a little about them: a friend can tell that you have made an eagle, or a few 8s.</p>
+                    <p>Pick up to three to show beside your name: open a badge and tap <strong>Show beside my name</strong>. Until you pick, your hardest three show.</p>
+                  </div>
+                </details>
+              </div>
+            </section>
+
+            <section class="help-group">
               <h2>Friends and Handi Golf</h2>
               <div class="panel help-list">
                 <details class="fold" data-words="request code search accept remove">
@@ -1023,11 +1057,11 @@
                   <summary>What can friends see?</summary>
                   <div class="guide-content fold-body">
                     <p>
-                      Your handicap and its trend, every round with its course, tees, score and rating, the courses you play, and your
-                      Handi Golf statistics and Daily result. You see the same of theirs.
+                      Your handicap and its trend, every round with its course, tees, score and rating, the courses you play, your
+                      <a href="#badges">badges</a> with how often you earned each, and your Handi Golf statistics and Daily result. You see the same of theirs.
                     </p>
                     <p>While you play a live round they also see the course, holes played, your score against par and your last three holes, unless you turn that off on <a href="#friends">Friends</a>.</p>
-                    <p>They do not see your notes, hole scores, putts, fairways, yardage book, email address, or a rating you kept for yourself.</p>
+                    <p>They do not see your notes, hole scores, putts, fairways, yardage book, email address, or a rating you kept for yourself. Your badges give away a little about hole scores, though.</p>
                     <p>To stop sharing with somebody, open them on <a href="#friends">Friends</a> and tap <strong>Remove friend</strong>.</p>
                   </div>
                 </details>

@@ -426,6 +426,26 @@
   display: flex;
   margin: 10px 0 8px;
 }
+/* a friend's name with their badges: a long name keeps its line, and the badges go under it */
+.friend-who,
+.profile-who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+}
+.friend-who strong,
+.profile-who .profile-name {
+  max-width: 100%;
+  min-width: 0;
+}
+.panel.fb {
+  margin-bottom: 18px;
+}
+.profile-head + .panel.fb {
+  margin-top: 12px;
+}
 
 @media (max-width: 700px) {
   .bp-grid,

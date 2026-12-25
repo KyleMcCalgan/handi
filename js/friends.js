@@ -8,11 +8,13 @@
 //
 // The app tells this view about changes through `setFriends` and asks it to
 // draw through `renderFriends`. `initFriends` supplies what it needs from the
-// app: getMine() -> { handicap, mode } | null, toast(text), go(param), which moves to a friend's
+// app: getMine() -> { handicap, mode } | null, myBadges() -> your own badge counts, toast(text), go(param), which moves to a friend's
 // profile or round by its address, status() of the connection, and playing (js/playing-now.js) and
 // sharing (js/playing-share.js) for friends who are playing now.
 
 import * as social from './social.js?v=20261225-8';
+import { decodeCounts } from './badge-list.js?v=20261225-8';
+import { friendBadgesHTML, pinsHTML } from './badges-view.js?v=20261225-8';
 import { confirmDialog } from './dialog.js?v=20261225-8';
 import { company, friendHTML, switchHTML } from './playing.js?v=20261225-8';
 import { esc, avatar, listHTML, playingHTML, checkHTML, checkedText, cardsHTML } from './friends-list.js?v=20261225-8';
@@ -161,7 +163,20 @@ const listView = () => ({
   message,
   name: nameOf,
   meta: cardMeta,
+  pins: pinsOfFriend,
 });
+
+/** The badges beside a friend's name, or '' when they share none. */
+function pinsOfFriend(uid) {
+  const s = summaries.get(uid);
+  return s ? pinsHTML(s.pins, decodeCounts(s.badges)) : '';
+}
+
+/** A friend's badges with yours beside them, or '' when they have none. Yours are only worked out when theirs are there. */
+function badgesOfFriend(name, s) {
+  const theirs = decodeCounts(s?.badges);
+  return Object.keys(theirs).length ? friendBadgesHTML({ name, theirs, mine: host.myBadges() }) : '';
+}
 
 /* ----------------------------------------------------------- playing now */
 
@@ -329,7 +344,7 @@ function profileHTML(f) {
     <div class="profile-head">
       ${avatar(f.uid, name, 'xl')}
       <div>
-        <h2 class="profile-name">${esc(name)}</h2>
+        <div class="profile-who"><h2 class="profile-name">${esc(name)}</h2>${pinsOfFriend(f.uid)}</div>
         <div class="hint">${s ? (s.updatedAtMs ? 'Updated ' + esc(timeAgo(s.updatedAtMs)) : '') : ''}</div>
       </div>
       <button class="btn danger small profile-remove" type="button" data-act="remove" data-id="${esc(f.id)}" data-name="${esc(name)}">Remove friend</button>
@@ -340,6 +355,7 @@ function profileHTML(f) {
     return head + `<div class="panel"><div class="empty">${esc(name)}’s statistics show here the next time they open Handi.</div></div>`;
   }
 
+  const badges = badgesOfFriend(name, s);
   const hasHandicap = typeof s.handicap === 'number';
   const kind = s.mode === 'differential' ? 'Course differential' : 'Over par';
   const cards = [];
@@ -390,7 +406,7 @@ function profileHTML(f) {
     game = `<div class="game-tiles">${tiles.map(([k, v]) => `<div class="statbox"><div class="n">${esc(v)}</div><div class="l">${esc(k)}</div></div>`).join('')}</div>`;
   }
 
-  return `${head}
+  return `${head}${badges}
     <div class="cards cards3">${cards.join('')}</div>
     ${body}
     <div class="panel friend-section"><div class="panel-head"><div><h2>Handi Golf</h2></div></div>${game}</div>`;

@@ -113,7 +113,7 @@ function overviewHTML(host, result, first) {
     const has = list.filter((b) => topGrade(countsOf(result, b.id))).length;
     return `<section class="panel bp-group"><h2>${esc(name)} <span>${has} of ${list.length}</span></h2><ul class="bp-grid">${list.map((b) => tileHTML(b, result)).join('')}</ul></section>`;
   });
-  return `<div class="bp">${first ? firstHTML(result, rounds, earned) : ''}${pinsSectionHTML(host, result, earned)}<p class="bp-sum" tabindex="-1">${sum}</p>${groups.join('')}</div>`;
+  return `<div class="bp">${first ? firstHTML(result, rounds, earned) : ''}${pinsSectionHTML(host, result, earned)}<p class="bp-sum" tabindex="-1">${sum} <button type="button" class="info-trigger" data-help="badges" aria-expanded="false" aria-label="About badges">i</button></p>${groups.join('')}</div>`;
 }
 
 function gradesHTML(host, b, data) {
@@ -155,7 +155,10 @@ function oneHTML(host, result, b, limit) {
     ${gradesHTML(host, b, data)}${roundsHTML(host, data, limit)}</div>`;
 }
 
-/** The page: show(id) when its address is opened, render() when anything changed, leave() when another page is opened. */
+/**
+ * The page: show(id) when its address is opened, render() when anything changed, leave() when another page is opened,
+ * reset() at sign-out.
+ */
 export function createBadgesPage(root, host) {
   let openId = '';
   let limit = SHOWN_ROUNDS;
@@ -229,5 +232,13 @@ export function createBadgesPage(root, host) {
     }
   });
 
-  return { show, render, leave };
+  function reset() {
+    openId = '';
+    limit = SHOWN_ROUNDS;
+    drawn = null;
+    summary = dismissed = false;
+    root.innerHTML = '';
+  }
+
+  return { show, render, leave, reset };
 }

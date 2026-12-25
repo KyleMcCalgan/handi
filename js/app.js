@@ -67,6 +67,12 @@ import { createSharing } from './playing-share.js?v=20261225-8';
 import { createPlayingNow } from './playing-now.js?v=20261225-8';
 import { fetchPlaying } from './playing-firebase.js?v=20261225-8';
 import { homeHTML as playingHomeHTML } from './playing.js?v=20261225-8';
+import { evaluate } from './badges.js?v=20261225-8';
+import { encodeCounts, cleanPins } from './badge-list.js?v=20261225-8';
+import { validPlayed } from './played.js?v=20261225-8';
+import { createKeeper } from './played-keeper.js?v=20261225-8';
+import { createBadgesPage, roundBadgesHTML } from './badges-view.js?v=20261225-8';
+import { createBadgeMoment } from './badges-moment.js?v=20261225-8';
 
 let rounds = []; // derived: this user's rounds
 let settings = {
@@ -112,6 +118,12 @@ let popover = null; // what an "i" circle says (js/popover.js)
 let friendsWaiting = 0; // friend requests to answer
 let liveFrom = null; // where the live round was opened from
 let celebration = null; // when a new round lowers the handicap (js/celebrate-view.js)
+let keeper = null; // the notes on your rounds that the badges need, and the pins (js/played-keeper.js)
+let badgesPage = null; // the Badges page (js/badges-view.js)
+let moment = null; // the badges of a new round (js/badges-moment.js)
+let badgeCache = null; // what evaluate() gave, until the rounds, their courses or their cards change
+let roundsConfirmed = false; // the server has answered with the rounds, not only this device's copy
+let badgesScroll = 0; // how far down the Badges page was when a badge was opened
 const connection = createConnection({
   onChange: ({ status, waiting, back }) => {
     const text = session ? barText({ status, waiting }) : '';
@@ -119,6 +131,8 @@ const connection = createConnection({
     $('offlineBar').hidden = !text;
     $('offlineBar').classList.toggle('syncing', status === 'syncing');
     if (back && session) showToast(backText(back.rounds));
+    if (status === 'online') loadMissingCourses();
+    badgesChanged(); // what is written depends on being online
     if (sessionReady) renderAll(); // the "Waiting to sync" marks
   },
 });
@@ -198,6 +212,7 @@ function rebuild() {
     fairways: r.holes !== 9 && validFairways(r.fairways) ? r.fairways : null,
     ...lostFields(r),
     scorecardId: String(r.scorecardId || ''),
+    played: r.played || null,
   }));
   limitHoles();
 }
@@ -218,6 +233,7 @@ function onDataChange() {
   if (!session || !loaded.settings || !loaded.rounds || !loaded.mine || !loaded.ratings || !loaded.role) return;
   rebuild();
   preloadLibrary();
+  badgesChanged();
   publishToFriends();
   keepSplashLines();
   if (!sessionReady) {
@@ -231,6 +247,7 @@ function onDataChange() {
   renderAccount();
   renderAll();
   celebration.check();
+  moment.check(); // after it: the badges wait for the handicap celebration
 }
 // The library is read on demand, so load the venues and tee sets this player uses (it is small).
 function preloadLibrary() {
@@ -242,15 +259,50 @@ function preloadLibrary() {
     .then(() => Promise.all(ids.map((id) => cd.loadTees(id).catch((e) => console.warn('could not load tee sets', id, e)))))
     .catch((e) => console.warn('could not load your courses', e));
 }
+// A course that could not be read, with no signal for one, is asked for again once there is a connection.
+function loadMissingCourses() {
+  if (!sessionReady || coursesKnown()) return;
+  libraryKey = '';
+  preloadLibrary();
+}
+const coursesKnown = () => rounds.every((r) => !r.courseId || cd.venueKnown(r.courseId));
+// ---- Badges ----------------------------------------------------------------
+const venueOf = (r) => venueIdOf(r.courseId);
+const evaluateRounds = (list) => evaluate(list, { parsOf, venueOf, notes: keeper.notes() });
+/** Every badge of your rounds (js/badges.js). Worked out when asked for, and only then. */
+const badgeResult = () => (badgeCache ||= evaluateRounds(ordered()));
+/** Rounds, courses or cards changed. */
+function badgesChanged() {
+  badgeCache = null;
+  keeper?.changed();
+}
+/** The notes, the pins or "seen" changed (js/played-keeper.js), so it must not be told. */
+function badgesKept() {
+  badgeCache = null;
+  if (!sessionReady) return;
+  renderBadges();
+  renderRoundDetail();
+  if (currentView === 'friends') renderFriends();
+  publishToFriends();
+}
+function renderBadges() {
+  if (currentView === 'badges') badgesPage.render();
+}
+/** What friends see of them. Null while not everything has loaded: js/social.js then waits, and asks `late` at last. */
+function sharedBadges(late) {
+  const known = keeper.loaded() && coursesKnown() && live?.cards() && joining?.cards();
+  if (!known && !late) return null;
+  const { counts } = badgeResult();
+  return { badges: encodeCounts(counts), pins: cleanPins(keeper.pins(), counts) };
+}
 let courseRefresh = 0;
 function onCoursesChanged() {
   clearTimeout(courseRefresh);
   courseRefresh = setTimeout(() => {
     if (!sessionReady) return;
-    if (limitHoles()) {
-      publishToFriends();
-      keepSplashLines();
-    }
+    badgesChanged();
+    if (limitHoles()) keepSplashLines();
+    publishToFriends(); // the badges may differ even when no score counts differently
     renderAll();
   }, 120);
 }
@@ -264,6 +316,7 @@ function publishToFriends() {
     handicap: calc(eligible()).handicap,
     mode: settings.useCourseRatings ? 'differential' : 'overPar',
     detailedRounds,
+    badges: sharedBadges,
   });
 }
 // Every round with what a friend needs to read it: its value, whether it counts, and the handicap just after it.
@@ -362,7 +415,13 @@ function startSession(user) {
       clubsFailed = false;
       renderYardageBook();
     },
-    connection: (state) => connection.rounds(state),
+    connection: (state) => {
+      const confirmed = !state.fromCache;
+      const news = confirmed !== roundsConfirmed;
+      roundsConfirmed = confirmed;
+      connection.rounds(state);
+      if (news) badgesChanged();
+    },
     clubsError: (error) => {
       console.error(error);
       clubsFailed = true;
@@ -378,11 +437,18 @@ function startSession(user) {
   renderAccount();
   live.start(uid);
   joining.start(uid);
+  keeper.start(uid);
   sharing.start(uid);
   startNotify(uid);
 }
 function stopSession() {
   celebration?.reset();
+  moment?.reset();
+  keeper?.stop();
+  badgesPage?.reset();
+  badgeCache = null;
+  roundsConfirmed = false;
+  badgesScroll = 0;
   live?.stop();
   joining?.stop();
   sharing.stop();
@@ -486,13 +552,14 @@ function currentBackup() {
   return {
     format: 'handi-backup',
     version: 3,
-    rounds: rounds.map(({ id, date, course, courseId, tee, teeId, holes, ratingSet, score, par, qualifying, notes, rating, slope, ratingSource, holeScores, putts, fairways, lost, lostTotal, scorecardId }) => ({
+    rounds: rounds.map(({ id, date, course, courseId, tee, teeId, holes, ratingSet, score, par, qualifying, notes, rating, slope, ratingSource, holeScores, putts, fairways, lost, lostTotal, scorecardId, played }) => ({
       id, date, course, courseId, tee, teeId, holes, ratingSet, score, par, qualifying, notes, rating, slope, ratingSource,
       ...(holeScores ? { holeScores } : {}),
       ...(putts ? { putts } : {}),
       ...(fairways ? { fairways } : {}),
       ...lostFields({ holes, lost, lostTotal }),
       ...(scorecardId ? { scorecardId } : {}),
+      ...(validPlayed(played) ? { played } : {}),
     })),
     myRatings: own,
     clubs: clubs || [],
@@ -558,7 +625,7 @@ async function buildImportPlan(backup) {
         id: r.id, date: r.date, courseId: venueId, teeId, courseName: group.name, teeName: tee ? tee.name : teeName,
         holes: r.holes, ratingSet: set, score: r.score, par: r.par, qualifying: r.holes === 9 ? false : r.qualifying, notes: r.notes.slice(0, 500),
       };
-      for (const key of ['holeScores', 'putts', 'fairways', 'scorecardId']) if (r[key]) round[key] = r[key];
+      for (const key of ['holeScores', 'putts', 'fairways', 'scorecardId', 'played']) if (r[key]) round[key] = r[key];
       Object.assign(round, lostFields(r));
       if (usable && source) Object.assign(round, { rating, slope, ratingSource: source });
       group.rounds.push(round);
@@ -599,6 +666,7 @@ function validate(data) {
       fairways: Number(r.holes) !== 9 && validFairways(r.fairways) ? r.fairways : null,
       ...lostFields({ holes: Number(r.holes) === 9 ? 9 : 18, lost: r.lost, lostTotal: r.lostTotal }),
       scorecardId: typeof r.scorecardId === 'string' ? r.scorecardId.slice(0, 100) : '',
+      played: validPlayed(r.played) ? r.played : null,
     };
   });
 }
@@ -982,7 +1050,7 @@ function renderRoundDetail() {
   if (currentView !== 'roundDetail') return;
   const r = rounds.find((x) => x.id === detailId);
   $('roundDetailBody').innerHTML = r
-    ? roundDetailHTML(roundInfo(r))
+    ? roundDetailHTML({ ...roundInfo(r), badges: roundBadgesHTML(badgeResult().byRound.get(r.id)) })
     : `<div class="panel stack welcome"><h2>Round not found</h2><p>It may have been deleted.</p><button type="button" class="btn primary" data-round-back>Back to rounds</button></div>`;
 }
 // ---- Analysis: Forecast ------------------------------------------------------
@@ -1079,6 +1147,7 @@ function renderAll() {
   renderHolesTab();
   renderYardageBook();
   renderRoundDetail();
+  renderBadges();
   if (currentView === 'scorecards') renderScorecards();
   if (currentView === 'courses') library?.refresh();
   if (currentView === 'courseDetail') coursePage.render();
@@ -1091,6 +1160,7 @@ function renderAll() {
 //   #live[/<hole>|/card|/finish]   scoring a round live
 //   #scorecards[/<id>]    the scorecards of live rounds, and one of them
 //   #join/<code>          joining somebody else's scorecard
+//   #badges[/<id>]        your badges, and one of them
 //   #friends/<uid>[/<round>]   a friend's profile and one of their rounds
 //   #privacy  #terms      the legal pages, which also open while signed out
 const ROUTES = {
@@ -1100,6 +1170,7 @@ const ROUTES = {
   yardage: 'yardage',
   forecast: 'analysis',
   insights: 'analysis/statistics',
+  badges: 'badges',
   prince: 'analysis/prince',
   holes: 'analysis/holes',
   play: 'play',
@@ -1124,6 +1195,7 @@ const TITLES = {
   yardage: 'Yardage book',
   forecast: 'Analysis',
   insights: 'Analysis',
+  badges: 'Badges',
   prince: 'Analysis',
   holes: 'Analysis',
   play: 'Handi Golf',
@@ -1162,6 +1234,7 @@ const hashFor = (v, param) => {
   if (v === 'friends' && param?.friend) return `friends/${encodeURIComponent(param.friend)}${param.round ? '/' + encodeURIComponent(param.round) : ''}`;
   if (v === 'live' && param?.part) return 'live/' + param.part;
   if (v === 'scorecards' && param?.id) return `scorecards/${encodeURIComponent(param.id)}`;
+  if (v === 'badges' && param?.id) return `badges/${encodeURIComponent(param.id)}`;
   if (v === 'join' && param?.code) return `join/${encodeURIComponent(param.code)}`;
   return ROUTES[v];
 };
@@ -1182,6 +1255,7 @@ const routeFromHash = () => {
   if (a === 'live') return { view: 'live', param: { part: b || '' } };
   if (a === 'scorecards') return { view: 'scorecards', param: { id: b || '' } };
   if (a === 'join') return { view: 'join', param: { code: b || '' } };
+  if (a === 'badges') return { view: 'badges', param: { id: b || '' } };
   const view = Object.keys(ROUTES).find((x) => ROUTES[x] === hash && x !== 'roundDetail' && x !== 'courseDetail' && x !== 'roundFlow');
   return { view: view || 'dashboard', param: null };
 };
@@ -1217,6 +1291,12 @@ function switchView(v, { history: record = 'push', param = null } = {}) {
   setMobileMenu(false);
   setAccountMenu(false);
   const backToCourses = v === 'courses' && currentView === 'courseDetail';
+  // back from one badge to the list, where it was
+  const badge = v === 'badges' ? param?.id || '' : '';
+  const wasList = currentView === 'badges' && !/^#badges\//.test(currentHash);
+  const backToBadges = v === 'badges' && !badge && currentView === 'badges' && !wasList;
+  if (badge && wasList) badgesScroll = window.scrollY;
+  if (currentView === 'badges' && v !== 'badges') badgesPage.leave();
   currentView = v;
   const hash = '#' + hashFor(v, param);
   currentHash = hash;
@@ -1256,12 +1336,13 @@ function switchView(v, { history: record = 'push', param = null } = {}) {
   if (v === 'roundDetail') renderRoundDetail();
   if (v === 'courseDetail') coursePage.show(courseAt);
   if (v === 'scorecards') showScorecards(param?.id);
+  if (v === 'badges') badgesPage.show(badge);
   if (sessionReady) {
     renderCalcBar();
     renderOmittedNotice();
     renderCharts();
   }
-  window.scrollTo({ top: backToCourses ? coursesScroll : 0, behavior: 'instant' });
+  window.scrollTo({ top: backToCourses ? coursesScroll : backToBadges ? badgesScroll : 0, behavior: 'instant' });
   // last, because these can go straight on to another address
   lookAtFriends();
   if (v === 'live') live.show(param?.part);
@@ -1336,7 +1417,9 @@ $('liveHome').addEventListener('click', (evt) => {
 // A scorecard, an invite or a round in progress changed.
 function scorecardsChanged() {
   sharing.changed();
+  badgesChanged(); // the cards say who played
   if (!sessionReady) return;
+  publishToFriends();
   renderLiveHome();
   home.renderTools();
   syncLiveButton();
@@ -1390,6 +1473,7 @@ async function deleteRoundById(id, words = {}) {
   });
   if (!ok) return;
   const saved = rawRounds.find((x) => x.id === id);
+  keeper.forget(id);
   fire(fb.deleteRound(session.uid, id), 'delete the round');
   live.roundDeleted(id);
   leaveRoundPages(id);
@@ -1478,7 +1562,8 @@ window.addEventListener('resize', () => {
 window.addEventListener('popstate', () => {
   if (signedOut) showSignedOutPage(); // the legal pages, or a scorecard link opened over the sign-in screen
   if (!sessionReady) return;
-  celebration.close(); // it is only passing by, so it does not hold up the page asked for
+  moment.reset(); // neither holds up the page asked for, and no badges follow it
+  celebration.close();
   const openModals = document.querySelectorAll('.modal-backdrop.show');
   if (openModals.length) {
     openModals.forEach((m) => close(m.id));
@@ -1607,6 +1692,37 @@ function prepareScorecards(fileName, data) {
 function boot() {
   celebration = createCelebration({ rounds: ordered, settings: () => settings, strokeIndexOf });
   celebration.init();
+  keeper = createKeeper({
+    rounds: ordered,
+    settings: () => settings,
+    strokeIndexOf,
+    ownCards: () => live?.cards() ?? null,
+    joinedCards: () => joining?.cards() ?? null,
+    ready: () => Boolean(session) && roundsConfirmed && connection.status() === 'online' && coursesKnown(),
+    courses: coursesKnown,
+    changed: badgesKept,
+  });
+  badgesPage = createBadgesPage($('badgesPage'), {
+    result: badgeResult,
+    rounds: ordered,
+    pins: () => keeper.pins(),
+    setPins: (ids) => keeper.setPins(ids),
+    seen: () => keeper.seen(),
+    markSeen: () => keeper.markSeen(),
+    loaded: () => keeper.loaded(),
+    dateShort,
+    toast: showToast,
+  });
+  moment = createBadgeMoment({
+    rounds: ordered,
+    resultWith: (list) => (list.length === rounds.length ? badgeResult() : evaluateRounds(list)),
+    after: celebration.after,
+  });
+  // a new round: the celebration of the handicap first, then its badges
+  const adding = (id) => {
+    celebration.adding(id);
+    moment.adding(id);
+  };
   home = createHome({
     data: homeData,
     context: courseContext,
@@ -1638,7 +1754,7 @@ function boot() {
     fire,
     toast: showToast,
     saved: (text) => showToast(savedText(text, connection.status()), { ms: connection.status() === 'offline' ? 5000 : 2600 }),
-    adding: celebration.adding,
+    adding,
     added: notifyRound,
     navigate: (step) => switchView('roundFlow', { param: { step } }),
     cancel: leaveFlow,
@@ -1681,10 +1797,11 @@ function boot() {
     leave: () => switchView(liveFrom?.view || 'dashboard', { history: 'replace' }),
     openCard: (id, how = 'push') => switchView('scorecards', { history: how, param: { id } }),
     friends: getFriends,
-    adding: celebration.adding,
+    adding,
     added: notifyRound,
     ready: notifyReady,
     begun: (...round) => joining.begun(...round),
+    claimed: (id) => joining.claimed(id),
     scoring: sharing.scoring,
     ended: sharing.ended,
     handedOver: sharing.handedOver,
@@ -1699,7 +1816,7 @@ function boot() {
     savedRound: (id) => rawRounds.find((r) => r.id === id) || null,
     status: () => connection.status(),
     friends: getFriends,
-    adding: celebration.adding,
+    adding,
     added: notifyRound,
     addFriend: (who) => getBackend().addPlayer(who),
     ownCards: () => live.cards(),
@@ -1776,7 +1893,10 @@ function boot() {
     openAt: (hash) => {
       if (sessionReady) document.querySelectorAll('.modal-backdrop.show').forEach((m) => close(m.id));
       if (window.location.hash !== hash) window.history.pushState(null, '', hash);
-      if (sessionReady) goToHash({ history: null });
+      if (sessionReady) {
+        moment.reset();
+        goToHash({ history: null });
+      }
     },
   });
   initAuth();
@@ -1803,6 +1923,7 @@ function boot() {
     playing: playingNow,
     sharing,
     status: () => connection.status(),
+    myBadges: () => badgeResult().counts,
     getMine: () => ({
       handicap: calc(eligible()).handicap,
       mode: settings.useCourseRatings ? 'differential' : 'overPar',

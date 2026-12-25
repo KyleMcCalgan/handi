@@ -15,6 +15,7 @@ import { askAgain, isRefused } from './connection.js?v=20261225-8';
 import { buildShared, buildSharedRounds, signature } from './profile.js?v=20261225-8';
 
 const PUBLISH_DELAY_MS = 2000;
+const BADGES_WAIT_MS = 15000; // how long the summary waits for the badges, so friends never see too few for a moment
 const SHARED_TTL_MS = 60 * 1000;
 
 let backend = null;
@@ -27,6 +28,7 @@ let input = null; // the latest { rounds, handicap, mode, detailedRounds() } fro
 let ready = { profile: false, lifetime: false };
 const sent = {}; // what friends were last sent, as text: { stats, rounds }
 let timer = null;
+let heldSince = 0; // when the summary was first put off for the badges
 let retry = null; // the timer of the profile, when it is asked for again
 let paused = false;
 const friendListeners = new Set();
@@ -95,6 +97,7 @@ export function stopSocial() {
   input = null;
   ready = { profile: false, lifetime: false };
   sent.stats = sent.rounds = null;
+  heldSince = 0;
   paused = false;
   sharedCache.clear();
   roundsCache.clear();
@@ -123,8 +126,9 @@ export function subscribeProfile(fn) {
 /* ------------------------------------------------------------- publishing */
 
 /**
- * The app tells us its latest rounds and handicap; this is the only input from outside. `badges()`, if given, returns
- * { badges, pins } for buildShared(), and is only called when publishing.
+ * The app tells us its latest rounds and handicap; this is the only input from outside. `badges(late)`, if given, returns
+ * { badges, pins } for buildShared(), and is only called when publishing. It returns null while they are not known yet:
+ * the summary then waits, and when it has waited long enough asks with `late`, for the best that is known.
  */
 export function updateRounds(next) {
   input = next;
@@ -156,13 +160,20 @@ function publish() {
   if (paused || !backend || !input || !profile) return;
   // neither waits for the other: without signal a write only finishes once there is some
   send('rounds', buildSharedRounds(input.detailedRounds()), backend.publishSharedRounds);
-  let earned = null;
+  const late = heldSince > 0 && Date.now() - heldSince >= BADGES_WAIT_MS;
+  let earned = {};
   try {
-    earned = input.badges?.();
+    if (input.badges) earned = input.badges(late) || (late ? {} : null);
   } catch (e) {
     console.warn('could not work out your badges', e);
   }
-  send('stats', buildShared({ name: profile.name, handicap: input.handicap, mode: input.mode, rounds: input.rounds, lifetime, badges: earned?.badges, pins: earned?.pins }), backend.publishShared);
+  if (!earned) {
+    heldSince ||= Date.now();
+    timer = setTimeout(publish, Math.max(0, heldSince + BADGES_WAIT_MS - Date.now()));
+    return;
+  }
+  heldSince = 0;
+  send('stats', buildShared({ name: profile.name, handicap: input.handicap, mode: input.mode, rounds: input.rounds, lifetime, badges: earned.badges, pins: earned.pins }), backend.publishShared);
 }
 
 /** Stops publishing, for example while the account is being deleted. */

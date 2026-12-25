@@ -15,6 +15,7 @@
 //   holeStats  roundHoleStats() of the round (js/hole-stats.js): putts, fairways and greens, or null
 //   limited    numbers of the holes that count for less than was scored (js/hole-limit.js); only for your own rounds
 //   lost       lostOf() of the round (js/lost-balls.js), or null
+//   badges     HTML of "Earned in this round" (js/badges-view.js), or ''; only for your own rounds
 //   waiting    saved on this device but not sent yet
 //   scorecard  id of the live scorecard it came from, or ''
 //   older, newer   ids of the neighbouring rounds, or ''
@@ -111,6 +112,7 @@ export function roundDetailHTML(d) {
     </section>
     <div class="cards cards3">${cards.join('')}</div>
     ${d.holesTable || d.lost ? `<div class="panel stack"><div class="panel-head"><div><h2>${d.holesTable ? 'Hole by hole' : 'On the course'}</h2></div></div>${holeStatBoxes(d.holeStats || {}, d.lost)}${d.holesTable || ''}${limitText(d.limited, r.score, counted)}</div>` : ''}
+    ${d.badges || ''}
     ${here}${notes}${nav}
     ${d.readOnly ? '' : `<div class="rd-danger"><button type="button" class="btn danger" data-delete-round="${e(r.id)}">Delete round</button></div>`}
   </div>`;
