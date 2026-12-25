@@ -70,6 +70,15 @@ test('the notice says what friends see during a live round, and how to stop it',
   assert.match(read('js/delete-account.js'), /'playing'/);
 });
 
+test('the notice says what is kept for badges and what friends see of them', () => {
+  const text = plain(legalHTML('privacy', { owner: EMPTY }));
+  assert.match(text, /your handicap before and after the round/);
+  assert.match(text, /which game was played and whether you won/);
+  assert.match(text, /Your badges with how often you earned each one, the joke ones too/);
+  assert.match(text, /badges tell a little about them/);
+  assert.match(read('js/profile.js'), /doc\.badges = badges/);
+});
+
 test('the terms say the handicap is an estimate', () => {
   assert.match(plain(legalHTML('terms')), /not an official Handicap Index/);
 });

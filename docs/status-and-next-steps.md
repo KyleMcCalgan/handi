@@ -4,6 +4,19 @@ Last updated 23 December 2026. The live site is version `20261223-18`. The publi
 
 ## Done
 
+### Badges (25 December 2026, `badges-plan.md` steps 1 to 5, `badges-contract.md`)
+
+| Area | What exists now |
+| --- | --- |
+| For players | **Badges** in the menu (under More on a phone): all 56, earned ones with their grade and count, the rest in grey with what they take; a page for each with its grades and rounds; "Earned in this round" on a round's own page; the badges of a new round after the handicap celebration (only for a new round of the last 7 days); up to three pinned beside your name; a friend's page shows all of theirs beside yours. |
+| How | `js/badges.js` works them out from the rounds, so past rounds count and a correction corrects them. A small `played` note on each round (`js/played.js`, `js/played-keeper.js`) keeps what a round does not say: players, game, handicap before and after. Past rounds are filled in quietly; only that field is written. Friends read `sharedStats.badges` and `.pins`. |
+| Firestore rules | `played` on rounds, `users/{uid}/game/badges`, `badges` and `pins` in `sharedStats`. **Publish before the site.** |
+| Checks | `tests/badges*.test.js`, `tests/played.test.js`, `tests/social.test.js`, and badge checks in the `app`, `layout`, `offline` and `rules` parts. |
+
+- [ ] To try on real phones: the Badges page on the first visit ("Your … rounds earned …"), a badge's page and "Show beside my name", a new round and its moment with sound (an Epic or Legendary one needs a very good round; reduced motion shows it still), an edit (nothing plays), a friend's page and the pins in the friends list, the same after closing Handi with no signal.
+- [ ] A friend's badges appear only after they have opened the new version once.
+- [ ] Known: if the signal drops in the seconds after the past rounds are first filled in, the offline bar counts those rounds as waiting to sync until the signal is back.
+
 ### Marks on scores (25 December 2026)
 
 Score entry, the full scorecard, a round's own table and the shared picture mark each score: one circle for each shot under par, one square for each shot over, a gold star for an albatross or a hole in one, and a red stop sign from four over. The rule is in `js/marks.js`, the looks are `.mk` in `css/styles.css`, and the picture has its own copy of the colours in `js/scorecard-image.js`.

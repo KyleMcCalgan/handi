@@ -1,6 +1,6 @@
 # Plan: badges
 
-25 December 2026, second version. A plan only: nothing is built.
+25 December 2026, second version. Steps 1 to 5 of section 9 were built on 25 December 2026; step 6 (notifications, the shared picture, 9-hole golf badges) is for later. Where this and [`badges-contract.md`](badges-contract.md) differ, the contract says what was built.
 
 **In one paragraph.** After a round is saved, Handi shows the badges it earned. Most badges have upgrades: 3 greens in regulation is
 the Common one, 6 is Rare, 9 is Epic and 12 is Legendary. Every upgrade can be earned again and again, and the badge shows how many

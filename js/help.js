@@ -148,9 +148,15 @@ const HELP = {
   friends: () => ({
     title: 'What friends see',
     text:
-      'Your handicap and its trend, every round with its course, tees, score and rating, the courses you play, and your Handi Golf statistics. You see the same of theirs.\n\n' +
+      'Your handicap and its trend, every round with its course, tees, score and rating, the courses you play, your badges with how often you earned each, and your Handi Golf statistics. You see the same of theirs.\n\n' +
       'While you play a live round they also see the course, holes played, your score against par and your last three holes, unless you turn that off below.\n\n' +
-      'They do not see your notes, hole scores, putts, fairways, yardage book, email address, or a rating you kept for yourself.',
+      'They do not see your notes, hole scores, putts, fairways, yardage book, email address, or a rating you kept for yourself. Your badges give away a little about hole scores, the joke ones too.',
+  }),
+  badges: () => ({
+    title: 'Badges',
+    text:
+      'Worked out from your rounds, so past rounds count, and correcting or deleting a round corrects them. The grades are Common, Rare, Epic and Legendary. A number such as ×3 is how often you earned the grade shown, and the ring fills up to 5, 10, 25, 50 and 100.\n\n' +
+      'Friends see all of yours with their counts, and up to three you pick beside your name. Tap a badge to see what it takes, or to pick it.',
   }),
 };
 
