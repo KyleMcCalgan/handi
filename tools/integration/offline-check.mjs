@@ -1778,6 +1778,7 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     assert.deepEqual(shared.pins, ['explorer']);
     await visit('#friends/' + p.id);
     await page.waitForSelector(box + ' .round-row[data-round=r0]');
+    await page.click(box + ' [data-act=more-badges]'); // only a few are shown until asked
     await text(page, box + ' .fb', /Badges.*Explorer.*Common.*You: /);
     assert.equal(await page.$$eval(box + ' .profile-who .pins .bdg', (x) => x.length), 1);
     await fits('badges');

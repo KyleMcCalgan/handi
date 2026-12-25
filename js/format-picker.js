@@ -13,8 +13,8 @@
 //   done(game)    the choice, in the same form as `game`
 // Closing the window in any other way changes nothing. `host` is { open(id), close(id), closeHelp() }.
 
-import { FORMATS, GROUPS, LEAST_SHOTS, MOST_SHOTS, formatOf, fits, hasShots, inPairs, mayPair, newFormat, readFormat, toShots } from './formats.js?v=20261225-15';
-import { RATING_MIN, blockFor, effectiveRating } from './courses.js?v=20261225-15';
+import { FORMATS, GROUPS, LEAST_SHOTS, MOST_SHOTS, formatOf, fits, hasShots, inPairs, mayPair, newFormat, readFormat, toShots } from './formats.js?v=20261225-16';
+import { RATING_MIN, blockFor, effectiveRating } from './courses.js?v=20261225-16';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);

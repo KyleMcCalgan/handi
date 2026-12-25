@@ -8,9 +8,9 @@
 
 import {
   BADGES, GROUPS, GRADES, MAX_PINS, badgeOf, needsText, topGrade, topCount, spokenBadge, cleanPins, pinsToShow, hardestFirst,
-} from './badge-list.js?v=20261225-15';
-import { badgeHTML, tierArtHTML, TICK, LOCK } from './badge-art.js?v=20261225-15';
-import { wake, playBadge } from './sound.js?v=20261225-15';
+} from './badge-list.js?v=20261225-16';
+import { badgeHTML, tierArtHTML, TICK, LOCK } from './badge-art.js?v=20261225-16';
+import { wake, playBadge } from './sound.js?v=20261225-16';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const SHOWN_ROUNDS = 10;
@@ -48,14 +48,16 @@ export function roundBadgesHTML(items) {
   return rows.length ? `<section class="panel rb"><h2>Earned in this round</h2><ul class="rb-list">${rows.join('')}</ul></section>` : '';
 }
 
-/** A friend's badges, hardest first, with yours beside each. `theirs` and `mine` are all counts. */
-export function friendBadgesHTML({ name, theirs, pins, mine } = {}) {
+const FRIEND_FEW = 3; // shown on a friend's page before the rest are asked for
+
+/** A friend's badges, hardest first, with yours beside each. `theirs` and `mine` are all counts; `all`: not only the first few. */
+export function friendBadgesHTML({ name, theirs, pins, mine, all = false } = {}) {
   const counts = theirs || {};
   const ids = hardestFirst(counts);
   if (!ids.length) return '';
   const who = name || 'Your friend';
   const picked = cleanPins(pins, counts).length ? `${pinsHTML(pins, counts)} ` : '';
-  const rows = ids.map((id) => {
+  const rows = (all ? ids : ids.slice(0, FRIEND_FEW)).map((id) => {
     const grade = topGrade(counts[id]);
     const count = topCount(counts[id]);
     const own = topGrade(mine?.[id]);
@@ -63,7 +65,8 @@ export function friendBadgesHTML({ name, theirs, pins, mine } = {}) {
     const you = own ? `You: ${GRADES[own]}${ownCount > 1 ? ` ×${ownCount}` : ''}` : 'You: not yet';
     return `<li>${badgeHTML(id, { grade, count, size: 'm', quiet: true })}<div><strong>${esc(badgeOf(id).name)}</strong><span>${GRADES[grade]}<span class="sr-only">, ${timesText(count)}</span></span></div><span class="fb-mine">${you}</span></li>`;
   });
-  return `<section class="panel fb"><h2>Badges</h2><p>${picked}${esc(who)} has ${many(ids.length, 'badge')}. The hardest come first, with yours beside them.</p><ul class="fb-list">${rows.join('')}</ul></section>`;
+  const more = ids.length > FRIEND_FEW ? `<div class="friend-more"><button class="btn small" type="button" data-act="more-badges" aria-expanded="${all}">${all ? 'Show fewer badges' : `Show all ${ids.length} badges`}</button></div>` : '';
+  return `<section class="panel fb"><h2>Badges</h2><p>${picked}${esc(who)} has ${many(ids.length, 'badge')}. The hardest come first, with yours beside them.</p><ul class="fb-list">${rows.join('')}</ul>${more}</section>`;
 }
 
 /* ------------------------------------------------------------ the page */

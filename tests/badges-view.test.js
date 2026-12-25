@@ -24,7 +24,7 @@ test('nothing earned, and badges nobody knows, give nothing', () => {
 });
 
 test('a friend’s badges: hardest first, with yours beside, and the name escaped', () => {
-  const html = friendBadgesHTML({ name: '<b>Sam "S"</b>', theirs, pins: FRIEND_PINS, mine: RESULT.counts });
+  const html = friendBadgesHTML({ name: '<b>Sam "S"</b>', theirs, pins: FRIEND_PINS, mine: RESULT.counts, all: true });
   assert.doesNotMatch(html, /<b>Sam/);
   assert.match(html, /&lt;b&gt;Sam &quot;S&quot;&lt;\/b&gt; has 6 badges\./);
   const names = [...html.matchAll(/<strong>(.*?)<\/strong>/g)].map((m) => m[1]);
@@ -35,6 +35,17 @@ test('a friend’s badges: hardest first, with yours beside, and the name escape
   assert.doesNotMatch(html, /Full Handi/, 'only yours is not listed');
   assert.match(html, /<p><span class="pins"/);
   assert.doesNotMatch(friendBadgesHTML({ name: 'Sam', theirs, pins: [], mine: {} }), /class="pins"/, 'none picked');
+});
+
+test('a friend’s badges: only a few until the rest are asked for', () => {
+  const few = friendBadgesHTML({ name: 'Sam', theirs });
+  assert.equal([...few.matchAll(/<li>/g)].length, 3);
+  assert.match(few, /has 6 badges\./);
+  assert.match(few, /aria-expanded="false">Show all 6 badges</);
+  const all = friendBadgesHTML({ name: 'Sam', theirs, all: true });
+  assert.equal([...all.matchAll(/<li>/g)].length, 6);
+  assert.match(all, /aria-expanded="true">Show fewer badges</);
+  assert.doesNotMatch(friendBadgesHTML({ name: 'Sam', theirs: { ace: [0, 0, 0, 1] } }), /more-badges/);
 });
 
 test('a friend without badges, or with ones from a newer version only', () => {

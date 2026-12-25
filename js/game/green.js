@@ -1,8 +1,8 @@
 // Green, cup and putting rings (docs/game.md 5.5). Pure.
 
-import { GEN } from './constants.js?v=20261225-15';
-import { dsin, dcos, PI, TAU, DEG, clamp, lerp } from './math.js?v=20261225-15';
-import { roundPoly, roundCoord, pointInPoly, distPointPoly } from './geometry.js?v=20261225-15';
+import { GEN } from './constants.js?v=20261225-16';
+import { dsin, dcos, PI, TAU, DEG, clamp, lerp } from './math.js?v=20261225-16';
+import { roundPoly, roundCoord, pointInPoly, distPointPoly } from './geometry.js?v=20261225-16';
 
 // approach: expected approach-shot distance; heading: hole heading at the green.
 export function buildGreen(rng, cx, cy, heading, approach) {

@@ -7,11 +7,11 @@
 //   esc, signed, dateShort
 // Its buttons (data-live-continue, data-live-correct, data-card-delete, data-round-go) are heard by js/app.js.
 
-import { totals, countsLost, holeNumber, lastHolePlayed, roundIdFor } from './live.js?v=20261225-15';
-import { markHTML } from './marks.js?v=20261225-15';
-import { ballsText } from './lost-balls.js?v=20261225-15';
-import { greensHit } from './hole-stats.js?v=20261225-15';
-import { gameHTML, gameName } from './format-view.js?v=20261225-15';
+import { totals, countsLost, holeNumber, lastHolePlayed, roundIdFor } from './live.js?v=20261225-16';
+import { markHTML } from './marks.js?v=20261225-16';
+import { ballsText } from './lost-balls.js?v=20261225-16';
+import { greensHit } from './hole-stats.js?v=20261225-16';
+import { gameHTML, gameName } from './format-view.js?v=20261225-16';
 
 const SHOWS = [['strokes', 'Strokes'], ['putts', 'Putts'], ['fairways', 'Fairways'], ['lost', 'Lost']];
 let host = null;

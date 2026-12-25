@@ -12,17 +12,17 @@
 // profile or round by its address, status() of the connection, and playing (js/playing-now.js) and
 // sharing (js/playing-share.js) for friends who are playing now.
 
-import * as social from './social.js?v=20261225-15';
-import { decodeCounts } from './badge-list.js?v=20261225-15';
-import { friendBadgesHTML, pinsHTML } from './badges-view.js?v=20261225-15';
-import { confirmDialog } from './dialog.js?v=20261225-15';
-import { company, friendHTML, switchHTML } from './playing.js?v=20261225-15';
-import { esc, avatar, listHTML, playingHTML, checkHTML, checkedText, cardsHTML } from './friends-list.js?v=20261225-15';
-import { timeAgo, liveDailyStreak, signedOver, comparable, fromShared } from './profile.js?v=20261225-15';
-import { roundGroups } from './round-list.js?v=20261225-15';
-import { roundDetailHTML } from './round-detail.js?v=20261225-15';
-import { scoreRecord } from './stats.js?v=20261225-15';
-import { lineChart } from './charts.js?v=20261225-15';
+import * as social from './social.js?v=20261225-16';
+import { decodeCounts } from './badge-list.js?v=20261225-16';
+import { friendBadgesHTML, pinsHTML } from './badges-view.js?v=20261225-16';
+import { confirmDialog } from './dialog.js?v=20261225-16';
+import { company, friendHTML, switchHTML } from './playing.js?v=20261225-16';
+import { esc, avatar, listHTML, playingHTML, checkHTML, checkedText, cardsHTML } from './friends-list.js?v=20261225-16';
+import { timeAgo, liveDailyStreak, signedOver, comparable, fromShared } from './profile.js?v=20261225-16';
+import { roundGroups } from './round-list.js?v=20261225-16';
+import { roundDetailHTML } from './round-detail.js?v=20261225-16';
+import { scoreRecord } from './stats.js?v=20261225-16';
+import { lineChart } from './charts.js?v=20261225-16';
 
 const $ = (id) => document.getElementById(id);
 const todayUtc = () => new Date().toISOString().slice(0, 10);
@@ -37,6 +37,7 @@ let friends = [];
 let viewing = null; // a friend's uid while their profile is open
 let viewingRound = ''; // and the id of one of their rounds, while it is open
 let roundsShown = 20;
+let allBadgesOf = ''; // the friend whose badges are all shown, kept while their rounds are looked at
 const sharedRounds = new Map(); // friend uid -> { rounds: [...] } | null ; absent = not fetched yet
 let message = { text: '', error: false };
 let draftCode = '';
@@ -175,7 +176,7 @@ function pinsOfFriend(uid) {
 /** A friend's badges with yours beside them, or '' when they have none. Yours are only worked out when theirs are there. */
 function badgesOfFriend(name, s) {
   const theirs = decodeCounts(s?.badges);
-  return Object.keys(theirs).length ? friendBadgesHTML({ name, theirs, mine: host.myBadges() }) : '';
+  return Object.keys(theirs).length ? friendBadgesHTML({ name, theirs, mine: host.myBadges(), all: allBadgesOf === viewing }) : '';
 }
 
 /* ----------------------------------------------------------- playing now */
@@ -482,6 +483,11 @@ async function onClick(evt) {
     else if (act === 'more-rounds') {
       roundsShown += 20;
       renderFriends();
+    } else if (act === 'more-badges') {
+      allBadgesOf = allBadgesOf === viewing ? '' : viewing;
+      renderFriends();
+      // closing a long list leaves the page far below the badges
+      if (!allBadgesOf) $('friendsPage').querySelector('.fb')?.scrollIntoView({ block: 'nearest' });
     } else if (act === 'copy') {
       try {
         await navigator.clipboard.writeText((social.getProfile() || {}).code);
