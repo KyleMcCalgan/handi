@@ -2,15 +2,15 @@
 // animations for one hole at a time. DOM-touching; all rules and maths come
 // from the pure modules.
 
-import { CLUBS, CLUB_ORDER, METER, ANIM, COLORS, PLAY } from './constants.js?v=20261225-17';
-import { bbox } from './geometry.js?v=20261225-17';
-import { maxCarry, carryFor } from './physics.js?v=20261225-17';
-import { newHoleState, applyShot, aimCentre, distToPin, suggestClub } from './rules.js?v=20261225-17';
-import { aimSweepMs, powerSweepMs, aimOffsetDeg, powerFrac, lockAim, lockPower, quantisePower } from './meter.js?v=20261225-17';
+import { CLUBS, CLUB_ORDER, METER, ANIM, COLORS, PLAY } from './constants.js?v=20261225-18';
+import { bbox } from './geometry.js?v=20261225-18';
+import { maxCarry, carryFor } from './physics.js?v=20261225-18';
+import { newHoleState, applyShot, aimCentre, distToPin, suggestClub } from './rules.js?v=20261225-18';
+import { aimSweepMs, powerSweepMs, aimOffsetDeg, powerFrac, lockAim, lockPower, quantisePower } from './meter.js?v=20261225-18';
 import {
   fitView, lerpView, drawHole, drawBall, drawRangeRing, drawAim, drawPowerBar,
   drawRipple, drawPlop, drawLabel, setupCanvas, sx, sy,
-} from './render.js?v=20261225-17';
+} from './render.js?v=20261225-18';
 
 // Tiny DOM helper: h('div', { class: 'x', onclick: fn }, child, 'text').
 export function h(tag, props, ...kids) {

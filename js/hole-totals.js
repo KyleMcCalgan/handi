@@ -4,10 +4,10 @@
 // A hole that was not recorded is left out, never counted as nothing, and every figure comes with how many rounds or
 // holes it is based on. `parsOf(round)` gives the 18 pars of the round's course, or null when it has no scorecard.
 
-import { HOLE_COUNT, validHoleScores } from './prince.js?v=20261225-17';
-import { validPutts, validFairways, greensHit, hasFairway } from './hole-stats.js?v=20261225-17';
-import { lostOf } from './lost-balls.js?v=20261225-17';
-import { mean } from './stats.js?v=20261225-17';
+import { HOLE_COUNT, validHoleScores } from './prince.js?v=20261225-18';
+import { validPutts, validFairways, greensHit, hasFairway } from './hole-stats.js?v=20261225-18';
+import { lostOf } from './lost-balls.js?v=20261225-18';
+import { mean } from './stats.js?v=20261225-18';
 
 export const ENOUGH_ROUNDS = 3; // before calling a course or a hole better or worse than another
 export const ENOUGH_MISSES = 3; // on one side, before calling it the usual miss

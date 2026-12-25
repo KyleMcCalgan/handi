@@ -8,11 +8,11 @@
 // Whether they are on is kept on the device, for one player: { uid, id, token, at, wants }. After signing out there is no token,
 // and it is asked for again when the same player signs in.
 
-import { notifyHelp, openedBy, wantsOf, isRecent, KINDS } from './notify.js?v=20261225-17';
-import { VAPID_KEY, NOTIFIER_URL } from './notify-config.js?v=20261225-17';
-import { saveDevice, removeDevice, queueNote, deviceToken } from './notify-firebase.js?v=20261225-17';
-import { isInstalled } from './offline.js?v=20261225-17';
-import { showToast } from './dialog.js?v=20261225-17';
+import { notifyHelp, openedBy, wantsOf, isRecent, KINDS } from './notify.js?v=20261225-18';
+import { VAPID_KEY, NOTIFIER_URL } from './notify-config.js?v=20261225-18';
+import { saveDevice, removeDevice, queueNote, deviceToken } from './notify-firebase.js?v=20261225-18';
+import { isInstalled } from './offline.js?v=20261225-18';
+import { showToast } from './dialog.js?v=20261225-18';
 
 const KEY = 'handi.notify';
 const DAY_MS = 24 * 60 * 60 * 1000; // the address can change, so it is looked at once a day

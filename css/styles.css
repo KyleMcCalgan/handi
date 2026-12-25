@@ -536,6 +536,24 @@ button:disabled {
   gap: 10px;
   flex-wrap: wrap;
 }
+/* A tap only presses the button. Phones flash whatever listens for the tap, which is often the whole box around a
+   row of tabs, and a second quick tap selects its labels as text. */
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+.tabbar,
+.seg,
+.rs-seg,
+.lib-tabs,
+.chips,
+.bd-tiers,
+.bottomnav,
+.add-menu,
+.atab .panel-head {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
 .tabbar {
   display: flex;
   gap: 6px;
