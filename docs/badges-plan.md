@@ -106,7 +106,7 @@ such grade. The last column is what the round must have: **H** a score on every 
 | Silky Putter (putts in the round, at most) | 36 | 33 | 30 | 27 | U |
 | No Three-Putts | On one nine | On all 18 | – | – | U |
 | Chip-In (no putt needed, not an ace; every one counts) | – | Yes | – | – | H U |
-| Same Ball (rounds in a row with none lost) | 1 | 3 | 5 | 10 | L |
+| Same Ball (rounds in a row with none lost) | 1 | 2 | 3 | 5 | L |
 
 ### Just for fun
 
@@ -212,7 +212,7 @@ No new kind. "Kyle added a round" gains the best badge when it is Epic or Legend
 | 5 | The `played` note, the Handi and handicap badges, and filling in past rounds | L |
 | 6 | Later: notifications, the shared picture, 9-hole rounds | S each |
 
-The numbers in the tables are a first guess until step 1. The aim, for a typical player among the friends: Common in most rounds, Rare
+The numbers were tried on made-up rounds (`tools/badge-trial.mjs`). Only Same Ball changed, from 1, 3, 5 and 10 rounds, because hardly anybody reached the higher grades. The aim, for a typical player among the friends: Common in most rounds, Rare
 about one round in five, Epic a few times a year, Legendary something to tell people about.
 
 **Left out on purpose:** points and a badge leaderboard, because they reward playing more over playing well; and badges for adding friends

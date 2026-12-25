@@ -298,10 +298,10 @@ test('runs carry on, start again after the last grade, break and are passed over
   assert.deepEqual(track([...many(5, (i) => ({ score: 100 - i })), round({ score: 120 }), ...many(2, (i) => ({ score: 110 - i }))], 'ontheup').slice(5), [0, 0, 2]);
 
   const clean = () => ({ lostTotal: 0 });
-  assert.deepEqual(track(many(14, clean), 'ball'), [1, 0, 2, 0, 3, 0, 0, 0, 0, 4, 1, 0, 2, 0]);
+  assert.deepEqual(track(many(7, clean), 'ball'), [1, 2, 3, 0, 4, 1, 2]);
   const gap = [...many(2, clean), round(), round({ lostTotal: 3, qualifying: false }), ...many(1, clean)];
-  assert.equal(gradeOf(gap, 'ball'), 2, 'rounds that were not counted, or are no golf round, are passed over');
-  assert.deepEqual(track([...many(2, clean), round({ lostTotal: 1 }), ...many(1, clean)], 'ball'), [1, 0, 0, 1]);
+  assert.equal(gradeOf(gap, 'ball'), 3, 'rounds that were not counted, or are no golf round, are passed over');
+  assert.deepEqual(track([...many(2, clean), round({ lostTotal: 1 }), ...many(1, clean)], 'ball'), [1, 2, 0, 1]);
 
   assert.deepEqual(track(Array.from({ length: 7 }, () => won()), 'bragging'), [2, 0, 3, 0, 4, 2, 0]);
   assert.equal(gradeOf([won(), won(), round(), won()], 'bragging'), 3, 'no game: passed over');
@@ -399,12 +399,12 @@ test('byRound, badges and counts have the right shape and order', () => {
 
 test('editing or deleting a round corrects the counts, and later runs too', () => {
   const rounds = many(4, () => ({ lostTotal: 0 }));
-  assert.deepEqual(run(rounds).counts.ball, [1, 1, 0, 0]);
+  assert.deepEqual(run(rounds).counts.ball, [1, 1, 1, 0]);
   const edited = rounds.map((r, i) => (i === 1 ? { ...r, lostTotal: 2 } : r));
-  assert.deepEqual(track(edited, 'ball'), [1, 0, 1, 0]);
-  assert.deepEqual(run(edited).counts.ball, [2, 0, 0, 0]);
-  assert.deepEqual(run(rounds.filter((_, i) => i !== 2)).counts.ball, [1, 1, 0, 0]);
-  assert.deepEqual(run(rounds.slice(1, 3)).counts.ball, [1, 0, 0, 0]);
+  assert.deepEqual(track(edited, 'ball'), [1, 0, 1, 2]);
+  assert.deepEqual(run(edited).counts.ball, [2, 1, 0, 0]);
+  assert.deepEqual(run(rounds.filter((_, i) => i !== 2)).counts.ball, [1, 1, 1, 0]);
+  assert.deepEqual(run(rounds.slice(1, 3)).counts.ball, [1, 1, 0, 0]);
   assert.equal(run([]).counts.ball, undefined);
 });
 

@@ -74,7 +74,7 @@ export const BADGES = [
   badge('greens', 'silky', 'Silky Putter', 'U', 'Few putts in a round', [36, 33, 30, 27], (n) => `${n} putts or fewer in the round`, (n) => `≤${n}`),
   badge('greens', 'nothree', 'No Three-Putts', 'U', 'Never three putts on a green', [9, 18, null, null], (n) => (n === 9 ? 'No three-putts on the front or the back nine' : 'No three-putts on all 18 holes'), plain),
   badge('greens', 'chipin', 'Chip-In', 'HU', 'In the hole without a putt', only(2), () => 'A hole without a putt that is not a hole in one. Every one counts', undefined, EACH),
-  badge('greens', 'ball', 'Same Ball', 'L', 'Rounds without a lost ball', [1, 3, 5, 10], (n) => (n === 1 ? 'A round without a lost ball' : `${n} rounds in a row without a lost ball`), plain),
+  badge('greens', 'ball', 'Same Ball', 'L', 'Rounds without a lost ball', [1, 2, 3, 5], (n) => (n === 1 ? 'A round without a lost ball' : `${n} rounds in a row without a lost ball`), plain),
 
   badge('fun', 'snowman', 'Snowman', 'HP', 'An 8 on a hole', [1, 2, 3, null], (n) => (n === 1 ? 'An 8 on a hole' : `${n === 2 ? 'Two' : 'Three'} 8s in one round`)),
   badge('fun', 'donor', 'Ball Donor', 'L', 'Balls given to the course', [5, 8, 12, null], (n) => `${n} balls lost in one round`),
