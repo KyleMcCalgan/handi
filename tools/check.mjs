@@ -44,6 +44,8 @@ const NEEDS = [
   [/^js\/(join|lobby|scorecards|scorecard-image|player-picker|codes)[^/]*\.js$/, 'app joining'],
   [/^js\/(home|stats|hole|account|legal|help|insights|friends|lost|profile|splash)[^/]*\.js$/, 'app layout'],
   [/^js\/(playing|friends)[^/]*\.js$/, 'friends'],
+  [/^js\/badge[^/]*\.js$/, 'app layout offline friends'],
+  [/^js\/played[^/]*\.js$/, 'rules app joining offline'],
   [/^js\/app\.js$/, 'app offline'],
   [/^js\/[^/]+\.js$/, 'app'],
 ];

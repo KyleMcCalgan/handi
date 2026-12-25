@@ -61,6 +61,7 @@ await env.withSecurityRulesDisabled(async (c) => {
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 const stamp = readFileSync(join(ROOT, 'sw.js'), 'utf8').match(/VERSION = '([^']+)'/)[1];
 let version = stamp; // changing it is a deploy
+let noBadgeMoment = false; // while true, a phone that loads the site now gets no badges after a round
 const fileFor = (path) => (path.startsWith('/handi/') ? join(ROOT, path.slice(7) + (path.endsWith('/') ? 'index.html' : '')) : '');
 /** What the site answers for one of its files. */
 function bodyOf(path) {
@@ -68,6 +69,7 @@ function bodyOf(path) {
   let body = readFileSync(file);
   if (/\.(html|js)$/.test(file)) {
     let text = body.toString('utf8').replaceAll(stamp, version);
+    if (noBadgeMoment && path.endsWith('/js/badges-moment.js')) text = text.replace('function play(id) {', '$& return;');
     if (path.endsWith('/js/firebase-config.js')) text = `export const firebaseConfig = { apiKey: 'fake', authDomain: 'demo-handi.firebaseapp.com', projectId: 'demo-handi', appId: 'x' };`;
     if (path.endsWith('/js/firebase.js')) {
       text += `\nimport { connectAuthEmulator } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
@@ -176,6 +178,12 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     assert.ok(tees, 'the tees are on the device');
     await page.evaluate(() => (location.hash = '#settings'));
     await page.waitForFunction(() => /saved on this device/.test(document.getElementById('offlineStatus').textContent));
+    // the notes the badges need are filled in by now: a write still on its way would count as waiting once the network is cut
+    for (let i = 0, done = false; !done; i++) {
+      await env.withSecurityRulesDisabled(async (c) => (done = (await getDocs(collection(c.firestore(), 'users', uid, 'rounds'))).docs.every((d) => d.data().played)));
+      assert.ok(i < 100, 'the notes of the past rounds');
+      if (!done) await page.waitForTimeout(100);
+    }
     await page.locator('#installPanel').scrollIntoViewIfNeeded();
     await shot(page, screen + '-install');
   });
@@ -200,6 +208,19 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     await shot(page, screen + '-offline-round');
     assert.ok(ms < 8000, `took ${ms} ms`);
     return ms + ' ms';
+  });
+
+  await offline(`${screen}: badges work with no network, with their pictures and looks`, async () => {
+    await startAgain('#badges');
+    await page.waitForFunction(() => /Birdie|Explorer/.test(document.querySelector('#badgesPage')?.textContent || '') && document.querySelectorAll('#badgesPage .bp-badge:not(.off)').length, null, { timeout: 30000 });
+    assert.equal(await page.$$eval('#badgesPage .bp-badge svg', (x) => x.length), 56);
+    assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('#badgesPage .bp-grid')).display), 'grid', 'badges.css is on the device');
+    assert.deepEqual(await tooWide(page, '.view.active'), []);
+    await page.click('#badgesPage .bp-badge:not(.off)');
+    await page.waitForSelector('#badgesPage .bd-rounds a');
+    await page.click('#badgesPage .bd-rounds a');
+    await page.waitForSelector('#roundDetailBody .rb');
+    await shot(page, screen + '-offline-badges');
   });
 
   await offline(`${screen}: with no network a bar says so`, async () => {
@@ -1421,6 +1442,8 @@ for (const [screen, options] of Object.entries(SCREENS)) {
       const start = OscillatorNode.prototype.start;
       OscillatorNode.prototype.start = function (...x) { window.notes++; return start.apply(this, x); };
     });
+    // this check is about the handicap's celebration: the badges, which follow it with sounds of their own, stay away
+    noBadgeMoment = true;
     await mia.open();
     const layer = '.cel-backdrop:not(.leave)';
     const add = async (score, { counts = true } = {}) => {
@@ -1524,6 +1547,7 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     await p.waitForSelector('.shell:not([hidden])', { timeout: 30000 });
     assert.equal(await p.evaluate(() => document.getElementById('soundToggle').checked), false, 'the choice is kept on the device');
     await mia.context.close();
+    noBadgeMoment = false;
   });
 
   await t(`${screen}: pages: Account, Settings, Help and the legal pages fit, and folds open`, async () => {
@@ -1581,6 +1605,7 @@ for (const [screen, options] of Object.entries(SCREENS)) {
       await setDoc(doc(db, 'users', p.id), { useCourseRatings: true, useCustomSelection: false, customBestCount: 8, customWindowCount: 20, ratingSet: 'men' });
       await setDoc(doc(db, 'users', p.id, 'game/privacy'), { level: 'none' });
       await setDoc(doc(db, 'sharedStats', p.id), { name: 'Zoe', level: 'none', updatedAt: new Date() });
+      await setDoc(doc(db, 'users', p.id, 'game/badges'), { pins: ['explorer'], seen: true });
       for (const [i, score] of [92, 90, 88, 95, 86, 91].entries())
         await setDoc(doc(db, 'users', p.id, 'rounds', 'r' + i), { date: `2026-10-0${i + 1}`, courseId: 'royaldurban', teeId: 'white', courseName: 'Royal Durban', teeName: 'White', holes: 18, ratingSet: 'men', score, par: 72, qualifying: true, notes: 'between us', rating: i ? 71.2 : 70.3, slope: i ? 128 : 119, ratingSource: i ? 'official' : 'mine', ...(i === 5 ? { holeScores: Object.assign(Array(18).fill(0), { 0: 10, 1: 9 }) } : {}) });
     });
@@ -1634,6 +1659,18 @@ for (const [screen, options] of Object.entries(SCREENS)) {
       await text(page, box, says);
     }
     await fits('round');
+    // their badges went with the rounds: all of them with counts, yours beside, and the one they picked beside their name
+    const shared = await wait(async () => { const x = await at('sharedStats/' + p.id); return x.badges && x; }, 'their badges');
+    assert.match(shared.badges, /(^|,)explorer 1 0 0 0(,|$)/);
+    assert.deepEqual(shared.pins, ['explorer']);
+    await visit('#friends/' + p.id);
+    await page.waitForSelector(box + ' .round-row[data-round=r0]');
+    await text(page, box + ' .fb', /Badges.*Explorer.*Common.*You: /);
+    assert.equal(await page.$$eval(box + ' .profile-who .pins .bdg', (x) => x.length), 1);
+    await fits('badges');
+    await visit('#friends');
+    await page.waitForSelector(box + ' .friend-card .pins .bdg');
+    await fits('list-badges');
     await p.context.close();
   });
 

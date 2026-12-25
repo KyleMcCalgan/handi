@@ -24,12 +24,16 @@ const settingsDoc = (s) => {
   return d;
 };
 
-export function watchUserData(uid, { settings, rounds, myCourses, myRatings, clubs, clubsError, error }) {
+export function watchUserData(uid, { settings, rounds, myCourses, myRatings, clubs, clubsError, connection, error }) {
   const db = getDb();
   const idMap = (snap) => new Map(snap.docs.map((d) => [d.id, d.data()]));
   const stops = [
     onSnapshot(settingsRef(uid), (s) => settings(s.exists() ? s.data() : {}), error),
-    onSnapshot(collection(db, 'users', uid, 'rounds'), (s) => rounds(s.docs.map((d) => ({ id: d.id, ...d.data() }))), error),
+    onSnapshot(collection(db, 'users', uid, 'rounds'), (s) => {
+      rounds(s.docs.map((d) => ({ id: d.id, ...d.data() })));
+      // only that the server has answered: the checks never say a round is still waiting
+      if (!s.metadata.fromCache) connection?.({ fromCache: false, pending: [], all: s.docs.map((d) => d.id) });
+    }, error),
     onSnapshot(collection(db, 'users', uid, 'myCourses'), (s) => myCourses(idMap(s)), error),
     onSnapshot(collection(db, 'users', uid, 'myRatings'), (s) => myRatings(idMap(s)), error),
     onSnapshot(collection(db, 'users', uid, 'clubs'), (s) => clubs(s.docs.map((d) => ({ id: d.id, ...d.data() }))), clubsError),

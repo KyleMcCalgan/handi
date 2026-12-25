@@ -2973,6 +2973,113 @@ await t('playing: whatever another device does, a phone changes the note only a 
   stop();
 });
 
+/* ------------------------------------------------------------------- badges */
+const BD = 'users/bd1/rounds';
+const HOLES = [-1, -1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2];
+const bdRound = (i) => ({
+  ...celRound(72 + HOLES.reduce((a, b) => a + b, 0), { date: `2026-10-0${i}`, notes: 'mine' }),
+  holeScores: HOLES,
+  putts: HOLES.map((_, h) => (h < 3 ? 1 : 2)),
+});
+const bdStored = async (path) => (await getDoc(doc(globalThis.__db, path))).data();
+const bdRounds = async () => new Map((await getDocs(collection(globalThis.__db, BD))).docs.map((d) => [d.id, d.data()]));
+const bdMoment = () => q('.bm-layer:not(.leave)');
+const bdTile = (id) => q(`#badgesPage a[href="#badges/${id}"]`);
+const bdGo = async (hash, ready, what) => {
+  window.location.hash = hash;
+  window.dispatchEvent(new window.PopStateEvent('popstate'));
+  return until(ready, what);
+};
+
+await t('badges: past rounds are filled in with the note and nothing else, and a second time writes nothing', async () => {
+  await seed(async (db) => {
+    await setDoc(doc(db, 'users/bd1'), { ...base, useCourseRatings: false, ratingSet: 'men' });
+    await setDoc(doc(db, 'users/bd1/game/playing'), { on: true });
+    for (let i = 1; i <= 6; i++) await setDoc(doc(db, `${BD}/b${i}`), bdRound(i));
+  });
+  await signIn('bd1', 'Bea');
+  const rounds = await until(async () => {
+    const all = await bdRounds();
+    return [...all.values()].every((r) => r.played) && all;
+  }, 'the notes');
+  for (let i = 1; i <= 6; i++) {
+    const { played, ...rest } = rounds.get('b' + i);
+    assert.deepEqual(rest, bdRound(i), 'b' + i + ' only gained the note');
+    assert.equal(played.mode, 'overPar');
+    assert.equal(typeof played.value, 'number');
+  }
+  let changes = -1;
+  const off = onSnapshot(collection(globalThis.__db, BD), (s) => (changes += s.docChanges().length ? 1 : 0));
+  await swap('u1', 'Una');
+  await swap('bd1', 'Bea');
+  await sleep(1500);
+  off();
+  assert.equal(changes, 0, 'nothing written the second time');
+});
+
+await t('badges: the page shows the first visit once, earned badges with their counts, and the rest in grey', async () => {
+  await bdGo('#badges', () => bdTile('birdie'), 'the badges page');
+  assert.ok($('badges').classList.contains('active'));
+  assert.equal(text($('pageTitle')), 'Badges');
+  assert.match(text(q('#badgesPage .bp-first')), /Your 6 rounds earned \d+ badges/);
+  assert.equal(qa('#badgesPage .bp-badge').length, 56);
+  assert.match(bdTile('birdie').getAttribute('aria-label'), /Birdie, Common, 12 times/);
+  assert.equal(text(q('.bdg-n', bdTile('birdie'))), '×12');
+  assert.ok(bdTile('ace').classList.contains('off'));
+  assert.ok(!bdTile('birdie').classList.contains('off'));
+  click(q('#badgesPage [data-bp=all]'));
+  await until(async () => (await bdStored('users/bd1/game/badges'))?.seen === true, 'seen');
+  assert.ok(!q('#badgesPage .bp-first'));
+});
+
+await t('badges: one badge has its grades and rounds, and pinning it is saved and published', async () => {
+  await bdGo('#badges/birdie', () => q('#badgesPage .bd'), 'one badge');
+  assert.match(text(q('#badgesPage .bd-grades')), /Common.*First 01\/10\/2026 · last 06\/10\/2026/);
+  assert.equal(qa('#badgesPage .bd-rounds a').length, 6);
+  click(q('#badgesPage [data-bp=pin]'));
+  await until(async () => (await bdStored('users/bd1/game/badges')).pins?.[0] === 'birdie', 'the pin');
+  const sent = await until(() => {
+    const x = globalThis.__published?.badges?.(false);
+    return x?.pins.length && x;
+  }, 'what friends get');
+  assert.deepEqual(sent.pins, ['birdie']);
+  assert.match(sent.badges, /(^|,)birdie 12 0 0 0(,|$)/);
+});
+
+await t('badges: a round’s page says what it earned, and only there', async () => {
+  await bdGo('#rounds/b1', () => q('#roundDetailBody .rb'), 'the round');
+  assert.match(text(q('#roundDetailBody .rb')), /Earned in this round.*Birdie/);
+  assert.ok(q('#roundDetailBody .rb a[href="#badges/birdie"]'));
+});
+
+await t('badges: a new round plays the moment once, after the handicap, and an edit plays nothing', async () => {
+  await bdGo('#home', () => $('dashboard').classList.contains('active'), 'Home');
+  const had = [...(await bdRounds()).keys()];
+  await openSheet();
+  click(await until(() => q('[data-pick-mine]'), 'my course'));
+  await until(() => $('rsScore'), 'the score step');
+  type($('rsScore'), '74');
+  await goNext('#roundSave:not([hidden])');
+  click($('roundSave'));
+  await until(party, 'the celebration');
+  assert.ok(!bdMoment(), 'the badges wait for the handicap');
+  click(q('.cel-done'));
+  await sleep(400);
+  if (party()) click(party());
+  const box = await until(bdMoment, 'the badges', 6000);
+  assert.match(text(box), /New badge/);
+  await sleep(400); // a tap sooner than that is the second half of a double tap
+  click(q('.bm-done', box));
+  await until(() => !q('.bm-layer'), 'it to close');
+  const id = [...(await bdRounds()).keys()].find((x) => !had.includes(x));
+  await bdGo('#rounds/' + id + '/edit', () => $('rsScore') && $('rsScore').value === '74', 'the edit');
+  type($('rsScore'), '73');
+  click($('roundSave'));
+  await until(async () => (await bdStored(`${BD}/${id}`)).score === 73, 'the edit saved');
+  await sleep(800);
+  assert.ok(!bdMoment(), 'no badges for an edit');
+});
+
 await env.cleanup();
 console.log(`\n${passed} app checks passed, ${failures.length} failed.`);
 if (failures.length) {
