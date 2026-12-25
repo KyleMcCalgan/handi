@@ -1,7 +1,7 @@
 // Pieces shared by the Courses list (js/course-library.js) and a course's own page (js/course-page.js, js/course-tees.js):
 // the source tag, and the fields for a new tee set, which a new course needs too.
 
-import { SET_LABEL, TEE_NAMES, cleanName, docId, validProfile, validPar, RATING_ERROR, sourceLabel, sourceClass, allowedSources, isOfficialRole } from './courses.js?v=20261225-2';
+import { SET_LABEL, TEE_NAMES, cleanName, docId, validProfile, validPar, RATING_ERROR, sourceLabel, sourceClass, allowedSources, isOfficialRole } from './courses.js?v=20261225-3';
 
 export const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);

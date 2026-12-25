@@ -481,6 +481,34 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     assert.deepEqual(mixed, []);
   });
 
+  await online(`${screen}: Check for updates says when there is none, and otherwise starts the new version`, async () => {
+    await startAgain('#settings');
+    await page.waitForSelector('#updateBtn');
+    const note = (re) => page.waitForFunction((s) => new RegExp(s).test(document.getElementById('updateNote').textContent), re, { timeout: 30000 });
+    await page.click('#updateBtn');
+    await note('You have the latest version');
+    assert.deepEqual(await tooWide(page, '#updatePanel'), []);
+    await context.setOffline(true);
+    await page.click('#updateBtn');
+    await note('Could not check');
+    await context.setOffline(false);
+    version = screen === 'phone' ? '20990102-1' : '20990102-2';
+    await page.click('#updateBtn');
+    await note('Handi is updated to version ' + version);
+    assert.equal(await versionOf(page), version);
+    assert.equal(await page.evaluate(() => location.hash), '#settings');
+    // one that was saved in the background while the page stayed open
+    version = screen === 'phone' ? '20990103-1' : '20990103-2';
+    await page.evaluate(async () => {
+      const registration = await navigator.serviceWorker.getRegistration();
+      const before = registration.active;
+      await registration.update();
+      while (registration.active === before || registration.active.state !== 'activated') await new Promise((r) => setTimeout(r, 50));
+    });
+    await page.click('#updateBtn');
+    await note('Handi is updated to version ' + version);
+  });
+
   // Bars but no data: requests neither answer nor fail (see startAuth in js/firebase.js).
   await online(`${screen}: a start on a signal that never answers still opens`, async () => {
     await context.setOffline(false);

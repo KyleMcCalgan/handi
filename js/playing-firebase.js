@@ -1,8 +1,8 @@
 // Firestore for friends who are playing now: playing/{uid} and the player's own note, users/{uid}/game/playing. What is
 // in them is in js/playing.js. Writes resolve only when the server confirms them, and wait on the phone without signal.
 
-import { getDb } from './firebase.js?v=20261225-2';
-import { listenAgain, isRefused, AGAIN_MS } from './connection.js?v=20261225-2';
+import { getDb } from './firebase.js?v=20261225-3';
+import { listenAgain, isRefused, AGAIN_MS } from './connection.js?v=20261225-3';
 import { doc, onSnapshot, getDocFromServer, setDoc, deleteDoc, deleteField, writeBatch, serverTimestamp, Timestamp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
 const playingRef = (uid) => doc(getDb(), 'playing', uid);

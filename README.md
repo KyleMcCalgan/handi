@@ -202,6 +202,7 @@ Importing adds courses to the shared catalogue when they are new, reuses ones th
 │   ├── legal-view.js     Shows them in the app and while signed out
 │   ├── offline.js        Registers sw.js and looks for new versions
 │   ├── install-view.js   "Install Handi" in Settings; install.js picks the help for the device
+│   ├── update-view.js    "Updates" in Settings: looks for a new version and starts it
 │   ├── notify-view.js    Notifications: the panel in Settings; notify.js, notify-firebase.js and notify-config.js belong to it
 │   ├── firebase.js       Sign-in and the player's own Firestore data
 │   ├── courses.js        Course library logic (ids, search, source tags, rating resolution)

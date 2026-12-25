@@ -37,7 +37,7 @@ const NEEDS = [
   [/^tools\/integration\/data-check/, 'data'],
   [/^tools\/integration\/(app-check|dom|loader|stub)/, 'app games'],
   [/^(css\/|index\.html$)/, 'layout games'],
-  [/^(sw\.js|manifest\.webmanifest|js\/(offline|install)[^/]*)$/, 'offline'],
+  [/^(sw\.js|manifest\.webmanifest|js\/(offline|install|update)[^/]*)$/, 'offline'],
   [/^js\/(firebase|connection|auth-ui|social|game-firebase)\.js$/, 'tabs joining offline'],
   [/^js\/(course|round)[^/]*\.js$/, 'data app'],
   [/^js\/(live|format)[^/]*\.js$/, 'app games joining'],

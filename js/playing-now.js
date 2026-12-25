@@ -6,7 +6,7 @@
 //   me()               your own account
 //   fetch(uid, mine)   a summary as it is stored, or null (nothing there, or not allowed). Throws without signal
 
-import { readPlaying } from './playing.js?v=20261225-2';
+import { readPlaying } from './playing.js?v=20261225-3';
 
 export const CHECK_MS = 3 * 60 * 1000;
 const TICK_MS = 60 * 1000; // the ages on screen

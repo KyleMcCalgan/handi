@@ -20,7 +20,7 @@
 //   older, newer   ids of the neighbouring rounds, or ''
 //   backLabel, readOnly, esc, signed, dateShort
 
-import { scoreBehind } from './hole-limit.js?v=20261225-2';
+import { scoreBehind } from './hole-limit.js?v=20261225-3';
 
 const WEEKDAY = (date) => {
   const [y, m, d] = String(date).split('-').map(Number);

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import vm from 'node:vm';
+import { newerThan } from '../js/offline.js';
 import { ROOT, offlineFiles, libraries, workerBlock, WORKER_BLOCK } from '../tools/bump-version.mjs';
 
 const read = (file) => readFileSync(join(ROOT, file), 'utf8').replaceAll('\r\n', '\n');
@@ -117,6 +118,13 @@ test('after an update an open page keeps its own files and a new start gets the 
     if (version === '1-2') assert.match(await w.request('js/app.js?v=1-1'), /of 1-1/, 'a page still loading gets its own');
   }
   assert.deepEqual([...caches.keys()], ['another-app', 'handi-1-2', 'handi-1-3']);
+});
+
+test('a saved version is an update only when it is newer than the page', () => {
+  assert.ok(newerThan('20261225-2', ['handi-20261225-2', 'handi-20261225-10']));
+  assert.ok(newerThan('20261225-9', ['handi-20261226-1']));
+  assert.ok(!newerThan('20261225-10', ['handi-20261225-9', 'handi-20261225-10', 'other-20990101-1', 'handi-x']));
+  assert.ok(!newerThan('', ['handi-20261225-1']));
 });
 
 test('on localhost an edit shows at once', async () => {
