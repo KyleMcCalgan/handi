@@ -5019,45 +5019,6 @@ body.on-play .offline-bar {
 .lv-typed .formfield input {
   width: 140px;
 }
-.lv-players {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
-}
-.live-hole .flow-step > * + * {
-  margin-top: 10px;
-}
-.lv-player {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  background: #fff;
-}
-.lv-main,
-.lv-extras {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.lv-name {
-  display: grid;
-  flex: 1;
-  min-width: 0;
-  line-height: 1.3;
-}
-.lv-name strong {
-  overflow: hidden;
-  font-size: 16px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.lv-name span {
-  color: #566a5e;
-  font-size: 13px;
-}
 .lv-step {
   display: flex;
   flex: none;
@@ -5075,8 +5036,7 @@ body.on-play .offline-bar {
   font-weight: 700;
   touch-action: manipulation;
 }
-.lv-step button:active,
-.lv-sides button:active {
+.lv-step button:active {
   background: #cfe5d5;
 }
 .lv-step output {
@@ -5089,9 +5049,6 @@ body.on-play .offline-bar {
   font-size: 23px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
-}
-.lv-step output.none {
-  color: var(--muted);
 }
 /* A score's mark (js/marks.js), as on a paper card: circles are under par, squares over, one for each shot. An
    albatross or a hole in one is a gold star, four over or worse a stop sign. --ring is a line, --gap what is between two. */
@@ -5113,17 +5070,6 @@ body.on-play .offline-bar {
 .card-wide .mk {
   --ring: 1px;
   --gap: 1px;
-}
-.lv-step output.mk {
-  --ring: 2px;
-  --gap: 2px;
-  width: 42px;
-  height: 42px;
-  margin: 0 3px;
-  border: 0;
-}
-.lv-step output:is(.o3, .u2, .star, .stop) {
-  font-size: 20px;
 }
 .mk:is(.u1, .u2, .o1, .o2, .o3) {
   background: var(--fill);
@@ -5149,9 +5095,6 @@ body.on-play .offline-bar {
 }
 .mk:is(.o1, .o2, .o3) {
   border-radius: 4px;
-}
-.lv-step output:is(.o1, .o2, .o3) {
-  border-radius: 8px;
 }
 .mk.u1 {
   --fill: #e3f3e8;
@@ -5187,51 +5130,6 @@ body.on-play .offline-bar {
   background: #96281d;
   color: #fff;
   clip-path: polygon(29% 0, 71% 0, 100% 29%, 100% 71%, 71% 100%, 29% 100%, 0 71%, 0 29%);
-}
-.lv-extras {
-  justify-content: space-between;
-  padding-top: 8px;
-  border-top: 1px solid #eef2ee;
-}
-.lv-extras > span {
-  color: #566a5e;
-  font-size: 13px;
-}
-.lv-extras .lv-step {
-  margin-right: auto;
-}
-.lv-extras .lv-step button,
-.lv-sides button {
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
-}
-.lv-extras .lv-step output {
-  width: 26px;
-  margin: 0 2px;
-  font-size: 17px;
-}
-.lv-sides {
-  display: flex;
-  gap: 4px;
-}
-.lv-sides button {
-  padding: 0;
-  border: 0;
-  background: #f1f5f1;
-  color: #4e6756;
-  font-weight: 750;
-  touch-action: manipulation;
-}
-.lv-sides button.on {
-  background: var(--green);
-  color: #fff;
-}
-.lv-under {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 4px 14px;
 }
 
 /* ---- Joining a scorecard (js/join-view.js) ---- */
@@ -5619,9 +5517,6 @@ body.on-play .offline-bar {
   min-height: 50px;
   font-size: 16px;
 }
-.lv-under .link-btn {
-  min-height: 40px;
-}
 .lv-missing {
   margin: 0;
   color: #8a5f1d;
@@ -5997,38 +5892,6 @@ body.on-play .offline-bar {
   color: var(--text);
   font-size: 17px;
 }
-.gm-line {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  min-height: 38px;
-  margin-top: 10px;
-  padding: 5px 12px;
-  text-align: left;
-}
-.gm-line > span {
-  flex: 1;
-  min-width: 0;
-  color: #fff;
-  font-size: 13.5px;
-  font-weight: 650;
-  line-height: 1.3;
-}
-.gm-line > span span {
-  color: inherit;
-}
-.gm-line strong {
-  margin-right: 5px;
-  color: #cfe5d5;
-}
-.gm-line i {
-  font-size: 18px;
-  font-style: normal;
-}
-.live-hole .lv-hero:has(.gm-line) {
-  padding-bottom: 10px;
-}
 .gm-index .formfield {
   flex-direction: row;
   align-items: center;
@@ -6048,79 +5911,6 @@ body.on-play .offline-bar {
   color: #8a5f1d;
   font-size: 14px;
   text-align: left;
-}
-.gm-named {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-.gm-named strong {
-  min-width: 0;
-}
-.gm-dots {
-  display: flex;
-  flex: none;
-  gap: 3px;
-}
-.gm-dots i {
-  width: 8px;
-  height: 8px;
-  border: 2px solid var(--green2);
-  border-radius: 50%;
-  background: var(--green2);
-}
-.gm-dots .back {
-  border-color: #b5823a;
-  background: none;
-}
-.gm-marks {
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  background: #fff;
-}
-.gm-ask {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 6px;
-}
-.gm-ask > span:not(.lv-avatar) {
-  flex: 1;
-  min-width: 0;
-}
-.gm-ask button {
-  flex: none;
-  padding: 4px 16px !important;
-}
-.gm-ask .lv-avatar {
-  width: 28px;
-  height: 28px;
-  font-size: 13px;
-}
-.gm-picks {
-  display: grid;
-  grid-auto-columns: minmax(0, 1fr);
-  grid-auto-flow: column;
-  gap: 6px;
-}
-.gm-wolf button {
-  min-width: 0;
-  min-height: 44px;
-  padding: 4px;
-  border: 0;
-  border-radius: 12px;
-  background: var(--mint);
-  color: var(--green);
-  font-weight: 700;
-  line-height: 1.2;
-  overflow-wrap: anywhere;
-  touch-action: manipulation;
-}
-.gm-wolf button.on {
-  background: var(--green);
-  color: #fff;
 }
 .gm-point {
   display: flex;
@@ -6164,67 +5954,19 @@ body.on-play .offline-bar {
 .gm-point button.on {
   border-color: var(--green2);
 }
-.gm-point button:focus-visible,
-.gm-wolf button:focus-visible {
+.gm-point button:focus-visible {
   outline: 2px solid var(--green2);
   outline-offset: 2px;
-}
-.gm-panel {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 10px;
-  margin: 12px 0;
-  padding: 12px 14px;
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  background: #fff;
-}
-.panel > .gm-panel {
-  background: #f8faf8;
-}
-.gm-top {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.gm-top h3 {
-  margin: 0;
-  font-size: 15px;
-}
-.gm-top .link-btn {
-  align-self: center;
-  min-height: 32px;
-  margin-left: auto;
-  font-size: 14px;
-}
-.gm-top .gm-rules {
-  min-height: 44px;
-  margin-left: 0;
 }
 .gm-panel p {
   margin: 0;
 }
-.gm-panel .gm-said {
-  color: var(--text);
-  font-size: 18px;
-  font-weight: 800;
-  line-height: 1.3;
-  overflow-wrap: anywhere;
-}
-.gm-panel ul,
-.gm-result ul {
+.gm-parts {
   display: grid;
   gap: 6px;
   margin: 0;
   padding: 0;
   list-style: none;
-}
-.gm-panel li,
-.gm-result li {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
 }
 .gm-parts li {
   flex-wrap: wrap;
@@ -6235,107 +5977,6 @@ body.on-play .offline-bar {
 .gm-parts b {
   overflow-wrap: anywhere;
 }
-.gm-rows {
-  padding-top: 10px !important;
-  border-top: 1px solid var(--border);
-}
-.gm-who {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-.gm-who > span:last-child {
-  display: grid;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.gm-who strong {
-  font-weight: 650;
-}
-.gm-who small {
-  color: #566a5e;
-}
-.gm-who .lv-avatar,
-.gm-holes .lv-avatar {
-  width: 28px;
-  height: 28px;
-  font-size: 13px;
-}
-.gm-who .lv-avatar + .lv-avatar {
-  margin-left: -10px;
-  box-shadow: 0 0 0 2px #fff;
-}
-.gm-rows b {
-  flex: none;
-  font-size: 18px;
-  font-variant-numeric: tabular-nums;
-}
-.gm-rows .lead strong,
-.gm-rows .lead b {
-  color: var(--green);
-  font-weight: 800;
-}
-.gm-holes {
-  border-top: 1px solid var(--border);
-}
-.gm-holes > summary {
-  min-height: 44px;
-}
-.gm-holes table {
-  width: 100%;
-  border-collapse: collapse;
-  table-layout: fixed;
-}
-.gm-holes th:first-child,
-.gm-holes tr > td:first-child:empty {
-  width: 46px;
-}
-.gm-holes th,
-.gm-holes td {
-  padding: 6px 4px;
-  border-top: 1px solid var(--border);
-  text-align: left;
-  overflow-wrap: anywhere;
-}
-.gm-holes tbody th {
-  color: #566a5e;
-  font-weight: 700;
-}
-.gm-holes thead th {
-  border-top: 0;
-  font-size: 12px;
-}
-.gm-holes .points td:not([colspan]),
-.gm-holes .points thead th + th {
-  text-align: center;
-}
-.gm-holes .points thead .lv-avatar {
-  margin: 0 auto;
-}
-.gm-holes .points b {
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-.gm-holes .points .won b {
-  display: inline-block;
-  min-width: 28px;
-  padding: 2px 5px;
-  border-radius: 9px;
-  background: #cfe8d5;
-  color: var(--green);
-  font-weight: 800;
-}
-.gm-holes .with th,
-.gm-holes .with td {
-  padding-bottom: 0;
-}
-.gm-holes .gm-note td {
-  padding-top: 2px;
-  border-top: 0;
-  color: #566a5e;
-  font-size: 13px;
-}
 .gm-add {
   display: flex;
   justify-content: flex-end;
@@ -6344,65 +5985,12 @@ body.on-play .offline-bar {
   min-height: 36px;
   font-size: 14px;
 }
-.gm-result {
-  display: grid;
-  gap: 6px;
-  padding: 12px 16px;
-  border-color: #bcd9c4;
-  background: var(--mint);
-}
-.gm-result > span {
-  color: #456052;
-  font-weight: 650;
-}
-.gm-result > strong {
-  font-size: 19px;
-  line-height: 1.3;
-  overflow-wrap: anywhere;
-}
-.gm-result p {
-  margin: 0;
-}
-@media (max-height: 600px) {
-  .gm-line {
-    margin-top: 6px;
-  }
-  .gm-wait {
-    min-height: 26px;
-  }
-  .gm-marks {
-    padding: 6px 10px;
-  }
-  .gm-wolf button {
-    min-height: 40px;
-  }
-}
-@media (max-width: 390px) {
-  .gm-picks {
-    gap: 4px;
-  }
-  .gm-picks button {
-    padding: 4px 1px;
-    font-size: 12.5px;
-    letter-spacing: -0.3px;
-  }
-}
-@media (max-width: 350px) {
-  .lv-extras {
-    gap: 6px;
-  }
-  .lv-extras .lv-step button,
-  .lv-sides button {
-    width: 36px;
-  }
-  .lv-extras .lv-step output {
-    width: 22px;
-  }
-}
 @media (orientation: landscape) and (max-height: 520px) {
-  .live-card .gm-panel,
-  .live-card .gm-add {
+  .live-card :is(.gs-game, .gs-switch, .gm-add) {
     display: none;
+  }
+  .live-card .gs-scores[hidden] {
+    display: block;
   }
 }
 
@@ -7923,20 +7511,6 @@ a.cl-row {
 }
 .flow-lost input[readonly] {
   background: #f5f8f5;
-}
-.lv-extras.lv-lost {
-  margin-top: -2px;
-  padding-top: 0;
-  border-top: 0;
-}
-.lv-extras > span {
-  min-width: 34px;
-}
-.lv-extras.lv-lost .lv-step button {
-  height: 36px;
-}
-.lv-extras.lv-lost .lv-step output {
-  height: 32px;
 }
 .lv-none-lost {
   margin-top: 8px;

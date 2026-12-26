@@ -2,6 +2,9 @@
 
 Status: **built on 25 December 2026 and published, version `20261225-10`.** Written against the working tree of branch `games-guide-and-badge-tiers`.
 
+**The hole screen was made again on 26 December 2026** (`js/hole-view.js`): the help is folded behind the “i”, and what the hole paid takes the
+place of the score buttons. The texts still come from `js/game-helper.js`. See `status-and-next-steps.md`.
+
 Built differently from the text below:
 
 - **Wolf** (owner’s change): the wolf tees off last by default, with a choice when the game is set up (`format.wolfFirst`,

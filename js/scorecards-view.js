@@ -7,16 +7,17 @@
 //   esc, signed, dateShort
 // Its buttons (data-live-continue, data-live-correct, data-card-delete, data-round-go) are heard by js/app.js.
 
-import { totals, countsLost, holeNumber, lastHolePlayed, roundIdFor } from './live.js?v=20261225-18';
-import { markHTML } from './marks.js?v=20261225-18';
-import { ballsText } from './lost-balls.js?v=20261225-18';
-import { greensHit } from './hole-stats.js?v=20261225-18';
-import { gameHTML, gameName } from './format-view.js?v=20261225-18';
+import { totals, countsLost, holeNumber, lastHolePlayed, roundIdFor } from './live.js?v=20261226-4';
+import { markHTML } from './marks.js?v=20261226-4';
+import { ballsText } from './lost-balls.js?v=20261226-4';
+import { greensHit } from './hole-stats.js?v=20261226-4';
+import { sheetHTML, gameName } from './format-view.js?v=20261226-4';
 
 const SHOWS = [['strokes', 'Strokes'], ['putts', 'Putts'], ['fairways', 'Fairways'], ['lost', 'Lost']];
 let host = null;
 let openId = '';
 let show = 'strokes';
+let sheet = 'game'; // or 'scores': the half of a card with a game
 
 const range = (from, to) => Array.from({ length: to - from }, (_, i) => from + i);
 
@@ -106,23 +107,34 @@ function cardHTML(card) {
   return `<div class="rd">${back}<div class="rd-actions">${actions.join('')}</div></div>${entry ? host.joining.mineHTML(card.id) : ''}
     <section class="panel"><h2 class="rd-course">${e(card.courseName)}</h2>
       <div class="hint">${e([host.dateShort(card.date), card.holes === 9 ? (card.first === 10 ? 'back nine' : '9 holes') : '18 holes', stateText(card), entry ? `Scored by ${entry.ownerName}` : ''].filter(Boolean).join(' · '))}</div>${waitingPill(card)}
-      ${gameHTML(card)}${showSwitch(card, show)}${cardTable(card, { ...host, chosen: card.extras ? show : 'strokes' })}</section>
+      ${sheetHTML(card, showSwitch(card, show) + cardTable(card, { ...host, chosen: card.extras ? show : 'strokes' }), { shown: sheet })}</section>
     ${entry ? '' : `<section class="panel">${host.joining.share(card.id)}</section>`}${entry && !entry.joined ? '' : `<div class="rd-danger">${foot}</div>`}</div>`;
 }
 
 export function initScorecards(callbacks) {
   host = callbacks;
   document.getElementById('scorecards').addEventListener('click', (evt) => {
-    const el = evt.target.closest('[data-card-shows]');
+    const el = evt.target.closest('[data-card-shows], [data-card-sheet]');
     if (!el) return;
-    show = el.dataset.cardShows;
+    if (el.dataset.cardSheet) sheet = el.dataset.cardSheet;
+    else show = el.dataset.cardShows;
     renderScorecards();
+    focusAgain(body(), el);
   });
+}
+
+const body = () => document.getElementById('scorecardsBody');
+/** After a page was drawn again: the focus goes back to the same button. True when it is there. */
+export function focusAgain(root, el) {
+  const same = [...el.attributes].filter((a) => a.name.startsWith('data-')).map((a) => `[${a.name}=${JSON.stringify(a.value)}]`).join('');
+  const again = same && root.querySelector(`button${same}`);
+  again?.focus({ preventScroll: true });
+  return Boolean(again);
 }
 
 /** Shows the list, or one card when `id` is given. */
 export function showScorecards(id = '') {
-  if (id !== openId) show = 'strokes';
+  if (id !== openId) [show, sheet] = ['strokes', 'game'];
   openId = id;
   renderScorecards();
 }

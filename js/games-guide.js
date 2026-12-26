@@ -6,7 +6,7 @@
 //   show   the holes (counted from 0) in its table; without it, every hole that has a score
 //   rest   said under the table about the holes left out: 'halved' | 'tied'. 'before' says how it stood before the first shown
 
-import { newFormat } from './formats.js?v=20261225-18';
+import { newFormat } from './formats.js?v=20261226-4';
 
 const NAMES = ['Ann', 'Ben', 'Cat', 'Dan'];
 // one made-up course for every example
@@ -284,21 +284,22 @@ export const GUIDE = {
     idea: 'One player on each hole is the wolf. The wolf chooses whether to take a partner or take everybody on.',
     scoring: [
       'The wolf changes every hole, in the order of the card: player 1 on the first hole, player 2 on the next, and round again.',
-      'After the tee shots, the wolf picks a partner or says “alone”.',
+      'Before anyone tees off, the wolf can go blind: alone against everybody, and tee off first.',
+      'If not, the others tee off, and the wolf picks a partner or says “alone”.',
       'The lower score on each side counts.',
       'Give the points from the table. A tie gives nobody points.',
       'The most points wins.',
     ],
-    points: { head: ['What happens', 'Points'], rows: [['Wolf and partner win', '2 each'], ['The others win against the pair', '3 each'], ['Wolf alone wins', '4 to the wolf'], ['Wolf alone loses', '1 to each of the others']] },
+    points: { head: ['What happens', 'Points'], rows: [['Wolf and partner win', '2 each'], ['The others win against the pair', '3 each'], ['Wolf alone wins', '4 to the wolf'], ['Wolf alone loses', '1 to each of the others'], ['Blind wolf wins', '8 to the wolf'], ['Blind wolf loses', '2 to each of the others']] },
     shots: off('Shots come off before the two sides are compared.'),
     know: [
       'Mark the wolf’s pick on every hole. The game waits at a hole with no pick.',
       'With three players the wolf and partner play against one.',
-      'The wolf tees off last, to see the other shots first. If your group plays it the other way, choose “First” when you set up the game.',
+      'The wolf tees off last, to see the other shots first. If your group plays it the other way, choose “First” when you set up the game. A blind wolf always tees off first.',
       'The order does not change for the last holes. If the holes do not divide evenly, the first players get one more turn.',
       PICK_UP,
     ],
-    tips: ['Going alone is worth double. Do it when your tee shot is good or theirs are in trouble.'],
+    tips: ['Going alone is worth double. Do it when your tee shot is good or theirs are in trouble.', 'Going blind is worth double again. Keep it for a hole you like, or when you are far behind.'],
     examples: [
       {
         title: 'With a partner',
@@ -309,6 +310,11 @@ export const GUIDE = {
         title: 'The wolf alone',
         text: 'Ann goes alone and wins 4 points. Ben goes alone and loses, so the other three get 1 each. Cat goes alone and ties.',
         card: card('wolf', [[3, 5, 3], [4, 5, 4], [5, 4, 3], [4, 6, 4]], { marks: ['x', 'x', 'x'] }),
+      },
+      {
+        title: 'The blind wolf',
+        text: 'Ann goes blind and wins 8 points. Ben goes blind and loses, so the other three get 2 each.',
+        card: card('wolf', [[3, 5], [4, 5], [5, 4], [4, 6]], { marks: ['xx', 'xx'] }),
       },
     ],
   },

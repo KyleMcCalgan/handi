@@ -1512,6 +1512,31 @@ const addNamed = (name) => {
   click($('pkAdd'));
 };
 const holeTitle = () => text(q('.lv-hole h3', L));
+/** Brings a player up on the hole shown: from the result, or by their tab. */
+const openPlayer = (p) => {
+  if (q('[data-live-later]', L)) tap('[data-live-later]'); // the wolf is asked first
+  const el = q(`[data-live-fix="${p}"], [data-live-cur="${p}"]`, L);
+  if (el) click(el);
+};
+/** The score of a player on the hole shown, or '–'. */
+const scoreNow = (p) => {
+  const row = q(`[data-live-fix="${p}"]`, L);
+  if (row) return row.getAttribute('aria-label').match(/\d+$/)[0];
+  openPlayer(p);
+  const on = q('.hb-sc [aria-pressed=true]', L);
+  return on ? on.dataset.liveScore?.split(':')[1] ?? text(on) : '–';
+};
+const setScore = (p, v) => {
+  openPlayer(p);
+  if (!q(`[data-live-score="${p}:${v}"]`, L)) tap(`[data-live-more="${p}"]`);
+  tap(`[data-live-score="${p}:${v}"]`);
+};
+/** Par for a player without a score, otherwise one more. An unknown par counts as 4. */
+const oneMore = (p) => {
+  const now = scoreNow(p);
+  if (now !== '–') return setScore(p, Number(now) + 1);
+  tap(q('.hb-sc .par', L) ? '.hb-sc .par' : `[data-live-score="${p}:4"]`);
+};
 let cardId = '';
 
 await t('live: starting a round on a course with no scorecard, with a typed player', async () => {
@@ -1545,13 +1570,16 @@ await t('live: par and an optional stroke index are typed, and the first tap on 
   assert.match(text($('lvIndexError')), /1 to 18/);
   type($('lvIndex'), '7');
   assert.ok($('lvIndexError').hidden);
-  tap('[data-live-strokes="0"][data-by="1"]');
-  assert.equal(text(q('.lv-main output', L)), '5');
-  tap('[data-live-strokes="0"][data-by="1"]');
-  tap('[data-live-putts="0"][data-by="1"]');
+  tap('.hb-sc .par');
+  assert.equal(q('[data-live-cur="1"]', L).getAttribute('aria-pressed'), 'true', 'the next player is up');
+  assert.equal(scoreNow(0), '5');
+  setScore(0, 6);
+  openPlayer(0);
+  tap('[data-live-putts="0:2"]');
   tap('[data-live-side="left"][data-player="0"]');
-  tap('[data-live-lost="0"][data-by="1"]');
-  assert.match(text(q('.lv-player', L)), /\+1/);
+  tap('[data-live-balls="0:1"]');
+  assert.equal(scoreNow(0), '6');
+  assert.equal(q('[data-live-putts="0:2"]', L).getAttribute('aria-pressed'), 'true');
   snap('live-hole');
   tap('[data-live-step="1"]');
   assert.equal(holeTitle(), 'Hole 2');
@@ -1564,7 +1592,7 @@ await t('live: a copy is sent after three holes, and signing in again comes back
   for (const hole of [2, 3, 4]) {
     assert.equal(holeTitle(), 'Hole ' + hole);
     tap('[data-live-par="4"]');
-    tap('[data-live-strokes="0"][data-by="1"]');
+    oneMore(0);
     if (hole < 4) tap('[data-live-step="1"]');
   }
   await until(async () => (await cardsOf('u1'))[0].strokes[2] === 4, 'the copy');
@@ -1576,7 +1604,7 @@ await t('live: a copy is sent after three holes, and signing in again comes back
   snap('live-home');
   click(q('#liveHome [data-live-continue]'));
   assert.equal(holeTitle(), 'Hole 4');
-  assert.equal(text(q('.lv-main output', L)), '4');
+  assert.equal(scoreNow(0), '4');
 });
 
 await t('live: the whole card, from which a hole opens, and clearing a hole can be undone', async () => {
@@ -1591,9 +1619,9 @@ await t('live: the whole card, from which a hole opens, and clearing a hole can 
   tap('.card-wide [data-live-hole="1"] button');
   assert.equal(holeTitle(), 'Hole 2');
   tap('[data-live-clear]');
-  assert.equal(text(q('.lv-main output', L)), '–');
+  assert.equal(scoreNow(0), '–');
   click(q('#toast button'));
-  assert.equal(text(q('.lv-main output', L)), '4');
+  assert.equal(scoreNow(0), '4');
 });
 
 await t('live: another phone takes the round over, and this one is told and stops', async () => {
@@ -1616,7 +1644,7 @@ await t('live: finishing needs every par, then adds the round, the scorecard pag
     tap('[data-live-card]');
     tap(`.card-wide [data-live-hole="${i}"] button`);
     if (i > 0 && i < 17) tap('[data-live-par="4"]');
-    for (const p of [0, 1]) if (text(qa('.lv-main output', L)[p]) === '–') tap(`[data-live-strokes="${p}"][data-by="1"]`);
+    for (const p of [0, 1]) if (scoreNow(p) === '–') oneMore(p);
   }
   tap('[data-live-finish]');
   assert.match(text(L), /Par missing on 18/);
@@ -1658,7 +1686,7 @@ await t('live: the round and the scorecard link to each other, also after the ro
 await t('live: correcting a card updates the owner\'s round and keeps its notes', async () => {
   click(q('#scorecardsBody [data-live-correct]'));
   tap('.card-wide [data-live-hole="4"] button');
-  tap('[data-live-strokes="0"][data-by="1"]');
+  oneMore(0);
   tap('[data-live-close]');
   click(await until(() => q('.dlg [data-dlg=cancel]'), 'the warning about leaving'));
   tap('[data-live-card]');
@@ -1697,7 +1725,7 @@ await t('live: nine holes at a new course adds the course, and a discarded round
   assert.equal(holeTitle(), 'Hole 10');
   for (let i = 0; i < 9; i++) {
     tap('[data-live-par="4"]');
-    tap('[data-live-strokes="0"][data-by="1"]');
+    oneMore(0);
     if (i < 8) tap('[data-live-step="1"]');
   }
   tap('[data-live-finish]');
@@ -1863,7 +1891,7 @@ await t('joining: the owner sees who joined, finishes, and each is offered only 
     tap('[data-live-card]');
     tap(`.card-wide [data-live-hole="${i}"] button`);
     if (pars[i] === null) tap('[data-live-par="4"]');
-    for (const p of [0, 1, 2]) for (let n = 0; n <= (p < 2 ? p : 0); n++) if (p < 2 || i < 9) tap(`[data-live-strokes="${p}"][data-by="1"]`);
+    for (const p of [0, 1, 2]) for (let n = 0; n <= (p < 2 ? p : 0); n++) if (p < 2 || i < 9) oneMore(p);
   }
   tap('[data-live-finish]');
   assert.deepEqual(qa('[data-live-save]', L).map((x) => [x.dataset.liveSave, x.value, x.checked]), [['2', 'front', true], ['2', 'none', false]], 'Sam has no scores and Dave has nine');
@@ -1983,7 +2011,7 @@ await t('joining: a correction changes the card for everybody and nobody else\'s
   goTo('#scorecards/' + cardId);
   click(await until(() => q('[data-live-correct]', S), 'Correct scores'));
   tap('.card-wide [data-live-hole="0"] button');
-  tap('[data-live-strokes="2"][data-by="1"]');
+  oneMore(2);
   tap('[data-live-card]');
   tap('[data-live-finish]');
   tap('[data-live-done]');
@@ -2273,10 +2301,17 @@ const pickGame = (type) => { tap('[data-live-game]'); click(q(`[data-format="${t
 const gameDone = () => { click(q('[data-format-done]', F)); assert.ok(!$('formatOverlay').classList.contains('show'), text($('fpError'))); };
 /** Gives every player this score on the hole shown. */
 const scoreHole = (scores) => scores.forEach((v, p) => {
-  const now = () => text(qa('.lv-main output', L)[p]);
-  for (let n = 0; n < 20 && now() !== String(v); n++) tap(`[data-live-strokes="${p}"][data-by="${now() !== '–' && Number(now()) > v ? -1 : 1}"]`);
-  assert.equal(now(), String(v));
+  setScore(p, v);
+  assert.equal(scoreNow(p), String(v));
 });
+/** The shots a player gets on the hole shown, as their tab says. */
+const shotsHere = (p) => Number(q(`[data-live-cur="${p}"]`, L).getAttribute('aria-label').match(/\+(\d+) shot/)?.[1] || 0);
+const board = () => text(q('.hb-game', L));
+/** The wolf's pick, also on a hole that is scored already. */
+const pickWolf = (value) => {
+  if (!q('[data-live-wolf]', L)) tap('[data-live-pick]');
+  tap(`[data-live-wolf="${value}"]`);
+};
 const newCardFrom = async (had) => (await until(async () => (await cardsOf('g1')).find((c) => !had.has(c.id)), 'the card')).id;
 const knownCards = async () => new Set((await cardsOf('g1')).map((c) => c.id));
 async function startAt(course) {
@@ -2336,12 +2371,12 @@ await t('games: a friend\'s handicap is filled in, the shots follow the tees, an
   assert.deepEqual(players.slice(1).map((x) => [x.handicap, x.mode]), [[12.4, 'differential'], [18, 'differential'], [-2, 'differential']], 'what everybody had at the start');
   assert.ok(!JSON.stringify(await myCard()).includes('g2'), 'no account of anybody else');
   // against each other: Sam plays with none, Dave gets 20, so two on the first hole
-  assert.deepEqual([2, 3].map((p) => qa(`[data-dots="${p}"] i`, L).length), [2, 0]);
+  assert.deepEqual([2, 3].map(shotsHere), [2, 0]);
 });
 
 await t('games: the line follows the scores, a missing hole stops it, and an early hole can be corrected', async () => {
   const sides = [[4, 5, 6, 4], [5, 5, 5, 5], [3, 4, 5, 3], [4, 4, 4, 6], [4, 4, 7, 6], [4, 5, 6, 5]];
-  const line = () => text(q('.gm-line', L));
+  const line = board;
   for (const [i, scores] of sides.entries()) {
     if (i !== 2) scoreHole(scores);
     if (i < 5) tap('[data-live-step="1"]');
@@ -2351,7 +2386,8 @@ await t('games: the line follows the scores, a missing hole stops it, and an ear
   scoreHole(sides[2]);
   assert.match(line(), /12 to play/);
   await until(async () => (await myCard()).strokes[0] !== null, 'the copy');
-  tap('.gm-line');
+  tap('[data-live-card]');
+  assert.match(text(q('.gs-holes', L)), /1 up|Level/);
   assert.equal(window.location.hash, '#live/card');
   const card = lv.readCard(await myCard());
   assert.equal(card.format.type, 'match');
@@ -2376,37 +2412,41 @@ await t('games: changing to wolf after six holes asks for the picks, and one tha
   click(q('[data-format-shots="1"][data-by="1"]', F));
   gameDone();
   click(q('.gm-panel [data-live-go="1"]', L));
-  tap('[data-live-wolf="2"]');
+  pickWolf('2');
   click(q('#toast button'));
-  assert.equal(q('[data-live-wolf="2"]', L).getAttribute('aria-pressed'), 'true', 'the pick stays');
-  tap('[data-live-wolf="2"]');
+  assert.match(board(), /Gus and Dave <b> together/, 'the pick stays');
+  pickWolf('3');
   tap('[data-live-card]');
   const { shots } = (await myCard()).format;
   assert.equal(shots.length, 4, 'the shots stay');
-  click(q('.gm-panel [data-live-go="1"]', L));
-  assert.match(text(q('.gm-wolf', L)), /Gus is the wolf/);
+  assert.match(text(q('.gm-panel', L)), /pick is missing on 2, 3, 4, 5, 6/);
+  tap('.gs-line[data-live-hole="0"]');
+  tap('[data-live-pick]');
+  assert.match(text(q('.hb-pick', L)), /Gus is the wolf/);
   assert.ok(!q('[data-live-wolf="0"]', L), 'the wolf is no partner');
   for (const pick of ['1', 'x', '0']) {
-    tap(`[data-live-wolf="${pick}"]`);
+    pickWolf(pick);
     tap('[data-live-step="1"]');
   }
   tap('[data-live-step="1"]'); // hole 4 is forgotten
-  tap('[data-live-wolf="2"]');
+  pickWolf('xx');
+  assert.match(board(), /Gus went blind/);
   assert.match(text(q('.gm-wait', L)), /Wolf needs a pick on hole 4/);
   tap('.gm-wait');
   assert.equal(holeTitle(), 'Hole 4');
-  tap('[data-live-wolf="x"]');
-  tap('[data-live-wolf="x"]');
-  assert.equal(q('[data-live-wolf="x"]', L).getAttribute('aria-pressed'), 'false', 'a second tap takes it off');
-  tap('[data-live-wolf="1"]');
+  assert.match(text(q('.gh-result', L)), /Mark the wolf’s pick/);
+  pickWolf('x');
+  assert.match(board(), /Sam plays alone/);
+  pickWolf('1');
+  assert.match(board(), /Sam and Ann together/);
   tap('[data-live-clear]');
-  assert.equal(q('[data-live-wolf="1"]', L).getAttribute('aria-pressed'), 'false');
+  assert.equal(q('[data-live-wolf="1"]', L).getAttribute('aria-pressed'), 'false', 'the wolf is asked again');
   click(q('#toast button'));
-  assert.equal(q('[data-live-wolf="1"]', L).getAttribute('aria-pressed'), 'true', 'Undo brings the pick back');
+  assert.match(board(), /Sam and Ann together/, 'Undo brings the pick back');
   snap('game-wolf');
   for (let i = 4; i < 18; i++) {
     tap('[data-live-step="1"]');
-    tap('[data-live-wolf="x"]');
+    pickWolf('x');
     if (i < 6) continue; // scored before
     scoreHole([4, 5, 4, 5]);
   }
@@ -2510,7 +2550,7 @@ await t('games: three players at a nine-hole course, whose stroke indexes and ra
   // Bea gets 5: indexes 1, 2 and 3 of nine count as 1, 3 and 5. Cat gets 19: one everywhere, and a second on the first
   const dots = [];
   for (let i = 0; i < 9; i++) {
-    dots.push([0, 1, 2].map((p) => qa(`[data-dots="${p}"] i`, L).length).join(''));
+    dots.push([0, 1, 2].map(shotsHere).join(''));
     scoreHole([4, 5, 6]);
     if (i < 8) tap('[data-live-step="1"]');
   }
@@ -2576,8 +2616,10 @@ await t('games: a game that no longer fits goes back to Just score, and a card w
 });
 
 /* ---- the help for a game on the hole screen (js/game-helper-view.js) */
-const teeCard = () => text(q('.gh-tee', L));
-const underCard = () => text(q('.gh-under', L));
+const folded = () => text($('ghMore'));
+const paid = () => text(q('.gh-result', L));
+/** The choices of the wolf, in the order they are offered. */
+const choices = () => qa('[data-live-wolf]', L).map((x) => x.dataset.liveWolf).join(' ');
 const helper = () => q('[data-live-helper]', L);
 const gameSaid = () => text($('gameSaid'));
 const startWith = async (course, names, game, set = () => {}) => {
@@ -2604,75 +2646,111 @@ const discardRound = async (id) => {
 };
 
 let helped = '';
-await t('games: the card above the scores says what the hole is worth, and the one under them what it paid', async () => {
+await t('games: the hole says what it is worth, and what it paid once everybody has a score', async () => {
   await swap('g1', 'Gus', [{ id: 'g1_g2', uid: 'g2', name: 'Ann', status: 'friend' }]);
   await startWith('gamelinks', ['Bea', 'Cat'], 'skins');
   helped = await started();
-  assert.match(teeCard(), /1 skin on this hole/);
-  assert.equal(underCard(), '');
-  scoreHole([4, 4, 5]);
-  assert.match(underCard(), /Tied, so the next hole is worth 2 skins/);
-  assert.match(teeCard(), /1 skin on this hole/, 'the card on the tee does not change while the hole is scored');
+  assert.match(board(), /1 skin on this hole/);
+  assert.equal(paid(), '');
+  setScore(0, 4);
+  setScore(1, 4);
+  assert.match(text(q('[data-live-score="2:4"]', L)), /Tie/, 'the buttons of the last player say what a score does');
+  setScore(2, 5);
+  assert.match(paid(), /Tied, so the next hole is worth 2 skins/);
+  assert.ok(!q('.hb-sc', L), 'the result takes the place of the buttons');
+  tap('[data-live-fix="2"]');
+  assert.ok(q('[data-live-score="2:5"][aria-pressed=true]', L) && !paid(), 'a line opens the player again');
+  tap('[data-live-result]');
+  assert.match(paid(), /Tied/);
   tap('[data-live-step="1"]');
-  assert.match(teeCard(), /2 skins on this hole.*Hole 1: Tied/);
+  assert.match(board(), /2 skins on this hole/);
+  assert.match(folded(), /Hole 1: Tied/);
 });
 
-await t('games: the help folds to one line, and stays folded on the next hole and after opening the round again', async () => {
-  assert.equal(helper().getAttribute('aria-expanded'), 'true');
-  tap('[data-live-helper]');
+await t('games: the help is folded until it is asked for, and stays as it was on the next hole and after opening the round again', async () => {
   assert.equal(helper().getAttribute('aria-expanded'), 'false');
   assert.ok($('ghMore').hidden);
+  tap('[data-live-helper]');
+  assert.equal(helper().getAttribute('aria-expanded'), 'true');
+  assert.ok(!$('ghMore').hidden);
   assert.equal(window.document.activeElement, helper(), 'the focus stays on it');
   tap('[data-live-step="1"]');
-  assert.equal(helper().getAttribute('aria-expanded'), 'false');
+  assert.equal(helper().getAttribute('aria-expanded'), 'true');
   tap('[data-live-close]');
   goTo('#live');
   await until(() => helper(), 'the hole again');
-  assert.equal(helper().getAttribute('aria-expanded'), 'false');
-  tap('[data-live-helper]');
   assert.equal(helper().getAttribute('aria-expanded'), 'true');
+  tap('[data-live-helper]');
+  assert.equal(helper().getAttribute('aria-expanded'), 'false');
 });
 
-await t('games: wolf starts the tee order with the wolf, asks for the pick, and explains the hole', async () => {
+await t('games: the wolf is asked in the order of the tee, or later, and the hole is explained', async () => {
   tap('[data-live-card]');
   tap('.gm-add [data-live-game], .gm-panel [data-live-game]');
   click(q('[data-format=wolf]', F));
   gameDone();
   click(q('.gm-panel [data-live-go="1"]', L));
-  tap('[data-live-wolf="x"]');
+  pickWolf('x');
   tap('[data-live-step="1"]');
-  assert.match(teeCard(), /Tee order: Cat, Gus, Bea\./, 'the wolf of the hole last');
-  assert.ok(q('.gh-tee + .gm-wolf', L), 'the pick is right under it');
+  assert.equal(choices(), 'xx 2 0 x', 'blind, then Cat, Gus, then alone');
+  assert.ok(!q('.hb-sc', L), 'the scores come after the pick');
   scoreHole([4, 5, 5]);
-  assert.match(underCard(), /Mark the wolf’s pick to see what this hole pays/);
-  tap('[data-live-wolf="x"]');
-  assert.match(underCard(), /beat the wolf, 1 point each/);
+  assert.match(paid(), /Mark the wolf’s pick to see what this hole pays/);
+  pickWolf('x');
+  assert.match(paid(), /Bea loses alone, 1 point each to the others/);
+  pickWolf('xx');
+  assert.match(paid(), /Bea loses blind, 2 points each to the others/);
+  pickWolf('x');
 });
 
 await t('games: a tap that completes the hole is read out once, a moment later', async () => {
   tap('[data-live-step="1"]');
   tap('[data-live-wolf="x"]');
-  scoreHole([5, 6]); // Cat’s two taps then make 3 and 4: par on this hole is 3
+  scoreHole([5, 6]);
   assert.equal(gameSaid(), '');
   const heard = [];
   const ear = new window.MutationObserver(() => gameSaid() && heard.push(gameSaid()));
   ear.observe($('gameSaid'), { childList: true, characterData: true, subtree: true });
-  tap('[data-live-strokes="2"][data-by="1"]');
-  tap('[data-live-strokes="2"][data-by="1"]');
+  setScore(2, 4);
   await sleep(1200);
   ear.disconnect();
   assert.equal(heard.length, 1, heard.join(' | '));
-  assert.match(heard[0], /Cat wins alone, 4 points\. Cat \d+ beats/);
+  assert.match(heard[0], /Cat beats both alone, 4 points\. Cat \d+ beats/);
   tap('[data-live-step="1"]');
   assert.equal(gameSaid(), '');
+});
+
+await t('games: Everyone, chosen in Settings, has all players in one list, and goes on to the putts', async () => {
+  goTo('#settings');
+  click(q('[data-entry-style=all]'));
+  assert.equal(q('[data-entry-style=all]').getAttribute('aria-pressed'), 'true');
+  goTo('#live');
+  await until(() => q('[data-live-later]', L), 'the hole again');
+  tap('[data-live-wolf="xx"]');
+  assert.ok(!q('[data-live-cur]', L));
+  for (const [p, v] of [[0, 4], [1, 5], [2, 9]]) {
+    if (v > 7) tap(`[data-live-more="${p}"]`);
+    tap(`[data-live-score="${p}:${v}"]`);
+  }
+  assert.equal(q('[data-live-part=putts]', L).getAttribute('aria-pressed'), 'true');
+  tap('[data-live-more-putts="2"]');
+  tap('[data-live-putts="2:7"]');
+  tap('[data-live-result]');
+  assert.match(paid(), /Gus beats both blind, 8 points/);
+  assert.match(text(q('[data-live-fix="2"]', L)), /7 putts/);
+  goTo('#settings');
+  click(q('[data-entry-style=one]'));
+  goTo('#live');
+  await until(() => q('.lv-hole', L), 'the hole again');
+  tap('[data-live-clear]');
 });
 
 await t('games: a round without a game has no help, and taking the game off takes the help along', async () => {
   tap('[data-live-card]');
   pickGame('');
   gameDone();
-  tap('[data-live-go]');
-  assert.ok(!q('.gh-tee', L) && !q('.gh-under', L) && !q('.gh-result', L));
+  tap('.flow-foot [data-live-go]');
+  assert.ok(!q('.hb-game', L) && !helper() && !q('[data-live-wolf]', L));
   await discardRound(helped);
 });
 
@@ -2688,12 +2766,12 @@ await t('games: typing a stroke index brings both cards up to date, and the fiel
   });
   const id = await started();
   scoreHole([4, 4]);
-  assert.match(underCard(), /Enter the stroke index to see what this hole counts/);
+  assert.match(paid(), /Enter the stroke index to see what this hole counts/);
   const field = $('lvIndex');
   field.focus();
   type(field, '1');
-  assert.match(underCard(), /Bea takes 1 skin.*Bea net 2 \(4 with 2 shots\) beats Gus 4\./);
-  assert.match(teeCard(), /Shots here: Bea 2\./);
+  assert.match(paid(), /Bea takes 1 skin.*Net 2 was best/);
+  assert.match(folded(), /Shots here: Bea 2\./);
   assert.equal(window.document.activeElement, field);
   assert.equal($('lvIndex'), field);
   await discardRound(id);
@@ -2713,19 +2791,19 @@ await t('games: the group can have the wolf tee off first, and it is still so wh
   assert.match(text($('lvGame')), /The wolf tees off first/);
   const id = await started();
   assert.equal((await myCard(id)).format.wolfFirst, true);
-  assert.match(teeCard(), /Tee order: Gus, Bea, Cat\./);
+  assert.match(text(q('.hb-pick', L)), /Bea ?Tees off 2nd.*Cat ?3rd/);
   tap('[data-live-close]');
   goTo('#live');
-  await until(() => helper(), 'the hole again');
-  assert.match(teeCard(), /Tee order: Gus, Bea, Cat\./);
+  await until(() => q('.hb-pick', L), 'the hole again');
+  assert.match(text(q('.hb-pick', L)), /Bea ?Tees off 2nd.*Cat ?3rd/);
   tap('[data-live-card]');
   tap('.gm-panel [data-live-game]');
   assert.equal(q('[data-format-wolf="1"]', F).getAttribute('aria-pressed'), 'true');
   click(q('[data-format-wolf=""]', F));
   gameDone();
   await until(async () => !('wolfFirst' in (await myCard(id)).format), 'the others to hear of it');
-  tap('[data-live-go]');
-  assert.match(teeCard(), /Tee order: Bea, Cat, Gus\./);
+  tap('.flow-foot [data-live-go]');
+  assert.match(text(q('.hb-pick', L)), /Bea ?Tees off 1st.*Cat ?2nd/);
   await discardRound(id);
 });
 
@@ -2749,7 +2827,7 @@ await t('games: a friend who follows sees the last hole and why, until the round
   click(await until(() => q('[data-join=accept]'), 'the invite'));
   await until(() => q('.gm-panel .gh-result', S), 'the last hole');
   assert.match(text(q('.gm-panel .gh-result', S)), /^Hole 3: Gus wins the hole ?Gus 3 beats Ann 4\.$/);
-  assert.ok(!q('.gh-tee', S), 'no help for the tee');
+  assert.ok(!q('[data-live-hole]', S), 'nothing to open');
   await swap('g1', 'Gus', [{ id: 'g1_g2', uid: 'g2', name: 'Ann', status: 'friend' }]);
   goTo('#live');
   await until(() => q('.lv-hole', L), 'the round');
@@ -2763,13 +2841,12 @@ await t('games: a friend who follows sees the last hole and why, until the round
   assert.ok(!q('.gh-result', S));
 });
 
-await t('games: while correcting there is what each hole paid, and nothing for the tee', async () => {
+await t('games: while correcting there is what each hole paid', async () => {
   await swap('g1', 'Gus');
   goTo('#scorecards/' + friendly);
   click(await until(() => q('[data-live-correct]', S), 'Correct scores'));
   tap('.card-wide [data-live-hole="0"] button');
-  assert.match(underCard(), /Gus wins the hole/);
-  assert.ok(!q('.gh-tee', L));
+  assert.match(paid(), /Gus wins the hole/);
   tap('[data-live-close]');
   await until(() => q('.gm-panel', S), 'the card again');
 });
@@ -3013,8 +3090,8 @@ await t('playing: a yes shares it, with everybody who joined and wants it, after
     await setDoc(doc(db, 'scorecards', cardId, 'people/p9'), { name: 'Looks', player: 0 });
   });
   await until(async () => (await seen('p2'))?.group === start.group, 'Ann, as soon as she joined');
-  for (const p of [0, 1, 2]) tap(`[data-live-strokes="${p}"][data-by="1"]`);
-  tap('[data-live-strokes="1"][data-by="1"]');
+  for (const p of [0, 1, 2]) oneMore(p);
+  oneMore(1);
   await sleep(500);
   assert.equal((await seen('p1')).played, 0, 'not before the hole is left');
   nextHole();
@@ -3030,7 +3107,7 @@ await t('playing: a yes shares it, with everybody who joined and wants it, after
 await t('playing: only what changed is sent, and a restart neither sends it again nor makes a new group', async () => {
   const [own, hers] = [await seen('p1'), await seen('p2')];
   tap('[data-live-step="-1"]');
-  tap('[data-live-strokes="1"][data-by="1"]');
+  oneMore(1);
   nextHole();
   await until(async () => (await seen('p2')).lastStrokes[0] === hers.lastStrokes[0] + 1, 'the correction');
   assert.equal((await seen('p1')).asOf.toMillis(), own.asOf.toMillis(), 'one document');
@@ -3041,7 +3118,7 @@ await t('playing: only what changed is sent, and a restart neither sends it agai
   nextHole();
   await sleep(700);
   assert.equal((await seen('p2')).asOf.toMillis(), before.asOf.toMillis());
-  tap('[data-live-strokes="1"][data-by="1"]');
+  oneMore(1);
   nextHole();
   await until(async () => (await seen('p2')).played === 2, 'the next hole');
   assert.equal((await seen('p2')).group, own.group);
@@ -3057,7 +3134,7 @@ await t('playing: the end takes it away for everybody, and a correction afterwar
   assert.ok(!q('.dlg'), 'a refusal is not shown');
   click(await until(() => q('#scorecardsBody [data-live-correct]'), 'the card'));
   tap('.card-wide [data-live-hole="0"] button');
-  tap('[data-live-strokes="1"][data-by="1"]');
+  oneMore(1);
   nextHole();
   tap('[data-live-card]');
   tap('[data-live-finish]');

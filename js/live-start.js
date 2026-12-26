@@ -12,23 +12,21 @@
 //   refresh()      shows this page again, if it is the one on screen
 //   keep(value)    remembers it on this phone, or nothing with null
 
-import * as cd from './course-data.js?v=20261225-18';
-import { cleanName, docId, teeKey, myRatingKey, cardFor, effectiveRating, courseHandicap, shotsText } from './courses.js?v=20261225-18';
-import { createCourseSearch, courseListHTML, playedTees } from './course-picker.js?v=20261225-18';
-import { MAX_PLAYERS } from './live.js?v=20261225-18';
-import { friendsFirst, seatPeople, lobbyPlayers, codeText } from './joining.js?v=20261225-18';
-import { createLobby, today } from './lobby.js?v=20261225-18';
-import { showToast, confirmDialog } from './dialog.js?v=20261225-18';
-import { isInstalled } from './offline.js?v=20261225-18';
-import { fits, formatOf, inPairs, mayPair } from './formats.js?v=20261225-18';
-import { buildFormat, handicapText, listed, readHandicap, shotsOnTee, withoutShots } from './format-picker.js?v=20261225-18';
+import * as cd from './course-data.js?v=20261226-4';
+import { cleanName, docId, teeKey, myRatingKey, cardFor, effectiveRating, courseHandicap, shotsText } from './courses.js?v=20261226-4';
+import { createCourseSearch, courseListHTML, playedTees } from './course-picker.js?v=20261226-4';
+import { avatar } from './avatar.js?v=20261226-4';
+import { MAX_PLAYERS } from './live.js?v=20261226-4';
+import { friendsFirst, seatPeople, lobbyPlayers, codeText } from './joining.js?v=20261226-4';
+import { createLobby, today } from './lobby.js?v=20261226-4';
+import { showToast, confirmDialog } from './dialog.js?v=20261226-4';
+import { isInstalled } from './offline.js?v=20261226-4';
+import { fits, formatOf, inPairs, mayPair } from './formats.js?v=20261226-4';
+import { buildFormat, handicapText, listed, readHandicap, shotsOnTee, withoutShots } from './format-picker.js?v=20261226-4';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-const initial = (name) => name.trim().charAt(0).toUpperCase() || '?';
-/** A player's round badge, in the colour of their place in the group. */
-export const avatar = (name, place) => `<span class="lv-avatar p${place}" aria-hidden="true">${esc(initial(name))}</span>`;
 
 const TEE_COLOURS = { white: '#fff', yellow: '#f2c230', gold: '#c99a2e', red: '#c8402f', blue: '#2f66b5', black: '#1d1f1e', green: '#2f8c58', silver: '#b9c0c4', orange: '#e2802b', purple: '#7a4fa3', pink: '#e08bab' };
 /** The colour a tee set is named after, or grey. */

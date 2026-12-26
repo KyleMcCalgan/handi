@@ -5,8 +5,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as fm from '../js/formats.js';
 import { GUIDE } from '../js/games-guide.js';
-import { gameHelp, lastResult, cardBefore, teeOrder } from '../js/game-helper.js';
-import { teeHTML, underHTML, lastHoleHTML, spoken, helpOpen, setHelpOpen } from '../js/game-helper-view.js';
+import { gameHelp, lastResult, cardBefore, teeOrder, scoreWords } from '../js/game-helper.js';
+import { helpHTML, lastHoleHTML, spoken, helpOpen, setHelpOpen } from '../js/game-helper-view.js';
 
 /* ------------------------------------------------------ the texts, word for word */
 
@@ -275,20 +275,20 @@ RESULT: Ann and Ben win 69 points
 NOW hole 2: Dan still to score | 3 wins 11, 4 wins 1, 5 gives nobody points, 6 loses 1.
 --- wolf/0 hole 1
 TEE: Tee order: Ben, Cat, Dan, Ann.
-   Partner: 2 points each if you win, 3 to each of the others if you lose. Alone: 4, or 1 to each of the others.
+   Partner: 2 points each if you win, 3 to each of the others if you lose. Alone: 4, or 1 to each of the others. Blind: 8, or 2 each.
    Next wolf: Ben, on hole 2.
 RESULT: Ann and Cat win, 2 points each
    Ann 4 beats Ben 5 and Dan 5.
 --- wolf/0 hole 2
 TEE: Tee order: Cat, Dan, Ann, Ben.
-   Partner: 2 points each if you win, 3 to each of the others if you lose. Alone: 4, or 1 to each of the others.
+   Partner: 2 points each if you win, 3 to each of the others if you lose. Alone: 4, or 1 to each of the others. Blind: 8, or 2 each.
    Next wolf: Cat, on hole 3.
    Hole 1: Ann and Cat win, 2 points each.
 RESULT: Ann and Cat beat the wolf, 3 points each
    Ann 4 beats Ben 5 and Dan 5.
 --- wolf/0 hole 3
 TEE: Tee order: Dan, Ann, Ben, Cat.
-   Partner: 2 points each if you win, 3 to each of the others if you lose. Alone: 4, or 1 to each of the others.
+   Partner: 2 points each if you win, 3 to each of the others if you lose. Alone: 4, or 1 to each of the others. Blind: 8, or 2 each.
    Next wolf: Dan, on hole 4.
    Hole 2: Ann and Cat beat the wolf, 3 points each.
 RESULT: Tied, no points
@@ -296,24 +296,37 @@ RESULT: Tied, no points
 NOW hole 2: Dan still to score | 3 or better wins 2, 4 ties, 5 or more loses.
 --- wolf/1 hole 1
 TEE: Tee order: Ben, Cat, Dan, Ann.
-   Partner: 2 points each if you win, 3 to each of the others if you lose. Alone: 4, or 1 to each of the others.
+   Partner: 2 points each if you win, 3 to each of the others if you lose. Alone: 4, or 1 to each of the others. Blind: 8, or 2 each.
    Next wolf: Ben, on hole 2.
-RESULT: Ann wins alone, 4 points
+RESULT: Ann beats all three alone, 4 points
    Ann 3 beats Ben 4 and Dan 4.
 --- wolf/1 hole 2
 TEE: Tee order: Cat, Dan, Ann, Ben.
-   Partner: 2 points each if you win, 3 to each of the others if you lose. Alone: 4, or 1 to each of the others.
+   Partner: 2 points each if you win, 3 to each of the others if you lose. Alone: 4, or 1 to each of the others. Blind: 8, or 2 each.
    Next wolf: Cat, on hole 3.
-   Hole 1: Ann wins alone, 4 points.
-RESULT: Ann, Cat and Dan beat the wolf, 1 point each
+   Hole 1: Ann beats all three alone, 4 points.
+RESULT: Ben loses alone, 1 point each to the others
    Cat 4 beats Ben 5.
 --- wolf/1 hole 3
 TEE: Tee order: Dan, Ann, Ben, Cat.
-   Partner: 2 points each if you win, 3 to each of the others if you lose. Alone: 4, or 1 to each of the others.
+   Partner: 2 points each if you win, 3 to each of the others if you lose. Alone: 4, or 1 to each of the others. Blind: 8, or 2 each.
    Next wolf: Dan, on hole 4.
-   Hole 2: Ann, Cat and Dan beat the wolf, 1 point each.
+   Hole 2: Ben loses alone, 1 point each to the others.
 RESULT: Tied, no points
    Cat 3 for the wolf’s side, Ann 3 for the others.
+--- wolf/2 hole 1
+TEE: Tee order: Ann, Ben, Cat, Dan.
+   Partner: 2 points each if you win, 3 to each of the others if you lose. Alone: 4, or 1 to each of the others. Blind: 8, or 2 each.
+   Next wolf: Ben, on hole 2.
+RESULT: Ann beats all three blind, 8 points
+   Ann 3 beats Ben 4 and Dan 4.
+--- wolf/2 hole 2
+TEE: Tee order: Ben, Cat, Dan, Ann.
+   Partner: 2 points each if you win, 3 to each of the others if you lose. Alone: 4, or 1 to each of the others. Blind: 8, or 2 each.
+   Next wolf: Cat, on hole 3.
+   Hole 1: Ann beats all three blind, 8 points.
+RESULT: Ben loses blind, 2 points each to the others
+   Cat 4 beats Ben 5.
 --- nines/0 hole 1
 TEE: 18 holes left and all level.
    5, 3 and 1 points, and ties share. The most you can gain on somebody is 4.
@@ -588,22 +601,22 @@ NOW: Dan still to score
    3 wins 11, 4 wins 10, 5 wins 9, 6 wins 8.
 --- wolf3 no pick | hole 1
 TEE: Tee order: Ben, Cat, Ann.
-   Partner: 2 points each if you win, 3 to the other player if you lose. Alone: 4, or 1 to each of the others.
+   Partner: 2 points each if you win, 3 to the other player if you lose. Alone: 4, or 1 to each of the others. Blind: 8, or 2 each.
    Next wolf: Ben, on hole 2.
 RESULT: Mark the wolf’s pick to see what this hole pays
 --- wolf first | hole 1
 TEE: Tee order: Ann, Ben, Cat.
-   Partner: 2 points each if you win, 3 to the other player if you lose. Alone: 4, or 1 to each of the others.
+   Partner: 2 points each if you win, 3 to the other player if you lose. Alone: 4, or 1 to each of the others. Blind: 8, or 2 each.
    Next wolf: Ben, on hole 2.
 --- wolf3 lost | hole 1
 TEE: Tee order: Ben, Cat, Ann.
-   Partner: 2 points each if you win, 3 to the other player if you lose. Alone: 4, or 1 to each of the others.
+   Partner: 2 points each if you win, 3 to the other player if you lose. Alone: 4, or 1 to each of the others. Blind: 8, or 2 each.
    Next wolf: Ben, on hole 2.
 RESULT: Cat beats the wolf, 3 points
    Cat 4 beats Ann 5 and Ben 5.
 --- wolf last hole | hole 18
 TEE: Tee order: Ann, Ben, Cat.
-   Partner: 2 points each if you win, 3 to the other player if you lose. Alone: 4, or 1 to each of the others.
+   Partner: 2 points each if you win, 3 to the other player if you lose. Alone: 4, or 1 to each of the others. Blind: 8, or 2 each.
    This is the last hole.
    Hole 17: Tied, no points.
 --- nines last | hole 9
@@ -981,10 +994,8 @@ test('names are escaped in every card', () => {
   const names = ['<img src=x onerror=1>', 'Ben'];
   const nasty = (type, scores) => ({ ...game(type, scores, { names }), hole: 1 });
   const all = [
-    teeHTML(gameHelp(nasty('stableford', ['4', '5']), 1)),
-    teeHTML(gameHelp(nasty('match', ['3', '5']), 1)),
-    underHTML(gameHelp(nasty('match', ['3', '5']), 0)),
-    underHTML(gameHelp(nasty('match', ['-', '5']), 0)),
+    helpHTML(gameHelp(nasty('stableford', ['4', '5']), 1), 'stableford').panel,
+    helpHTML(gameHelp(nasty('match', ['3', '5']), 1), 'match').panel,
     lastHoleHTML(nasty('skins', ['3', '5'])),
   ];
   for (const html of all) assert.ok(html.includes('&lt;img') && !html.includes('<img'), html);
@@ -995,11 +1006,11 @@ test('folded is hidden and says so, and the choice is kept', () => {
   const help = gameHelp(game('skins', ['4', '4']), 1);
   setHelpOpen(false);
   assert.equal(kept.get('handi-game-help'), 'folded');
-  assert.match(teeHTML(help), /aria-expanded="false"[\s\S]*<div id="ghMore" class="gh-more" hidden>/);
+  assert.match(helpHTML(help, 'skins').button, /aria-expanded="false"/);
+  assert.match(helpHTML(help, 'skins').panel, /^<div id="ghMore" class="gh-more" hidden>/);
   setHelpOpen(true);
-  assert.match(teeHTML(help), /aria-expanded="true"[\s\S]*<div id="ghMore" class="gh-more">/);
-  assert.equal(teeHTML(null), '');
-  assert.equal(underHTML(null), '');
+  assert.match(helpHTML(help, 'skins').button, /aria-expanded="true"/);
+  assert.match(helpHTML(help, 'skins').panel, /^<div id="ghMore" class="gh-more">/);
 });
 
 test('blocked storage keeps the choice until reload', () => {
@@ -1019,6 +1030,17 @@ test('what is spoken, and what people who follow see', () => {
   assert.match(lastHoleHTML(card), /<strong>Hole 2: Halved<\/strong>/);
   assert.equal(lastHoleHTML(game('match', ['', ''])), '');
   assert.equal(lastResult(card, 5), null);
+});
+
+/* ------------------------------------------- the words under the score buttons */
+
+test('under each score button is what the score does to the game', () => {
+  const words = (type, scores, p, tries, extra) => { const said = scoreWords(game(type, scores, extra), 0, p, tries); return tries.map((v) => said[v]); };
+  assert.deepEqual(words('match', ['4', '-'], 1, [3, 4, 5]), ['Win', 'Halve', 'Lose']);
+  assert.deepEqual(words('skins', ['4', '5', '-'], 2, [3, 4, 5]), ['Take 1', 'Tie', 'No skin']);
+  assert.deepEqual(words('stableford', ['-', '-'], 0, [3, 4, 5, 6]), ['3 pts', '2 pts', '1 pt', '0 pts']);
+  assert.deepEqual(words('match', ['-', '-'], 1, [3]), [undefined], 'nothing while somebody else has no score');
+  assert.deepEqual(scoreWords({ ...game('match', ['4', '4']), format: undefined }, 0, 0, [4]), {});
 });
 
 /* ---------------------------------------------------------- the wolf’s place */

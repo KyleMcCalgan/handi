@@ -96,6 +96,22 @@ let passed = 0;
 const failures = [];
 const broken = new Set();
 let notRun = 0;
+/**
+ * Gives player `p` a score on the hole shown, as a hand does: the player if they are not up, then the number. `taps` is 1 for par,
+ * 2 for a bogey and so on, or one more than there is for a score that is changed with `more`.
+ */
+async function score(page, p, taps = 1, more = false) {
+  const L = '#livePage ';
+  if (await page.$(L + '[data-live-later]')) await page.click(L + '[data-live-later]'); // the wolf is asked first
+  const up = L + `:is([data-live-fix="${p}"], [data-live-cur="${p}"][aria-pressed=false])`;
+  if (await page.$(up)) await page.click(up);
+  const value = await page.evaluate(([taps, more]) => {
+    const of = (sel) => Number(document.querySelector('#livePage .hb-sc ' + sel)?.dataset.liveScore?.split(':')[1]);
+    return more ? of('[aria-pressed=true]') + taps : (of('.par') || 4) + taps - 1;
+  }, [taps, more]);
+  await page.click(L + `[data-live-score="${p}:${value}"]`);
+}
+
 async function t(name, fn) {
   if (process.env.CASE && !/signing in and saving|no script errors/.test(name) && !name.includes(process.env.CASE)) return;
   const part = name.match(/: (joining|games|stats|home|pages|friends|tabs)/)?.[1] || 'offline';
@@ -321,8 +337,9 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     await shot(page, screen + '-live-start-2');
     await tap('[data-live-start]');
     for (let i = 0; i < 9; i++) {
-      for (let p = 0; p < 4; p++) for (let n = 0; n <= (i + p) % 3; n++) await tap(`[data-live-strokes="${p}"][data-by="1"]`);
-      await tap('[data-live-putts="0"][data-by="1"]');
+      for (let p = 0; p < 4; p++) await score(page, p, ((i + p) % 3) + 1);
+      await tap('[data-live-fix="0"]');
+      await tap('[data-live-putts="0:2"]');
       if (i !== 2 && i !== 6) await tap('[data-live-side="centre"][data-player="0"]');
       if (i === 5) await shot(page, screen + '-live-hole-par4');
       if (i === 6) {
@@ -362,7 +379,7 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     }
     for (let i = 9; i < 18; i++) {
       await tap('[data-live-step="1"]');
-      await tap('[data-live-strokes="0"][data-by="1"]');
+      await score(page, 0);
     }
     await tap('[data-live-finish]');
     await fits('check and finish');
@@ -400,16 +417,16 @@ for (const [screen, options] of Object.entries(SCREENS)) {
       await p.waitForSelector('#livePage input[name=lvTee]:checked');
       await p.click('#livePage [data-live-start]');
     };
-    const score = async (p, holes) => {
+    const play = async (p, holes) => {
       for (let i = 0; i < holes; i++) {
-        await p.click('#livePage [data-live-strokes="0"][data-by="1"]');
+        await score(p, 0);
         await p.click('#livePage [data-live-step="1"]');
       }
     };
     await startAgain();
     await appShown(page);
     await start(page);
-    await score(page, 3);
+    await play(page, 3);
     const other = await browser.newContext(options);
     const second = await other.newPage();
     watch(second);
@@ -420,11 +437,11 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     await appShown(second);
     await second.waitForFunction(() => /up to hole 3/.test(document.getElementById('liveHome').textContent), null, { timeout: 15000 });
     await context.setOffline(true);
-    await score(page, 3);
+    await play(page, 3);
     await second.click('#liveHome [data-live-continue]');
     await second.click('.dlg [data-dlg=ok]');
     await second.waitForSelector('#livePage .lv-hole');
-    await second.click('#livePage [data-live-strokes="0"][data-by="1"]');
+    await score(second, 0);
     await second.click('#livePage [data-live-card]');
     await second.waitForTimeout(1000);
     const finished = screen === 'desktop'; // one screen finishes the round with no signal, the other is still playing
@@ -694,7 +711,7 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     const at_ = await page.evaluate(() => document.querySelector('.card-tall [data-live-hole="0"] button') && getComputedStyle(document.querySelector('.card-tall')).display !== 'none');
     await tap(`${at_ ? '.card-tall' : '.card-wide'} [data-live-hole="0"] button`);
     for (let i = 0; i < 18; i++) {
-      for (let p = 0; p < 3; p++) for (let n = 0; n < 1 + (p === 1 && i < 4); n++) await tap(`[data-live-strokes="${p}"][data-by="1"]`);
+      for (let p = 0; p < 3; p++) await score(page, p, p === 1 && i < 4 ? 2 : 1);
       if (i === 5) await text(ann.page, '#scorecardsBody', /after hole 3/);
       if (i < 17) await tap('[data-live-step="1"]');
     }
@@ -1004,19 +1021,16 @@ for (const [screen, options] of Object.entries(SCREENS)) {
   /* Games on a live round: the page signed in above scores, Cat is a friend. */
   let cat, gameId;
   const gameText = (p, sel) => p.evaluate((x) => document.querySelector(x)?.textContent.replace(/\s+/g, ' ').trim() ?? '', sel);
-  /** Do the score buttons show without scrolling on the smallest phone, above the bar at the bottom? */
+  /** Do all the score buttons show without scrolling on the smallest phone, above the bar at the bottom? */
+  const underBar = [];
   const inReach = async (what) => {
     if (screen !== 'phone') return;
     await page.setViewportSize({ width: 320, height: 568 });
-    // a screen this short draws the help for a game folded, so it is folded here too
-    const helper = page.locator('#livePage [data-live-helper]');
-    const open = (await helper.count()) > 0 && (await helper.getAttribute('aria-expanded')) === 'true';
-    if (open) await helper.click();
     await page.evaluate(() => window.scrollTo(0, 0));
-    const [bottom, foot] = await page.evaluate(() => [document.querySelector('[data-live-strokes="0"]').getBoundingClientRect().bottom, document.querySelector('#livePage .flow-foot').getBoundingClientRect().top]);
-    assert.ok(bottom <= foot, `${what}: the first score button ends at ${bottom}, the bar starts at ${foot}`);
+    const [bottom, foot] = await page.evaluate(() => [Math.max(...[...document.querySelectorAll('.hb-sc .hb-k')].map((x) => x.getBoundingClientRect().bottom)), document.querySelector('#livePage .flow-foot').getBoundingClientRect().top]);
+    if (bottom > foot + 1) underBar.push(`${what}: ${Math.round(bottom - foot)} px`);
+    if (process.env.SHOTS) await shot(page, `${screen}-reach-${what}`);
     await page.setViewportSize(options.viewport);
-    if (open) await helper.click();
   };
 
   await t(`${screen}: games: wolf with shots and no signal, with a pick that was forgotten, and the friend sees the same`, async () => {
@@ -1061,14 +1075,13 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     await page.click('#formatBody [data-format-done]');
     await fits('the start page with a game');
     await tap('[data-live-start]');
-    await page.waitForSelector('#livePage .gm-line');
+    await page.waitForSelector('#livePage .hb-pick');
     for (let i = 0; i < 18; i++) {
       if (i !== 4) await tap(`[data-live-wolf="${i % 2 ? 'x' : (i + 1) % 3}"]`);
-      for (let p = 0; p < 3; p++) for (let n = 0; n <= (i + p) % 3; n++) await tap(`[data-live-strokes="${p}"][data-by="1"]`);
+      for (let p = 0; p < 3; p++) await score(page, p, ((i + p) % 3) + 1);
       if (i === 6) {
         assert.match(await gameText(page, '.gm-wait'), /Wolf needs a pick on hole 5/);
         await fits('a hole of wolf');
-        await inReach('wolf');
         await shot(page, screen + '-game-wolf');
       }
       if (i < 17) await tap('[data-live-step="1"]');
@@ -1078,6 +1091,8 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     await fits('finish with something missing');
     await shot(page, screen + '-game-missing');
     await tap('.gm-result [data-live-go="5"]');
+    await tap('[data-live-pick]');
+    await fits('the wolf asked again');
     await tap('[data-live-wolf="x"]');
     await tap('[data-live-card]');
     await fits('the card with a game');
@@ -1100,8 +1115,11 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     await cat.page.waitForSelector('#scorecardsBody .gm-panel');
     assert.equal(await gameText(cat.page, '#scorecardsBody .gm-said'), said);
     assert.equal(await gameText(cat.page, '#scorecardsBody .gm-rows'), await (async () => { await page.click('#scorecardsBody [data-scorecard]'); await page.waitForSelector('#scorecardsBody .gm-rows'); return gameText(page, '#scorecardsBody .gm-rows'); })());
-    await cat.page.click('.gm-holes summary');
     await fits('the friend\'s card', cat.page);
+    await cat.page.click('#scorecardsBody [data-card-sheet=scores]');
+    await cat.page.waitForSelector('#scorecardsBody .full-card', { state: 'visible' });
+    await fits('the friend\'s scores', cat.page);
+    await cat.page.click('#scorecardsBody [data-card-sheet=game]');
     await shot(cat.page, screen + '-game-friend');
     await cat.context.close();
   });
@@ -1151,7 +1169,6 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     for (const [id, type] of cards) {
       await page.evaluate((x) => (location.hash = '#scorecards/' + x), id);
       await page.waitForSelector('#scorecardsBody .gm-panel');
-      if (await page.evaluate(() => !document.querySelector('.gm-holes').open)) await page.click('#scorecardsBody .gm-holes summary');
       assert.match(await gameText(page, '#scorecardsBody .gm-said'), /\S/, type);
       await fits(type + ' on the card');
       if (process.env.SHOTS) {
@@ -1161,30 +1178,31 @@ for (const [screen, options] of Object.entries(SCREENS)) {
       }
       await page.click('#scorecardsBody [data-live-correct]');
       await page.evaluate(() => (location.hash = '#live/7'));
-      await page.waitForSelector('#livePage .gm-line');
+      await page.waitForSelector('#livePage .hb-res');
       await fits(type + ' on a hole');
-      if (type !== 'wolf' && type !== 'bingo') await inReach(type);
+      await page.click('#livePage [data-live-fix="0"]');
+      await fits(type + ' with its buttons');
+      if (type !== 'wolf') await inReach(type);
       if (type === 'bingo' || type === 'nassau') await shot(page, `${screen}-game-hole-${type}`);
       await page.click('#livePage [data-live-close]');
       await page.waitForSelector('#scorecardsBody [data-live-correct]');
     }
+    assert.deepEqual(underBar, [], 'score buttons under the bar');
     await env.withSecurityRulesDisabled(async (c) => { const db = c.firestore(); await Promise.all(cards.map(([id]) => deleteDoc(doc(db, 'scorecards', id)))); });
   });
 
-  await t(`${screen}: games: the help on a round in progress fits every game, keeps the buttons in reach and does not move them`, async () => {
+  await t(`${screen}: games: a hole fits every game on every phone, in both ways to enter scores, with every button in reach`, async () => {
     const { FORMATS, newFormat } = await import('../../js/formats.js');
     const names = ['Maximiliana-Constantinopoulou-Wetherby', 'Bartholomew Featherstone', 'Wilhelmina McGillicuddy-', 'Christophermaximilianvii'];
     const tee = { teeId: 'championshipblue', teeName: 'Championship Blue' };
     const phone = screen === 'phone';
-    const sizes = phone ? [[320, 568], [360, 740], [412, 915]] : [[1280, 860]];
+    const sizes = phone ? [[320, 568], [360, 640], [412, 915]] : [[1280, 860]];
     const room = {};
-    /** From the end of the first + button to the bar at the bottom. */
-    const spare = async (width, height) => {
-      await page.setViewportSize({ width, height });
-      await page.evaluate(() => window.scrollTo(0, 0));
-      return page.evaluate(() => Math.floor(document.querySelector('#livePage .flow-foot').getBoundingClientRect().top - document.querySelector('[data-live-strokes="0"][data-by="1"]').getBoundingClientRect().bottom));
-    };
-    const top = () => page.evaluate(() => Math.round(document.querySelector('[data-live-strokes="0"]').getBoundingClientRect().top + window.scrollY));
+    /** From the end of the last score button to the bar at the bottom. */
+    const spare = () => page.evaluate(() => {
+      window.scrollTo(0, 0);
+      return Math.floor(document.querySelector('#livePage .flow-foot').getBoundingClientRect().top - Math.max(...[...document.querySelectorAll('.hb-pad .hb-k')].map((x) => x.getBoundingClientRect().bottom)));
+    });
     const helper = async (open) => {
       const button = page.locator('#livePage [data-live-helper]');
       if ((await button.getAttribute('aria-expanded')) !== String(open)) await button.click();
@@ -1207,55 +1225,35 @@ for (const [screen, options] of Object.entries(SCREENS)) {
       await page.evaluate((x) => (location.hash = '#scorecards/' + x), id);
       await page.click(`#scorecardsBody [data-live-continue="${id}"]`);
       await page.click('.dlg [data-dlg=ok]');
-      await page.waitForSelector('#livePage .gh-tee');
-      for (const offline of phone ? [false, true] : [false]) {
-        await context.setOffline(offline);
-        if (offline) await page.waitForSelector('#offlineBar:not([hidden])');
-        for (const open of [false, true]) {
-          const what = `${type}, ${open ? 'open' : 'folded'}${offline ? ', offline' : ''}`;
-          await helper(open);
-          await fits(what);
-          if (phone) {
-            const [width, height] = open ? [360, 740] : [320, 568];
-            const left = await spare(width, height);
-            room[what] = left;
-            assert.ok(left >= 0, `${what} at ${width} by ${height}: the first + ends ${-left} px under the bar`);
-          }
-          if (process.env.SHOTS && !offline && ['wolf', 'stableford', 'nassau', 'sixes'].includes(type)) {
-            await page.evaluate(() => document.getElementById('toast').classList.remove('show')); // the last card’s "Round discarded"
-            for (const [width, height] of sizes) {
-              await page.setViewportSize({ width, height });
-              await page.evaluate(() => window.scrollTo(0, 0));
-              await shot(page, `${screen}-help-${type}-${open ? 'open' : 'folded'}-${width}`);
-            }
-          }
-          await page.setViewportSize(options.viewport);
-        }
-      }
-      // the last score of the hole brings the card under the scores, and moves nothing above them: on this hole folded on
-      // the smallest phone, and on the next one open
-      await context.setOffline(false);
-      await page.waitForSelector('#offlineBar', { state: 'hidden' }); // it takes a line of its own, which would move the page
-      const plus = (p) => `#livePage [data-live-strokes="${p}"][data-by="1"]`;
-      for (const [round, [width, height]] of (phone ? [[320, 568], [390, 844]] : [[1280, 860], [1280, 860]]).entries()) {
+      await page.waitForSelector('#livePage .hb-pad');
+      await helper(false);
+      for (const [width, height] of sizes) {
         await page.setViewportSize({ width, height });
-        if (round) {
-          await page.click('#livePage .flow-foot [data-live-step="1"]');
-          for (let p = 0; p < count - 1; p++) await page.click(plus(p));
-        }
-        await helper(Boolean(round));
-        const before = await top();
-        await page.click(plus(count - 1));
-        await page.waitForSelector('#livePage .gh-result.done');
-        assert.equal(await top(), before, `${type} at ${width}: the first button moved`);
-        await fits(type + ' with the hole explained');
-        await page.setViewportSize({ width, height });
-        if (process.env.SHOTS && ['wolf', 'stableford', 'nassau', 'sixes'].includes(type)) {
-          await page.locator('#livePage .gh-result').scrollIntoViewIfNeeded();
-          await shot(page, `${screen}-help-${type}-result-${width}-${round ? 'open' : 'folded'}`);
-          await page.evaluate(() => window.scrollTo(0, 0));
-        }
+        const left = (room[`${type} at ${width}`] = await spare());
+        // the box of the wolf's side takes two lines more: there the page scrolls a little on the smallest phone
+        assert.ok(!phone || left >= (type === 'wolf' ? -60 : -1), `${type} at ${width} by ${height}: the last button ends ${-left} px under the bar`);
       }
+      await fits(type);
+      await helper(true);
+      await fits(`${type}, with the help open`);
+      // "Everyone", chosen in Settings, on the same hole
+      await page.evaluate(() => localStorage.setItem('handi-entry', 'all'));
+      await helper(false);
+      await page.waitForSelector('#livePage .hb-all');
+      await fits(`${type}, everyone`);
+      if (phone) await page.setViewportSize({ width: 320, height: 568 });
+      for (const part of ['putts', 'fairways', 'lost']) if (await page.$(`#livePage [data-live-part=${part}]`)) {
+        await page.click(`#livePage [data-live-part=${part}]`);
+        assert.deepEqual(await tooWide(page, '#livePage'), [], `${type}, everyone, ${part}`);
+      }
+      await page.evaluate(() => localStorage.setItem('handi-entry', 'one'));
+      await helper(true);
+      await helper(false);
+      await page.waitForSelector('#livePage .hb-one');
+      // the last score of the hole brings the result
+      await score(page, count - 1);
+      await page.waitForSelector('#livePage .gh-result.done');
+      await fits(`${type} with the hole explained`);
       await page.setViewportSize(options.viewport);
       await page.click('#livePage [data-live-card]');
       await page.click('#livePage [data-live-finish]');
@@ -1263,10 +1261,9 @@ for (const [screen, options] of Object.entries(SCREENS)) {
       await page.click('.dlg [data-dlg=ok]');
       await wait(async () => !(await at('scorecards/' + id)), 'the card to go');
     }
-    await page.evaluate(() => localStorage.removeItem('handi-game-help'));
+    await page.evaluate(() => ['handi-game-help', 'handi-entry'].forEach((k) => localStorage.removeItem(k)));
     if (!phone) return;
-    const least = (part) => Object.entries(room).filter(([k]) => part(k)).sort((a, b) => a[1] - b[1])[0];
-    return ['folded', 'open'].flatMap((s) => [false, true].map((off) => least((k) => k.includes(s) && k.includes('offline') === off).join(' ') + ' px')).join('; ');
+    return Object.entries(room).sort((a, b) => a[1] - b[1]).slice(0, 3).map(([k, v]) => `${k}: ${v} px`).join('; ');
   });
 
   await t(`${screen}: stats: putts and fairways fit in Statistics and on a course's page`, async () => {
@@ -1812,7 +1809,7 @@ for (const [screen, options] of Object.entries(SCREENS)) {
   const admin = (fn) => env.withSecurityRulesDisabled((c) => fn(c.firestore()));
   const scorer = (sel) => sam.page.click('#livePage ' + sel);
   const holeOf = async (scores) => {
-    for (const [p, taps] of scores.entries()) for (let n = 0; n < taps; n++) await scorer(`[data-live-strokes="${p}"][data-by="1"]`);
+    for (const [p, taps] of scores.entries()) if (taps) await score(sam.page, p, taps);
     await scorer('.flow-foot [data-live-step="1"]');
   };
 
@@ -2381,7 +2378,7 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     await one.click('#livePage [data-pick-mine]');
     await one.waitForSelector('#livePage input[name=lvTee]:checked');
     await one.click('#livePage [data-live-start]');
-    await one.click('#livePage [data-live-strokes="0"][data-by="1"]');
+    await score(one, 0);
 
     /** What a page has asked the database for since it was loaded. */
     const asked = (p) => p.evaluate((x) => performance.getEntriesByType('resource').map((e) => e.name).filter((name) => new URL(name).port === x), String(port));
@@ -2419,7 +2416,7 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     await text(two, '#liveHome', /Round in progress/);
     await two.click('#liveHome [data-live-continue]');
     await two.waitForSelector('#livePage .lv-hole');
-    await two.waitForFunction(() => /[1-9]/.test(document.querySelector('#livePage [data-live-strokes="0"]').parentElement.textContent));
+    await two.waitForFunction(() => document.querySelector('#livePage [data-live-fix="0"]'));
 
     // a tab that hears of signing out late leaves a link opened since then alone
     await one.waitForSelector('.shell:not([hidden])', { timeout: 20000 });

@@ -7,12 +7,12 @@
 //   shots       with handicap shots only: one whole number per player, for 18 holes
 //   nineIndex   true when the course's stroke indexes go from 1 to 9
 //   wolfFirst   wolf only: true when the wolf tees off first. Absent, the wolf tees off last
-//   marks       wolf and bingo only, one text per hole. Wolf: the partner's place ('0' to '3'), 'x' for alone, '' for not
-//               picked. Bingo: three characters, a place or '-', for first on the green, nearest the pin, first in the hole
+//   marks       wolf and bingo only, one text per hole. Wolf: the partner's place ('0' to '3'), 'x' for alone, 'xx' for
+//               blind (alone, chosen before anybody teed off, and worth double), '' for not picked. Bingo: three characters, a place or '-', for first on the green, nearest the pin, first in the hole
 // No names, account numbers or handicaps go in it, because everybody on the card can read it. Results are never stored:
 // standing() works them out from the card every time. Its texts hold players' names and are NOT escaped.
 
-import { courseHandicap } from './courses.js?v=20261225-18';
+import { courseHandicap } from './courses.js?v=20261226-4';
 
 export const LEAST_SHOTS = -10;
 export const MOST_SHOTS = 54;
@@ -76,7 +76,7 @@ export const FORMATS = [
   {
     type: 'wolf', name: 'Wolf', group: 'Something different', players: [3, 4], holes: [9, 18], pairs: '', shots: 'others',
     line: 'The wolf picks a partner, or plays alone',
-    rules: 'The wolf changes every hole, in the order of the card. After the tee shots the wolf picks a partner or plays alone, and the lower score of each side counts. The wolf and partner win 2 points each, or the others 3 each. Alone, the wolf wins 4, or the others 1 each. A tie gives nobody points.',
+    rules: 'The wolf changes every hole, in the order of the card. After the tee shots the wolf picks a partner or plays alone, and the lower score of each side counts. The wolf and partner win 2 points each, or the others 3 each. Alone, the wolf wins 4, or the others 1 each. Going blind, alone before anyone tees off, doubles that: 8, or 2 each. A tie gives nobody points.',
   },
   {
     type: 'nines', name: 'Nines', group: 'Something different', players: [3], holes: [9, 18], pairs: '', shots: 'others',
@@ -138,7 +138,7 @@ export function newFormat(type, { players, holes = 18, pairs = false, nineIndex 
 function validMark(type, mark, players, wolf) {
   if (mark === '') return true;
   if (typeof mark !== 'string') return false;
-  if (type === 'wolf') return mark === 'x' || (/^[0-3]$/.test(mark) && Number(mark) < players && Number(mark) !== wolf);
+  if (type === 'wolf') return wolfAlone(mark) || (/^[0-3]$/.test(mark) && Number(mark) < players && Number(mark) !== wolf);
   return /^[-0-3]{3}$/.test(mark) && [...mark].every((c) => c === '-' || Number(c) < players);
 }
 
@@ -198,10 +198,14 @@ export function shotsOn(card, p, i) {
 
 /* ---------------------------------------------------------------- marks */
 
+/** Does the wolf play without a partner? Blind is alone too. */
+export const wolfAlone = (mark) => mark === 'x' || mark === BLIND;
+/** The mark of a blind wolf: alone, doubled. firestore.rules lets a mark have only these characters. */
+export const BLIND = 'xx';
 /** The place of the wolf on hole `i`. */
 export const wolfOn = (card, i) => i % card.players.length;
-/** The places in the order they tee off on hole `i` of wolf: the others in the order of the card, going round, and the wolf last, or first. */
-export const wolfOrder = (card, i) => range(card.players.length).map((k) => (wolfOn(card, i) + (card.format.wolfFirst ? 0 : 1) + k) % card.players.length);
+/** The places in the order they tee off on hole `i` of wolf: the others in the order of the card, going round, and the wolf last, or first. A blind wolf is always first. */
+export const wolfOrder = (card, i) => range(card.players.length).map((k) => (wolfOn(card, i) + (card.format.wolfFirst || card.format.marks?.[i] === BLIND ? 0 : 1) + k) % card.players.length);
 
 /* ---------------------------------------------------------------- names */
 
@@ -421,7 +425,7 @@ export const decided = (up, left) => !left || up > left;
 /** The points of a net score on a hole. */
 export const stablefordPoints = (score, par) => Math.max(0, 2 + par - score);
 /** What each player of the side that wins a hole of wolf gets. */
-export const WOLF_POINTS = { pair: 2, againstPair: 3, alone: 4, againstAlone: 1 };
+export const WOLF_POINTS = { pair: 2, againstPair: 3, alone: 4, againstAlone: 1, blind: 8, againstBlind: 2 };
 
 /** Two scores as one number: the lower first, or the higher once one of them is 10 or more. */
 export function vegasNumber(scores) {
@@ -445,12 +449,13 @@ const POINTS = {
     return { points: nets.map((_, p) => Math.max(0, groups[0].includes(p) ? b - a : a - b)), text: `${Math.min(a, b)} v ${Math.max(a, b)}` };
   },
   wolf(nets, { mark, wolf, names }) {
-    const alone = mark === 'x';
+    const alone = wolfAlone(mark);
+    const how = mark === BLIND ? 'blind' : alone ? 'alone' : 'pair';
     const pack = alone ? [wolf] : [wolf, Number(mark)];
     const lowest = (mine) => Math.min(...nets.filter((_, p) => pack.includes(p) === mine));
     const [a, b] = [lowest(true), lowest(false)];
-    const prize = (p) => (a === b || pack.includes(p) !== (a < b) ? 0 : WOLF_POINTS[a < b ? (alone ? 'alone' : 'pair') : alone ? 'againstAlone' : 'againstPair']);
-    return { points: nets.map((_, p) => prize(p)), text: alone ? `${names[wolf]} alone` : `${names[wolf]} with ${names[Number(mark)]}` };
+    const prize = (p) => (a === b || pack.includes(p) !== (a < b) ? 0 : WOLF_POINTS[a < b ? how : `against${how[0].toUpperCase()}${how.slice(1)}`]);
+    return { points: nets.map((_, p) => prize(p)), text: alone ? `${names[wolf]} ${how}` : `${names[wolf]} with ${names[Number(mark)]}` };
   },
   // players with the same score share what their places are worth
   nines: (nets) => nets.map((n) => {

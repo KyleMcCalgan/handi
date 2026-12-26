@@ -21,24 +21,25 @@
 //   begun(id, card, friends, invited), share(id, kind), friends(), picker   joining (js/join-view.js)
 //   formatPicker, shared(uid)   the game the group plays (js/format-picker.js, js/live-start.js)
 
-import * as cd from './course-data.js?v=20261225-18';
-import * as sc from './scorecards-firebase.js?v=20261225-18';
-import * as lv from './live.js?v=20261225-18';
-import { cardPart, withCardPart } from './played.js?v=20261225-18';
-import { markOf } from './marks.js?v=20261225-18';
-import { describeError } from './firebase.js?v=20261225-18';
-import { cardFor, myRatingKey } from './courses.js?v=20261225-18';
-import { readKept, keep, deviceId } from './live-store.js?v=20261225-18';
-import { noteLive } from './splash.js?v=20261225-18';
-import { createLiveStart, avatar } from './live-start.js?v=20261225-18';
-import { cardTable, showSwitch } from './scorecards-view.js?v=20261225-18';
-import { buildFormat, handicapText, readHandicap, shotsOnTee } from './format-picker.js?v=20261225-18';
-import { lineHTML, waitingHTML, dotsHTML, needsIndex, wolfHTML, bingoHTML, wolfMark, bingoMark, gameHTML, resultHTML } from './format-view.js?v=20261225-18';
-import { showToast, confirmDialog, alertDialog, withUndo } from './dialog.js?v=20261225-18';
-import { gameHelp } from './game-helper.js?v=20261225-18';
-import { teeHTML, underHTML, spoken, setHelpOpen } from './game-helper-view.js?v=20261225-18';
-import { ballsText } from './lost-balls.js?v=20261225-18';
-import { savedText } from './connection.js?v=20261225-18';
+import * as cd from './course-data.js?v=20261226-4';
+import * as sc from './scorecards-firebase.js?v=20261226-4';
+import * as lv from './live.js?v=20261226-4';
+import { cardPart, withCardPart } from './played.js?v=20261226-4';
+import { describeError } from './firebase.js?v=20261226-4';
+import { cardFor, myRatingKey } from './courses.js?v=20261226-4';
+import { readKept, keep, deviceId } from './live-store.js?v=20261226-4';
+import { noteLive } from './splash.js?v=20261226-4';
+import { createLiveStart } from './live-start.js?v=20261226-4';
+import { avatar } from './avatar.js?v=20261226-4';
+import { cardTable, showSwitch, focusAgain } from './scorecards-view.js?v=20261226-4';
+import { buildFormat, handicapText, readHandicap, shotsOnTee } from './format-picker.js?v=20261226-4';
+import { waitingHTML, needsIndex, sheetHTML, resultHTML } from './format-view.js?v=20261226-4';
+import { boardHTML, bingoMark, newUi, everybodyIn, current, partsOf, entryStyle } from './hole-view.js?v=20261226-4';
+import { showToast, confirmDialog, alertDialog, withUndo } from './dialog.js?v=20261226-4';
+import { gameHelp } from './game-helper.js?v=20261226-4';
+import { spoken, setHelpOpen } from './game-helper-view.js?v=20261226-4';
+import { ballsText } from './lost-balls.js?v=20261226-4';
+import { savedText } from './connection.js?v=20261226-4';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -68,6 +69,10 @@ export function createLive(root, host) {
   const busy = new Set(); // outbox entries whose course is being saved
   let sub = null; // the screen shown: '' | hole number | 'card' | 'finish'; null when the page is not open
   let show = 'strokes';
+  let sheet = 'game'; // the half of the card on screen: 'game' or 'scores'
+  let ui = newUi(); // what is open on the hole shown (js/hole-view.js)
+  let uiFor = ''; // and which hole that is
+  let spots = {}; // where the markers of the game were, so that they can slide
   let direction = ''; // which way the next hole slides in
   let turnedOpen = false; // the card was opened by turning the phone
   let toLibrary = true;
@@ -398,15 +403,22 @@ export function createLive(root, host) {
   /** The holes before this one that lack somebody's score. */
   const unscored = (card, i) => card.pars.map((_, h) => h).filter((h) => h < i && card.players.some((x) => x.strokes[h] === null));
 
-  /** After a stroke index was typed: what the page says about the game, without disturbing the field. */
+  /** After a stroke index was typed: everything but the field itself, which must stay as it is. */
   function paintGame(card, i) {
-    root.querySelectorAll('[data-dots]').forEach((el) => (el.innerHTML = dotsHTML(card, Number(el.dataset.dots), i)));
-    for (const [cls, html] of [['.gm-line > span', lineHTML(card)], ['.gm-waiting', waitingHTML(card, i, unscored(card, i))]]) if (root.querySelector(cls)) root.querySelector(cls).innerHTML = html;
-    const help = gameHelp(card, i);
-    const tee = root.querySelector('.gh-tee');
-    if (tee) tee.outerHTML = teeHTML(help);
-    const under = root.querySelector('.gh-under');
-    if (under) under.innerHTML = underHTML(help);
+    root.querySelector('.gm-waiting').innerHTML = waitingHTML(card, i, unscored(card, i));
+    root.querySelector('.hb-board').innerHTML = boardHTML(card, i, ui, gameHelp(card, i));
+  }
+
+  /** The markers of the game slide from where they were, unless the screen was turned in between. */
+  function slide() {
+    const before = spots;
+    spots = { width: root.clientWidth };
+    const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || before.width !== spots.width;
+    for (const el of root.querySelectorAll('[data-k]')) {
+      const { k } = el.dataset;
+      spots[k] = el.offsetLeft;
+      if (!calm && k in before && before[k] !== spots[k]) el.animate?.([{ transform: `translateX(${before[k] - spots[k]}px)` }, { transform: 'none' }], { duration: 450, easing: 'ease-out' });
+    }
   }
 
   /* -------------------------------------------------------------- finish */
@@ -484,22 +496,6 @@ export function createLive(root, host) {
   const page = (cls, top, body, foot) => {
     root.innerHTML = `<div class="flow live ${cls}">${top}<div class="flow-body">${body}${error ? `<div class="rs-error" role="alert">${esc(error)}</div>` : ''}</div><footer class="flow-foot"><div class="flow-actions">${foot}</div></footer></div>`;
   };
-  const stepper = (what, p, value, name, mark = '') => `<div class="lv-step" role="group" aria-label="${esc(name)}">
-    <button type="button" data-live-${what}="${p}" data-by="-1" aria-label="One less">−</button><output class="${value === null ? 'none' : mark}">${value === null ? '–' : value}</output><button type="button" data-live-${what}="${p}" data-by="1" aria-label="One more">+</button></div>`;
-
-  function playerHTML(card, x, p, i) {
-    const t = lv.totals(card, p);
-    const par = card.pars[i];
-    const strokes = x.strokes[i];
-    const result = lv.resultName(strokes, par);
-    const total = t.toPar === null ? '' : t.toPar === 0 ? 'level' : signed(t.toPar);
-    const sides = [['left', 'L'], ['centre', 'C'], ['right', 'R']].map(([side, name]) => `<button type="button" class="${x.fairways[i] === side ? 'on' : ''}" aria-pressed="${x.fairways[i] === side}" data-live-side="${side}" data-player="${p}" aria-label="Fairway ${side}">${name}</button>`);
-    const extras = card.extras
-      ? `<div class="lv-extras"><span>Putts</span>${stepper('putts', p, x.putts[i], `Putts, ${x.name}`)}${par === 3 ? '' : `<div class="lv-sides" role="group" aria-label="Fairway, ${esc(x.name)}">${sides.join('')}</div>`}</div><div class="lv-extras lv-lost"><span aria-hidden="true">Lost</span>${stepper('lost', p, lv.countsLost(x) ? (x.lost[i] ?? 0) : null, `Balls lost, ${x.name}`)}</div>`
-      : '';
-    return `<div class="lv-player"><div class="lv-main">${avatar(x.name, p)}<div class="lv-name">${card.format?.shots ? `<div class="gm-named"><strong>${esc(x.name)}</strong><span class="gm-dots" data-dots="${p}">${dotsHTML(card, p, i)}</span></div>` : `<strong>${esc(x.name)}</strong>`}<span>${[total && `<b>${total}</b>`, result].filter(Boolean).join(' · ') || 'No score yet'}</span></div>${stepper('strokes', p, strokes, `Strokes, ${x.name}`, `mk ${markOf(strokes, par)}`)}</div>${extras}</div>`;
-  }
-
   // The course has no scorecard: par, and the stroke index if it is known, are filled in on the way round.
   // Handicap shots can need a stroke index on any card.
   function typedHTML(card, i) {
@@ -511,27 +507,26 @@ export function createLive(root, host) {
   }
 
   function holePage(i) {
-    const { card } = at();
+    const { id, card } = at();
+    const here = `${id} ${i} ${Boolean(fix)}`;
+    if (uiFor !== here) [ui, uiFor] = [newUi(), here];
     const n = lv.holeNumber(card, i);
-    const scored = (h) => card.players.every((x) => x.strokes[h] !== null);
-    const facts = [card.pars[i] ? `Par ${card.pars[i]}` : 'Par not entered', card.strokeIndex[i] ? `SI ${card.strokeIndex[i]}` : ''].filter(Boolean).join(' · ');
+    const facts = [card.pars[i] ? `Par ${card.pars[i]}` : 'Par not entered', card.strokeIndex[i] ? `Stroke index ${card.strokeIndex[i]}` : ''].filter(Boolean).join(' · ');
     const missed = unscored(card, i);
     const before = missed.map((h) => lv.holeNumber(card, h));
-    const strip = card.pars.map((_, h) => `<i class="${h === i ? 'here' : scored(h) ? 'done' : h < i ? 'gap' : ''}"></i>`).join('');
+    const strip = card.pars.map((_, h) => `<i class="${h === i ? 'here' : everybodyIn(card, h) ? 'done' : h < i ? 'gap' : ''}"></i>`).join('');
     const last = i === card.holes - 1;
-    const any = card.players.some((x) => x.strokes[i] !== null || x.putts[i] !== null || x.fairways[i] !== null || x.lost?.[i]) || Boolean(card.format?.marks?.[i]);
-    const line = lineHTML(card);
-    const help = gameHelp(card, i);
+    const go = everybodyIn(card, i) ? ' primary' : '';
     page(
       'live-hole',
-      `<header class="lv-hero"><div class="lv-top"><span>${fix ? 'Correcting · ' : ''}${esc(card.courseName)}</span><button type="button" data-live-close aria-label="${fix ? 'Close without saving' : 'Close. The round is kept'}">×</button></div>
+      `<header class="lv-hero"><div class="lv-top"><span>${fix ? 'Correcting · ' : ''}${esc(card.courseName)}</span><button type="button" class="words" data-live-hit>What do I hit?</button><button type="button" data-live-close aria-label="${fix ? 'Close without saving' : 'Close. The round is kept'}">×</button></div>
         <div class="lv-hole"><button type="button" data-live-step="-1" aria-label="Previous hole"${i ? '' : ' disabled'}>‹</button><div><h3>Hole ${n}</h3><span>${facts}</span></div><button type="button" data-live-step="1" aria-label="Next hole"${last ? ' disabled' : ''}>›</button></div>
-        <div class="lv-strip" aria-hidden="true">${strip}</div>${line ? `<button type="button" class="gm-line" data-live-card><span>${line}</span><i aria-hidden="true">›</i></button>` : ''}</header>`,
-      `<div class="flow-step ${direction}">${before.length ? `<p class="lv-missing">Score missing on ${listed(before)}</p>` : ''}${!fix && i === 0 && lv.holesPlayed(card) < 2 ? host.share(at().id, 'banner') : ''}${line ? `<div class="gm-waiting">${waitingHTML(card, i, missed)}</div>` : ''}${typedHTML(card, i)}${fix ? '' : teeHTML(help)}${wolfHTML(card, i)}<div class="lv-players">${card.players.map((x, p) => playerHTML(card, x, p, i)).join('')}</div>${bingoHTML(card, i)}${help ? `<div class="gh-under">${underHTML(help)}</div>` : ''}
-      <div class="lv-under"><button type="button" class="link-btn" data-live-hit>What do I hit?</button>${any ? '<button type="button" class="link-btn" data-live-clear>Clear this hole</button>' : ''}</div></div>`,
-      `<button type="button" class="btn" data-live-card>Scorecard</button>${last ? '<button type="button" class="btn primary" data-live-finish>Check and finish</button>' : `<button type="button" class="btn primary" data-live-step="1">Hole ${n + 1} ›</button>`}`,
+        <div class="lv-strip" aria-hidden="true">${strip}</div></header>`,
+      `<div class="flow-step ${direction}">${before.length ? `<p class="lv-missing">Score missing on ${listed(before)}</p>` : ''}${!fix && i === 0 && lv.holesPlayed(card) < 2 ? host.share(id, 'banner') : ''}<div class="gm-waiting">${waitingHTML(card, i, missed)}</div>${typedHTML(card, i)}<div class="hb-board">${boardHTML(card, i, ui, gameHelp(card, i))}</div></div>`,
+      `<button type="button" class="btn" data-live-card>Scorecard</button>${last ? `<button type="button" class="btn go${go}" data-live-finish>Check and finish</button>` : `<button type="button" class="btn go${go}" data-live-step="1">Hole ${n + 1} ›</button>`}`,
     );
     direction = '';
+    slide();
   }
 
   function cardPage() {
@@ -539,7 +534,7 @@ export function createLive(root, host) {
     page(
       'live-card',
       head(card.courseName, fix ? 'Correcting the scorecard. Tap a hole to change it' : 'Tap a hole to go to it'),
-      `${card.format ? gameHTML(card, { edit: true }) : '<div class="gm-add"><button type="button" class="link-btn" data-live-game>Add a game</button></div>'}${showSwitch(card, show)}${cardTable(card, { esc, signed, chosen: card.extras ? show : 'strokes', tap: true })}${fix ? '' : host.share(live.id)}`,
+      `${sheetHTML(card, showSwitch(card, show) + cardTable(card, { esc, signed, chosen: card.extras ? show : 'strokes', tap: true }), { shown: sheet, edit: true })}${fix ? '' : host.share(live.id)}`,
       `<button type="button" class="btn" data-live-go="${lv.holeNumber(card, card.hole)}">Hole ${lv.holeNumber(card, card.hole)}</button><button type="button" class="btn primary" data-live-finish>${fix ? 'Check and save' : 'Check and finish'}</button>`,
     );
   }
@@ -584,6 +579,7 @@ export function createLive(root, host) {
 
   function render() {
     document.body.classList.toggle('on-card', sub === 'card'); // on its side, a phone shows only the card
+    document.body.classList.toggle('on-hole', typeof sub === 'number' && loaded && Boolean(at())); // a hole fills the screen
     if (sub === null) return;
     if (!loaded) return void (root.innerHTML = '<div class="flow"><p class="hint">Loading your round…</p></div>');
     if (!at()) {
@@ -648,6 +644,7 @@ export function createLive(root, host) {
     const before = card.players;
     const { format } = card;
     change(lv.setMark(card.players.reduce((c, _, p) => lv.clearHole(c, p, i), card), i, ''));
+    ui = newUi();
     render();
     withUndo(`Hole ${lv.holeNumber(card, i)} cleared`, () => {
       if (at()?.id !== id) return;
@@ -657,6 +654,38 @@ export function createLive(root, host) {
       change(format?.marks && now.format?.type === format.type ? lv.setMark(scores, i, format.marks[i]) : scores);
       render();
     });
+  }
+
+  /** Changes what is open on the hole, and draws it. The focus stays where it was, or goes to the name or the result on top. */
+  function draw(el, changes = {}) {
+    Object.assign(ui, changes);
+    render();
+    if (!focusAgain(root, el)) root.querySelector('.hb-board h3')?.focus({ preventScroll: true });
+  }
+
+  /** A score, a stat or a mark was tapped: keeps it, shows what comes next, and says what it did to the game. */
+  function enter(el, next, changes = {}) {
+    const i = next.hole;
+    const was = spoken(gameHelp(at().card, i));
+    change(next);
+    draw(el, changes);
+    say(was, spoken(gameHelp(at().card, i)));
+  }
+
+  /** What to show after a score: the next player, or with "Everyone" the putts once all scores are in. */
+  function afterScore(card, next) {
+    const i = card.hole;
+    const shown = { cur: null, more: null, morePutts: null };
+    if (entryStyle() === 'one') return { ...shown, edit: false };
+    return !everybodyIn(card, i) && everybodyIn(next, i) && partsOf(next, i).length > 1 ? { ...shown, edit: true, part: 'putts' } : shown;
+  }
+
+  /** With "Everyone", the next thing comes up by itself once a thing is there for all of them, and the result after the last. */
+  function afterStat(next, part) {
+    const i = next.hole;
+    if (entryStyle() === 'one' || !everybodyIn(next, i) || next.players.some((x) => x[part][i] === null)) return {};
+    if (part === 'putts' && next.pars[i] !== 3 && next.players.some((x) => x.fairways[i] === null)) return { part: 'fairways' };
+    return { edit: false, cur: null };
   }
 
   function onClick(evt) {
@@ -676,26 +705,34 @@ export function createLive(root, host) {
     }
     const { card } = at();
     const i = card.hole;
-    const redraw = (next) => {
-      const { liveStrokes, livePutts, liveLost, liveSide, livePar, liveWolf, liveBingo, by, player } = el.dataset;
-      const was = spoken(gameHelp(card, i));
-      change(next);
-      render();
-      // the button that was pressed keeps the focus
-      const again = liveStrokes ? `[data-live-strokes="${liveStrokes}"][data-by="${by}"]` : livePutts ? `[data-live-putts="${livePutts}"][data-by="${by}"]` : liveLost ? `[data-live-lost="${liveLost}"][data-by="${by}"]` : liveSide ? `[data-live-side="${liveSide}"][data-player="${player}"]` : livePar ? `[data-live-par="${livePar}"]` : liveWolf ? `[data-live-wolf="${liveWolf}"]` : liveBingo ? `[data-live-bingo="${liveBingo}"][data-player="${player}"]` : '';
-      if (again) root.querySelector(again)?.focus({ preventScroll: true });
-      say(was, spoken(gameHelp(at().card, i)));
-    };
-    if ((el = hit('strokes'))) redraw(lv.stepStrokes(card, Number(el.dataset.liveStrokes), i, Number(el.dataset.by)));
-    else if ((el = hit('putts'))) redraw(lv.stepPutts(card, Number(el.dataset.livePutts), i, Number(el.dataset.by)));
-    else if ((el = hit('lost'))) redraw(lv.stepLost(card, Number(el.dataset.liveLost), i, Number(el.dataset.by)));
-    else if ((el = hit('side'))) redraw(lv.tapFairway(card, Number(el.dataset.player), i, el.dataset.liveSide));
-    else if ((el = hit('par'))) redraw(lv.setPar(card, i, Number(el.dataset.livePar)));
-    else if ((el = hit('wolf'))) redraw(lv.setMark(card, i, wolfMark(card, i, el.dataset.liveWolf)));
-    else if ((el = hit('bingo'))) redraw(lv.setMark(card, i, bingoMark(card, i, Number(el.dataset.liveBingo), Number(el.dataset.player))));
+    const pair = (text) => text.split(':').map(Number);
+    if ((el = hit('score'))) {
+      const next = lv.setStrokes(card, pair(el.dataset.liveScore)[0], i, pair(el.dataset.liveScore)[1]);
+      enter(el, next, afterScore(card, next));
+    } else if ((el = hit('putts'))) {
+      const [p, value] = pair(el.dataset.livePutts);
+      const next = lv.tapPutts(card, p, i, value);
+      enter(el, next, { cur: p, morePutts: null, ...afterStat(next, 'putts') });
+    } else if ((el = hit('side'))) {
+      const p = Number(el.dataset.player);
+      const next = lv.tapFairway(card, p, i, el.dataset.liveSide);
+      enter(el, next, { cur: p, ...afterStat(next, 'fairways') });
+    } else if ((el = hit('balls'))) {
+      const [p, value] = pair(el.dataset.liveBalls);
+      enter(el, lv.setLost(card, p, i, value), { cur: p });
+    } else if ((el = hit('more'))) draw(el, { more: el.dataset.liveMore === '' ? null : Number(el.dataset.liveMore) });
+    else if ((el = hit('more-putts'))) draw(el, { morePutts: el.dataset.liveMorePutts === '' ? null : Number(el.dataset.liveMorePutts) });
+    else if ((el = hit('cur'))) draw(el, { cur: Number(el.dataset.liveCur), more: null, morePutts: null });
+    else if ((el = hit('fix'))) draw(el, { cur: Number(el.dataset.liveFix), edit: true, part: 'strokes', more: null, morePutts: null });
+    else if ((el = hit('part'))) draw(el, { part: el.dataset.livePart, more: null, morePutts: null, edit: true });
+    else if ((el = hit('result'))) draw(el, { edit: false, cur: null });
+    else if ((el = hit('pick'))) draw(el, { pick: true, later: false });
+    else if ((el = hit('later'))) draw(el, { pick: false, later: true });
+    else if ((el = hit('wolf'))) enter(el, lv.setMark(card, i, el.dataset.liveWolf), { pick: false, later: false, cur: null });
+    else if ((el = hit('bingo'))) enter(el, lv.setMark(card, i, bingoMark(card, i, Number(el.dataset.liveBingo), Number(el.dataset.player))));
+    else if ((el = hit('par'))) enter(el, lv.setPar(card, i, Number(el.dataset.livePar)));
     else if (hit('game')) chooseGame();
     else if ((el = hit('helper'))) {
-      // what is on screen, not helpOpen(): until somebody chooses, that follows the height of the window, which may have changed
       setHelpOpen(el.getAttribute('aria-expanded') !== 'true');
       render();
       root.querySelector('[data-live-helper]')?.focus({ preventScroll: true });
@@ -706,6 +743,11 @@ export function createLive(root, host) {
     else if ((el = evt.target.closest('[data-card-shows]'))) {
       show = el.dataset.cardShows;
       render();
+      focusAgain(root, el);
+    } else if ((el = evt.target.closest('[data-card-sheet]'))) {
+      sheet = el.dataset.cardSheet;
+      render();
+      focusAgain(root, el);
     } else if (hit('card')) {
       turnedOpen = false;
       goTo('card', 'push');
@@ -863,7 +905,7 @@ export function createLive(root, host) {
     hide() {
       sub = null;
       hush();
-      document.body.classList.remove('on-card');
+      document.body.classList.remove('on-card', 'on-hole');
     },
     carryOn,
     correct,

@@ -1,13 +1,13 @@
-// How the game on a scorecard is shown: the line on the hole screen, the dots for handicap shots, the buttons for the
-// wolf and for bingo bango bongo, and the Game panel of the card, the live round and the finish page. The sums are in
-// js/formats.js, whose texts hold the players' names: everything that comes out of it is escaped here.
-// js/live-view.js hears the buttons: data-live-card, data-live-go, data-live-game, data-live-wolf, data-live-bingo.
+// How the game on a scorecard is shown away from the hole screen (js/hole-view.js): what it still needs, the Game half of the card,
+// and the result on the finish page. The sums are in js/formats.js, whose texts hold the players' names: everything that comes out
+// of it is escaped here. js/live-view.js hears the buttons: data-live-hole, data-live-go, data-live-game, data-card-sheet.
 
-import { standing, gaps, gameNames, fullNames, shotsOn, wolfOn, formatOf } from './formats.js?v=20261225-18';
-import { holeNumber } from './live.js?v=20261225-18';
-import { avatar } from './live-start.js?v=20261225-18';
-import { listed, rulesButton } from './format-picker.js?v=20261225-18';
-import { lastHoleHTML } from './game-helper-view.js?v=20261225-18';
+import { standing, playGame, gaps, gameNames, shotsOn, wolfOn, wolfAlone, BLIND, formatOf } from './formats.js?v=20261226-4';
+import { holeNumber } from './live.js?v=20261226-4';
+import { avatar } from './avatar.js?v=20261226-4';
+import { listed, rulesButton } from './format-picker.js?v=20261226-4';
+import { lastHoleHTML } from './game-helper-view.js?v=20261226-4';
+import { toPar, netToPar } from './hole-view.js?v=20261226-4';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -17,15 +17,9 @@ export const gameName = (card) => formatOf(card.format?.type)?.name || '';
 /** The card as it is judged at the end of a round: the hole on screen is no longer being played. */
 const ended = (card) => ({ ...card, status: 'finished' });
 
-/* ------------------------------------------------------- the hole screen */
+/* ------------------------------------------------------ what is missing */
 
 const WANTS = { score: 'a score', par: 'the par', index: 'the stroke index', wolf: 'a pick', bingo: 'the points' };
-
-/** What the line under the hole strip says. */
-export function lineHTML(card) {
-  const now = standing(card);
-  return now ? `<strong>${esc(now.name)}</strong> <span>${esc(now.result || now.headline)}</span>` : '';
-}
 
 /** The hole that holds the game up, as a line that opens it. Not for the hole on screen, or one in `told`. */
 export function waitingHTML(card, i, told = []) {
@@ -35,63 +29,8 @@ export function waitingHTML(card, i, told = []) {
   return `<button type="button" class="link-btn gm-wait" data-live-go="${n}">${esc(gameName(card))} needs ${WANTS[wait.needs]} on hole ${n}</button>`;
 }
 
-/** A dot for each shot a player gets on this hole, and a ring for one given back. */
-export function dotsHTML(card, p, i) {
-  const n = card.format?.shots ? shotsOn(card, p, i) : 0;
-  if (!n) return '';
-  const many = Math.abs(n);
-  return `${`<i class="${n < 0 ? 'back' : ''}" aria-hidden="true"></i>`.repeat(many)}<span class="rs-hidden">${n < 0 ? 'gives back ' : ''}${many} ${many === 1 ? 'shot' : 'shots'}</span>`;
-}
-
 /** Do the shots of this game wait for stroke indexes the card does not have? */
 export const needsIndex = (card) => Boolean(card.format?.shots) && card.strokeIndex.some((v, i) => v === null && card.players.some((_, p) => shotsOn(card, p, i) === null));
-
-/** Who the wolf plays with on hole `i`. */
-export function wolfHTML(card, i) {
-  if (card.format?.type !== 'wolf') return '';
-  const wolf = wolfOn(card, i);
-  const pick = card.format.marks[i];
-  const names = gameNames(card);
-  const full = fullNames(card);
-  const button = (value, name, label) => `<button type="button" class="${pick === value ? 'on' : ''}" aria-pressed="${pick === value}" data-live-wolf="${value}" aria-label="${esc(label)}">${esc(name)}</button>`;
-  const partners = names.map((name, p) => (p === wolf ? '' : button(String(p), name, `${full[p]} is the partner`))).join('');
-  return `<section class="gm-marks gm-wolf" role="group" aria-label="The wolf’s pick"><div class="gm-ask">${avatar(card.players[wolf].name, wolf)}<span><strong>${esc(names[wolf])}</strong> is the wolf</span>${button('x', 'Alone', 'The wolf plays alone')}</div><div class="gm-picks">${partners}</div></section>`;
-}
-
-const POINTS = ['First on the green', 'Nearest the pin', 'First in the hole'];
-
-/** As few letters of each name as tell the players apart. */
-function letters(names) {
-  const low = names.map((x) => [...x.toLowerCase()]);
-  return names.map((name, p) => {
-    const n = [1, 2, 3].find((k) => low.every((x, q) => q === p || x.slice(0, k).join('') !== low[p].slice(0, k).join('')));
-    return n ? [...name].slice(0, n).join('').trim() : `${[...name][0]}${p + 1}`;
-  });
-}
-
-/** The three points of bingo bango bongo on hole `i`. */
-export function bingoHTML(card, i) {
-  if (card.format?.type !== 'bingo') return '';
-  const mark = card.format.marks[i] || '---';
-  const names = fullNames(card);
-  const short = letters(card.players.map((x) => x.name));
-  const rows = POINTS.map((what, k) => {
-    const buttons = card.players.map((_, p) => {
-      const on = mark[k] === String(p);
-      return `<button type="button" class="${on ? 'on' : ''}" aria-pressed="${on}" data-live-bingo="${k}" data-player="${p}" aria-label="${esc(names[p])}"><span class="lv-avatar p${p}" aria-hidden="true">${esc(short[p])}</span></button>`;
-    });
-    return `<div class="gm-point${mark[k] === '-' ? '' : ' given'}" role="group" aria-label="${what}"><span>${what}</span><div>${buttons.join('')}</div></div>`;
-  });
-  return `<section class="gm-marks gm-bingo">${rows.join('')}</section>`;
-}
-
-/** A hole's mark after a tap. A second tap on the same button takes it off again. */
-export const wolfMark = (card, i, value) => (card.format.marks[i] === value ? '' : value);
-export function bingoMark(card, i, k, p) {
-  const mark = [...(card.format.marks[i] || '---')];
-  mark[k] = mark[k] === String(p) ? '-' : String(p);
-  return mark.join('') === '---' ? '' : mark.join('');
-}
 
 /* -------------------------------------------------------- the Game panel */
 
@@ -108,36 +47,126 @@ function missingHTML(card, now, tap) {
 
 const partsHTML = (now) => (now.parts.length ? `<ul class="gm-parts">${now.parts.map((x) => `<li><span>${esc(x.name)}</span><b>${esc(x.text)}</b></li>`).join('')}</ul>` : '');
 
-let holesOpen = false; // the list of holes stays open while the page is drawn again
-document.addEventListener('toggle', (evt) => evt.target.matches?.('.gm-holes') && (holesOpen = evt.target.open), true);
+/* ---- the holes: each game tells them in its own way, a line at a time */
 
-/** A row for each hole that counts: who won it, or everybody's points. */
-function holesHTML(card, now) {
-  const counted = now.holes.map((x, i) => x && { ...x, i }).filter(Boolean);
-  if (!counted.length) return '';
-  const points = counted.some((x) => x.points);
-  const row = (x) => {
-    const n = `<th scope="row">${holeNumber(card, x.i)}</th>`;
-    if (!x.points) return `<tr>${n}<td${points ? ` colspan="${card.players.length}"` : ''}>${esc(x.text)}</td></tr>`;
-    return `<tr${x.text ? ' class="with"' : ''}>${n}${x.points.map((v, p) => `<td class="${x.winners.includes(p) ? 'won' : ''}"><b>${esc(v)}</b></td>`).join('')}</tr>${x.text ? `<tr class="gm-note"><td></td><td colspan="${x.points.length}">${esc(x.text)}</td></tr>` : ''}`;
-  };
-  const names = fullNames(card);
-  const head = points ? `<thead><tr><th scope="col">Hole</th>${card.players.map((x, p) => `<th scope="col">${avatar(x.name, p)}<span class="rs-hidden">${esc(names[p])}</span></th>`).join('')}</tr></thead>` : '';
-  return `<details class="fold gm-holes"${holesOpen ? ' open' : ''}><summary>Hole by hole</summary><table class="${points ? 'points' : ''}">${head}<tbody>${counted.map(row).join('')}</tbody></table></details>`;
+const range = (n) => Array.from({ length: n }, (_, i) => i);
+const faces = (card, places) => places.map((p) => avatar(card.players[p].name, p)).join('');
+const coins = (n) => `<span class="hb-coins" aria-hidden="true">${'<i></i>'.repeat(Math.min(n, 6))}</span>`;
+const MATCHES = ['match', 'nassau', 'sixes'];
+
+/** The lines, with a name for what is green in them, or ''. With `edit` a line opens its hole. */
+function storyHTML(card, now, edit) {
+  const { type, marks, sides } = card.format;
+  const names = gameNames(card);
+  const played = range(card.holes).filter((i) => now.holes[i]);
+  if (!played.length) return { key: '', lines: '<p class="hint">Each hole shows here once everybody has a score.</p>' };
+  const line = (i, cls, html, first = holeNumber(card, i)) => (edit ? `<button type="button" class="gs-line ${cls}" data-live-hole="${i}" aria-label="Go to hole ${holeNumber(card, i)}: ${esc(now.holes[i].winners.length ? listed(now.holes[i].winners.map((p) => names[p])) : 'nobody')}"><i>${first}</i>${html}</button>` : `<div class="gs-line ${cls}"><i>${first}</i>${html}</div>`);
+
+  if (type === 'match') {
+    const { sides: [a, b] } = playGame(card).matches[0];
+    let up = 0;
+    const side = (group) => `<span>${faces(card, group)}<b>${esc(listed(group.map((p) => names[p])))}</b></span>`;
+    const lines = played.map((i) => {
+      const [w] = now.holes[i].winners;
+      const won = w === undefined ? 0 : a.includes(w) ? 1 : -1;
+      up += won;
+      const cell = (mine, ahead) => `<span class="${mine ? 'won' : ahead ? '' : 'level'}">${ahead > 0 ? `${ahead} up` : !ahead && (mine || !won) ? 'Level' : ''}</span>`;
+      return line(i, 'ladder', cell(won > 0, up) + cell(won < 0, -up));
+    });
+    return { key: 'Won the hole', lines: `<div class="gs-line gs-head ladder"><i></i>${side(a)}${side(b)}</div>${lines.join('')}` };
+  }
+  if (type === 'skins') {
+    const { at, carried } = playGame(card);
+    const lines = [];
+    let from = 0;
+    const holes = (to) => (from === to ? holeNumber(card, to) : `${holeNumber(card, from)}–${holeNumber(card, to)}`);
+    for (const i of played) {
+      const [p] = now.holes[i].winners;
+      if (p === undefined) continue;
+      const n = i - from + 1;
+      lines.push(line(i, 'pot', `<span class="who">${faces(card, [p])}<b>${esc(names[p])}</b></span>${coins(n)}<b class="n">${n}</b>`, holes(i)));
+      from = i + 1;
+    }
+    const n = carried + (at < card.holes ? 1 : 0);
+    if (n) lines.push(`<div class="gs-line pot still"><i>${holes(carried ? at - 1 : at)}</i><span>${at === card.holes ? 'Tied, left over' : carried ? 'Tied, still in the pot' : 'Up next'}</span>${coins(n)}<b class="n">${n}</b></div>`);
+    return { key: '', lines: lines.join('') };
+  }
+  if (type === 'wolf') {
+    const lines = played.map((i) => {
+      const { winners, points } = now.holes[i];
+      const wolf = wolfOn(card, i);
+      const won = winners.includes(wolf);
+      const n = winners.length ? `${points[winners[0]]} ${points[winners[0]] === 1 ? 'pt' : 'pts'}` : '';
+      return line(i, 'pays', `<span class="who">${faces(card, wolfAlone(marks[i]) ? [wolf] : [wolf, Number(marks[i])])}<b>${marks[i] === BLIND ? 'Blind' : wolfAlone(marks[i]) ? 'Alone' : ''}</b></span><span class="${won ? 'won' : ''}">${!n ? 'Tied' : won ? `Wolf wins ${n}` : `Others win ${n}`}</span>`);
+    });
+    return { key: '', lines: lines.join('') };
+  }
+  if (MATCHES.includes(type) || type === 'rabbit') {
+    return { key: '', lines: played.map((i) => { const { winners, text } = now.holes[i]; return line(i, 'pays', `<span class="who">${faces(card, winners)}<b>${winners.length ? esc(listed(winners.map((p) => names[p]))) : ''}</b></span><span class="${winners.length ? 'won' : ''}">${type === 'rabbit' ? esc(text.replace(/^.* (takes|keeps) it$/, (_, what) => (what === 'takes' ? 'Takes it' : 'Kept'))) : winners.length ? 'Won' : 'Halved'}</span>`); }).join('') };
+  }
+  // the others: a column for each player, or for each side
+  const groups = sides ? [0, 1].map((s) => range(card.players.length).filter((p) => sides[p] === s)) : range(card.players.length).map((p) => [p]);
+  const total = groups.map(() => 0);
+  const running = type === 'stroke';
+  const against = running && played.every((i) => card.pars[i] !== null);
+  const low = type === 'bestball';
+  const lines = played.map((i) => {
+    const { points, winners } = now.holes[i];
+    const cells = groups.map(([p], g) => {
+      total[g] += points[p] - (against ? card.pars[i] : 0);
+      return points[p];
+    });
+    const best = running ? Math.min(...total) : null;
+    return line(i, 'cols', groups.map(([p], g) => `<span class="${(running ? total[g] === best : winners.includes(p)) ? 'won' : ''}">${running ? (against ? toPar(total[g]) : total[g]) : type === 'par' ? (cells[g] > 0 ? '+1' : cells[g] < 0 ? '−1' : '0') : cells[g]}</span>`).join(''));
+  });
+  return { key: running ? 'In the lead after that hole' : low ? 'Best score on the hole' : 'Most points on the hole', lines: `<div class="gs-line gs-head cols"><i>Hole</i>${groups.map((g) => `<span>${faces(card, g)}<span class="rs-hidden">${esc(listed(g.map((p) => names[p])))}</span></span>`).join('')}</div>${lines.join('')}` };
 }
 
 /**
- * The whole game: how it stands, its parts, everybody's score and the holes. '' for a card without one. `edit` is for
- * whoever scores the round: the game can be changed, and the holes that need something open.
+ * The whole game: how it stands, everybody's score and the holes. '' for a card without one. `edit` is for whoever scores the
+ * round: the game can be changed, and the holes open.
  */
 export function gameHTML(card, { edit = false } = {}) {
   const now = standing(card);
   if (!now) return '';
   const said = now.result || now.headline;
-  const names = fullNames(card);
-  const rows = now.rows.map((x) => `<li class="${x.lead ? 'lead' : ''}"><span class="gm-who">${x.players.map((p) => avatar(card.players[p].name, p)).join('')}<span><strong>${esc(listed(x.players.map((p) => names[p])))}</strong>${x.detail ? `<small>${esc(x.detail)}</small>` : ''}</span></span><b>${esc(x.score)}</b></li>`);
-  return `<section class="gm-panel" aria-label="Game"><div class="gm-top"><h3>${esc(now.name)}</h3>${rulesButton(now.type, now.name)}${edit ? '<button type="button" class="link-btn" data-live-game>Change</button>' : ''}</div>
-    ${said ? `<p class="gm-said">${esc(said)}</p>` : ''}${missingHTML(card, now, edit)}${partsHTML(now)}${!edit && card.status === 'playing' ? lastHoleHTML(card) : ''}${rows.length ? `<ul class="gm-rows">${rows.join('')}</ul>` : ''}${holesHTML(card, now)}</section>`;
+  const names = gameNames(card);
+  const left = card.holes - playGame(card).at;
+  const against = now.type === 'stroke' ? (p) => netToPar(card, p, now.counted) : () => null;
+  const rows = now.type === 'match' ? [] : now.rows.map((x) => { const n = against(x.players[0]); return `<li class="${x.lead ? 'lead' : ''}">${faces(card, x.players)}<small>${esc(listed(x.players.map((p) => names[p])))}</small><b>${esc(n === null || x.score === '–' ? x.score : toPar(n))}</b></li>`; });
+  const { key, lines } = storyHTML(card, now, edit);
+  return `<section class="gm-panel" aria-label="Game"><div class="gs-sum"><h3 class="gm-said">${esc(said || 'Not started')}</h3>${left && !/to play$/.test(said) ? `<span>${left} to play</span>` : ''}</div>
+    ${missingHTML(card, now, edit)}${partsHTML(now)}${!edit && card.status === 'playing' ? lastHoleHTML(card) : ''}${rows.length ? `<ul class="gm-rows">${rows.join('')}</ul>` : ''}
+    ${key ? `<div class="gs-key"><i></i>${key}</div>` : ''}<div class="gs-holes">${lines}</div>
+    <div class="gs-more">${rulesButton(now.type, now.name)}${edit ? '<button type="button" class="link-btn" data-live-game>Change game</button>' : ''}</div></section>`;
+}
+
+/**
+ * A scorecard's page in two halves with a switch: the game, and all scores (`scores`, from js/scorecards-view.js). Without a game
+ * there are only the scores. Both are always there: a phone on its side shows the scores, whatever the switch says.
+ */
+export function sheetHTML(card, scores, { shown = 'game', edit = false } = {}) {
+  const game = gameHTML(card, { edit });
+  if (!game) return `${edit ? '<div class="gm-add"><button type="button" class="link-btn" data-live-game>Add a game</button></div>' : ''}${scores}`;
+  const on = shown === 'scores' ? 'scores' : 'game';
+  const tab = (value, text) => `<button type="button" aria-pressed="${on === value}" data-card-sheet="${value}">${text}</button>`;
+  return `<div class="hb-seg gs-switch" role="group" aria-label="What to show">${tab('game', esc(gameName(card)))}${tab('scores', 'All scores')}</div><div class="gs-game"${on === 'game' ? '' : ' hidden'}>${game}</div><div class="gs-scores"${on === 'scores' ? '' : ' hidden'}>${scores}</div>`;
+}
+
+/** One more thing to say about the result, or ''. */
+function besides(card, now) {
+  const names = gameNames(card);
+  const { type } = card.format;
+  const won = card.players.map((_, p) => now.holes.filter((x) => x?.winners.includes(p)).length);
+  if (type === 'skins') {
+    let from = 0;
+    const pots = now.holes.flatMap((x, i) => { if (!x?.winners.length) return []; const pot = { p: x.winners[0], n: i - from + 1, i }; from = i + 1; return [pot]; });
+    const big = pots.sort((a, b) => b.n - a.n)[0];
+    return big?.n > 1 ? `Biggest pot: ${names[big.p]} took ${big.n} skins on hole ${holeNumber(card, big.i)}` : '';
+  }
+  if (type === 'wolf') { const most = Math.max(...won); return most ? `Most holes won: ${listed(names.filter((_, p) => won[p] === most))}, ${most}` : ''; }
+  if (type === 'match') return playGame(card).matches[0].sides.map((g) => `${listed(g.map((p) => names[p]))} ${won[g[0]]}`).join(', ').replace(/^/, 'Holes won: ');
+  return type === 'stroke' && card.format.shots ? 'After handicap shots' : '';
 }
 
 /** The result above the players on the finish page, with what is missing. */
@@ -145,5 +174,8 @@ export function resultHTML(card) {
   const now = standing(ended(card));
   if (!now) return '';
   const said = now.result || now.headline;
-  return `<section class="rv-card gm-result" aria-label="Game"><span>${esc(now.name)}</span>${said ? `<strong>${esc(said)}</strong>` : ''}${partsHTML(now)}${missingHTML(ended(card), now, true)}</section>`;
+  const best = now.rows.filter((x) => x.lead);
+  const top = best.length < now.rows.length ? best.flatMap((x) => x.players) : [];
+  const more = said ? besides(card, now) : '';
+  return `<section class="gm-result" aria-label="Game">${top.length ? `<div class="faces">${faces(card, top)}</div>` : ''}<span>${esc(now.name)}</span>${said ? `<strong>${esc(said)}</strong>` : ''}${more ? `<p>${esc(more)}</p>` : ''}${partsHTML(now)}${missingHTML(ended(card), now, true)}</section>`;
 }

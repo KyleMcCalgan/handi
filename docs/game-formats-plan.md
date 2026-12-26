@@ -80,6 +80,8 @@ others, lower net of each side:
 
 - Wolf and partner win: 2 points each. The others win: 3 points each.
 - The wolf wins alone: 4 points. The wolf loses alone: 1 point to each of the others.
+- **Blind** (since 26 December 2026): the wolf says so before anyone tees off, tees off first and plays alone. Winning is worth 8 points,
+  losing 2 to each of the others.
 - A tie gives nobody points.
 
 ### Holes that cannot be worked out yet
@@ -193,7 +195,7 @@ format: {
 }
 ```
 
-- `marks` for wolf: the partner's place on the card (`'0'` to `'3'`), `'x'` for alone, `''` for not picked. For bingo: three characters, a place or
+- `marks` for wolf: the partner's place on the card (`'0'` to `'3'`), `'x'` for alone, `'xx'` for blind, `''` for not picked. For bingo: three characters, a place or
   `'-'` for each of the three points, such as `'02-'`.
 - **No names and no account numbers in here.** Deleting an account (`js/delete-account.js`) takes the name out of `players` and nothing else.
 - Results are never stored. They are always worked out from the card, so they cannot disagree with the scores.

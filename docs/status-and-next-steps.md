@@ -1,8 +1,29 @@
 # Status and next steps
 
-Last updated 25 December 2026. The live site is version `20261225-9`. The published Firestore rules match `firestore.rules`.
+Last updated 26 December 2026. The live site is version `20261226-4`. The published Firestore rules match `firestore.rules`.
 
 ## Done
+
+### The live scorecard, made again (26 December 2026)
+
+| Area | What exists now |
+| --- | --- |
+| Entering scores | One tap on the score itself, for all fourteen games and for just scoring. **One by one** (the default) shows one player and goes on to the next; **Everyone** shows a list for the scores, then the putts, fairways and lost balls. The choice is in Settings, **Scoring a round**, kept on each device (`handi-entry`). Putts go up to 10. `js/hole-view.js`. |
+| The buttons | With one player to go, each score says what it does to the game: win, halve, take 3 skins. |
+| After the hole | The result takes the place of the buttons, with a line for each player that opens them again. |
+| Matchplay, strokeplay, skins, wolf | A rope, a field, a pot of coins, and the choices of the wolf in the order of the tee. The other games have the same screen without a picture. |
+| Wolf | **Go blind**: 8 points, or 2 to each of the others. Kept as `'xx'`, which the published rules already allow. |
+| The scorecard | Two halves: the game, told hole by hole, and **All scores**. `js/format-view.js`. |
+| Finishing | A banner with who won, and one more thing about the round. |
+| Firestore rules | Not changed. |
+
+A phone that still has an older version leaves a game with a blind wolf off the card until it is updated; the scores are not affected.
+
+**To try on real phones**
+
+- [ ] A whole round one by one, and one with Everyone: which one is quicker?
+- [ ] Wolf, with a partner, alone, blind, and a pick that is made after the scores.
+- [ ] The smallest phone in the group, in the sun.
 
 ### Badges (25 December 2026, `badges-plan.md` steps 1 to 5, `badges-contract.md`)
 

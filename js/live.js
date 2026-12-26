@@ -17,11 +17,11 @@
 //   format                        the game the group plays, described in formats.js. Not there: just scoring
 // Every function returns a new card and leaves the one it was given alone.
 
-import { validHoleScores } from './prince.js?v=20261225-18';
-import { MOST_PUTTS, validPutts, validFairways } from './hole-stats.js?v=20261225-18';
-import { MOST_LOST, validLost, validLostTotal } from './lost-balls.js?v=20261225-18';
-import { validHolePars, validStrokeIndex } from './courses.js?v=20261225-18';
-import { readFormat } from './formats.js?v=20261225-18';
+import { validHoleScores } from './prince.js?v=20261226-4';
+import { MOST_PUTTS, validPutts, validFairways } from './hole-stats.js?v=20261226-4';
+import { MOST_LOST, validLost, validLostTotal } from './lost-balls.js?v=20261226-4';
+import { validHolePars, validStrokeIndex } from './courses.js?v=20261226-4';
+import { readFormat } from './formats.js?v=20261226-4';
 
 export const MAX_PLAYERS = 4;
 export const MOST_STROKES = 15;
@@ -77,31 +77,21 @@ export const withoutGone = (card, theirs) =>
 
 const withPlayer = (card, p, change) => ({ ...card, players: card.players.map((x, i) => (i === p ? { ...x, ...change(x) } : x)) });
 
-/** The first tap on + or − fills in par (4 when it is not known yet); putts never stay above the strokes. */
-export function stepStrokes(card, p, i, by) {
-  return withPlayer(card, p, (x) => {
-    const strokes = x.strokes[i] === null ? (card.pars[i] ?? 4) : clamp(x.strokes[i] + by, 1, MOST_STROKES);
-    return { strokes: put(x.strokes, i, strokes), putts: put(x.putts, i, x.putts[i] === null ? null : Math.min(x.putts[i], strokes)) };
-  });
+/** The score of a hole. Putts never stay above the strokes. */
+export function setStrokes(card, p, i, value) {
+  const strokes = clamp(value, 1, MOST_STROKES);
+  return withPlayer(card, p, (x) => ({ strokes: put(x.strokes, i, strokes), putts: put(x.putts, i, x.putts[i] === null ? null : Math.min(x.putts[i], strokes)) }));
 }
 
-/** The first tap fills in 2. */
-export function stepPutts(card, p, i, by) {
-  return withPlayer(card, p, (x) => {
-    const most = Math.min(MOST_PUTTS, x.strokes[i] ?? MOST_PUTTS);
-    return { putts: put(x.putts, i, x.putts[i] === null ? Math.min(2, most) : clamp(x.putts[i] + by, 0, most)) };
-  });
-}
+/** The putts of a hole. The number that is there already takes it off again. */
+export const tapPutts = (card, p, i, value) =>
+  withPlayer(card, p, (x) => ({ putts: put(x.putts, i, x.putts[i] === value ? null : clamp(value, 0, Math.min(MOST_PUTTS, x.strokes[i] ?? MOST_PUTTS))) }));
 
 export const tapFairway = (card, p, i, side) =>
   withPlayer(card, p, (x) => ({ fairways: put(x.fairways, i, x.fairways[i] === side ? null : side) }));
 
-/** Balls lost: the first tap on + is one, on − none. */
-export const stepLost = (card, p, i, by) =>
-  withPlayer(card, p, (x) => {
-    const lost = x.lost || empty(card.holes);
-    return { lost: put(lost, i, clamp((lost[i] ?? 0) + by, 0, MOST_LOST)) };
-  });
+/** Balls lost on a hole. */
+export const setLost = (card, p, i, value) => withPlayer(card, p, (x) => ({ lost: put(x.lost || empty(card.holes), i, clamp(value, 0, MOST_LOST)) }));
 
 /** Has this player counted the balls they lost? */
 export const countsLost = (x) => Boolean(x.lost?.some((v) => v !== null));

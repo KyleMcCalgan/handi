@@ -121,6 +121,8 @@ test('wolf, with a partner and alone', () => {
   const alone = stands('wolf', 1);
   assert.deepEqual(alone.holes.slice(0, 3).map((h) => h.points), [[4, 0, 0, 0], [1, 0, 1, 1], [0, 0, 0, 0]]);
   assert.deepEqual(texts(alone, [0, 1, 2]), ['Ann alone', 'Ben alone', 'Cat alone']);
+  const blind = stands('wolf', 2);
+  assert.deepEqual(blind.holes.slice(0, 2).map((h) => h.points), [[8, 0, 0, 0], [2, 0, 2, 2]]);
 });
 
 test('nines: every kind of tie, and a tie made by shots', () => {

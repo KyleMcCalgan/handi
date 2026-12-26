@@ -244,6 +244,20 @@ test('wolf: with a partner, alone, and the wolf changes every hole', () => {
   assert.deepEqual([0, 1, 2].map((p) => points(three, p)), [[0, 0], [0, 2], [3, 2]]);
 });
 
+test('a blind wolf plays for double: 8, or 2 to each of the others, and tees off first', () => {
+  const marks = ['xx', 'xx', 'xx', ...Array(15).fill('')];
+  const s = stands('wolf', ['353', '444', '445', '444'], { format: { marks } });
+  assert.deepEqual(s.holes.slice(0, 3).map((h) => h.points), [[8, 0, 0, 0], [0, 0, 0, 0], [2, 2, 0, 2]]);
+  assert.deepEqual(texts(s).slice(0, 3), ['Ann blind', 'Bob blind', 'Cat blind']);
+  const card = game('wolf', ['4', '4', '4', '4'], { format: { marks: ['', 'xx', 'x', ...Array(15).fill('')] } });
+  assert.deepEqual([0, 1, 2].map((i) => fm.wolfOrder(card, i)), [[1, 2, 3, 0], [1, 2, 3, 0], [3, 0, 1, 2]]);
+  assert.deepEqual([fm.wolfAlone('x'), fm.wolfAlone(fm.BLIND), fm.wolfAlone('2'), fm.wolfAlone('')], [true, true, false, false]);
+  const kept = { type: 'wolf', marks };
+  assert.deepEqual(fm.readFormat(kept, { players: 4, holes: 18 }).marks, marks);
+  // firestore.rules: every mark together is at most 54 of these letters
+  assert.match(Array(18).fill(fm.BLIND).join(''), /^[-x0-3]{0,54}$/);
+});
+
 test('wolf stops at a hole whose pick was forgotten, and goes on when it is filled in', () => {
   const marks = ['1', '', 'x', ...Array(15).fill('')];
   const card = game('wolf', ['344', '444', '443', '444'], { format: { marks } });
@@ -413,7 +427,7 @@ test('readFormat gives null for rubbish and never throws', () => {
     { type: 'stableford', sides: null }, { type: 'skins', shots: 5 }, { type: 'skins', shots: null }, { type: 'skins', shots: [1, 2, 3] }, { type: 'skins', shots: [1, 2, 3, 55] },
     { type: 'skins', shots: [1, 2, 3, -11] }, { type: 'skins', shots: [1, 2, 3, 1.5] }, { type: 'skins', shots: [1, 2, 3, '4'] }, { type: 'skins', shots: [1, 2, 3, NaN] },
     { type: 'wolf' }, { type: 'wolf', marks: 'x' }, { ...wolf, marks: wolf.marks.slice(1) }, { type: 'wolf', marks: Array(18) },
-    ...['0', '4', 'xx', 1, null, {}].map((v) => mark('wolf', v)), ...['01', '0123', '014', 'x12', 12, null].map((v) => mark('bingo', v)),
+    ...['0', '4', 'xxx', 'x1', 'b', 1, null, {}].map((v) => mark('wolf', v)), ...['01', '0123', '014', 'x12', 12, null].map((v) => mark('bingo', v)),
   ];
   for (const v of rubbish) assert.equal(fm.readFormat(v, { players: 4, holes: 18 }), null, JSON.stringify(v));
   assert.equal(fm.readFormat(mark('wolf', '3'), { players: 3, holes: 18 }), null, 'a partner who is not there');

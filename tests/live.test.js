@@ -11,10 +11,7 @@ const card = (extra = {}) =>
   });
 /** Scores holes from..to-1 for a player at `over` par. */
 const score = (c, p, from, to, over = 1) => {
-  for (let i = from; i < to; i++) {
-    c = lv.stepStrokes(c, p, i, 1);
-    for (let n = 0; n < over; n++) c = lv.stepStrokes(c, p, i, 1);
-  }
+  for (let i = from; i < to; i++) c = lv.setStrokes(c, p, i, (c.pars[i] ?? 4) + over);
   return c;
 };
 
@@ -33,17 +30,20 @@ test('a new card takes the holes being played from the course', () => {
   assert.ok(!JSON.stringify(card()).includes('undefined') && !('uid' in card().players[1]));
 });
 
-test('the first tap is par, and putts stay within the strokes', () => {
-  let c = lv.stepStrokes(card(), 0, 0, -1);
+test('a score is set in one tap, and putts stay within the strokes', () => {
+  let c = lv.setStrokes(card(), 0, 0, 4);
   assert.equal(c.players[0].strokes[0], 4);
   assert.equal(c.players[1].strokes[0], null);
-  c = lv.stepPutts(c, 0, 0, 1);
+  c = lv.tapPutts(c, 0, 0, 2);
   assert.equal(c.players[0].putts[0], 2);
-  for (let i = 0; i < 5; i++) c = lv.stepStrokes(c, 0, 0, -1);
+  assert.equal(lv.tapPutts(c, 0, 0, 2).players[0].putts[0], null, 'a second tap takes it off');
+  assert.equal(lv.tapPutts(c, 0, 0, 9).players[0].putts[0], 4, 'no more putts than strokes');
+  c = lv.setStrokes(c, 0, 0, 1);
   assert.deepEqual([c.players[0].strokes[0], c.players[0].putts[0]], [1, 1]);
-  for (let i = 0; i < 20; i++) c = lv.stepStrokes(c, 0, 0, 1);
+  assert.equal(lv.setStrokes(c, 0, 0, 0).players[0].strokes[0], 1);
+  c = lv.setStrokes(c, 0, 0, 99);
   assert.equal(c.players[0].strokes[0], lv.MOST_STROKES);
-  assert.equal(lv.stepStrokes(card({ libraryCard: null }), 0, 0, 1).players[0].strokes[0], 4);
+  assert.equal(lv.tapPutts(c, 0, 0, 10).players[0].putts[0], 10);
   c = lv.tapFairway(c, 0, 0, 'left');
   assert.equal(c.players[0].fairways[0], 'left');
   assert.equal(lv.tapFairway(c, 0, 0, 'left').players[0].fairways[0], null);
@@ -67,7 +67,7 @@ test('totals, missing holes and when to send a copy', () => {
 
 test('a full card becomes a round against par, with putts and fairways', () => {
   let c = score(card(), 0, 0, 18);
-  c = lv.tapFairway(lv.tapFairway(lv.stepPutts(c, 0, 0, 1), 0, 0, 'centre'), 0, 2, 'left');
+  c = lv.tapFairway(lv.tapFairway(lv.tapPutts(c, 0, 0, 2), 0, 0, 'centre'), 0, 2, 'left');
   const round = lv.playerRound('abc', c, 0, { ratingSet: 'men', rating: { rating: 71.2, slope: 128, source: 'official' } });
   assert.equal(round.id, 'sc-abc');
   assert.equal(round.scorecardId, 'abc');
@@ -104,7 +104,7 @@ test('a round waits for the pars it needs', () => {
 test('a correction changes the score and leaves notes, qualifying and rating', () => {
   const c = score(card(), 0, 0, 18);
   const saved = { ...lv.playerRound('a', c, 0, { ratingSet: 'men', rating: { rating: 71, slope: 120, source: 'mine' } }), notes: 'Windy', qualifying: false };
-  const round = lv.correctedRound(saved, lv.stepStrokes(c, 0, 4, 1));
+  const round = lv.correctedRound(saved, lv.setStrokes(c, 0, 4, PARS[4] + 2));
   assert.deepEqual([round.score, round.notes, round.qualifying, round.rating, round.scorecardId], [91, 'Windy', false, 71, 'a']);
   assert.equal(round.holeScores[4], 2);
   assert.equal(lv.correctedRound(saved, lv.clearHole(c, 0, 17)).holes, 9);
@@ -128,7 +128,7 @@ test('a card typed on the way round goes to the library, with or without stroke 
 });
 
 test('a card comes back from the database as it was sent', () => {
-  let c = lv.setSave(lv.tapFairway(lv.stepPutts(score(card(), 1, 2, 5), 1, 3, 1), 0, 0, 'left'), 1, 'none');
+  let c = lv.setSave(lv.tapFairway(lv.tapPutts(score(card(), 1, 2, 5), 1, 3, 2), 0, 0, 'left'), 1, 'none');
   const sent = lv.toDocument(c);
   assert.equal(sent.strokes.length, 36);
   assert.deepEqual(Object.keys(sent.players[1]), ['name', 'teeId', 'teeName', 'save']);
@@ -181,7 +181,7 @@ test('balls lost: counted once one is tapped, kept only then, and part of the ro
   let c = score(card(), 0, 0, 18);
   assert.ok(!('lost' in lv.toDocument(c)), 'an older app or rule never sees an empty list');
   assert.ok(!('lost' in lv.scoreFields(c, 0)), 'not counted is not the same as none');
-  c = lv.stepLost(lv.stepLost(c, 0, 2, 1), 0, 2, 1);
+  c = lv.setLost(c, 0, 2, 2);
   assert.equal(lv.totals(c, 0).lost, 2);
   assert.equal(lv.totals(c, 1).lost, null);
   assert.deepEqual(lv.scoreFields(c, 0).lost, [0, 0, 2, ...Array(15).fill(0)]);
@@ -193,7 +193,7 @@ test('balls lost: counted once one is tapped, kept only then, and part of the ro
   assert.equal(lv.totals(back, 1).lost, null);
   assert.ok(!('lost' in back));
   assert.equal(lv.totals(lv.clearHole(c, 0, 2), 0).lost, null);
-  for (let n = 0; n < 12; n++) c = lv.stepLost(c, 0, 0, 1);
+  c = lv.setLost(c, 0, 0, 12);
   assert.equal(c.players[0].lost[0], 9);
 });
 
@@ -201,7 +201,7 @@ test('a clean round is said at the end, and nine holes keep the total', () => {
   let c = lv.setNoneLost(score(card(), 0, 0, 18), 0, true);
   assert.deepEqual(lv.scoreFields(c, 0).lost, Array(18).fill(0));
   assert.ok(!('lost' in lv.scoreFields(lv.setNoneLost(c, 0, false), 0)));
-  c = lv.stepLost(lv.stepLost(score(card(), 0, 0, 9), 0, 1, 1), 0, 12, 1);
+  c = lv.setLost(lv.setLost(score(card(), 0, 0, 9), 0, 1, 1), 0, 12, 1);
   assert.equal(lv.scoreFields(c, 0).lostTotal, 1, 'only the nine that is saved');
 });
 
@@ -209,7 +209,7 @@ test('correcting a card keeps balls lost that were typed on the round, unless th
   const c = score(card(), 0, 0, 18);
   const saved = { holes: 18, notes: 'x', lostTotal: 3 };
   assert.equal(lv.correctedRound(saved, c).lostTotal, 3);
-  const counted = lv.correctedRound(saved, lv.stepLost(c, 0, 0, 1));
+  const counted = lv.correctedRound(saved, lv.setLost(c, 0, 0, 1));
   assert.equal(counted.lost[0], 1);
   assert.ok(!('lostTotal' in counted));
 });

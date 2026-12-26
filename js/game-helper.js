@@ -2,7 +2,7 @@
 // and why. Pure, no DOM (tests/game-helper.test.js); js/game-helper-view.js draws it. Every number comes from js/formats.js.
 // The texts hold the players' names and are NOT escaped. The plan is docs/game-helpers-plan.md.
 
-import { playGame, standing, shotsOn, net, wolfOn, wolfOrder, gameNames, listed, vegasNumber, stablefordPoints, decided, WOLF_POINTS } from './formats.js?v=20261225-18';
+import { playGame, standing, shotsOn, net, wolfOn, wolfOrder, wolfAlone, BLIND, gameNames, listed, vegasNumber, stablefordPoints, decided, WOLF_POINTS } from './formats.js?v=20261226-4';
 
 const MOST_STROKES = 15; // as in live.js, which this file does not need otherwise
 const range = (n) => Array.from({ length: n }, (_, i) => i);
@@ -184,10 +184,10 @@ const TEE = {
   wolf(x) {
     const n = x.all.length;
     const order = wolfOrder(x.card, x.i);
-    const { pair, againstPair, alone, againstAlone } = WOLF_POINTS;
+    const { pair, againstPair, alone, againstAlone, blind, againstBlind } = WOLF_POINTS;
     return [
       `Tee order: ${order.map((p) => x.names[p]).join(', ')}.`,
-      `Partner: ${pair} points each if you win, ${againstPair} ${n === 3 ? 'to the other player' : 'to each of the others'} if you lose. Alone: ${alone}, or ${againstAlone} to each of the others.`,
+      `Partner: ${pair} points each if you win, ${againstPair} ${n === 3 ? 'to the other player' : 'to each of the others'} if you lose. Alone: ${alone}, or ${againstAlone} to each of the others. Blind: ${blind}, or ${againstBlind} each.`,
       x.left > 1 ? `Next wolf: ${x.names[wolfOn(x.card, x.i + 1)]}, on hole ${x.no + 1}.` : 'This is the last hole.',
     ];
   },
@@ -315,6 +315,39 @@ function partnerToScore(x, open) {
   return lines.length ? told('Only the better score counts', lines) : null;
 }
 
+/** What each score would do for player `p`, in a word or two for the buttons: { 3: 'Win', 4: 'Halve' }. {} while that cannot be said. */
+const WORD = {
+  match: (x, p) => { const h = x.after.holes[x.i]; return !h ? '' : !h.winners.length ? 'Halve' : h.winners.includes(p) ? 'Win' : 'Lose'; },
+  skins: (x, p) => { const w = x.after.holes[x.i].winners; return !w.length ? 'Tie' : w[0] === p ? `Take ${x.before.carried + 1}` : 'No skin'; },
+  rabbit(x, p) {
+    const { holder } = x.after;
+    const had = x.before.holder;
+    return holder === p ? (had === p ? 'Keep it' : 'Take it') : had === p ? 'Lose it' : x.after.holes[x.i].winners.length ? 'Miss' : 'Tie';
+  },
+  vegas(x, p) { const [a, b] = mineAndTheirs(x, p); return a ? `+${a}` : b ? `−${b}` : 'Tie'; },
+  highlow(x, p) { const [a, b] = mineAndTheirs(x, p); return `${a}–${b}`; },
+  wolf(x, p) { const { points } = x.after.holes[x.i]; return points[p] ? count(points[p], 'pt') : points.some(Boolean) ? 'Lose' : 'Tie'; },
+  nines: (x, p) => count(x.after.holes[x.i].points[p], 'pt'),
+};
+WORD.nassau = WORD.sixes = WORD.match;
+
+export function scoreWords(card, i, p, scores) {
+  if (!card.format) return {};
+  const x = look(card, i);
+  const { type, par } = x;
+  const n = x.shotsFor(p);
+  if (n === null) return {};
+  // against par nobody else matters
+  if (type === 'stableford') return par === null ? {} : Object.fromEntries(scores.map((v) => [v, count(stablefordPoints(v - n, par), 'pt')]));
+  if (type === 'par') return par === null ? {} : Object.fromEntries(scores.map((v) => [v, ['Lose', 'Halve', 'Win'][Math.sign(par + n - v) + 1]]));
+  if (!WORD[type] || !x.ready || x.all.some((q) => q !== p && card.players[q].strokes[i] === null)) return {};
+  return Object.fromEntries(scores.map((v) => {
+    const tried = withStrokes(card, p, i, v);
+    const after = playGame(cardBefore(tried, i + 1));
+    return [v, after.holes[i] ? WORD[type]({ ...x, card: tried, after }, p) : ''];
+  }));
+}
+
 /* ------------------------------------------------------ after the hole */
 
 const REL = (n) => (n === 0 ? 'par' : `${Math.abs(n)} ${n < 0 ? 'under' : 'over'} par`);
@@ -407,13 +440,15 @@ const AFTER = {
     const { points } = x.after.holes[x.i];
     const mark = x.card.format.marks[x.i];
     const wolf = wolfOn(x.card, x.i);
-    const pack = mark === 'x' ? [wolf] : [wolf, Number(mark)];
+    const solo = wolfAlone(mark);
+    const pack = solo ? [wolf] : [wolf, Number(mark)];
     const others = x.all.filter((p) => !pack.includes(p));
     const got = x.all.filter((p) => points[p]);
-    const alone = mark === 'x' ? ' alone' : '';
     if (!got.length) return ['Tied, no points', `${x.list(x.lowest(pack))} for the wolf’s side, ${x.list(x.lowest(others))} for the others.`];
     const won = got.includes(wolf);
-    const main = won ? `${x.team(pack)} ${verb(pack, 'wins', 'win')}${alone}, ${count(points[got[0]], 'point')}${pack.length > 1 ? ' each' : ''}` : `${x.team(others)} ${verb(others, 'beats', 'beat')} the wolf, ${count(points[got[0]], 'point')}${others.length > 1 ? ' each' : ''}`;
+    const n = count(points[got[0]], 'point');
+    const way = mark === BLIND ? 'blind' : 'alone';
+    const main = solo ? (won ? `${x.names[wolf]} beats ${others.length > 2 ? 'all three' : 'both'} ${way}, ${n}` : `${x.names[wolf]} loses ${way}, ${n} each to the others`) : won ? `${x.team(pack)} win, ${n} each` : `${x.team(others)} ${verb(others, 'beats', 'beat')} the wolf, ${n}${others.length > 1 ? ' each' : ''}`;
     return [main, won ? beats(x, pack, others) : beats(x, others, pack)];
   },
   nines(x) {
