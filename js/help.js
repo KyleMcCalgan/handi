@@ -125,7 +125,7 @@ const HELP = {
     text:
       'How far the ball carries in the air with each club, at half, three-quarter and full swing. Use your normal shot, not your best one.\n\n' +
       'Total is where a full swing stops after the roll. Not sure of a number? Calculate carry averages a few shots, leaving out mishits, and saves only the answer.\n\n' +
-      'Clubs are listed longest first. Leave out any swing you do not use, and add a note for anything worth remembering.',
+      'Clubs are listed longest first. You can add each club’s loft in degrees and a note for anything worth remembering.',
   }),
   gaps: () => ({
     title: 'Gaps between clubs',

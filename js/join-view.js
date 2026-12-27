@@ -17,17 +17,17 @@
 // there when something changes. A round that has not started has only a code (js/lobby.js): whoever joins it waits on the
 // Join page, and the scorer's phone invites them to the card when it starts. Buttons anywhere with data-join="<action>" are heard here.
 
-import * as cd from './course-data.js?v=20261226-4';
-import * as sc from './scorecards-firebase.js?v=20261226-4';
-import * as jn from './joining.js?v=20261226-4';
-import { cardPart } from './played.js?v=20261226-4';
-import { pictureOf, drawPicture, captionFor, pictureName } from './scorecard-image.js?v=20261226-4';
-import { newCode } from './codes.js?v=20261226-4';
-import { MAX_PLAYERS, handicapOf, playerRound, roundIdFor, saveKind } from './live.js?v=20261226-4';
-import { describeError } from './firebase.js?v=20261226-4';
-import { avatar } from './avatar.js?v=20261226-4';
-import { showToast, confirmDialog, alertDialog } from './dialog.js?v=20261226-4';
-import { savedText, askAgain } from './connection.js?v=20261226-4';
+import * as cd from './course-data.js?v=20261227-1';
+import * as sc from './scorecards-firebase.js?v=20261227-1';
+import * as jn from './joining.js?v=20261227-1';
+import { cardPart } from './played.js?v=20261227-1';
+import { pictureOf, drawPicture, captionFor, pictureName } from './scorecard-image.js?v=20261227-1';
+import { newCode } from './codes.js?v=20261227-1';
+import { MAX_PLAYERS, handicapOf, playerRound, roundIdFor, saveKind } from './live.js?v=20261227-1';
+import { describeError } from './firebase.js?v=20261227-1';
+import { avatar } from './avatar.js?v=20261227-1';
+import { showToast, confirmDialog, alertDialog } from './dialog.js?v=20261227-1';
+import { savedText, askAgain } from './connection.js?v=20261227-1';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);

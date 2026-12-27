@@ -5,7 +5,7 @@ import {
   CLUB_NAMES, STARTER_SET, RULES_CLUBS, MAX_DISTANCE,
 } from '../js/yardage.js';
 
-const club = (id, name, half, threeQuarter, full, notes = '', extra = {}) => ({ id, name, notes, miss: '', half, threeQuarter, full, total: null, ...extra });
+const club = (id, name, half, threeQuarter, full, notes = '', extra = {}) => ({ id, name, notes, miss: '', loft: null, half, threeQuarter, full, total: null, ...extra });
 const BAG = [club('pw', 'Pitching wedge', 60, 85, 110), club('d', 'Driver', null, null, 210), club('7', '7 iron', 80, 115, 140), club('8', '8 iron', null, null, 137)];
 
 test('every whole yard survives being kept in metres', () => {
@@ -41,6 +41,20 @@ test('an untouched distance keeps its saved value in the other unit', () => {
   const saved = [club('a', '7 iron', null, null, 140)];
   assert.equal(readClubs([{ id: 'a', name: '7 iron', full: '153' }], 'yd', saved).clubs[0].full, 140);
   assert.equal(readClubs([{ id: 'a', name: '7 iron', full: '154' }], 'yd', saved).clubs[0].full, 140.82);
+});
+
+test('loft is optional, can be fractional, and is saved independently of distance units', () => {
+  const row = { id: 'd', name: 'Driver' };
+  const { clubs } = readClubs([{ ...row, loft: '10.5' }], 'yd');
+  assert.equal(clubs[0].loft, 10.5);
+  assert.equal(normalizeClub(clubs[0]).loft, 10.5);
+  assert.equal(normalizeClub({ ...row, loft: '10.5' }).loft, null);
+  assert.equal(readClubs([{ ...row, loft: '0' }], 'm').clubs[0].loft, 0);
+  for (const loft of ['-1', '90.1', 'x']) assert.equal(readClubs([{ ...row, loft }], 'm').field, 'loft');
+  const cleared = readClubs([{ ...row, loft: '' }], 'm').clubs;
+  assert.equal(cleared[0].loft, null);
+  assert.deepEqual(clubChanges(clubs, cleared).set, cleared);
+  assert.deepEqual(clubChanges(cleared, clubs).set, clubs);
 });
 
 test('the editor names the club that needs fixing', () => {

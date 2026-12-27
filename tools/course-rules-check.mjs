@@ -315,11 +315,13 @@ await check('an admin can replace a rating and keep any tag; an adder can only r
   await ok(updateDoc(doc(as('adder1'), 'courses/royaldurban/tees/white'), { men: block('adder1', 'official', { rating: 70 }) }));
 });
 
-await check('a yardage book club has a name, notes and up to three sensible distances, and is private', async () => {
+await check('a yardage book club is private and accepts optional distances, loft and miss', async () => {
   const club = { name: '7 iron', notes: '' };
   const ref = (uid) => doc(as(uid), 'users/u1/clubs/c1');
   await ok(setDoc(ref('u1'), club));
   await ok(setDoc(ref('u1'), { ...club, notes: 'Ball back', half: 80, threeQuarter: 109.73, full: 137.16, total: 150, miss: 'shortRight' }));
+  for (const loft of [0, 10.5, 90]) await ok(setDoc(ref('u1'), { ...club, loft }));
+  for (const loft of [-1, 90.1, '10.5', null]) await no(setDoc(ref('u1'), { ...club, loft }));
   await no(setDoc(ref('u1'), { ...club, miss: 'sideways' }));
   await no(setDoc(ref('u1'), { ...club, total: 401 }));
   await no(setDoc(ref('u1'), { name: '7 iron' }));

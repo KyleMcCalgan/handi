@@ -17,16 +17,16 @@
 
 import {
   UNIT_NAMES, SWINGS, DISTANCES, MISSES, CLUB_NAMES, STARTER_SET, MAX_CLUBS, RULES_CLUBS, MAX_NAME, MAX_NOTES, MAX_DISTANCE,
-  MIN_SHOTS, MAX_SHOTS, fromMetres, toMetres, sortClubs, readClubs, clubChanges, fullGaps, carryFrom, withCarry,
-} from './yardage.js?v=20261226-4';
-import { createClubFinder } from './club-finder.js?v=20261226-4';
+  MAX_LOFT, MIN_SHOTS, MAX_SHOTS, fromMetres, toMetres, sortClubs, readClubs, clubChanges, fullGaps, carryFrom, withCarry,
+} from './yardage.js?v=20261227-1';
+import { createClubFinder } from './club-finder.js?v=20261227-1';
 
 const $ = (id) => document.getElementById(id);
 const newId = () => 'c-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
 
 let ctx = null;
 let host = null;
-let draft = null; // { unit, rows: [{ id, name, notes, miss, half, threeQuarter, full, total }] } while editing
+let draft = null; // { unit, rows } while editing
 let finders = []; // this page's and the pop-up's
 const calc = { shots: [] }; // the shots in Calculate carry, in metres; only the answer is saved
 
@@ -40,11 +40,11 @@ const box = (title, value, hint = '') =>
 
 function tableHTML(clubs) {
   const e = ctx.esc;
-  const cell = (v) => `<td class="num">${v === null ? '<span class="muted">—</span>' : fromMetres(v, ctx.unit)}</td>`;
+  const cell = (v) => `<td class="num">${v ?? '<span class="muted">—</span>'}</td>`;
   return `<div class="tablewrap"><table class="table yb-table">
-    <thead><tr><th scope="col">Club</th>${SWINGS.map((s) => `<th scope="col">${s.label}</th>`).join('')}<th scope="col">Total</th></tr></thead>
+    <thead><tr><th scope="col">Club</th><th scope="col">Loft</th>${SWINGS.map((s) => `<th scope="col">${s.label}</th>`).join('')}<th scope="col">Total</th></tr></thead>
     <tbody>${clubs
-      .map((c) => `<tr><th scope="row"><strong>${e(c.name)}</strong>${under(c) ? `<span class="hint">${e(under(c))}</span>` : ''}</th>${DISTANCES.map((key) => cell(c[key])).join('')}</tr>`)
+      .map((c) => `<tr><th scope="row"><strong>${e(c.name)}</strong>${under(c) ? `<span class="hint">${e(under(c))}</span>` : ''}</th>${cell(c.loft == null ? null : `${c.loft}°`)}${DISTANCES.map((key) => cell(c[key] === null ? null : fromMetres(c[key], ctx.unit))).join('')}</tr>`)
       .join('')}</tbody></table></div>
     <p class="hint yb-foot">Carry in ${UNIT_NAMES[ctx.unit].toLowerCase()}. Total is a full swing with the roll.${clubs.length > RULES_CLUBS ? ` The Rules of Golf allow ${RULES_CLUBS} clubs and a putter in a round, and you have ${clubs.length} here.` : ''}</p>`;
 }
@@ -55,6 +55,7 @@ function rowHTML(r) {
   const who = e(r.name || 'New club');
   return `<div class="yb-row" data-yb-row="${id}">
       <div class="formfield yb-name"><label for="yb-name-${id}">Club</label><input id="yb-name-${id}" data-yb-field="name" maxlength="${MAX_NAME}" autocomplete="off" value="${e(r.name)}"></div>
+      <div class="formfield"><label for="yb-loft-${id}">Loft (°)</label><input id="yb-loft-${id}" data-yb-field="loft" type="number" inputmode="decimal" min="0" max="${MAX_LOFT}" step="any" value="${e(r.loft)}" aria-label="${who}, loft in degrees"></div>
       ${[...SWINGS, { key: 'total', label: 'Total', name: 'Total with roll' }].map((s) => `<div class="formfield"><label for="yb-${s.key}-${id}">${s.label}</label><input id="yb-${s.key}-${id}" data-yb-field="${s.key}" type="number" inputmode="numeric" min="1" max="${MAX_DISTANCE}" step="1" value="${e(r[s.key])}" aria-label="${who}, ${s.name.toLowerCase()}"></div>`).join('')}
       <div class="formfield yb-miss"><label for="yb-miss-${id}">Usual miss</label><select id="yb-miss-${id}" data-yb-field="miss"><option value="">None</option>${Object.entries(MISSES).map(([key, label]) => `<option value="${key}"${key === r.miss ? ' selected' : ''}>${label}</option>`).join('')}</select></div>
       <div class="formfield yb-notes"><label for="yb-notes-${id}">Note</label><input id="yb-notes-${id}" data-yb-field="notes" maxlength="${MAX_NOTES}" autocomplete="off" placeholder="Optional" value="${e(r.notes)}"></div>
@@ -83,14 +84,14 @@ function renderClubs(clubs) {
   if (!draft) $('ybClubsBody').innerHTML = tableHTML(clubs);
 }
 
-const blankRow = (name) => ({ id: newId(), name, notes: '', miss: '', half: '', threeQuarter: '', full: '', total: '' });
+const blankRow = (name) => ({ id: newId(), name, notes: '', miss: '', loft: '', half: '', threeQuarter: '', full: '', total: '' });
 
 function startEditing(names = []) {
   const text = (v) => (v === null ? '' : String(fromMetres(v, ctx.unit)));
   draft = {
     unit: ctx.unit,
     rows: [
-      ...sortClubs(ctx.clubs || []).map((c) => ({ id: c.id, name: c.name, notes: c.notes, miss: c.miss, half: text(c.half), threeQuarter: text(c.threeQuarter), full: text(c.full), total: text(c.total) })),
+      ...sortClubs(ctx.clubs || []).map((c) => ({ id: c.id, name: c.name, notes: c.notes, miss: c.miss, loft: String(c.loft ?? ''), half: text(c.half), threeQuarter: text(c.threeQuarter), full: text(c.full), total: text(c.total) })),
       ...names.map(blankRow),
     ],
   };
@@ -112,10 +113,10 @@ function addRow(name) {
 
 function saveClubs() {
   const before = ctx.clubs || [];
-  const { clubs, error, row } = readClubs(draft.rows, draft.unit, before);
+  const { clubs, error, row, field = 'name' } = readClubs(draft.rows, draft.unit, before);
   if (error) {
     $('ybMsg').textContent = error;
-    $('yb-name-' + draft.rows[row].id).focus();
+    $(`yb-${field}-${draft.rows[row].id}`).focus();
     return;
   }
   const changes = clubChanges(before, clubs);

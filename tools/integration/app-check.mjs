@@ -1373,7 +1373,7 @@ await t('yardage book: start from a standard set, fill in distances, and save th
   assert.ok(!q('[data-yb-add="7 iron"]'), 'a club in the list is not offered again');
   click(q('[data-yb-remove]', ybRow('5 wood')));
   assert.ok(q('[data-yb-add="5 wood"]'), 'a removed club can be added back');
-  ybFill('Driver', { full: '210', total: '230', miss: 'right' });
+  ybFill('Driver', { full: '210', total: '230', miss: 'right', loft: '10.5' });
   ybFill('7 iron', { half: '80', threeQuarter: '115', full: '140', notes: 'Ball <b>back</b>' });
   ybFill('8 iron', { full: '137' });
   ybFill('Pitching wedge', { half: '60', threeQuarter: '85', full: '50' });
@@ -1385,6 +1385,8 @@ await t('yardage book: start from a standard set, fill in distances, and save th
   ybSubmit();
   await until(async () => (await myClubs()).length === 12, 'the clubs to be saved');
   const seven = (await myClubs()).find((c) => c.name === '7 iron');
+  assert.equal((await myClubs()).find((c) => c.name === 'Driver').loft, 10.5);
+  assert.match(text(q('.yb-table tbody tr')), /10\.5°/);
   assert.deepEqual([seven.half, seven.threeQuarter, seven.full, seven.notes], [80, 115, 140, 'Ball <b>back</b>']);
   assert.deepEqual(qa('.yb-table tbody strong').slice(0, 4).map(text), ['Driver', '7 iron', '8 iron', 'Pitching wedge']);
   assert.ok(!q('.yb-table b'), 'notes are shown as text');

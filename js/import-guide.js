@@ -6,11 +6,11 @@
 // change this too. tests/import-guide.test.js checks the examples, and tools/integration/app-check.mjs imports one.
 // Nothing touches the document until initImportGuide().
 
-import { RATING_MIN, RATING_MAX, SLOPE_MIN, SLOPE_MAX } from './courses.js?v=20261226-4';
-import { LOWEST_HOLE, HIGHEST_HOLE } from './prince.js?v=20261226-4';
-import { MOST_PUTTS } from './hole-stats.js?v=20261226-4';
-import { MOST_LOST, MOST_LOST_ROUND } from './lost-balls.js?v=20261226-4';
-import { MISSES, MAX_CLUBS, MAX_NAME, MAX_NOTES, MAX_DISTANCE } from './yardage.js?v=20261226-4';
+import { RATING_MIN, RATING_MAX, SLOPE_MIN, SLOPE_MAX } from './courses.js?v=20261227-1';
+import { LOWEST_HOLE, HIGHEST_HOLE } from './prince.js?v=20261227-1';
+import { MOST_PUTTS } from './hole-stats.js?v=20261227-1';
+import { MOST_LOST, MOST_LOST_ROUND } from './lost-balls.js?v=20261227-1';
+import { MISSES, MAX_CLUBS, MAX_NAME, MAX_NOTES, MAX_DISTANCE, MAX_LOFT } from './yardage.js?v=20261227-1';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
@@ -50,7 +50,7 @@ export const EXAMPLE = {
       lostTotal: 2,
     },
   ],
-  clubs: [{ id: 'import-7-iron', name: '7 iron', notes: '', miss: 'right', half: 85, threeQuarter: 115, full: 140, total: 146 }],
+  clubs: [{ id: 'import-7-iron', name: '7 iron', notes: '', miss: 'right', loft: 32, half: 85, threeQuarter: 115, full: 140, total: 146 }],
   settings: { useCourseRatings: true, useCustomSelection: false, customBestCount: 8, customWindowCount: 20 },
 };
 
@@ -101,6 +101,7 @@ export const ROUND = [
 export const CLUB = [
   ['id', 'yes', 'Text, different for every club. A club with the same ID is replaced.'],
   ['name', 'yes', `Text, up to ${MAX_NAME} characters, such as "7 iron".`],
+  ['loft', '', `Club loft in degrees, a number from 0 to ${MAX_LOFT}, or null.`],
   ['half, threeQuarter, full', '', `How far it carries with a 50%, 75% and full swing. Always in metres (yards × 0.9144), above 0 and up to ${MAX_DISTANCE}, or null.`],
   ['total', '', 'Where a full swing finishes after the roll, in metres, or null.'],
   ['miss', '', `The usual miss: ${Object.keys(MISSES).map((m) => `"${m}"`).join(', ')}, or "".`],

@@ -1,6 +1,7 @@
 // The yardage book's sums: clubs, units, gaps and "what do I hit?". Pure, unit-tested; js/yardage-view.js draws it.
 //
-// A club is { id, name, notes, miss, half, threeQuarter, full, total }: how far it carries with a 50%, 75% and full
+// A club has an optional loft in degrees, distances, a name, notes and a usual miss.
+// The distances describe how far it carries with a 50%, 75% and full
 // swing, where a full swing finishes after the roll (`total`), and the usual miss. Any of them can be missing. Distances are kept in metres, whatever unit they were typed in, so switching between
 // metres and yards never changes what was saved.
 
@@ -32,11 +33,13 @@ export const RULES_CLUBS = 13; // the Rules of Golf allow 14, and one of them is
 export const MAX_NAME = 24;
 export const MAX_NOTES = 120;
 export const MAX_DISTANCE = 400; // in either unit
+export const MAX_LOFT = 90; // degrees
 export const BIG_GAP = 20; // metres between two full swings
 export const SMALL_GAP = 5;
 
 const METRES_PER_YARD = 0.9144;
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
+const validLoft = (v) => isNum(v) && v >= 0 && v <= MAX_LOFT;
 
 /* ----------------------------------------------------------------- units */
 
@@ -56,6 +59,7 @@ export function normalizeClub(raw) {
   const name = cleanText(raw?.name).slice(0, MAX_NAME);
   if (!id || !name) return null;
   const club = { id, name, notes: cleanText(raw.notes).slice(0, MAX_NOTES), miss: Object.hasOwn(MISSES, raw.miss) ? raw.miss : '' };
+  club.loft = validLoft(raw.loft) ? raw.loft : null;
   for (const key of DISTANCES) club[key] = isNum(raw[key]) && raw[key] > 0 && raw[key] <= MAX_DISTANCE ? raw[key] : null;
   return club;
 }
@@ -82,7 +86,7 @@ function orderError(d) {
 }
 
 /**
- * Checks what was typed into the editor. rows: [{ id, name, notes, miss, half, threeQuarter, full, total }] with the distances as
+ * Checks what was typed into the editor. rows: [{ id, name, notes, miss, loft, half, threeQuarter, full, total }] with the distances as
  * text in `unit`. Returns { clubs } in metres, or { error, row } naming the first row to fix.
  * `saved` holds the clubs as they were: a distance that still reads the same keeps its saved value.
  */
@@ -96,6 +100,9 @@ export function readClubs(rows, unit, saved = []) {
     if (seen.has(name.toLowerCase())) return { row, error: `${name} is in the list twice. Give each club its own name.` };
     seen.add(name.toLowerCase());
     const club = { id: r.id, name: name.slice(0, MAX_NAME), notes: cleanText(r.notes).slice(0, MAX_NOTES), miss: Object.hasOwn(MISSES, r.miss) ? r.miss : '' };
+    const loft = String(r.loft ?? '').trim();
+    club.loft = loft ? Number(loft) : null;
+    if (loft && !validLoft(club.loft)) return { row, field: 'loft', error: `${name}: enter a loft from 0 to ${MAX_LOFT} degrees.` };
     const typed = {};
     for (const key of DISTANCES) {
       const text = String(r[key] ?? '').trim();
@@ -118,7 +125,7 @@ export function readClubs(rows, unit, saved = []) {
 export function clubChanges(before, after) {
   const old = new Map(before.map((c) => [c.id, c]));
   const kept = new Set(after.map((c) => c.id));
-  const same = (a, b) => ['name', 'notes', 'miss', ...DISTANCES].every((k) => a[k] === b[k]);
+  const same = (a, b) => (a.loft ?? null) === (b.loft ?? null) && ['name', 'notes', 'miss', ...DISTANCES].every((k) => a[k] === b[k]);
   return {
     set: after.filter((c) => !old.has(c.id) || !same(old.get(c.id), c)),
     remove: before.filter((c) => !kept.has(c.id)).map((c) => c.id),

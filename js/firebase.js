@@ -15,9 +15,9 @@
  *                                      also describes users/{uid}/scorecards and scorecardCodes
  *   courses/...  roles/...             the shared library and roles: see js/course-data.js and js/courses.js
  */
-import { deletePlayerData } from './delete-account.js?v=20261226-4';
-import { firebaseConfig } from './firebase-config.js?v=20261226-4';
-import { listenAgain } from './connection.js?v=20261226-4';
+import { deletePlayerData } from './delete-account.js?v=20261227-1';
+import { firebaseConfig } from './firebase-config.js?v=20261227-1';
+import { listenAgain } from './connection.js?v=20261227-1';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import {
   getAuth,
@@ -336,9 +336,10 @@ export function saveSettings(uid, settings) {
 /** Writes the clubs that changed and removes the ones taken out, in one go. Distances are in metres. */
 export function saveClubs(uid, { set = [], remove = [] }) {
   const batch = writeBatch(db);
-  for (const { id, name, notes, miss, half, threeQuarter, full, total } of set) {
+  for (const { id, name, notes, miss, loft, half, threeQuarter, full, total } of set) {
     const data = { name, notes };
     if (miss) data.miss = miss;
+    if (loft != null) data.loft = loft;
     for (const [key, value] of Object.entries({ half, threeQuarter, full, total })) if (value !== null) data[key] = value;
     batch.set(doc(db, 'users', uid, 'clubs', id), data);
   }
