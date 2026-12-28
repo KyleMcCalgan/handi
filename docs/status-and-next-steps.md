@@ -4,6 +4,19 @@ Last updated 28 December 2026. The live site is version `20261228-1`. The publis
 
 ## Done
 
+### Pace of play (28 December 2026)
+
+| Area | What exists now |
+| --- | --- |
+| The Pace tab | Analysis → Pace (`js/pace.js`, `js/pace-view.js`): the average round, the quickest, lately against before, a chart, every three holes with the quickest and slowest named, by course and by group size. All courses or one, 18 or 9 holes, never mixed. Nothing is named or compared before it rests on two rounds. |
+| How it is kept | The card notes the minute each hole got its first score (`times`, `'13,27,,41…'`, by `timed()` in `js/live.js`). `sectionMinutes()` makes the three-hole times from that, and `cardPart()` puts them in the note `played` as `sections`, for every player who joined. |
+| What is not known | A part whose last hole was filled in later, or together with the next one, has no time; the other parts keep theirs. Begun on another hole, the three holes it began in are left out. Holes 1–3 count from making the card, so they have the wait on the first tee in them and are never named the slowest. |
+| Also shown | On the finished scorecard and on your own round. Not on friends' pages. |
+| Firestore rules | `times` on scorecards, `sections` in `played`. **To publish before the app.** The largest card has more steps to spare than before (7 instead of 3), by leaving out checks that other lines already make. |
+
+- [ ] A whole round on the course: are the times of every three holes right, and is a score put in at the next tee good enough?
+- [ ] Rounds from before this have no three-hole times, and cannot get them.
+
 ### Round time and the Pace Setter badge (28 December 2026)
 
 | Area | What exists now |

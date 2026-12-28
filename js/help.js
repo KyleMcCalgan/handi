@@ -90,6 +90,27 @@ const HELP = {
     title: 'What stands out',
     text: 'From the same rounds as above. Your hardest and easiest holes are single holes at one course, played at least twice. By par needs the course to have a scorecard.',
   }),
+  pace: () => ({
+    title: 'How long a round takes',
+    text:
+      'The time runs from making the scorecard to the first score on the last hole, so the wait on the first tee is in it. Only rounds scored live have one, and only if they took 5 to 40 minutes a hole.\n\n' +
+      '9 and 18 holes are never mixed. Your last five rounds are held against the ones before once there are at least two of those.',
+  }),
+  paceParts: () => ({
+    title: 'Every three holes',
+    text:
+      'How long holes 1 to 3 took, 4 to 6 and so on, from the first score anybody put in on the last of the three. Put in each score as you finish the hole: a part that ends with a hole filled in later has no time, and is left out.\n\n' +
+      'Holes 1–3 count from making the scorecard, with the wait on the first tee. If you begin on another hole, the three you begin in are left out for that reason. A stop at the halfway house is in holes 10–12.\n\n' +
+      'Green parts are quicker than your usual three holes and gold ones slower. A part is named only after two rounds.',
+  }),
+  paceCourses: () => ({
+    title: 'Time by course',
+    text: 'Your average time at each course, over the rounds that have one. Tap a course to see only its rounds, and which of its holes take the time.',
+  }),
+  paceGroup: () => ({
+    title: 'By group size',
+    text: 'By how many players were on the scorecard, whoever else you played with. Two sizes are compared once each has two rounds. Your courses differ in length, so the comparison says most at one course.',
+  }),
   history: () => ({
     title: 'Handicap history',
     text: 'Your estimate now, the lowest and highest it has been, and each round that set a new personal best.',

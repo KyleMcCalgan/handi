@@ -1191,6 +1191,7 @@ function setHandicapMode(enabled) {
 function renderCharts() {
   if (currentView === 'dashboard') renderDashboard();
   if (currentView === 'insights') renderStatistics();
+  if (currentView === 'pace') safely(renderPaceTab);
 }
 function renderAll() {
   syncModeUI();

@@ -8551,3 +8551,95 @@ a.cl-row {
     margin: 8px 16px 12px;
   }
 }
+
+/* ---- Pace of play (js/pace-view.js) ---------------------------------------- */
+
+.pc-parts,
+.pc-strip ul {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pc-parts li {
+  display: grid;
+  gap: 2px;
+  place-items: center;
+  padding: 10px 2px;
+  border-radius: 10px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.pc-parts small {
+  color: #46584e;
+  font-size: 11.5px;
+}
+.pc-parts b {
+  font-size: 17px;
+}
+/* the wait on the first tee is in it, so it is not coloured against the others */
+.pc-parts .pc-first {
+  background: none;
+  box-shadow: 0 0 0 1px #c9d6cd inset;
+}
+.pc-strip {
+  margin-top: 16px;
+}
+.pc-strip h3,
+#paceTrend h3 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: #3d5247;
+}
+.pc-strip ul {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px;
+  max-width: 560px;
+}
+.pc-strip li {
+  display: grid;
+  place-items: center;
+  padding: 6px 0;
+  border-radius: 8px;
+  background: #f5f8f5;
+  font-variant-numeric: tabular-nums;
+}
+.pc-strip small,
+.pc-strip b span {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+.pc-strip .hint {
+  margin: 6px 0 0;
+}
+/* a long course name gives way to the screen */
+#paceControls .prince-count {
+  min-width: 0;
+  max-width: 100%;
+}
+#paceControls[hidden],
+#paceTrend[hidden] {
+  display: none;
+}
+#pacePoint .hint,
+#paceParts > p:first-child {
+  margin: 0;
+}
+#paceTrend {
+  margin-top: 18px;
+}
+#paceResult .hf-list {
+  margin-top: 8px;
+}
+#paceCourses i {
+  color: var(--muted);
+  font-style: normal;
+}
+@media (max-width: 420px) {
+  .pc-strip ul {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

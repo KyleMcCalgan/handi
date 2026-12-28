@@ -1599,6 +1599,7 @@ await t('live: a copy is sent after three holes, and signing in again comes back
   }
   await until(async () => (await cardsOf('u1'))[0].strokes[2] === 4, 'the copy');
   assert.equal((await cardsOf('u1'))[0].strokes[3], null, 'hole 4 is only on the phone');
+  assert.match((await cardsOf('u1'))[0].times, /^\d+,\d+,\d+,{15}$/, 'when each hole was scored');
   globalThis.__fireUser(null);
   await signIn('u1', 'Una');
   click(q('.sidebar [data-view=dashboard]'));
@@ -1630,7 +1631,7 @@ await t('live: another phone takes the round over, and this one is told and stop
   await seed(async (db) => {
     const [card] = await cardsOf('u1');
     const { id, ...data } = card;
-    await setDoc(doc(db, 'scorecards', id), { ...data, turn: 2, device: 'other-phone', startedAt: data.startedAt - 233 * 60000 }); // begun 3 h 53 min ago, for the round time
+    await setDoc(doc(db, 'scorecards', id), { ...data, turn: 2, device: 'other-phone', startedAt: data.startedAt - 233 * 60000, times: '13,27,41' + ','.repeat(15) }); // begun 3 h 53 min ago, for the round time
   });
   await until(() => /moved to another phone/.test(text(L)), 'being told');
   assert.equal(window.location.hash, '#live');
@@ -1668,6 +1669,8 @@ await t('live: finishing needs every par, then adds the round, the scorecard pag
   assert.equal(round.putts[0], 2);
   assert.deepEqual(round.lost, [1, ...Array(17).fill(0)]);
   assert.ok(round.played.minutes >= 233 && round.played.minutes < 240, 'how long it took');
+  assert.equal(round.played.sections, '41,,,,,', 'the holes after the third were all scored in one minute');
+  assert.match(text(q('#scorecardsBody .pc-strip')), /1–341 min4–6–7–9–/);
   assert.match(text(q('#scorecardsBody')), /Round time 3 h 5\d min/);
   await until(async () => (await cardsOf('u1'))[0].status === 'finished', 'the finished card');
   await until(async () => (await getDoc(doc(globalThis.__db, 'courses/aifoundclub'))).data().card, 'the scorecard in the library');
@@ -1676,9 +1679,46 @@ await t('live: finishing needs every par, then adds the round, the scorecard pag
   snap('scorecard');
 });
 
+await t('the Pace tab: one round with a time, then averages, every three holes, courses and group sizes', async () => {
+  const put = (id, date, players, minutes, sections, more = {}) => setDoc(doc(globalThis.__db, 'users/u1/rounds', id), {
+    date, courseId: 'royaldurban', courseName: 'Royal <b>Durban</b>', teeId: 'white', teeName: 'White', holes: 18, ratingSet: 'men', score: 90, par: 72, qualifying: false, notes: '', played: { players, scored: 0, handi: 0, minutes, ...(sections ? { sections } : {}) }, ...more,
+  });
+  const went = window.location.hash;
+  click(q('.analysis-tabs [data-view=pace]'));
+  assert.equal(window.location.hash, '#analysis/pace');
+  assert.ok($('paceIntro').hidden);
+  assert.match(text($('paceResult')), /3 h 5\d min ?your one round with a time/);
+  assert.match(text($('paceParts')), /Holes 1–3 ?41 min ?1 round.*From one round/);
+  assert.match(text($('paceGroup')), /Two players.*compared once you have two rounds/);
+  await put('pc1', '2026-10-01', 4, 280, '60,40,50,40,40,50');
+  await put('pc2', '2026-10-02', 4, 300, '62,44,52,40,48,54');
+  await put('pc3', '2026-10-03', 2, 233);
+  await put('pc4', '2026-10-04', 1, 100, '40,30,30', { holes: 9, score: 45, par: 36 });
+  await until(() => /over 4 rounds/.test(text($('paceResult'))), 'the rounds');
+  assert.match(text(q('#paceParts .hf-line')), /quickest on holes 10–12 \(40 min over 2 rounds\) and slowest on holes 16–18 \(52 min over 2 rounds\), 12 min apart/);
+  assert.match(text($('paceGroup')), /A round with 4 players takes you 5\d min longer than with 2 players/);
+  assert.ok(!q('#paceCourses strong b'), 'names are shown as text');
+  assert.equal(qa('#paceChart .dot').length, 4);
+  snap('pace');
+  click(q('[data-pc-at=royaldurban]'));
+  assert.equal(document.activeElement, $('pcCourse'));
+  assert.match(text($('paceResult')), /over 3 rounds.*Your quickest/);
+  assert.ok($('paceCoursesPanel').hidden);
+  click(q('[data-pc-holes="9"]'));
+  assert.equal(document.activeElement.getAttribute('aria-pressed'), 'true');
+  assert.match(text($('paceResult')), /1 h 40 min ?your one round.*11\.1 min/);
+  assert.match(text($('paceParts')), /First three ?40 min/);
+  click(q('[data-pc-mode=all]'));
+  for (const id of ['pc1', 'pc2', 'pc3', 'pc4']) await deleteDoc(doc(globalThis.__db, 'users/u1/rounds', id));
+  await until(() => /your one round/.test(text($('paceResult'))) && !q('[data-pc-holes]'), 'them to go');
+  window.location.hash = went;
+  await until(() => q('#scorecardsBody [data-round-go]'), 'the scorecard');
+});
+
 await t('live: the round and the scorecard link to each other, also after the round is edited', async () => {
   click(await until(() => q('#scorecardsBody [data-round-go]'), 'My round'));
   assert.equal(window.location.hash, '#rounds/sc-' + cardId);
+  assert.match(text(q('#roundDetailBody .pc-strip')), /1–341 min/);
   click(q('#roundDetailBody [data-edit]'));
   type($('rsNotes'), 'Windy');
   $('roundForm').dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
@@ -1701,6 +1741,7 @@ await t('live: correcting a card updates the owner\'s round and keeps its notes'
   await until(async () => (await roundOf(cardId)).score === 75, 'the correction');
   const round = await roundOf(cardId);
   assert.deepEqual([round.notes, round.rating, round.holeScores[4]], ['Windy', 70.3, 1]);
+  assert.equal(round.played.sections, '41,,,,,', 'a correction does not change how long it took');
 });
 
 await t('live: a deleted round stays deleted when the card is corrected, and a card can be deleted', async () => {

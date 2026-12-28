@@ -35,9 +35,9 @@ const card = (overs = [1, 1], extra = {}) => {
 };
 
 test('a note is exactly what the contract says', () => {
-  for (const v of [{ mode: 'overPar' }, { mode: 'differential', best: 8, of: 20, before: -1.2, after: 0, value: 12.3 }, { players: 1, scored: 0, handi: 0 }, { game: 'skins', won: false }, { game: 'par' }, { minutes: 45 }, { minutes: 720 }])
+  for (const v of [{ mode: 'overPar' }, { mode: 'differential', best: 8, of: 20, before: -1.2, after: 0, value: 12.3 }, { players: 1, scored: 0, handi: 0 }, { game: 'skins', won: false }, { game: 'par' }, { minutes: 45 }, { minutes: 720 }, { sections: '12,,' }, { sections: '52,41,,45,47,120' }])
     assert.ok(validPlayed(v), JSON.stringify(v));
-  for (const v of [null, {}, [], 'x', { mode: 'x' }, { before: 1 }, { value: 2 }, { mode: 'overPar', best: 8 }, { mode: 'overPar', best: 0, of: 20 }, { mode: 'overPar', before: 1.25 }, { mode: 'overPar', after: '1' }, { players: 5 }, { scored: 4 }, { handi: -1 }, { handi: 1.5 }, { game: 'chess' }, { won: true }, { game: 'skins', won: 1 }, { players: 2, more: 1 }, { minutes: 44 }, { minutes: 721 }, { minutes: 90.5 }])
+  for (const v of [null, {}, [], 'x', { mode: 'x' }, { before: 1 }, { value: 2 }, { mode: 'overPar', best: 8 }, { mode: 'overPar', best: 0, of: 20 }, { mode: 'overPar', before: 1.25 }, { mode: 'overPar', after: '1' }, { players: 5 }, { scored: 4 }, { handi: -1 }, { handi: 1.5 }, { game: 'chess' }, { won: true }, { game: 'skins', won: 1 }, { players: 2, more: 1 }, { minutes: 44 }, { minutes: 721 }, { minutes: 90.5 }, ...['', ',,', ',,,,,', '40,40', '40,40,40,40', '11,40,40', '121,40,40', '40,040,40', '4e1,40,40', ' 40,40,40', [40, 40, 40], 40].map((sections) => ({ sections }))])
     assert.ok(!validPlayed(v), JSON.stringify(v));
 });
 
@@ -61,6 +61,26 @@ test('how long the round took goes with a full round, and is filled in with the 
   assert.ok(!('minutes' in cardPart(front, 0, [])), 'one nine of a longer round');
   const r = round(0, 9, { scorecardId: 'k1', qualifying: false });
   assert.equal(completeNotes([r], { settings: WHS, strokeIndexOf: none, cardOf: () => ({ card: c, player: 0, claimed: [] }) }).get(r.id).minutes, 233);
+});
+
+test('the time of every three holes goes with the time of the round', () => {
+  const times = Array.from({ length: 18 }, (_, i) => (i === 5 ? 210 : (i + 1) * 12)).join(',');
+  const c = card([1, 2, null], { startedAt: 0, endedAt: 216 * 60000, times });
+  assert.equal(cardPart(c, 0, []).sections, '36,,,36,36,36');
+  assert.equal(cardPart(c, 1, []).sections, '36,,,36,36,36', 'also for somebody who joined');
+  assert.ok(!('sections' in cardPart(c, 2, [])), 'no round');
+  assert.ok(validPlayed(cardPart(c, 0, [])));
+  assert.ok(!('sections' in cardPart({ ...c, endedAt: 900 * 60000 }, 0, [])), 'no time, no parts');
+  assert.ok(!('sections' in cardPart({ ...c, times: undefined }, 0, [])), 'a card from before');
+  const front = { ...c, players: [{ ...c.players[0], strokes: c.players[0].strokes.map((v, i) => (i < 9 ? v : null)) }] };
+  assert.ok(!('sections' in cardPart(front, 0, [])), 'one nine of a longer round');
+  const r = round(0, 9, { scorecardId: 'k1', qualifying: false });
+  const sources = { settings: WHS, strokeIndexOf: none, cardOf: () => ({ card: c, player: 0, claimed: [] }) };
+  assert.equal(completeNotes([r], sources).get(r.id).sections, '36,,,36,36,36');
+  const part = cardPart(c, 0, []);
+  assert.deepEqual(toKeep([{ ...r, played: part }], {}), { [r.id]: part });
+  assert.equal(completeNotes([r], { ...sources, cardOf: none, kept: { [r.id]: part } }).get(r.id).sections, '36,,,36,36,36', 'from the copy that is kept');
+  assert.equal(withCardPart({ ...part, mode: 'overPar' }, { players: 3, scored: 1 }).sections, undefined, 'a correction replaces it');
 });
 
 test('a game is won only by one leading row of several', () => {

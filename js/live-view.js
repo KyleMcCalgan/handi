@@ -652,7 +652,8 @@ export function createLive(root, host) {
       const now = at().card;
       const back = (key, p) => now.players[p][key].map((v, h) => (h === i ? before[p][key][h] : v));
       const scores = { ...now, ...(endedAt ? { endedAt } : {}), players: now.players.map((x, p) => ({ ...x, strokes: back('strokes', p), putts: back('putts', p), fairways: back('fairways', p), ...(before[p].lost ? { lost: before[p].lost.map((v, h) => (h === i ? v : (now.players[p].lost?.[h] ?? null))) } : {}) })) };
-      change(format?.marks && now.format?.type === format.type ? lv.setMark(scores, i, format.marks[i]) : scores);
+      const timedAgain = lv.withTimeOf(scores, card, i);
+      change(format?.marks && now.format?.type === format.type ? lv.setMark(timedAgain, i, format.marks[i]) : timedAgain);
       render();
     });
   }

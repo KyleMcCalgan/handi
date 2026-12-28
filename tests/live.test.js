@@ -238,3 +238,101 @@ test('a time that cannot be right is left out', () => {
   assert.deepEqual([took(89), took(90), took(720), took(721), took(44, 9), took(45, 9), took(-5)], [null, 90, 720, null, null, 45, null]);
   assert.equal(lv.roundMinutes({ startedAt: 1, holes: 18 }), null);
 });
+
+/* ---- the time of every three holes ---- */
+
+const MIN = 60000;
+/** Plays holes in this order: [hole number, minute], as taps on the card. */
+const play = (list, c = card({ startedAt: 1000 })) =>
+  list.reduce((x, [hole, minute]) => lv.timed(x, lv.setStrokes(x, 0, hole - 1, 5), 1000 + minute * MIN), c);
+/** 18 holes of 12 minutes, begun on `first`. `late` puts other minutes in: { hole: minute }. */
+const steady = (first = 1, late = {}, holes = 18) =>
+  Array.from({ length: holes }, (_, i) => [((first - 1 + i) % holes) + 1, (i + 1) * 12]).map(([h, m]) => [h, late[h] ?? m]).sort((a, b) => a[1] - b[1]);
+
+test('every hole keeps the time of its first score, in one short text', () => {
+  let c = play([[1, 13], [2, 27]]);
+  assert.equal(c.times, '13,27' + ','.repeat(16));
+  c = lv.timed(c, lv.setStrokes(c, 1, 0, 6), 1000 + 40 * MIN);
+  c = lv.timed(c, lv.setStrokes(c, 0, 0, 6), 1000 + 41 * MIN);
+  assert.deepEqual(lv.holeTimes(c).slice(0, 3), [13, 27, null], 'another player and a correction do not move it');
+  assert.equal(lv.readCard(JSON.parse(JSON.stringify(lv.toDocument(c)))).times, c.times, 'it goes along to another phone');
+  assert.ok(!('times' in play([])) && !('times' in play([[1, -3]])), 'nothing, or a clock that is behind');
+  assert.ok(play(steady(1, { 18: 719 })).times.length <= 80, 'as the rules allow');
+  for (const times of [undefined, 5, '1,2', 'x' + ','.repeat(17), '1.5' + ','.repeat(17)]) assert.deepEqual(lv.holeTimes({ times, holes: 18 }), Array(18).fill(null));
+});
+
+test('clearing a hole takes its time off, and undoing that puts back only that one', () => {
+  const c = play([[1, 13], [2, 27], [3, 40]]);
+  const cleared = lv.timed(c, lv.clearHole(c, 0, 1), 1000 + 41 * MIN);
+  assert.deepEqual(lv.holeTimes(cleared).slice(0, 3), [13, null, 40]);
+  const on = play([[4, 52]], cleared);
+  const undone = lv.timed(on, lv.withTimeOf(lv.setStrokes(on, 0, 1, 5), c, 1), 1000 + 53 * MIN);
+  assert.deepEqual(lv.holeTimes(undone).slice(0, 4), [13, 27, 40, 52]);
+  assert.deepEqual(lv.holeTimes(play([[2, 55]], cleared)).slice(0, 3), [13, 55, 40], 'scored again, not undone');
+});
+
+test('every three holes: a round in order, and a nine', () => {
+  assert.deepEqual(lv.sectionMinutes(play(steady())), [36, 36, 36, 36, 36, 36]);
+  const c = play(steady(1, { 1: 20, 2: 33, 3: 43 }));
+  assert.deepEqual(lv.sectionMinutes(c), [43, 29, 36, 36, 36, 36]);
+  assert.equal(lv.sectionMinutes(c).reduce((s, v) => s + v), lv.roundMinutes(c), 'together they are the round');
+  assert.deepEqual(lv.sectionMinutes(play(steady(1, {}, 9), card({ startedAt: 1000, holes: 9, first: 10 }))), [36, 36, 36]);
+  assert.equal(lv.sectionMinutes(play(steady().slice(0, 17))), null, 'not over yet');
+  assert.equal(lv.sectionMinutes(play(steady().map(([h]) => [h, h]))), null, 'filled in afterwards');
+});
+
+test('begun on another hole: the three it began in are left out, and the rest are right', () => {
+  assert.deepEqual(lv.sectionMinutes(play(steady(10))), [36, 36, 36, null, 36, 36]);
+  assert.deepEqual(lv.sectionMinutes(play(steady(5))), [36, null, 36, 36, 36, 36]);
+  assert.deepEqual(lv.sectionMinutes(play(steady(18))), [36, 36, 36, 36, 36, null]);
+});
+
+test('a hole filled in later spoils only the parts it ends', () => {
+  assert.deepEqual(lv.sectionMinutes(play(steady(1, { 5: 100 }))), Array(6).fill(36), 'in the middle of three');
+  assert.deepEqual(lv.sectionMinutes(play(steady(1, { 1: 25 }))), Array(6).fill(36), 'the first hole');
+  assert.deepEqual(lv.sectionMinutes(play(steady(1, { 6: 97 }))), [36, null, null, 36, 36, 36], 'the last of three');
+  assert.deepEqual(lv.sectionMinutes(play(steady(1, { 6: 217 }))), [36, null, null, 36, 36, 36], 'after the last hole');
+  assert.deepEqual(lv.sectionMinutes(play(steady(1, { 5: 84, 6: 84 }))), [36, null, null, 36, 36, 36], 'three holes put in at once');
+  assert.deepEqual(lv.sectionMinutes(play(steady(1, { 4: 71, 5: 71 }))), Array(6).fill(36), 'at once, on the hole that ends it');
+  assert.deepEqual(lv.sectionMinutes(play(steady(1, { 1: 1, 2: 1 }))), [null, 36, 36, 36, 36, 36], 'the card was made on the third hole');
+});
+
+test('an update of the app, or another phone with an older version, on the way round', () => {
+  const some = (from) => { let c = card({ startedAt: 1000 }); for (let i = 0; i < from; i++) c = lv.setStrokes(c, 0, i, 5); return c; };
+  assert.deepEqual(lv.sectionMinutes(play(steady().slice(7), some(7))), [null, null, null, 36, 36, 36]);
+  assert.deepEqual(lv.sectionMinutes(play(steady().slice(6), some(6))), [null, null, null, 36, 36, 36]);
+  // the older one scores holes 7 to 9 without times: what came before cannot be checked any more
+  let c = play(steady().slice(0, 6));
+  for (const i of [6, 7, 8]) c = lv.setStrokes(c, 0, i, 5);
+  assert.deepEqual(lv.sectionMinutes(play(steady().slice(9), c)), [null, null, null, null, 36, 36]);
+  const { times, ...none } = play(steady());
+  assert.equal(lv.sectionMinutes(none), null, 'only the time of the round');
+});
+
+test('three holes that took over two hours are not believed', () => {
+  const long = steady().map(([h, m]) => [h, h > 9 ? m + 90 : m]);
+  assert.deepEqual(lv.sectionMinutes(play(long)), [36, 36, 36, null, 36, 36]);
+});
+
+test('whatever is forgotten and filled in on the way round, no part comes out more than a hole wrong', () => {
+  let seed = 7;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  let known = 0;
+  for (let k = 0; k < 3000; k++) {
+    const list = [];
+    let forgotten = [];
+    for (let h = 1; h <= 18; h++) {
+      if (random() < 0.2) forgotten.push(h);
+      else list.push([h, h * 12]);
+      if (h === 18 || random() < 0.4) {
+        list.push(...forgotten.map((x) => [x, h * 12 + 1])); // noticed, and all put in at once
+        forgotten = [];
+      }
+    }
+    for (const v of lv.sectionMinutes(play(list)) || []) {
+      known += v !== null;
+      assert.ok(v === null || Math.abs(v - 36) <= 13, `${v} ${JSON.stringify(list)}`);
+    }
+  }
+  assert.ok(known > 9000, `half of them are still known: ${known}`);
+});

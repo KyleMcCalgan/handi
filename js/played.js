@@ -2,21 +2,30 @@
 // docs/badges-contract.md says what is in it and when it is written. Pure, no DOM and no Firebase (tests/played.test.js).
 //
 // It has two parts. The handicap part (mode, best, of, before, after, value) is for qualifying 18-hole rounds. The card
-// part (players, scored, handi, game, won, minutes) is for rounds from a scorecard.
+// part (players, scored, handi, game, won, minutes, sections) is for rounds from a scorecard.
 //
 // Rounds are in the shape of rebuild() in js/app.js, oldest first, with `played` as it is stored (or null).
 
 import { calculate, valueOf } from './handicap.js?v=20261228-2';
 import { countedScores } from './hole-limit.js?v=20261228-2';
-import { scoreFields, roundMinutes } from './live.js?v=20261228-2';
+import { scoreFields, roundMinutes, sectionMinutes, SECTION_MINUTES } from './live.js?v=20261228-2';
 import { FORMATS, standing } from './formats.js?v=20261228-2';
 
 const HANDICAP_KEYS = ['mode', 'best', 'of', 'before', 'after', 'value'];
-const CARD_KEYS = ['players', 'scored', 'handi', 'game', 'won', 'minutes'];
+const CARD_KEYS = ['players', 'scored', 'handi', 'game', 'won', 'minutes', 'sections'];
 const RAISE_DAYS = 14; // friends often join a finished card, so `handi` may still go up for this long
 
 const whole = (v, low, high) => Number.isInteger(v) && v >= low && v <= high;
 const oneDecimal = (v) => typeof v === 'number' && Math.abs(v) < 10000 && Math.abs(v * 10 - Math.round(v * 10)) < 1e-6;
+/** How long every three holes took, as the note keeps it: '52,41,,45,47,39', with nothing where it is not known. */
+export const sectionsText = (list) => list.map((v) => v ?? '').join(',');
+/** The numbers of such a text, null where one is not known, or null when it is not one. */
+export function readSections(text) {
+  if (typeof text !== 'string' || !/^([1-9]\d+)?(,([1-9]\d+)?)*$/.test(text)) return null;
+  const list = text.split(',').map((v) => (v ? Number(v) : null));
+  const known = list.filter((v) => v !== null);
+  return [3, 6].includes(list.length) && known.length && known.every((v) => whole(v, ...SECTION_MINUTES)) ? list : null;
+}
 const CHECKS = {
   mode: (v) => v === 'differential' || v === 'overPar',
   best: (v) => whole(v, 1, 20),
@@ -30,6 +39,7 @@ const CHECKS = {
   game: (v) => FORMATS.some((f) => f.type === v),
   won: (v) => typeof v === 'boolean',
   minutes: (v) => whole(v, 45, 720),
+  sections: (v) => readSections(v) !== null,
 };
 
 /** Exactly the table of the contract. firestore.rules (validPlayedNote) says the same. */
@@ -72,7 +82,11 @@ export function cardPart(card, player, claimed = null) {
     part.handi = card.players.slice(0, 4).filter((_, p) => p !== player && held.has(p)).length;
   }
   const minutes = roundMinutes(card);
-  if (minutes && fields(player)?.holes === card.holes) part.minutes = minutes; // not for one nine of a longer round
+  if (minutes && fields(player)?.holes === card.holes) {
+    part.minutes = minutes; // not for one nine of a longer round
+    const sections = sectionMinutes(card);
+    if (sections) part.sections = sectionsText(sections);
+  }
   if (card.format) {
     let stands = null;
     try {
@@ -172,7 +186,7 @@ function addCard(r, note, cardOf, kept, now) {
   const source = Object.keys(fromCard).length ? fromCard : held;
   if (source.handi === undefined && held.handi !== undefined) source.handi = held.handi;
   const out = { ...note };
-  for (const key of ['players', 'scored', 'handi', 'game', 'minutes']) if (out[key] === undefined && source[key] !== undefined) out[key] = source[key];
+  for (const key of ['players', 'scored', 'handi', 'game', 'minutes', 'sections']) if (out[key] === undefined && source[key] !== undefined) out[key] = source[key];
   if (out.won === undefined && source.won !== undefined && out.game === source.game) out.won = source.won;
   if (source.handi > out.handi && mayRise(r, now)) out.handi = source.handi;
   return out;
