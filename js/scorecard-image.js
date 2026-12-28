@@ -5,10 +5,10 @@
 //   drawPicture(picture)          a Promise of a PNG Blob
 //   captionFor(card, link)        the text sent with it
 
-import { totals, holeNumber } from './live.js?v=20261228-1';
-import { markOf } from './marks.js?v=20261228-1';
-import { codeText } from './codes.js?v=20261228-1';
-import { shortNames, standing } from './formats.js?v=20261228-1';
+import { totals, holeNumber } from './live.js?v=20261228-2';
+import { markOf } from './marks.js?v=20261228-2';
+import { codeText } from './codes.js?v=20261228-2';
+import { shortNames, standing } from './formats.js?v=20261228-2';
 
 export { shortNames };
 

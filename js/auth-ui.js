@@ -6,11 +6,11 @@
 //   showApp()                 hides the sign-in screen and shows the app
 //   initAuth()                wires the form once, at start-up
 
-import * as fb from './firebase.js?v=20261228-1';
-import { codeText } from './codes.js?v=20261228-1';
-import { termsTicked } from './legal-view.js?v=20261228-1';
-import { holeArt } from './auth-art.js?v=20261228-1';
-import { splashReady, splashLeave } from './splash.js?v=20261228-1';
+import * as fb from './firebase.js?v=20261228-2';
+import { codeText } from './codes.js?v=20261228-2';
+import { termsTicked } from './legal-view.js?v=20261228-2';
+import { holeArt } from './auth-art.js?v=20261228-2';
+import { splashReady, splashLeave } from './splash.js?v=20261228-2';
 
 const $ = (id) => document.getElementById(id);
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;

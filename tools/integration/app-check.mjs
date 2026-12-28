@@ -2243,7 +2243,7 @@ await t('stats: putts, fairways and greens are in Statistics, with what they are
   assert.match(body, /37\.0putts a round6 full rounds/, body); // three of 36 and three of 38
   assert.match(body, /108 holes in 6 rounds/);
   assert.match(body, /You miss right more often: 0 left, 3 right/);
-  assert.equal(qa('.analysis-tabs button').length, 4, 'no new tab');
+  assert.equal(qa('.analysis-tabs button').length, 6, 'no new tab');
   assert.equal(qa('#spChart .dot').length, 6);
   click(q('[data-shot-kind=fairways]'));
   assert.equal(qa('#spChart .dot').length, 3);

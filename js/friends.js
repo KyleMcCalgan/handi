@@ -8,21 +8,21 @@
 //
 // The app tells this view about changes through `setFriends` and asks it to
 // draw through `renderFriends`. `initFriends` supplies what it needs from the
-// app: getMine() -> { handicap, mode } | null, myBadges() -> your own badge counts, toast(text), go(param), which moves to a friend's
+// app: getMine() -> { handicap, mode } | null, myBadges() -> your own badge counts, versus(uid) -> HTML of you against that friend, or '', toast(text), go(param), which moves to a friend's
 // profile or round by its address, status() of the connection, and playing (js/playing-now.js) and
 // sharing (js/playing-share.js) for friends who are playing now.
 
-import * as social from './social.js?v=20261228-1';
-import { decodeCounts } from './badge-list.js?v=20261228-1';
-import { friendBadgesHTML, pinsHTML } from './badges-view.js?v=20261228-1';
-import { confirmDialog } from './dialog.js?v=20261228-1';
-import { company, friendHTML, switchHTML } from './playing.js?v=20261228-1';
-import { esc, avatar, listHTML, playingHTML, checkHTML, checkedText, cardsHTML } from './friends-list.js?v=20261228-1';
-import { timeAgo, liveDailyStreak, signedOver, comparable, fromShared } from './profile.js?v=20261228-1';
-import { roundGroups } from './round-list.js?v=20261228-1';
-import { roundDetailHTML } from './round-detail.js?v=20261228-1';
-import { scoreRecord } from './stats.js?v=20261228-1';
-import { lineChart } from './charts.js?v=20261228-1';
+import * as social from './social.js?v=20261228-2';
+import { decodeCounts } from './badge-list.js?v=20261228-2';
+import { friendBadgesHTML, pinsHTML } from './badges-view.js?v=20261228-2';
+import { confirmDialog } from './dialog.js?v=20261228-2';
+import { company, friendHTML, switchHTML } from './playing.js?v=20261228-2';
+import { esc, avatar, listHTML, playingHTML, checkHTML, checkedText, cardsHTML } from './friends-list.js?v=20261228-2';
+import { timeAgo, liveDailyStreak, signedOver, comparable, fromShared } from './profile.js?v=20261228-2';
+import { roundGroups } from './round-list.js?v=20261228-2';
+import { roundDetailHTML } from './round-detail.js?v=20261228-2';
+import { scoreRecord } from './stats.js?v=20261228-2';
+import { lineChart } from './charts.js?v=20261228-2';
 
 const $ = (id) => document.getElementById(id);
 const todayUtc = () => new Date().toISOString().slice(0, 10);
@@ -409,6 +409,7 @@ function profileHTML(f) {
 
   return `${head}${badges}
     <div class="cards cards3">${cards.join('')}</div>
+    ${host.versus?.(f.uid) || ''}
     ${body}
     <div class="panel friend-section"><div class="panel-head"><div><h2>Handi Golf</h2></div></div>${game}</div>`;
 }

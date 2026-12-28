@@ -2,12 +2,12 @@
 // and the result on the finish page. The sums are in js/formats.js, whose texts hold the players' names: everything that comes out
 // of it is escaped here. js/live-view.js hears the buttons: data-live-hole, data-live-go, data-live-game, data-card-sheet.
 
-import { standing, playGame, gaps, gameNames, shotsOn, wolfOn, wolfAlone, BLIND, formatOf } from './formats.js?v=20261228-1';
-import { holeNumber } from './live.js?v=20261228-1';
-import { avatar } from './avatar.js?v=20261228-1';
-import { listed, rulesButton } from './format-picker.js?v=20261228-1';
-import { lastHoleHTML } from './game-helper-view.js?v=20261228-1';
-import { toPar, netToPar } from './hole-view.js?v=20261228-1';
+import { standing, playGame, gaps, gameNames, shotsOn, wolfOn, wolfAlone, BLIND, formatOf } from './formats.js?v=20261228-2';
+import { holeNumber } from './live.js?v=20261228-2';
+import { avatar } from './avatar.js?v=20261228-2';
+import { listed, rulesButton } from './format-picker.js?v=20261228-2';
+import { lastHoleHTML } from './game-helper-view.js?v=20261228-2';
+import { toPar, netToPar } from './hole-view.js?v=20261228-2';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
