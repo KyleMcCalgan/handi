@@ -430,7 +430,7 @@ await check('a scorecard holds one to four players with sensible scores and noth
   const scored = (key, v) => ({ [key]: [v, ...none(35)] });
   const full = (players) => ({ lost: Array(18 * players).fill(9), strokes: Array(18 * players).fill(15), putts: Array(18 * players).fill(12), fairways: Array(18 * players).fill('right') });
   // the largest card, sent with the owner's round: it has to stay within the steps the rules may take
-  const four = live('u1', { players: [{ ...me, save: 'full' }, ...['B', 'C', 'D'].map((n) => livePlayer(n, { save: 'back' }))], ...full(4), strokeIndex: Array(18).fill(18), typed: 'stroke', endedAt: 1766900000000 });
+  const four = live('u1', { players: [{ ...me, save: 'full' }, ...['B', 'C', 'D'].map((n) => livePlayer(n, { save: 'back' }))], ...full(4), strokeIndex: Array(18).fill(18), typed: 'stroke', endedAt: 1766900000000, times: Array(18).fill('720').join(',') });
   for (const status of ['playing', 'finished']) {
     const batch = writeBatch(as('u1'));
     batch.set(doc(batch._firestore, 'scorecards/four'), { ...four, status });
@@ -449,7 +449,7 @@ await check('a scorecard holds one to four players with sensible scores and noth
     for (const status of ['playing', 'finished']) {
       const batch = writeBatch(as('u1'));
       batch.set(doc(batch._firestore, 'scorecards', id), { ...largest, format, status });
-      batch.set(doc(batch._firestore, 'users/u1/rounds', 'sc-' + id), round({ scorecardId: id, holeScores: Array(18).fill(1), putts: Array(18).fill(2), fairways: Array(18).fill('left'), lost: Array(18).fill(9), played: { players: 4, scored: 3, handi: 3, game: format.type, won: true, minutes: 233 } }));
+      batch.set(doc(batch._firestore, 'users/u1/rounds', 'sc-' + id), round({ scorecardId: id, holeScores: Array(18).fill(1), putts: Array(18).fill(2), fairways: Array(18).fill('left'), lost: Array(18).fill(9), played: { players: 4, scored: 3, handi: 3, game: format.type, won: true, minutes: 233, sections: Array(6).fill('120').join(',') } }));
       await ok(batch.commit());
     }
   }
@@ -479,6 +479,10 @@ await check('a scorecard holds one to four players with sensible scores and noth
   await bad({ first: 10 });
   await bad({ endedAt: '1' });
   await bad({ endedAt: null });
+  await ok(setDoc(liveRef('u1', 'times'), live('u1', { times: '13,27,,' + ','.repeat(14) })));
+  for (const times of [null, 5, [13, 27], { a: 1 }, 'Ann', '1.5', '13;27', '1'.repeat(81)]) await bad({ times });
+  for (const device of ['', 'x'.repeat(41), 5, null, 'phone A']) await bad({ device });
+  for (const players of [{ 0: me }, 'U1', null]) await bad({ players, ...scores(1) });
   await bad({ hole: 18 });
   await bad({ extra: 1 });
   await bad({ updatedAt: Timestamp.fromMillis(1) });
@@ -1068,7 +1072,7 @@ await check('where a player gets notifications is theirs alone', async () => {
 /* ---- badges: the note on a round, what a player keeps about them, and what friends read ---- */
 
 await reset();
-const note = { mode: 'differential', best: 8, of: 20, before: 15.2, after: 14.1, value: -0.2, players: 4, scored: 3, handi: 3, game: 'match', won: true, minutes: 233 };
+const note = { mode: 'differential', best: 8, of: 20, before: 15.2, after: 14.1, value: -0.2, players: 4, scored: 3, handi: 3, game: 'match', won: true, minutes: 233, sections: '120,120,120,120,120,120' };
 const mine = (id) => doc(as('u1'), 'users/u1/rounds/' + id);
 const everyHole = { holeScores: Array(18).fill(1), putts: Array(18).fill(2), fairways: Array(18).fill('left'), lost: Array(18).fill(9) };
 await check('a round can carry a whole note, part of one, or none (an older version)', async () => {
@@ -1076,6 +1080,7 @@ await check('a round can carry a whole note, part of one, or none (an older vers
   await ok(setDoc(mine('n2'), round({ played: { mode: 'overPar' } })));
   await ok(setDoc(mine('n3'), round({ played: { players: 1, scored: 0 } })));
   await ok(setDoc(mine('n4'), round()));
+  for (const sections of ['41,,,,,', ',,,,,12', '52,41,38,45,47,109', '40,40,40', '12,,']) await ok(setDoc(mine('s'), round({ played: { minutes: 233, sections } })));
   for (const f of FORMATS) await ok(setDoc(mine('g'), round({ played: { game: f.type, won: false } })));
 });
 await check('a note that is not right is refused', async () => {
@@ -1086,6 +1091,7 @@ await check('a note that is not right is refused', async () => {
     { players: 0 }, { players: 5 }, { players: 1.5 }, { scored: 4 }, { scored: -1 }, { handi: 4 }, { handi: '1' },
     { game: 'chess' }, { won: true }, { game: 'skins', won: 1 },
     { minutes: 44 }, { minutes: 721 }, { minutes: 90.5 }, { minutes: '233' },
+    ...['', ',,', ',,,,,', '40,40', '40,40,40,40', '11,40,40', '121,40,40', '040,40,40', '40,40,40,40,40,40,40', 'Ann', 40, null, [40, 40, 40]].map((sections) => ({ sections })),
   ];
   for (const played of bad) await no(setDoc(mine('bad'), round({ played })));
 });

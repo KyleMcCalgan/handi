@@ -12,10 +12,10 @@
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%23d6edcc'/%3E%3Cg fill='none' stroke='%2320533c' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M30 82V20'/%3E%3Cpath d='M32 22h40L58 36l14 14H32'/%3E%3Cpath d='M20 82h60'/%3E%3C/g%3E%3C/svg%3E"
     />
-    <link rel="stylesheet" href="css/styles.css?v=20261228-2" />
-    <link rel="stylesheet" href="css/badges.css?v=20261228-2" />
-    <link rel="stylesheet" href="css/games.css?v=20261228-2" />
-    <link rel="stylesheet" href="game/game.css?v=20261228-2" />
+    <link rel="stylesheet" href="css/styles.css?v=20261228-3" />
+    <link rel="stylesheet" href="css/badges.css?v=20261228-3" />
+    <link rel="stylesheet" href="css/games.css?v=20261228-3" />
+    <link rel="stylesheet" href="game/game.css?v=20261228-3" />
   </head>
   <body>
     <!-- The splash screen. This script is all it needs, so it is right in the first paint and goes away even when the
@@ -453,7 +453,25 @@
             </div>
           </div>
           <div id="pace" class="atab" hidden>
-            <div id="paceBody"></div>
+            <div class="panel welcome" id="paceIntro" hidden></div>
+            <div class="panel stack" id="paceMain">
+              <div class="panel-head"><div class="panel-title"><h2>How long a round takes</h2><button class="info-trigger" type="button" data-help="pace" aria-expanded="false" aria-label="About how long a round takes">i</button></div><div class="tabbar" id="paceMode" role="group" aria-label="Which rounds"><button type="button" data-pc-mode="all" aria-pressed="true">All courses</button><button type="button" data-pc-mode="course" aria-pressed="false">At a course</button></div></div>
+              <div class="prince-controls" id="paceControls"></div>
+              <div id="paceResult"></div>
+              <div id="paceTrend" hidden><h3>Round by round, in hours</h3><div class="chart interactive" id="paceChart"></div><div id="pacePoint" class="chart-detail" aria-live="polite"></div></div>
+            </div>
+            <div class="panel stack" id="pacePartsPanel">
+              <div class="panel-head"><div class="panel-title"><h2>Every three holes</h2><button class="info-trigger" type="button" data-help="paceParts" aria-expanded="false" aria-label="About the times of every three holes">i</button></div></div>
+              <div id="paceParts"></div>
+            </div>
+            <div class="panel stack" id="paceCoursesPanel">
+              <div class="panel-head"><div class="panel-title"><h2>Time by course</h2><button class="info-trigger" type="button" data-help="paceCourses" aria-expanded="false" aria-label="About the time by course">i</button></div></div>
+              <div id="paceCourses"></div>
+            </div>
+            <div class="panel stack" id="paceGroupPanel">
+              <div class="panel-head"><div class="panel-title"><h2>By group size</h2><button class="info-trigger" type="button" data-help="paceGroup" aria-expanded="false" aria-label="About the time by group size">i</button></div></div>
+              <div id="paceGroup"></div>
+            </div>
           </div>
           <div id="versus" class="atab" hidden>
             <div class="panel welcome" id="versusIntro" hidden></div>
@@ -1321,6 +1339,6 @@
       </div>
     </div>
     <div id="toast" class="toast" role="status"></div>
-    <script type="module" src="js/app.js?v=20261228-2"></script>
+    <script type="module" src="js/app.js?v=20261228-3"></script>
   </body>
 </html>

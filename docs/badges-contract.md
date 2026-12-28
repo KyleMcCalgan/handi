@@ -44,9 +44,10 @@ saying what it is. Plain English in every text a player sees, British spelling. 
 | `game` | a `type` of `FORMATS` | only when the game was finished: `standing({ ...card, status: 'finished' })?.done` |
 | `won` | bool | with `game`: this player is in the **only** leading row, and there is more than one row. A shared lead, a halved match and a game played alone are not a win. In pairs both win |
 | `minutes` | 45 to 720 | how long the round took: `roundMinutes(card)` in `js/live.js`, from making the card to the first score on the last open hole. Left out when it is not known, when it is not believable (under 5 or over 40 minutes a hole: filled in afterwards, or left open), and when the player saves only one nine of 18 |
+| `sections` | text such as `'52,41,,45,47,39'` | how long every three holes took, in whole minutes, by their place on the card: 6 parts for 18 holes, 3 for nine, each 12 to 120 or empty when it is not known, and never all empty. `sectionMinutes(card)` in `js/live.js`, from `times` on the card. Only together with `minutes`. No badge uses it: it is for Analysis → Pace |
 
 `mode`, `best`, `of`, `before`, `after` and `value` are the **handicap part**, for qualifying 18-hole rounds only. It is there (at least `mode`) on every
-one of them. `players`, `scored`, `handi`, `game`, `won` and `minutes` are the **card part**, only for rounds from a scorecard. A round with neither
+one of them. `players`, `scored`, `handi`, `game`, `won`, `minutes` and `sections` are the **card part**, only for rounds from a scorecard. A round with neither
 has no note.
 
 **When it is written**

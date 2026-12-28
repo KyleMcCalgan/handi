@@ -3,7 +3,7 @@
 // and, read-only, for a friend's rounds.
 //
 // The app (or the Friends page) works out the facts and passes them in `d`; this file only lays them out.
-//   round      { id, date, course, tee, holes, score, par, qualifying, notes }
+//   round      { id, date, course, tee, holes, score, par, qualifying, notes, played }; only your own rounds have `played`
 //   ratingMode true when differentials are in use
 //   value      the round's differential (or over par); null when it has none
 //   ratingLine "Men's 71.2 / 128" ; ratingTag HTML for the source tag (or '')
@@ -22,7 +22,10 @@
 //   older, newer   ids of the neighbouring rounds, or ''
 //   backLabel, readOnly, esc, signed, dateShort
 
-import { scoreBehind } from './hole-limit.js?v=20261228-2';
+import { scoreBehind } from './hole-limit.js?v=20261228-3';
+import { readSections } from './played.js?v=20261228-3';
+import { sectionNames } from './pace.js?v=20261228-3';
+import { partsHTML } from './pace-view.js?v=20261228-3';
 
 const WEEKDAY = (date) => {
   const [y, m, d] = String(date).split('-').map(Number);
@@ -102,6 +105,10 @@ export function roundDetailHTML(d) {
     ? `<div class="rd-status ${e(d.status.tone || 'plain')}"><strong>${e(d.status.title)}</strong><span>${e(d.status.text || '')}</span></div>`
     : '';
 
+  // how long every three holes took: for your own rounds, never on a friend's page
+  const times = d.readOnly ? null : readSections(r.played?.sections);
+  const parts = times?.length === (r.holes === 9 ? 3 : 6) ? partsHTML(sectionNames(r.holes).map((name, i) => ({ name, minutes: times[i] }))) : '';
+
   const more = [d.badges, here, notes].filter(Boolean).join('');
 
   return `<div class="rd rd-round">
@@ -111,7 +118,7 @@ export function roundDetailHTML(d) {
       <h2 class="rd-course">${e(r.course || 'Unknown course')}</h2>
       <div class="hint">${e([r.tee, r.holes === 9 ? '9 holes' : '18 holes', d.took ? `Round time ${d.took}` : ''].filter(Boolean).join(' · '))}</div>
       <div class="rd-score"><b>${e(r.score)}</b><span>par ${e(r.par)} · ${over === 0 ? 'level par' : `${Math.abs(over)} ${over < 0 ? 'under' : 'over'} par`}</span></div>
-      ${d.waiting ? '<span class="pill wait">Waiting to sync</span>' : ''}${status}
+      ${d.waiting ? '<span class="pill wait">Waiting to sync</span>' : ''}${status}${parts}
     </section>
     <div class="cards cards3">${cards.join('')}</div>
     ${d.holesTable || d.lost ? `<div class="panel stack"><div class="panel-head"><div><h2>${d.holesTable ? 'Hole by hole' : 'On the course'}</h2></div></div>${holeStatBoxes(d.holeStats || {}, d.lost)}${d.holesTable || ''}${limitText(d.limited, r.score, counted)}</div>` : ''}

@@ -1366,6 +1366,7 @@ for (const [screen, options] of Object.entries(SCREENS)) {
         await setDoc(doc(db, 'users', uid, 'rounds', 'st' + k), {
           date: `2026-11-${10 + k}`, courseId: here ? 'statslinks' : 'royaldurban', courseName: here ? name : 'Royal Durban', teeId: here && k % 4 ? 'championshipblue' : 'white', teeName: here && k % 4 ? 'Championship Blue' : 'White',
           holes: 18, ratingSet: 'men', score: 72 + holeScores.reduce((s, v) => s + v, 0), par: 72, qualifying: k !== 4, notes: '', holeScores, putts, fairways, ...(k === 3 ? { lostTotal: 4 } : { lost: PARS.map((_, i) => (Math.abs(wave(i + 90, k)) > 0.85 ? 1 : 0) + (i === 13 && k % 3 === 0 ? 1 : 0)) }),
+          played: { players: (k % 4) + 1, scored: 0, handi: 0, minutes: 275 + 3 * k, sections: k === 2 ? '58,,,44,41,47' : `${58 + k},${40 + (k % 5)},45,${49 + (k % 3)},41,47` },
         });
       }
     });
@@ -1406,6 +1407,20 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     }
     await page.setViewportSize(options.viewport);
     await pages('holes');
+    await page.evaluate(() => (location.hash = '#analysis/pace'));
+    await page.waitForSelector('#paceChart .dot');
+    if (options.hasTouch) for (const id of ['pacePartsPanel', 'paceCoursesPanel', 'paceGroupPanel']) await page.tap(`#${id} .fold-toggle`);
+    for (const width of options.hasTouch ? [320, 360, 412] : [760, 1280]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.waitForTimeout(350); // the chart is drawn again after a resize
+      await fits(`the Pace tab at ${width}`);
+      const cut = await page.$$eval('#pace button:not(.info-trigger):not(.fold-toggle), #pace .pc-parts li, #pace .statbox, #pace .sp-bar', (all) => all.filter((x) => x.offsetParent && x.scrollWidth > x.clientWidth + 1).map((x) => x.textContent.trim().slice(0, 40)));
+      assert.deepEqual(cut, [], `cut off at ${width}`);
+    }
+    await page.setViewportSize(options.viewport);
+    await pages('pace');
+    await page.click('#paceCourses [data-pc-at=statslinks]');
+    await fits('the Pace tab at a course');
     await page.evaluate(() => (location.hash = '#rounds/st0/edit'));
     await page.click('[data-hole-tab=lost]');
     await page.waitForSelector('#rsLost0');

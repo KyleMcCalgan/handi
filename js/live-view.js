@@ -21,25 +21,25 @@
 //   begun(id, card, friends, invited), share(id, kind), friends(), picker   joining (js/join-view.js)
 //   formatPicker, shared(uid)   the game the group plays (js/format-picker.js, js/live-start.js)
 
-import * as cd from './course-data.js?v=20261228-2';
-import * as sc from './scorecards-firebase.js?v=20261228-2';
-import * as lv from './live.js?v=20261228-2';
-import { cardPart, withCardPart } from './played.js?v=20261228-2';
-import { describeError } from './firebase.js?v=20261228-2';
-import { cardFor, myRatingKey } from './courses.js?v=20261228-2';
-import { readKept, keep, deviceId } from './live-store.js?v=20261228-2';
-import { noteLive } from './splash.js?v=20261228-2';
-import { createLiveStart } from './live-start.js?v=20261228-2';
-import { avatar } from './avatar.js?v=20261228-2';
-import { cardTable, showSwitch, focusAgain } from './scorecards-view.js?v=20261228-2';
-import { buildFormat, handicapText, readHandicap, shotsOnTee } from './format-picker.js?v=20261228-2';
-import { waitingHTML, needsIndex, sheetHTML, resultHTML } from './format-view.js?v=20261228-2';
-import { boardHTML, bingoMark, newUi, everybodyIn, current, partsOf, entryStyle } from './hole-view.js?v=20261228-2';
-import { showToast, confirmDialog, alertDialog, withUndo } from './dialog.js?v=20261228-2';
-import { gameHelp } from './game-helper.js?v=20261228-2';
-import { spoken, setHelpOpen } from './game-helper-view.js?v=20261228-2';
-import { ballsText } from './lost-balls.js?v=20261228-2';
-import { savedText } from './connection.js?v=20261228-2';
+import * as cd from './course-data.js?v=20261228-3';
+import * as sc from './scorecards-firebase.js?v=20261228-3';
+import * as lv from './live.js?v=20261228-3';
+import { cardPart, withCardPart } from './played.js?v=20261228-3';
+import { describeError } from './firebase.js?v=20261228-3';
+import { cardFor, myRatingKey } from './courses.js?v=20261228-3';
+import { readKept, keep, deviceId } from './live-store.js?v=20261228-3';
+import { noteLive } from './splash.js?v=20261228-3';
+import { createLiveStart } from './live-start.js?v=20261228-3';
+import { avatar } from './avatar.js?v=20261228-3';
+import { cardTable, showSwitch, focusAgain } from './scorecards-view.js?v=20261228-3';
+import { buildFormat, handicapText, readHandicap, shotsOnTee } from './format-picker.js?v=20261228-3';
+import { waitingHTML, needsIndex, sheetHTML, resultHTML } from './format-view.js?v=20261228-3';
+import { boardHTML, bingoMark, newUi, everybodyIn, current, partsOf, entryStyle } from './hole-view.js?v=20261228-3';
+import { showToast, confirmDialog, alertDialog, withUndo } from './dialog.js?v=20261228-3';
+import { gameHelp } from './game-helper.js?v=20261228-3';
+import { spoken, setHelpOpen } from './game-helper-view.js?v=20261228-3';
+import { ballsText } from './lost-balls.js?v=20261228-3';
+import { savedText } from './connection.js?v=20261228-3';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -652,7 +652,8 @@ export function createLive(root, host) {
       const now = at().card;
       const back = (key, p) => now.players[p][key].map((v, h) => (h === i ? before[p][key][h] : v));
       const scores = { ...now, ...(endedAt ? { endedAt } : {}), players: now.players.map((x, p) => ({ ...x, strokes: back('strokes', p), putts: back('putts', p), fairways: back('fairways', p), ...(before[p].lost ? { lost: before[p].lost.map((v, h) => (h === i ? v : (now.players[p].lost?.[h] ?? null))) } : {}) })) };
-      change(format?.marks && now.format?.type === format.type ? lv.setMark(scores, i, format.marks[i]) : scores);
+      const timedAgain = lv.withTimeOf(scores, card, i);
+      change(format?.marks && now.format?.type === format.type ? lv.setMark(timedAgain, i, format.marks[i]) : timedAgain);
       render();
     });
   }

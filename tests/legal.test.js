@@ -73,7 +73,8 @@ test('the notice says what friends see during a live round, and how to stop it',
 test('the notice says what is kept for badges and what friends see of them', () => {
   const text = plain(legalHTML('privacy', { owner: EMPTY }));
   assert.match(text, /your handicap before and after the round/);
-  assert.match(text, /which game was played, whether you won and how long the round took/);
+  assert.match(text, /which game was played, whether you won and how long the round and every three holes of it took/);
+  assert.match(text, /when the card was made and each hole was first scored/);
   assert.match(text, /Your badges with how often you earned each one, the joke ones too/);
   assert.match(text, /badges tell a little about them/);
   assert.match(read('js/profile.js'), /doc\.badges = badges/);

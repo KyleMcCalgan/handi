@@ -96,6 +96,27 @@ const HELP = {
       'From the finished scorecards you and a friend were both on. Friends count by their account, so a name that was only typed on a card does not count until they join it.\n\n' +
       'Strokes are gross: every stroke, with no handicap taken off. The lower score wins, when you both have a full 18 or the same full nine. The average uses rounds of 18, or nines while there are no others. With shots takes off the handicap shots of a game that was played with them.\n\n' +
       'Holes compares your gross scores on every hole you both have a score on. Games counts finished games: whoever stands higher in the game wins, also among three or four players, and equal is halved. When you were on the same side it counts under As partners.',
+    }),
+  pace: () => ({
+    title: 'How long a round takes',
+    text:
+      'The time runs from making the scorecard to the first score on the last hole, so the wait on the first tee is in it. Only rounds scored live have one, and only if they took 5 to 40 minutes a hole.\n\n' +
+      '9 and 18 holes are never mixed. Your last five rounds are held against the ones before once there are at least two of those.',
+  }),
+  paceParts: () => ({
+    title: 'Every three holes',
+    text:
+      'How long holes 1 to 3 took, 4 to 6 and so on, from the first score anybody put in on the last of the three. Put in each score as you finish the hole: a part that ends with a hole filled in later has no time, and is left out.\n\n' +
+      'Holes 1–3 count from making the scorecard, with the wait on the first tee. If you begin on another hole, the three you begin in are left out for that reason. A stop at the halfway house is in holes 10–12.\n\n' +
+      'Green parts are quicker than your usual three holes and gold ones slower. A part is named only after two rounds.',
+  }),
+  paceCourses: () => ({
+    title: 'Time by course',
+    text: 'Your average time at each course, over the rounds that have one. Tap a course to see only its rounds, and which of its holes take the time.',
+  }),
+  paceGroup: () => ({
+    title: 'By group size',
+    text: 'By how many players were on the scorecard, whoever else you played with. Two sizes are compared once each has two rounds. Your courses differ in length, so the comparison says most at one course.',
   }),
   history: () => ({
     title: 'Handicap history',

@@ -8,6 +8,8 @@
 //                                 'card' (par and stroke index), 'stroke' (stroke index only) or ''
 //   extras                        record putts, fairways and balls lost too
 //   endedAt (ms)                  when the last hole got its score, see timed(). Not there: still playing, or from before it was kept
+//   times                         when each hole got its first score, in whole minutes from startedAt: '13,27,,41' and so on, nothing
+//                                 where it is not known. See timed() and sectionMinutes(). Not there: no hole has one
 //   hole                          the hole on screen, counted from 0
 //   turn, device                  who is scoring: carrying on with another phone adds one to `turn` (see firestore.rules)
 //   players                       1 to 4, the owner first: { name, uid? (owner), teeId, teeName, strokes, putts,
@@ -18,11 +20,11 @@
 //   format                        the game the group plays, described in formats.js. Not there: just scoring
 // Every function returns a new card and leaves the one it was given alone.
 
-import { validHoleScores } from './prince.js?v=20261228-2';
-import { MOST_PUTTS, validPutts, validFairways } from './hole-stats.js?v=20261228-2';
-import { MOST_LOST, validLost, validLostTotal } from './lost-balls.js?v=20261228-2';
-import { validHolePars, validStrokeIndex } from './courses.js?v=20261228-2';
-import { readFormat } from './formats.js?v=20261228-2';
+import { validHoleScores } from './prince.js?v=20261228-3';
+import { MOST_PUTTS, validPutts, validFairways } from './hole-stats.js?v=20261228-3';
+import { MOST_LOST, validLost, validLostTotal } from './lost-balls.js?v=20261228-3';
+import { validHolePars, validStrokeIndex } from './courses.js?v=20261228-3';
+import { readFormat } from './formats.js?v=20261228-3';
 
 export const MAX_PLAYERS = 4;
 export const MOST_STROKES = 15;
@@ -163,15 +165,44 @@ export const lastHolePlayed = (card) => {
   return played.length ? holeNumber(card, played[played.length - 1]) : 0;
 };
 
+/** When each hole got its first score, in minutes from making the card: one entry per hole, null where that is not known. */
+export function holeTimes({ times, holes }) {
+  const list = typeof times === 'string' ? times.split(',') : [];
+  return list.length === holes && list.every((v) => /^\d{0,3}$/.test(v)) ? list.map((v) => (v ? Number(v) : null)) : empty(holes);
+}
+const timesText = (list) => (list.some((v) => v !== null) ? list.map((v) => v ?? '').join(',') : undefined);
+const sameTimes = (card, times) => {
+  if (times === card.times) return card;
+  const { times: _, ...rest } = card;
+  return times === undefined ? rest : { ...rest, times };
+};
+
+/** `card` with the time that hole `i` had in `from`: clearing a hole takes it off, and undoing that puts it back. */
+export function withTimeOf(card, from, i) {
+  const list = holeTimes(card);
+  list[i] = holeTimes(from)[i];
+  return sameTimes(card, timesText(list));
+}
+
 /**
- * `now` is noted when the last hole that was open gets its first score, whichever hole that is. A putt or a correction after
- * that does not move it; clearing a hole takes it off again. A card that was complete without a time stays without one.
+ * Notes `now` for every hole that gets its first score, by whoever that is. A putt or a correction after that does not move
+ * it; clearing the hole takes it off again. A hole that had a score without a time (an older version was scoring) stays
+ * without one. `endedAt` is the same for the last hole that was open, whichever hole that is.
  */
 export function timed(before, after, now) {
-  const complete = (card) => holesPlayed(card) === card.holes;
-  if (complete(after)) return after.endedAt || complete(before) ? after : { ...after, endedAt: now };
-  const { endedAt, ...rest } = after;
-  return endedAt === undefined ? after : rest;
+  const scored = (card, i) => card.players.some((x) => x.strokes[i] !== null);
+  const [had, times] = [holeTimes(before), holeTimes(after)];
+  const minute = Math.floor((now - after.startedAt) / 60000);
+  const next = times.map((v, i) => {
+    if (!scored(after, i)) return null;
+    if (scored(before, i) || (v !== null && had[i] === null)) return v; // the second: it was put back
+    return minute >= 0 && minute <= 999 ? minute : null; // the clock of another phone can be behind
+  });
+  const card = sameTimes(after, timesText(next));
+  const complete = (c) => holesPlayed(c) === c.holes;
+  if (complete(card)) return card.endedAt || complete(before) ? card : { ...card, endedAt: now };
+  const { endedAt, ...rest } = card;
+  return endedAt === undefined ? card : rest;
 }
 
 const QUICKEST = 5; // minutes a hole. Quicker than this, the card was filled in afterwards; slower, it was left lying open
@@ -180,6 +211,52 @@ const SLOWEST = 40;
 export function roundMinutes({ startedAt, endedAt, holes }) {
   const minutes = Math.floor((endedAt - startedAt) / 60000);
   return minutes >= QUICKEST * holes && minutes <= SLOWEST * holes ? minutes : null;
+}
+
+export const SECTION = 3; // holes that are timed together
+export const SECTION_MINUTES = [12, 120]; // what three holes can take: 4 to 40 minutes a hole
+const APART = 4; // minutes a hole. Scores closer together than this were put in together, not one hole after the other
+
+/**
+ * How long every three holes took, by their place on the card: 6 numbers for 18 holes, 3 for nine. Null for a part that is
+ * not known. Null altogether when the time of the round is not known, or of no part.
+ *
+ * A part ends when its last hole gets a score, and lasts from the end of the part before it. That score has to have gone in
+ * before the next hole was played, or the time is of something else: so every hole played later has to have a time that
+ * leaves room to play the holes between them.
+ * A hole skipped and filled in on the way round spoils only the parts it ends, and holes put in all at once only those
+ * between them. The first part runs from making the card, so the wait on the first tee is in it.
+ */
+export function sectionMinutes(card) {
+  if (roundMinutes(card) === null) return null;
+  const n = card.holes;
+  const times = holeTimes(card);
+  // The round may have begun on any hole. With the right one, the most holes were scored before all those after them.
+  const from = (first) => {
+    const order = range(n).map((i) => (first + i) % n);
+    const sure = empty(n);
+    let next = Infinity;
+    for (const i of order.reverse()) {
+      if (times[i] === null) break; // it could have been filled in at any moment, so nothing before it is sure
+      next -= APART; // the latest that this hole can have been finished, by what came after it
+      if (times[i] <= next) sure[i] = times[i];
+      next = Math.min(next, times[i]);
+    }
+    return { first, sure, begun: next, count: sure.filter((v) => v !== null).length };
+  };
+  const best = range(n).map(from).reduce((a, b) => (b.count > a.count ? b : a));
+  const [low, high] = SECTION_MINUTES;
+  const parts = range(n / SECTION).map((s) => {
+    const start = s * SECTION;
+    const end = best.sure[start + SECTION - 1];
+    // Begun somewhere else than on the first hole: the part it began in was split, or has the wait on the tee in it.
+    if (best.first && best.first >= start && best.first < start + SECTION) return null;
+    // A score straight after the card was made means that the round was on its way by then.
+    const before = !best.first && !s ? (best.begun >= APART ? 0 : null) : best.sure[(start - 1 + n) % n];
+    const took = end === null || before === null ? null : end - before;
+    return took !== null && took >= low && took <= high ? took : null;
+  });
+  return parts.some((v) => v !== null) ? parts : null;
 }
 /** 233 -> '3 h 53 min' */
 export const durationText = (minutes) => [minutes >= 60 ? `${Math.floor(minutes / 60)} h` : '', minutes % 60 ? `${minutes % 60} min` : ''].filter(Boolean).join(' ');
