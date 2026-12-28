@@ -351,9 +351,11 @@ function profileHTML(f) {
       <button class="btn danger small profile-remove" type="button" data-act="remove" data-id="${esc(f.id)}" data-name="${esc(name)}">Remove friend</button>
     </div>
     <div class="pn-place" data-pn="hero">${heroHTML(f)}</div>`;
-  if (s === undefined) return head + '<div class="panel"><div class="empty">Loading…</div></div>';
+  // from your own cards, so it is there without their statistics, and without signal
+  const versus = host.versus?.(f.uid) || '';
+  if (s === undefined) return head + '<div class="panel friend-section"><div class="empty">Loading…</div></div>' + versus;
   if (s === null || s.level === 'none') {
-    return head + `<div class="panel"><div class="empty">${esc(name)}’s statistics show here the next time they open Handi.</div></div>`;
+    return head + `<div class="panel friend-section"><div class="empty">${esc(name)}’s statistics show here the next time they open Handi.</div></div>${versus}`;
   }
 
   const badges = badgesOfFriend(name, s);
@@ -409,7 +411,7 @@ function profileHTML(f) {
 
   return `${head}${badges}
     <div class="cards cards3">${cards.join('')}</div>
-    ${host.versus?.(f.uid) || ''}
+    ${versus}
     ${body}
     <div class="panel friend-section"><div class="panel-head"><div><h2>Handi Golf</h2></div></div>${game}</div>`;
 }

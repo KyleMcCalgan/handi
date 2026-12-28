@@ -22,6 +22,7 @@ export function installDom() {
   }
   Object.defineProperty(g, 'navigator', { value: w.navigator, configurable: true });
   g.requestAnimationFrame = (fn) => setTimeout(fn, 0);
+  g.CSS ||= { escape: (text) => String(text).replace(/^\d/, (c) => `\\3${c} `).replace(/[^\w\\ -]/g, '\\$&') }; // jsdom has none
   g.confirm = () => (g.__confirm === undefined ? true : g.__confirm);
   g.alert = (m) => {
     g.__alerts = (g.__alerts || []).concat(String(m));

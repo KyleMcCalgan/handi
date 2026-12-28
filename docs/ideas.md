@@ -19,6 +19,8 @@ three ideas in section 1 are still to be worked out.
 
 ### Head to head
 
+**Built on 28 December 2026; see `status-and-next-steps.md`.** Averages at courses both have played were left out. The original notes:
+
 - My record against each friend, worked out from the scorecards we have shared.
 - The earlier version of this idea also had averages at courses both have played. ★ M
 

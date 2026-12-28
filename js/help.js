@@ -90,6 +90,13 @@ const HELP = {
     title: 'What stands out',
     text: 'From the same rounds as above. Your hardest and easiest holes are single holes at one course, played at least twice. By par needs the course to have a scorecard.',
   }),
+  versus: () => ({
+    title: 'Head to head',
+    text:
+      'From the finished scorecards you and a friend were both on. Friends count by their account, so a name that was only typed on a card does not count until they join it.\n\n' +
+      'Strokes are gross: every stroke, with no handicap taken off. The lower score wins, when you both have a full 18 or the same full nine. The average uses rounds of 18, or nines while there are no others. With shots takes off the handicap shots of a game that was played with them.\n\n' +
+      'Holes compares your gross scores on every hole you both have a score on. Games counts finished games: whoever stands higher in the game wins, also among three or four players, and equal is halved. When you were on the same side it counts under As partners.',
+  }),
   history: () => ({
     title: 'Handicap history',
     text: 'Your estimate now, the lowest and highest it has been, and each round that set a new personal best.',

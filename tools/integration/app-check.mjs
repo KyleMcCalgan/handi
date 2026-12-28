@@ -3444,6 +3444,88 @@ await t('badges: a new round plays the moment once, after the handicap, and an e
   assert.ok(!bdMoment(), 'no badges for an edit');
 });
 
+/* ------------------------------------- head to head: vs1 is a friend of u8 (Ann), not of x9 */
+const VS_ANN = [{ id: 'u8_vs1', uid: 'u8', name: 'Ann <b>Bold</b>', status: 'friend' }, { id: 'vs1_x7', uid: 'x7', name: 'Never Played', status: 'friend' }];
+const vsHoles = (over) => Array.from({ length: 18 }, (_, i) => 4 + (i < over ? 1 : 0));
+/** A finished card of `owner`, with strokes over par for each player. */
+const vsCard = (owner, date, course, overs, extra = {}) => ({
+  ownerUid: owner, courseId: 'maccauvlei', courseName: course, date, startedAt: Date.parse(date), status: 'finished', holes: 18, first: 1, hole: 17, turn: 1, device: 'd', typed: '', extras: false,
+  pars: Array(18).fill(4), strokeIndex: Array.from({ length: 18 }, (_, i) => i + 1), updatedAt: ts,
+  players: overs.map((_, p) => ({ name: ['One', 'Two', 'Three'][p], teeId: 'white', teeName: 'White', ...(p ? {} : { uid: owner }) })),
+  strokes: overs.flatMap(vsHoles), putts: overs.flatMap(() => Array(18).fill(null)), fairways: overs.flatMap(() => Array(18).fill(null)), ...extra,
+});
+const vsTab = () => bdGo('#analysis/head-to-head', () => !$('versus').hidden, 'the tab');
+
+await t('versus: without a shared card the tab says how to get one, and a friend\'s page has one line', async () => {
+  await seed(async (db) => {
+    await setDoc(doc(db, 'users/vs1'), { ...base, useCourseRatings: false, ratingSet: 'men' });
+    await setDoc(doc(db, 'users/vs1/game/playing'), { on: true });
+  });
+  await swap('vs1', 'Vera', VS_ANN);
+  globalThis.__shared = { u8: { name: 'Ann', level: 'full', mode: 'overPar', handicap: 10, roundsCount: 0, qualifyingCount: 0 } };
+  await vsTab();
+  await until(() => /No rounds with friends yet/.test(text($('versusIntro'))), 'the empty tab');
+  assert.ok($('versusMain').hidden && !$('versusIntro').hidden);
+  await bdGo('#friends/u8', () => q('#friendsPage .vs-none'), 'the line');
+  assert.match(text(q('.vs-none')), /no finished scorecard yet with both you and Ann <b>Bold<\/b> on it/);
+});
+
+await t('versus: cards you scored and joined count by account, on the tab and on the friend\'s page', async () => {
+  await seed(async (db) => {
+    await setDoc(doc(db, 'scorecards/vsA'), vsCard('vs1', '2026-11-01', 'Vs <i>Links</i>', [2, 5, 9], { format: { type: 'match' }, players: [{ name: 'Vera', uid: 'vs1', teeId: 'white', teeName: 'White' }, { name: 'Somebody', teeId: 'white', teeName: 'White' }], strokes: [2, 5].flatMap(vsHoles), putts: Array(36).fill(null), fairways: Array(36).fill(null) }));
+    await setDoc(doc(db, 'scorecards/vsA/claimed/1'), { uid: 'u8' });
+    // a card of Ann's that Vera joined, with a stranger, and one where "Ann" is only a name
+    await setDoc(doc(db, 'scorecards/vsB'), vsCard('u8', '2026-11-08', 'Other Links', [1, 4, 0]));
+    await setDoc(doc(db, 'scorecards/vsB/claimed/1'), { uid: 'vs1' });
+    await setDoc(doc(db, 'scorecards/vsB/claimed/2'), { uid: 'x9' });
+    await setDoc(doc(db, 'users/vs1/scorecards/vsB'), { ownerUid: 'u8', ownerName: 'Ann', courseName: 'Other Links', date: '2026-11-08', player: 1, joined: true });
+    const typed = vsCard('vs1', '2026-11-09', 'Third Links', [0, 1]);
+    typed.players[1].name = 'Ann';
+    await setDoc(doc(db, 'scorecards/vsC'), typed);
+  });
+  await vsTab();
+  const friend = await until(() => /2 rounds together/.test(text($('versusBody'))) && $('vsFriend-u8'), 'Ann on the tab');
+  assert.equal(qa('#versusBody [data-vs-friend]').length, 1, 'neither the stranger nor a friend you never played with');
+  assert.match(text(friend), /Ann <b>Bold<\/b>2 rounds together, last 08\/11\/2026Won 1, lost 1 on strokes · on average levelWon 1, lost 0 in games/);
+  assert.match(text($('versusBody')), /On one scorecard somebody has no account linked/);
+  assert.ok(!q('#versusBody .statbox'), 'nothing stands out after two rounds');
+  snap('versus');
+  click(friend);
+  assert.equal(window.location.hash, '#friends/u8');
+  const panel = await until(() => q('#friendsPage .vs-panel'), 'the panel');
+  assert.match(text(panel), /You and Ann.*2 rounds together.*StrokesWon 1, lost 1.*Biggest win: by 3, 01\/11\/2026.*HolesWon 3, lost 3, halved 30.*GamesWon 1, lost 0Matchplay/);
+  assert.deepEqual(qa('.vs-list strong', panel).map((x) => x.textContent), ['Other Links', 'Vs <i>Links</i>']);
+  snap('versus-friend');
+});
+
+await t('versus: a new card shows at once and the focus stays, and a round opens its scorecard', async () => {
+  $('vsCard-vsA').focus();
+  await seed(async (db) => {
+    await setDoc(doc(db, 'scorecards/vsD/claimed/1'), { uid: 'u8' });
+    await setDoc(doc(db, 'scorecards/vsD'), vsCard('vs1', '2026-11-12', 'Fourth Links', [0, 1]));
+  });
+  await until(() => q('#friendsPage #vsCard-vsD'), 'the new round');
+  assert.equal(document.activeElement.id, 'vsCard-vsA');
+  click($('vsCard-vsD'));
+  assert.equal(window.location.hash, '#scorecards/vsD');
+  assert.match(text(S), /Fourth Links/);
+});
+
+await t('versus: who was on a card is kept on the device for that account, and the next player sees nothing of it', async () => {
+  const kept = await until(() => { const x = JSON.parse(localStorage.getItem('handi-live.versus:vs1')); return x?.cards.vsD && x; }, 'what is kept');
+  assert.deepEqual(kept.cards.vsA.places, { 1: 'u8' });
+  assert.deepEqual(kept.cards.vsC.places, {});
+  await seed((db) => deleteDoc(doc(db, 'scorecards/vsA/claimed/1'))); // so an answer from the server would differ
+  await vsTab();
+  await swap('vs2', 'Vic', VS_ANN);
+  await vsTab();
+  await until(() => !$('versusIntro').hidden, 'the empty tab');
+  assert.doesNotMatch(text($('versus')), /together/);
+  await swap('vs1', 'Vera', VS_ANN);
+  await vsTab();
+  await until(() => /3 rounds together/.test(text($('versusBody'))), 'all three rounds again');
+});
+
 await env.cleanup();
 console.log(`\n${passed} app checks passed, ${failures.length} failed.`);
 if (failures.length) {

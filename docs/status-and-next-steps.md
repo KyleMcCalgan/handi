@@ -4,6 +4,17 @@ Last updated 28 December 2026. The live site is version `20261228-1`. The publis
 
 ## Done
 
+### Head to head (28 December 2026)
+
+| Area | What exists now |
+| --- | --- |
+| Where | **Analysis → Head to head**: the friends you share finished scorecards with, most often first. **A friend's page**: "You and Jamie", with the last five rounds. |
+| Who counts | Friends, by account: the owner of the card, and whoever holds a place on it (`claimed`). A typed name never counts until somebody joins as that player. People who are not friends are left out. |
+| What it compares | Gross strokes over a full 18 or the same full nine; holes won, by gross score; finished games, by who stands higher; games as partners, apart. Net only over 18, on a card whose game had handicap shots: a card does not have the ratings to work out anything else. |
+| What stands out | Most played with, best record and toughest opponent, from two friends and three rounds up. |
+| Reading | One small query a card (`scorecards/{id}/claimed`), at most four at once and only while one of the two pages is open. Kept on the device under `versus:{uid}`. A card with a free place is asked about again: after ten minutes in the first two days, after a day in the first two weeks, then monthly. |
+| Files | `js/versus.js` (sums), `js/versus-claims.js` (asking and keeping), `js/versus-firebase.js`, `js/versus-view.js`. No new data and no new Firestore rules. |
+
 ### Round time and the Pace Setter badge (28 December 2026)
 
 | Area | What exists now |

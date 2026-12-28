@@ -782,6 +782,79 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     await page.waitForFunction(() => !document.querySelector('#pictureOverlay.show'));
   });
 
+  await t(`${screen}: joining: head to head shows the round to both, works with no signal, and fits with many rounds and long names`, async () => {
+    const pages = async (p, name, root) => {
+      if (!process.env.SHOTS) return;
+      for (const width of screen === 'phone' ? [320, 360] : [1280]) {
+        await p.setViewportSize({ width, height: 860 });
+        await p.waitForTimeout(300);
+        await p.locator(root).screenshot({ path: join(process.env.SHOTS, `${screen}-${width}-${name}.png`) });
+      }
+      await p.setViewportSize(options.viewport);
+    };
+    const tab = (p) => p.evaluate(() => (location.hash = '#analysis/head-to-head'));
+    // the owner and Ann, each from their own side: Ann had 76 to 72
+    await tab(page);
+    await text(page, '#versusBody', /Ann ?1 round together.*Won by 4 on strokes/);
+    await fits('head to head after one round');
+    await pages(page, 'versus-tab-one', '#versus');
+    await tab(ann.page);
+    await text(ann.page, '#versusBody', /Kyle ?1 round together.*Lost by 4 on strokes/);
+    await ann.page.click('#versusBody [data-vs-friend]');
+    await text(ann.page, '#friendsPage .vs-panel', /You and Kyle.*Lost by 4.*76 against 72 over 18 holes/);
+    await fits('one round on a friend\'s page', ann.page);
+    await pages(ann.page, 'versus-friend-one', '#friendsPage .vs-panel');
+    // more rounds, every kind of result, and a second friend with the longest name
+    const other = 'versus-' + screen;
+    const pair = [uid, other].sort();
+    const ids = [];
+    const { newFormat } = await import('../../js/formats.js');
+    const course = 'Bartholomew Championship Golf Links and Country Club';
+    await env.withSecurityRulesDisabled(async (c) => {
+      const db = c.firestore();
+      await setDoc(doc(db, 'friendships', pair.join('_')), { users: pair, requestedBy: uid, status: 'accepted', names: { [other]: 'Maximiliana-Constantinopoulou-Wetherby', [uid]: 'Kyle' } });
+      for (let k = 0; k < 9; k++) {
+        const id = `versus-${screen}-${k}`;
+        ids.push(id);
+        const four = k % 3 === 2;
+        const count = four ? 4 : 3;
+        const strokes = Array.from({ length: count }, (_, p) => PARS.map((par, i) => (k === 4 && i > 8 ? null : par + ((i * 7 + p * 5 + k * 3) % 4) + (p === 2 && i % 3 === 0 ? 1 : 0)))).flat();
+        await setDoc(doc(db, 'scorecards', id, 'claimed/1'), { uid: k === 7 ? other : ann.id });
+        if (k !== 7) await setDoc(doc(db, 'scorecards', id, 'claimed/2'), { uid: other });
+        await setDoc(doc(db, 'scorecards', id), {
+          ownerUid: uid, courseId: 'royaldurban', courseName: k % 2 ? course : 'Royal Durban', date: `2026-11-0${k + 1}`, startedAt: k + 1, status: 'finished', holes: 18, first: 1, pars: PARS, strokeIndex: PARS.map((_, i) => i + 1),
+          typed: '', extras: true, hole: 17, turn: 1, device: 'x', updatedAt: new Date(),
+          format: { ...newFormat(four ? 'match' : k % 2 ? 'skins' : 'stableford', { players: count }), ...(k === 3 ? { shots: [12, 20, 31] } : {}) },
+          players: ['Kyle', 'Ann', 'Maximiliana-Constantin', 'Bob'].slice(0, count).map((name, p) => ({ name, teeId: 'white', teeName: 'White', ...(p ? {} : { uid }) })),
+          strokes, putts: strokes.map(() => null), fairways: strokes.map(() => null),
+        });
+      }
+    });
+    await tab(page);
+    await text(page, '#versusBody', /Ann ?9 rounds together/);
+    await text(page, '#versusBody', /Maximiliana-Constantinopoulou-Wetherby ?9 rounds together/);
+    await fits('head to head');
+    await pages(page, 'versus-tab', '#versus');
+    // with no signal, after a restart, from what the device keeps
+    await context.setOffline(true);
+    await page.reload();
+    await text(page, '#versusBody', /Ann ?9 rounds together/);
+    await page.click(`#versusBody [data-vs-friend="${ann.id}"]`);
+    await text(page, '#friendsPage .vs-panel', /You and Ann.*9 rounds together.*With shots.*Holes.*Games.*As partners.*The last 5 rounds/);
+    await context.setOffline(false);
+    await fits('a friend\'s page with head to head');
+    await pages(page, 'versus-friend', '#friendsPage .vs-panel');
+    await page.click('#friendsPage .vs-list button');
+    await page.waitForFunction(() => /^#scorecards\/./.test(location.hash));
+    await env.withSecurityRulesDisabled(async (c) => {
+      const db = c.firestore();
+      await Promise.all(ids.flatMap((id) => [deleteDoc(doc(db, 'scorecards', id)), ...[1, 2].map((n) => deleteDoc(doc(db, 'scorecards', id, 'claimed', String(n))))]));
+      await deleteDoc(doc(db, 'friendships', pair.join('_')));
+    });
+    await page.evaluate((id) => (location.hash = '#scorecards/' + id), joinedId);
+    await page.waitForSelector('#scorecardsBody .jn-share');
+  });
+
   await t(`${screen}: joining: somebody with no account goes from the link to having the scorecard`, async () => {
     const code = (await page.textContent('#scorecardsBody .jn-ticket b')).replace(' ', '');
     const mine = await browser.newContext(options);

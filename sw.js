@@ -154,6 +154,7 @@ const FILES = [
   'js/splash.js',
   'js/stats.js',
   'js/update-view.js',
+  'js/versus-claims.js',
   'js/versus-firebase.js',
   'js/versus-view.js',
   'js/versus.js',
