@@ -104,7 +104,7 @@ test('the page shows all the badges in five groups, each link named once', () =>
   assert.equal(count(html, 'class="bp-badge'), BADGES.length);
   assert.equal(count(html, 'class="panel bp-group"'), 5);
   assert.match(html, /<h2>Scoring <span>4 of 8<\/span><\/h2>/);
-  assert.match(html, /14 of 56 badges earned\./);
+  assert.match(html, /14 of 57 badges earned\./);
   assert.match(html, /href="#badges\/greens" aria-label="Greens, Epic, 3 times, Rare 11 times, Common 24 times"/);
   assert.match(html, /<strong>Greens<\/strong><span class="bp-top">9\+<\/span><span class="bp-lower">6\+ ×11 · 3\+ ×24<\/span>/);
   assert.match(html, /class="bp-badge off" href="#badges\/ace" aria-label="Ace, not earned yet\. A hole in one\. Every one counts"/);

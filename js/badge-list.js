@@ -15,7 +15,7 @@ export const GROUPS = [
   ['handi', 'The Handi badges'],
 ];
 
-const NEEDS = { H: 'a score on every hole', P: 'the course’s pars', U: 'putts on all 18 holes', F: 'fairways', L: 'balls lost' };
+const NEEDS = { H: 'a score on every hole', P: 'the course’s pars', U: 'putts on all 18 holes', F: 'fairways', L: 'balls lost', T: 'all 18 holes scored live' };
 
 /** What a round must have for this badge, in words, or ''. */
 export const needsText = ({ needs }) => {
@@ -87,6 +87,7 @@ export const BADGES = [
   badge('handi', 'keeper', 'Scorekeeper', '', 'You kept the score for others', [1, 2, 3, null], (n) => `Score a finished card for ${n === 1 ? '1 other player' : `${n} other players`}`),
   badge('handi', 'company', 'Good Company', '', 'Others on the card who have Handi too', [1, 2, 3, null], (n) => `${n === 1 ? '1 other player' : `${n} other players`} on the card with their own Handi`),
   badge('handi', 'detail', 'Every Detail', '', 'Everything written down', only(1), () => 'Putts, fairways and balls lost on every hole of an 18-hole round'),
+  badge('handi', 'pace', 'Pace Setter', 'T', 'A quick round of 18 holes, from making the card to the last score', [270, 240, 210, 180], (n) => `18 holes in under ${n / 60 === Math.floor(n / 60) ? n / 60 : `${Math.floor(n / 60)}½`} hours`, (n) => `Under ${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`),
   badge('handi', 'game', 'Game On', '', 'A game finished', only(1), () => 'Finish any of the 14 games'),
   badge('handi', 'bragging', 'Bragging Rights', '', 'Games won', [null, 1, 3, 5], (n) => (n === 1 ? 'Win a game' : `Win ${n} games in a row`), plain),
   badge('handi', 'collector', 'Games Collector', '', 'Different games played', [null, 5, 10, 14], (n) => (n === 14 ? 'Finish all 14 games' : `Finish ${n} different games`), plain),

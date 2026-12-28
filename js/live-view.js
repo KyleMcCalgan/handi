@@ -21,25 +21,25 @@
 //   begun(id, card, friends, invited), share(id, kind), friends(), picker   joining (js/join-view.js)
 //   formatPicker, shared(uid)   the game the group plays (js/format-picker.js, js/live-start.js)
 
-import * as cd from './course-data.js?v=20261227-1';
-import * as sc from './scorecards-firebase.js?v=20261227-1';
-import * as lv from './live.js?v=20261227-1';
-import { cardPart, withCardPart } from './played.js?v=20261227-1';
-import { describeError } from './firebase.js?v=20261227-1';
-import { cardFor, myRatingKey } from './courses.js?v=20261227-1';
-import { readKept, keep, deviceId } from './live-store.js?v=20261227-1';
-import { noteLive } from './splash.js?v=20261227-1';
-import { createLiveStart } from './live-start.js?v=20261227-1';
-import { avatar } from './avatar.js?v=20261227-1';
-import { cardTable, showSwitch, focusAgain } from './scorecards-view.js?v=20261227-1';
-import { buildFormat, handicapText, readHandicap, shotsOnTee } from './format-picker.js?v=20261227-1';
-import { waitingHTML, needsIndex, sheetHTML, resultHTML } from './format-view.js?v=20261227-1';
-import { boardHTML, bingoMark, newUi, everybodyIn, current, partsOf, entryStyle } from './hole-view.js?v=20261227-1';
-import { showToast, confirmDialog, alertDialog, withUndo } from './dialog.js?v=20261227-1';
-import { gameHelp } from './game-helper.js?v=20261227-1';
-import { spoken, setHelpOpen } from './game-helper-view.js?v=20261227-1';
-import { ballsText } from './lost-balls.js?v=20261227-1';
-import { savedText } from './connection.js?v=20261227-1';
+import * as cd from './course-data.js?v=20261228-1';
+import * as sc from './scorecards-firebase.js?v=20261228-1';
+import * as lv from './live.js?v=20261228-1';
+import { cardPart, withCardPart } from './played.js?v=20261228-1';
+import { describeError } from './firebase.js?v=20261228-1';
+import { cardFor, myRatingKey } from './courses.js?v=20261228-1';
+import { readKept, keep, deviceId } from './live-store.js?v=20261228-1';
+import { noteLive } from './splash.js?v=20261228-1';
+import { createLiveStart } from './live-start.js?v=20261228-1';
+import { avatar } from './avatar.js?v=20261228-1';
+import { cardTable, showSwitch, focusAgain } from './scorecards-view.js?v=20261228-1';
+import { buildFormat, handicapText, readHandicap, shotsOnTee } from './format-picker.js?v=20261228-1';
+import { waitingHTML, needsIndex, sheetHTML, resultHTML } from './format-view.js?v=20261228-1';
+import { boardHTML, bingoMark, newUi, everybodyIn, current, partsOf, entryStyle } from './hole-view.js?v=20261228-1';
+import { showToast, confirmDialog, alertDialog, withUndo } from './dialog.js?v=20261228-1';
+import { gameHelp } from './game-helper.js?v=20261228-1';
+import { spoken, setHelpOpen } from './game-helper-view.js?v=20261228-1';
+import { ballsText } from './lost-balls.js?v=20261228-1';
+import { savedText } from './connection.js?v=20261228-1';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -119,7 +119,7 @@ export function createLive(root, host) {
   const storeOutbox = () => store('send', outbox.length ? outbox : null);
 
   function change(card) {
-    at().card = card;
+    at().card = fix ? card : lv.timed(at().card, card, Date.now()); // a correction does not change how long the round took
     if (!fix) storeLive();
   }
 
@@ -565,13 +565,14 @@ export function createLive(root, host) {
         ${pars.length ? `<p class="lv-missing">Par missing on ${listed(pars)}</p>` : ''}${pick}${lostHTML(card, t, p)}
         ${p ? '' : lv.saveKind(card, 0) === 'none' ? '' : `<p class="hint">${fix ? (round ? 'Your round is updated too.' : fix.before.players[0].save === 'none' ? 'This is added to your rounds.' : 'You deleted this round, so it stays out of your rounds.') : 'This is added to your rounds.'}</p>`}</div>`;
     });
+    const took = lv.roundMinutes(card);
     const shared = libraryCard(card);
     const share = shared
       ? `<label class="toggle"><input type="checkbox" data-live-library${toLibrary ? ' checked' : ''}><span><strong>Save the scorecard of ${esc(card.courseName)}</strong><div class="hint">${card.typed === 'stroke' ? 'The stroke indexes' : shared.strokeIndex ? 'The pars and stroke indexes' : 'The pars'} you entered go into the shared library, for everybody who plays here.</div></span></label>`
       : '';
     page(
       'live-finish',
-      head(card.courseName, fix ? 'Check the corrections' : 'Check the scores'),
+      head(card.courseName, (fix ? 'Check the corrections' : 'Check the scores') + (took ? ` · Round time ${lv.durationText(took)}` : '')),
       `<div class="lv-checks">${resultHTML(card)}${rows.join('')}</div>${share}${fix ? '' : '<div class="rd-danger"><button type="button" class="link-btn danger-link" data-live-discard>Discard this round</button></div>'}`,
       `<button type="button" class="btn" data-live-card>Scorecard</button><button type="button" class="btn primary" data-live-done>${fix ? 'Save corrections' : 'Finish round'}</button>`,
     );
@@ -642,7 +643,7 @@ export function createLive(root, host) {
     const { id, card } = at();
     const i = card.hole;
     const before = card.players;
-    const { format } = card;
+    const { format, endedAt } = card;
     change(lv.setMark(card.players.reduce((c, _, p) => lv.clearHole(c, p, i), card), i, ''));
     ui = newUi();
     render();
@@ -650,7 +651,7 @@ export function createLive(root, host) {
       if (at()?.id !== id) return;
       const now = at().card;
       const back = (key, p) => now.players[p][key].map((v, h) => (h === i ? before[p][key][h] : v));
-      const scores = { ...now, players: now.players.map((x, p) => ({ ...x, strokes: back('strokes', p), putts: back('putts', p), fairways: back('fairways', p), ...(before[p].lost ? { lost: before[p].lost.map((v, h) => (h === i ? v : (now.players[p].lost?.[h] ?? null))) } : {}) })) };
+      const scores = { ...now, ...(endedAt ? { endedAt } : {}), players: now.players.map((x, p) => ({ ...x, strokes: back('strokes', p), putts: back('putts', p), fairways: back('fairways', p), ...(before[p].lost ? { lost: before[p].lost.map((v, h) => (h === i ? v : (now.players[p].lost?.[h] ?? null))) } : {}) })) };
       change(format?.marks && now.format?.type === format.type ? lv.setMark(scores, i, format.marks[i]) : scores);
       render();
     });

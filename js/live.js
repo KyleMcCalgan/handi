@@ -7,6 +7,7 @@
 //   typed                         what the owner fills in on the way round because the course has no scorecard:
 //                                 'card' (par and stroke index), 'stroke' (stroke index only) or ''
 //   extras                        record putts, fairways and balls lost too
+//   endedAt (ms)                  when the last hole got its score, see timed(). Not there: still playing, or from before it was kept
 //   hole                          the hole on screen, counted from 0
 //   turn, device                  who is scoring: carrying on with another phone adds one to `turn` (see firestore.rules)
 //   players                       1 to 4, the owner first: { name, uid? (owner), teeId, teeName, strokes, putts,
@@ -17,11 +18,11 @@
 //   format                        the game the group plays, described in formats.js. Not there: just scoring
 // Every function returns a new card and leaves the one it was given alone.
 
-import { validHoleScores } from './prince.js?v=20261227-1';
-import { MOST_PUTTS, validPutts, validFairways } from './hole-stats.js?v=20261227-1';
-import { MOST_LOST, validLost, validLostTotal } from './lost-balls.js?v=20261227-1';
-import { validHolePars, validStrokeIndex } from './courses.js?v=20261227-1';
-import { readFormat } from './formats.js?v=20261227-1';
+import { validHoleScores } from './prince.js?v=20261228-1';
+import { MOST_PUTTS, validPutts, validFairways } from './hole-stats.js?v=20261228-1';
+import { MOST_LOST, validLost, validLostTotal } from './lost-balls.js?v=20261228-1';
+import { validHolePars, validStrokeIndex } from './courses.js?v=20261228-1';
+import { readFormat } from './formats.js?v=20261228-1';
 
 export const MAX_PLAYERS = 4;
 export const MOST_STROKES = 15;
@@ -161,6 +162,27 @@ export const lastHolePlayed = (card) => {
   const played = range(card.holes).filter((i) => card.players.some((x) => x.strokes[i] !== null));
   return played.length ? holeNumber(card, played[played.length - 1]) : 0;
 };
+
+/**
+ * `now` is noted when the last hole that was open gets its first score, whichever hole that is. A putt or a correction after
+ * that does not move it; clearing a hole takes it off again. A card that was complete without a time stays without one.
+ */
+export function timed(before, after, now) {
+  const complete = (card) => holesPlayed(card) === card.holes;
+  if (complete(after)) return after.endedAt || complete(before) ? after : { ...after, endedAt: now };
+  const { endedAt, ...rest } = after;
+  return endedAt === undefined ? after : rest;
+}
+
+const QUICKEST = 5; // minutes a hole. Quicker than this, the card was filled in afterwards; slower, it was left lying open
+const SLOWEST = 40;
+/** How long the round took in whole minutes, from making the card to the score on the last hole, or null when that is not known. */
+export function roundMinutes({ startedAt, endedAt, holes }) {
+  const minutes = Math.floor((endedAt - startedAt) / 60000);
+  return minutes >= QUICKEST * holes && minutes <= SLOWEST * holes ? minutes : null;
+}
+/** 233 -> '3 h 53 min' */
+export const durationText = (minutes) => [minutes >= 60 ? `${Math.floor(minutes / 60)} h` : '', minutes % 60 ? `${minutes % 60} min` : ''].filter(Boolean).join(' ');
 
 /** Is it time to send a copy? `copied` is holesPlayed() at the last one. */
 export const copyDue = (card, copied) => holesPlayed(card) - copied >= COPY_EVERY;

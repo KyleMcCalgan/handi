@@ -7,11 +7,11 @@
 //   esc, signed, dateShort
 // Its buttons (data-live-continue, data-live-correct, data-card-delete, data-round-go) are heard by js/app.js.
 
-import { totals, countsLost, holeNumber, lastHolePlayed, roundIdFor } from './live.js?v=20261227-1';
-import { markHTML } from './marks.js?v=20261227-1';
-import { ballsText } from './lost-balls.js?v=20261227-1';
-import { greensHit } from './hole-stats.js?v=20261227-1';
-import { sheetHTML, gameName } from './format-view.js?v=20261227-1';
+import { totals, countsLost, holeNumber, lastHolePlayed, roundIdFor, roundMinutes, durationText } from './live.js?v=20261228-1';
+import { markHTML } from './marks.js?v=20261228-1';
+import { ballsText } from './lost-balls.js?v=20261228-1';
+import { greensHit } from './hole-stats.js?v=20261228-1';
+import { sheetHTML, gameName } from './format-view.js?v=20261228-1';
 
 const SHOWS = [['strokes', 'Strokes'], ['putts', 'Putts'], ['fairways', 'Fairways'], ['lost', 'Lost']];
 let host = null;
@@ -78,6 +78,7 @@ export function cardTable(card, { esc, signed, chosen = 'strokes', tap = false }
 /* ----------------------------------------------------------------- pages */
 
 const stateText = (card) => (card.status === 'playing' ? (lastHolePlayed(card) ? `In progress · after hole ${lastHolePlayed(card)}` : 'In progress') : '');
+const timeText = (card) => (card.status === 'finished' && roundMinutes(card) ? `Round time ${durationText(roundMinutes(card))}` : '');
 const waitingPill = (card) => (card.waiting && host.status() !== 'online' ? '<span class="pill wait">Waiting to sync</span>' : '');
 
 function listHTML(cards) {
@@ -106,7 +107,7 @@ function cardHTML(card) {
   const foot = entry ? `<button type="button" class="btn" data-join="leave" data-card="${e(card.id)}">Remove from my scorecards</button>` : `<button type="button" class="btn danger" data-card-delete="${e(card.id)}">Delete scorecard</button>`;
   return `<div class="rd">${back}<div class="rd-actions">${actions.join('')}</div></div>${entry ? host.joining.mineHTML(card.id) : ''}
     <section class="panel"><h2 class="rd-course">${e(card.courseName)}</h2>
-      <div class="hint">${e([host.dateShort(card.date), card.holes === 9 ? (card.first === 10 ? 'back nine' : '9 holes') : '18 holes', stateText(card), entry ? `Scored by ${entry.ownerName}` : ''].filter(Boolean).join(' · '))}</div>${waitingPill(card)}
+      <div class="hint">${e([host.dateShort(card.date), card.holes === 9 ? (card.first === 10 ? 'back nine' : '9 holes') : '18 holes', stateText(card), timeText(card), entry ? `Scored by ${entry.ownerName}` : ''].filter(Boolean).join(' · '))}</div>${waitingPill(card)}
       ${sheetHTML(card, showSwitch(card, show) + cardTable(card, { ...host, chosen: card.extras ? show : 'strokes' }), { shown: sheet })}</section>
     ${entry ? '' : `<section class="panel">${host.joining.share(card.id)}</section>`}${entry && !entry.joined ? '' : `<div class="rd-danger">${foot}</div>`}</div>`;
 }

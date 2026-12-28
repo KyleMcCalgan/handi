@@ -2,17 +2,17 @@
 // docs/badges-contract.md says what is in it and when it is written. Pure, no DOM and no Firebase (tests/played.test.js).
 //
 // It has two parts. The handicap part (mode, best, of, before, after, value) is for qualifying 18-hole rounds. The card
-// part (players, scored, handi, game, won) is for rounds from a scorecard.
+// part (players, scored, handi, game, won, minutes) is for rounds from a scorecard.
 //
 // Rounds are in the shape of rebuild() in js/app.js, oldest first, with `played` as it is stored (or null).
 
-import { calculate, valueOf } from './handicap.js?v=20261227-1';
-import { countedScores } from './hole-limit.js?v=20261227-1';
-import { scoreFields } from './live.js?v=20261227-1';
-import { FORMATS, standing } from './formats.js?v=20261227-1';
+import { calculate, valueOf } from './handicap.js?v=20261228-1';
+import { countedScores } from './hole-limit.js?v=20261228-1';
+import { scoreFields, roundMinutes } from './live.js?v=20261228-1';
+import { FORMATS, standing } from './formats.js?v=20261228-1';
 
 const HANDICAP_KEYS = ['mode', 'best', 'of', 'before', 'after', 'value'];
-const CARD_KEYS = ['players', 'scored', 'handi', 'game', 'won'];
+const CARD_KEYS = ['players', 'scored', 'handi', 'game', 'won', 'minutes'];
 const RAISE_DAYS = 14; // friends often join a finished card, so `handi` may still go up for this long
 
 const whole = (v, low, high) => Number.isInteger(v) && v >= low && v <= high;
@@ -29,6 +29,7 @@ const CHECKS = {
   handi: (v) => whole(v, 0, 3),
   game: (v) => FORMATS.some((f) => f.type === v),
   won: (v) => typeof v === 'boolean',
+  minutes: (v) => whole(v, 45, 720),
 };
 
 /** Exactly the table of the contract. firestore.rules (validPlayedNote) says the same. */
@@ -70,6 +71,8 @@ export function cardPart(card, player, claimed = null) {
     const held = new Set([0, ...claimed.map(Number)]);
     part.handi = card.players.slice(0, 4).filter((_, p) => p !== player && held.has(p)).length;
   }
+  const minutes = roundMinutes(card);
+  if (minutes && fields(player)?.holes === card.holes) part.minutes = minutes; // not for one nine of a longer round
   if (card.format) {
     let stands = null;
     try {
@@ -169,7 +172,7 @@ function addCard(r, note, cardOf, kept, now) {
   const source = Object.keys(fromCard).length ? fromCard : held;
   if (source.handi === undefined && held.handi !== undefined) source.handi = held.handi;
   const out = { ...note };
-  for (const key of ['players', 'scored', 'handi', 'game']) if (out[key] === undefined && source[key] !== undefined) out[key] = source[key];
+  for (const key of ['players', 'scored', 'handi', 'game', 'minutes']) if (out[key] === undefined && source[key] !== undefined) out[key] = source[key];
   if (out.won === undefined && source.won !== undefined && out.game === source.game) out.won = source.won;
   if (source.handi > out.handi && mayRise(r, now)) out.handi = source.handi;
   return out;

@@ -238,7 +238,7 @@ service cloud.firestore {
     function validPlayedNote(p) {
       return p is map
         && p.size() > 0
-        && p.keys().hasOnly(['mode', 'best', 'of', 'before', 'after', 'value', 'players', 'scored', 'handi', 'game', 'won'])
+        && p.keys().hasOnly(['mode', 'best', 'of', 'before', 'after', 'value', 'players', 'scored', 'handi', 'game', 'won', 'minutes'])
         && ('mode' in p || !p.keys().hasAny(['best', 'of', 'before', 'after', 'value']))
         && (!('mode' in p) || p.mode in ['differential', 'overPar'])
         && (('best' in p) == ('of' in p))
@@ -251,7 +251,8 @@ service cloud.firestore {
         && (!('handi' in p) || (p.handi is int && p.handi >= 0 && p.handi <= 3))
         && (!('game' in p) || p.game in ['match', 'stableford', 'skins', 'stroke', 'nassau', 'bestball', 'sixes', 'highlow',
                                          'vegas', 'wolf', 'nines', 'bingo', 'rabbit', 'par'])
-        && (!('won' in p) || (p.won is bool && 'game' in p));
+        && (!('won' in p) || (p.won is bool && 'game' in p))
+        && (!('minutes' in p) || (p.minutes is int && p.minutes >= 45 && p.minutes <= 720));
     }
 
     // A round points at a venue and a tee set, and carries a snapshot of the names and of the rating it
@@ -353,13 +354,14 @@ service cloud.firestore {
     function validScorecard(d) {
       return d.keys().hasOnly(['ownerUid', 'courseId', 'courseName', 'date', 'startedAt', 'status', 'holes', 'first', 'pars',
                                'strokeIndex', 'typed', 'extras', 'hole', 'turn', 'device', 'players', 'strokes', 'putts',
-                               'fairways', 'lost', 'updatedAt', 'format'])
+                               'fairways', 'lost', 'updatedAt', 'format', 'endedAt'])
         && d.ownerUid == request.auth.uid
         && d.updatedAt == request.time
         && validName2(d.courseId, 1, 200)
         && validName2(d.courseName, 2, 80)
         && d.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
         && d.startedAt is int
+        && d.get('endedAt', 0) is int
         && d.status in ['playing', 'finished']
         && d.holes in [9, 18]
         && (d.first == 1 || (d.first == 10 && d.holes == 9))
@@ -371,7 +373,7 @@ service cloud.firestore {
         && d.hole is int && d.hole >= 0 && d.hole < d.holes
         && d.turn is int && d.turn >= 1
         && validName2(d.device, 1, 40)
-        && d.players is list && d.players.size() >= 1 && d.players.size() <= 4
+        && d.players is list && d.players.size() <= 4 // at least one: players[0] is read below
         && d.strokes.size() == d.holes * d.players.size()
         && d.strokes.hasOnly([null, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15])
         && d.putts.size() == d.strokes.size()
@@ -525,7 +527,8 @@ service cloud.firestore {
       allow get: if signedIn() && (exists(entryPath(request.auth.uid, cardId)) || resource.data.ownerUid == request.auth.uid);
       allow list, delete: if signedIn() && resource.data.ownerUid == request.auth.uid;
       allow create: if signedIn() && validScorecard(request.resource.data);
-      allow update: if signedIn() && resource.data.ownerUid == request.auth.uid
+      // no signedIn(), to save steps: without an account request.auth.uid refuses the write
+      allow update: if resource.data.ownerUid == request.auth.uid
         && validScorecard(request.resource.data)
         && request.resource.data.startedAt == resource.data.startedAt
         && sameScorer(request.resource.data, resource.data);

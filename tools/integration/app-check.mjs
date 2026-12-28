@@ -1630,7 +1630,7 @@ await t('live: another phone takes the round over, and this one is told and stop
   await seed(async (db) => {
     const [card] = await cardsOf('u1');
     const { id, ...data } = card;
-    await setDoc(doc(db, 'scorecards', id), { ...data, turn: 2, device: 'other-phone' });
+    await setDoc(doc(db, 'scorecards', id), { ...data, turn: 2, device: 'other-phone', startedAt: data.startedAt - 233 * 60000 }); // begun 3 h 53 min ago, for the round time
   });
   await until(() => /moved to another phone/.test(text(L)), 'being told');
   assert.equal(window.location.hash, '#live');
@@ -1658,6 +1658,7 @@ await t('live: finishing needs every par, then adds the round, the scorecard pag
   tap('[data-live-finish]');
   assert.ok(q('[data-live-library]', L).checked);
   assert.match(text(q('.lv-check', L)), /1 ball lost/);
+  assert.match(text(L), /Round time 3 h 5\d min/);
   assert.equal(q('[data-live-none-lost="1"]', L).checked, false);
   snap('live-finish');
   tap('[data-live-done]');
@@ -1666,6 +1667,8 @@ await t('live: finishing needs every par, then adds the round, the scorecard pag
   assert.deepEqual([round.score, round.par, round.qualifying, round.scorecardId, round.rating, round.ratingSource], [74, 73, true, cardId, 70.3, 'official']);
   assert.equal(round.putts[0], 2);
   assert.deepEqual(round.lost, [1, ...Array(17).fill(0)]);
+  assert.ok(round.played.minutes >= 233 && round.played.minutes < 240, 'how long it took');
+  assert.match(text(q('#scorecardsBody')), /Round time 3 h 5\d min/);
   await until(async () => (await cardsOf('u1'))[0].status === 'finished', 'the finished card');
   await until(async () => (await getDoc(doc(globalThis.__db, 'courses/aifoundclub'))).data().card, 'the scorecard in the library');
   const shared = (await getDoc(doc(globalThis.__db, 'courses/aifoundclub'))).data().card;
@@ -3381,7 +3384,7 @@ await t('badges: the page shows the first visit once, earned badges with their c
   assert.ok($('badges').classList.contains('active'));
   assert.equal(text($('pageTitle')), 'Badges');
   assert.match(text(q('#badgesPage .bp-first')), /Your 6 rounds earned \d+ badges/);
-  assert.equal(qa('#badgesPage .bp-badge').length, 56);
+  assert.equal(qa('#badgesPage .bp-badge').length, 57);
   assert.match(bdTile('birdie').getAttribute('aria-label'), /Birdie, Common, 12 times/);
   assert.equal(text(q('.bdg-n', bdTile('birdie'))), '×12');
   assert.ok(bdTile('ace').classList.contains('off'));

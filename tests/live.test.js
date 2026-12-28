@@ -213,3 +213,28 @@ test('correcting a card keeps balls lost that were typed on the round, unless th
   assert.equal(counted.lost[0], 1);
   assert.ok(!('lostTotal' in counted));
 });
+
+test('the time of the round is noted with the last open hole, once', () => {
+  const MIN = 60000;
+  const tap = (c, change, now) => lv.timed(c, change(c), now);
+  let c = score(card({ startedAt: 0 }), 0, 0, 17);
+  assert.equal(tap(c, (x) => x, 5).endedAt, undefined);
+  c = tap(c, (x) => lv.setStrokes(x, 0, 17, 5), 233 * MIN + 59000);
+  assert.equal(lv.roundMinutes(c), 233, 'somebody has a score on every hole');
+  assert.equal(lv.durationText(233), '3 h 53 min');
+  assert.deepEqual([lv.durationText(240), lv.durationText(50)], ['4 h', '50 min']);
+  c = tap(c, (x) => lv.tapPutts(x, 0, 17, 2), 300 * MIN);
+  assert.equal(lv.roundMinutes(c), 233, 'a putt later does not move it');
+  assert.equal(lv.readCard(JSON.parse(JSON.stringify(lv.toDocument(c)))).endedAt, c.endedAt);
+  const cleared = tap(c, (x) => lv.clearHole(x, 0, 17), 301 * MIN);
+  assert.ok(!('endedAt' in cleared));
+  assert.equal(lv.roundMinutes(tap(cleared, (x) => ({ ...lv.setStrokes(x, 0, 17, 5), endedAt: c.endedAt }), 302 * MIN)), 233, 'undone');
+  const { endedAt, ...old } = c;
+  assert.ok(!('endedAt' in tap(old, (x) => ({ ...x, hole: 0 }), 999 * MIN)), 'complete before times were kept');
+});
+
+test('a time that cannot be right is left out', () => {
+  const took = (minutes, holes = 18) => lv.roundMinutes({ startedAt: 0, endedAt: minutes * 60000, holes });
+  assert.deepEqual([took(89), took(90), took(720), took(721), took(44, 9), took(45, 9), took(-5)], [null, 90, 720, null, null, 45, null]);
+  assert.equal(lv.roundMinutes({ startedAt: 1, holes: 18 }), null);
+});

@@ -229,7 +229,7 @@ for (const [screen, options] of Object.entries(SCREENS)) {
   await offline(`${screen}: badges work with no network, with their pictures and looks`, async () => {
     await startAgain('#badges');
     await page.waitForFunction(() => /Birdie|Explorer/.test(document.querySelector('#badgesPage')?.textContent || '') && document.querySelectorAll('#badgesPage .bp-badge:not(.off)').length, null, { timeout: 30000 });
-    assert.equal(await page.$$eval('#badgesPage .bp-badge svg', (x) => x.length), 56);
+    assert.equal(await page.$$eval('#badgesPage .bp-badge svg', (x) => x.length), 57);
     assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('#badgesPage .bp-grid')).display), 'grid', 'badges.css is on the device');
     assert.deepEqual(await tooWide(page, '.view.active'), []);
     await page.click('#badgesPage .bp-badge:not(.off)');

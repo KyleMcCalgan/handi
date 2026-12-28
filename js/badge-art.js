@@ -1,4 +1,4 @@
-// The artwork of the badges: a frame for each grade, a picture for each of the 56 badges, the number plate and the ring,
+// The artwork of the badges: a frame for each grade, a picture for each of the 57 badges, the number plate and the ring,
 // and what the moment after a round shows. Everything is drawn in code as SVG, so there are no files and it works offline.
 // Pure strings, no DOM. The looks and the movement are in css/badges.css, the contract is docs/badges-contract.md, section 6.
 //
@@ -6,7 +6,7 @@
 // ivory and gold on the dark Legendary badge, greys on a badge that is not earned. Every shape has an ink outline, like an
 // enamel pin (x: a bare ink line, gold on the dark one); the ones made with flat(), dot() and oval() have none.
 
-import { BADGES, GRADES, badgeOf, plateOf, ringPart, spokenBadge } from './badge-list.js?v=20261227-1';
+import { BADGES, GRADES, badgeOf, plateOf, ringPart, spokenBadge } from './badge-list.js?v=20261228-1';
 
 /* ---------------------------------------------------------------- colours */
 
@@ -201,6 +201,9 @@ const PICTURES = {
   },
   detail: () => // every dimple: the glass goes looking
     mv('sweep', '--t:1.3s;--e:ease-in-out', rod('m', 7, 'M12 12L27 27') + C('y', -5, -5, 24) + dot('w', -5, -5, 19.5) + mv('focus', '--t:1.1s;--d:.2s', [[-14, -15], [-3, -18], [8, -13], [-19, -4], [-8, -6], [3, -5], [11, -2], [-14, 6], [-3, 7], [8, 7]].map(([x, y]) => dot('s', x, y, 3.7) + dot('c', x + 0.7, y + 0.8, 2.5)).join('')) + line('b', 3, 'M-21-9Q-18-18-10-20.5')),
+  pace: () => // the stopwatch: the hand flies round
+    mv('wipe', '--o:100% 50%;--d:.2s;--t:.5s', line('w', 2.8, 'M-30-6H-23M-31 4H-22M-29 14H-21')) + R('r', 0, -31, 10, 7, 2) + R('s', 2.5, -25, 5, 6) + turn(42, 5, 5, R('s', 2, -24, 6, 6, 1.5)) +
+    C('y', 5, 5, 23) + dot('w', 5, 5, 17.5) + spokes(12, 5, 5, (i) => line('x', i % 3 ? 1.6 : 2.6, i % 3 ? 'M0-15V-13' : 'M0-15.5V-11.5')) + flat('g', 'M5 5V-6A11 11 0 0 1 16 5z') + mv('swing', '--r:-300deg;--o:0% 100%;--t:1.2s', P('r', 'M3.6 3.6L16.5-6.5 6.4 6.4z')) + dot('k', 5, 5, 2.6),
   game: () => // the dice are thrown
     mv('roll', '--x:8px;--y:-10px;--r:200deg;--d:.12s;--t:.8s', turn(16, 18, -10, R('r', 6, -24, 24, 24, 5) + dot('w', 12.5, -17.5, 2.6) + dot('w', 23.5, -6.5, 2.6) + dot('w', 18, -12, 2.6))) +
     mv('roll', '--x:-8px;--y:-10px;--r:-200deg;--t:.8s', turn(-14, -8, 4, R('w', -28, -10, 34, 34, 7) + flat('s', 'M-28 15H6V17A7 7 0 0 1-1 24H-21A7 7 0 0 1-28 17z') + dot('r', -11, 7, 4) + [[-20, -2], [-2, -2], [-20, 15], [-2, 15]].map(([x, y]) => dot('k', x, y, 3.2)).join(''))),

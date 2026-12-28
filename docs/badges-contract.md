@@ -7,7 +7,7 @@ Names, grades and numbers are **code** already: `js/badge-list.js`. Where this f
 
 | File | What | Written by |
 | --- | --- | --- |
-| `js/badge-list.js` | The 56 badges and shared helpers. No imports. **Do not change it: ask the lead** | Lead (done) |
+| `js/badge-list.js` | The 57 badges and shared helpers. No imports. **Do not change it: ask the lead** | Lead (done) |
 | `tests/badges-sample.js` | Sample data, also for the browser | Lead (done) |
 | `js/badge-art.js`, `css/badges.css` | Every picture, frame and look, and the CSS of every class in section 6 and 7 | Artwork |
 | `js/badges.js`, `tests/badges.test.js`, `tools/badge-trial.mjs` | The rules, and the trial run | Rules engine |
@@ -43,9 +43,10 @@ saying what it is. Plain English in every text a player sees, British spelling. 
 | `handi` | 0 to 3 | others on the card with their own Handi: claimed places, and for a joined player also the owner. Left out while unknown |
 | `game` | a `type` of `FORMATS` | only when the game was finished: `standing({ ...card, status: 'finished' })?.done` |
 | `won` | bool | with `game`: this player is in the **only** leading row, and there is more than one row. A shared lead, a halved match and a game played alone are not a win. In pairs both win |
+| `minutes` | 45 to 720 | how long the round took: `roundMinutes(card)` in `js/live.js`, from making the card to the first score on the last open hole. Left out when it is not known, when it is not believable (under 5 or over 40 minutes a hole: filled in afterwards, or left open), and when the player saves only one nine of 18 |
 
 `mode`, `best`, `of`, `before`, `after` and `value` are the **handicap part**, for qualifying 18-hole rounds only. It is there (at least `mode`) on every
-one of them. `players`, `scored`, `handi`, `game` and `won` are the **card part**, only for rounds from a scorecard. A round with neither
+one of them. `players`, `scored`, `handi`, `game`, `won` and `minutes` are the **card part**, only for rounds from a scorecard. A round with neither
 has no note.
 
 **When it is written**
@@ -185,6 +186,7 @@ One pass, no quadratic work: 500 rounds well under 30 ms on a laptop. It never t
 | --- | --- |
 | keeper, company | note `scored`; note `handi` |
 | detail | 18 holes; putts on all 18; `lost` by hole; a fairway on every hole that is not a par 3. Without pars every hole needs a fairway |
+| pace | 18 holes; note `minutes` `< at` (270, 240, 210, 180) |
 | game | note has `game` |
 | bragging | run of won games. A round without a game is passed over; a game not won breaks it |
 | collector | different `game`s so far reaches 5, 10, 14. After 14 it starts again with none |
@@ -234,7 +236,7 @@ momentHTML({ best, beside, more, still })
 - Grade 0 is grey, still recognisable. Frames differ in **shape**, not only colour: Common a flat enamel disc, Rare a silver rim and two colours, Epic a gold rim with a slow shine, Legendary dark with moving gold light.
 - The plate shows `×3` from 2 up, on the lower edge. Its look is `plateOf(count)`. With `ring`, a ring outside the frame is filled by `ringPart(count)`. At size `s`: plate, no ring.
 - Badges of the group `handi` are green in every grade and carry Handi's flag, so they read as a set.
-- Each of the 56 pictures says what the badge is, at 72 px, and can still be told apart at 28 px. No letters that a screen reader or translator would miss, numbers are fine.
+- Each of the 57 pictures says what the badge is, at 72 px, and can still be told apart at 28 px. No letters that a screen reader or translator would miss, numbers are fine.
 - No filter or blur that is slow on a phone; at most transforms and opacity are animated. On the overview only the shine of Epic and Legendary moves; on one badge's page only the open card does (its entrance, the picture's movement, then one faint one: a float, or that shine). With `prefers-reduced-motion`, or inside `.still`, nothing moves.
 - **Movement inside a picture.** Every picture has parts marked with `mv(kind, vars, inside)` in `js/badge-art.js`: `<g class="pm pm-<kind>" style="--x --y --r --d --t --o">`. `badgeHTML` takes the classes off again unless `moves` is true, so at rest every badge is the same drawing and carries no animation class. Each part ends where it is drawn. They run on the big badge of the open card (`.bd-slide.play`) and on the best badge of the moment (`.bm-show .bm-face`), once, in about a second and a half. A transform of the drawing itself stays on a group of its own: CSS moves only the `pm` wrapper.
 - **Nothing is cut.** A picture stays inside its `viewBox` through its movement, and what stands round a big badge (rays, beams, halo, stars, flecks) fits inside its card at 320 px.

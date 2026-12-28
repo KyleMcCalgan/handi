@@ -1,8 +1,16 @@
 # Status and next steps
 
-Last updated 26 December 2026. The live site is version `20261226-4`. The published Firestore rules match `firestore.rules`.
+Last updated 28 December 2026. The live site is version `20261228-1`. The published Firestore rules match `firestore.rules`.
 
 ## Done
+
+### Round time and the Pace Setter badge (28 December 2026)
+
+| Area | What exists now |
+| --- | --- |
+| Round time | From making the scorecard to the first score on the last open hole (`endedAt` on the card, `timed()` in `js/live.js`). Shown on Check and finish, on the finished scorecard and on your own round. Later putts and corrections do not change it. Cards from before this have none. |
+| Badge | **Pace Setter**: 18 holes in under 4½, 4, 3½ and 3 hours. It needs `minutes` in the note `played`. Under 90 minutes for 18 counts as filled in afterwards, and over 12 hours as left open: no time and no badge. |
+| Firestore rules | `endedAt` on scorecards, `minutes` in `played`. Published 28 December 2026. |
 
 ### The live scorecard, made again (26 December 2026)
 
@@ -29,7 +37,7 @@ A phone that still has an older version leaves a game with a blind wolf off the 
 
 | Area | What exists now |
 | --- | --- |
-| For players | **Badges** in the menu (under More on a phone): all 56, earned ones with their grade and count, the rest in grey with what they take; a page for each with its grades and rounds; "Earned in this round" on a round's own page; the badges of a new round after the handicap celebration (only for a new round of the last 7 days); up to three pinned beside your name; a friend's page shows all of theirs beside yours. |
+| For players | **Badges** in the menu (under More on a phone): all 57, earned ones with their grade and count, the rest in grey with what they take; a page for each with its grades and rounds; "Earned in this round" on a round's own page; the badges of a new round after the handicap celebration (only for a new round of the last 7 days); up to three pinned beside your name; a friend's page shows all of theirs beside yours. |
 | How | `js/badges.js` works them out from the rounds, so past rounds count and a correction corrects them. A small `played` note on each round (`js/played.js`, `js/played-keeper.js`) keeps what a round does not say: players, game, handicap before and after. Past rounds are filled in quietly; only that field is written. Friends read `sharedStats.badges` and `.pins`. |
 | Firestore rules | `played` on rounds, `users/{uid}/game/badges`, `badges` and `pins` in `sharedStats`. Published 25 December 2026. |
 | Checks | `tests/badges*.test.js`, `tests/played.test.js`, `tests/social.test.js`, and badge checks in the `app`, `layout`, `offline` and `rules` parts. |

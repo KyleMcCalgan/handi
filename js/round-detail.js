@@ -16,12 +16,13 @@
 //   limited    numbers of the holes that count for less than was scored (js/hole-limit.js); only for your own rounds
 //   lost       lostOf() of the round (js/lost-balls.js), or null
 //   badges     HTML of "Earned in this round" (js/badges-view.js), or ''; only for your own rounds
+//   took       how long the round took, such as '3 h 53 min', or ''; only for your own rounds from a scorecard
 //   waiting    saved on this device but not sent yet
 //   scorecard  id of the live scorecard it came from, or ''
 //   older, newer   ids of the neighbouring rounds, or ''
 //   backLabel, readOnly, esc, signed, dateShort
 
-import { scoreBehind } from './hole-limit.js?v=20261227-1';
+import { scoreBehind } from './hole-limit.js?v=20261228-1';
 
 const WEEKDAY = (date) => {
   const [y, m, d] = String(date).split('-').map(Number);
@@ -108,7 +109,7 @@ export function roundDetailHTML(d) {
     <section class="panel rd-hero">
       <div class="rd-when">${e(WEEKDAY(r.date))}</div>
       <h2 class="rd-course">${e(r.course || 'Unknown course')}</h2>
-      <div class="hint">${e([r.tee, r.holes === 9 ? '9 holes' : '18 holes'].filter(Boolean).join(' · '))}</div>
+      <div class="hint">${e([r.tee, r.holes === 9 ? '9 holes' : '18 holes', d.took ? `Round time ${d.took}` : ''].filter(Boolean).join(' · '))}</div>
       <div class="rd-score"><b>${e(r.score)}</b><span>par ${e(r.par)} · ${over === 0 ? 'level par' : `${Math.abs(over)} ${over < 0 ? 'under' : 'over'} par`}</span></div>
       ${d.waiting ? '<span class="pill wait">Waiting to sync</span>' : ''}${status}
     </section>

@@ -242,6 +242,16 @@ test('the Handi badges from a card', () => {
   single('full', full(), [full({ players: 3 }), full({ won: false }), full({}, { putts: null }), full({}, { holes: 9 })]);
 });
 
+test('a quick round of 18', () => {
+  tested.add('pace');
+  const took = (minutes, more) => gradeOf([round({ played: { players: 1, scored: 0, handi: 0, minutes }, ...more })], 'pace');
+  assert.deepEqual([270, 269, 240, 239, 210, 209, 180, 179].map((m) => took(m)), [0, 1, 1, 2, 2, 3, 3, 4]);
+  assert.equal(took(200, { qualifying: false }), 3, 'any round of 18');
+  assert.equal(took(100, { holes: 9 }), 0);
+  assert.equal(took(undefined), 0);
+  assert.equal(last([round({ played: { players: 1, minutes: 233 } })], 'pace')[0].detail, '3 h 53 min');
+});
+
 test('courses and numbers of rounds', () => {
   tested.add('explorer').add('home').add('regular');
   const courses = run(many(50, (i) => ({ courseId: `c${i}` })));
@@ -285,8 +295,8 @@ test('the calendar', () => {
   single('months', year(12), [year(11), [...year(11), round({ date: '2027-12-10' })]]);
 });
 
-test('every one of the 56 badges has been tried', () => {
-  assert.equal(BADGES.length, 56);
+test('every one of the 57 badges has been tried', () => {
+  assert.equal(BADGES.length, 57);
   assert.deepEqual(BADGES.map((b) => b.id).filter((id) => !tested.has(id)), []);
 });
 
