@@ -164,6 +164,7 @@ const FILES = [
   'js/stats/bingo.js',
   'js/stats/card-html.js',
   'js/stats/index.js',
+  'js/stats/matches.js',
   'js/stats/nassau.js',
   'js/stats/record-html.js',
   'js/stats/sixes.js',
