@@ -3670,6 +3670,30 @@ await t('versus: who was on a card is kept on the device for that account, and t
   await until(() => /3 rounds together/.test(text($('versusBody'))), 'all three rounds again');
 });
 
+await t('games: the tab adds up the games on your scorecards, by the names on them, and a row opens its card', async () => {
+  const empty = () => Array(36).fill(null);
+  const players = ['Vera', 'Gus <i>G</i>'].map((name) => ({ name, teeId: 'white', teeName: 'White' }));
+  // Vera takes the first hole and the rest is tied, so the match goes to the last hole and one skin is won
+  const strokes = [...Array(18).fill(4), 5, ...Array(17).fill(4)];
+  await seed(async (db) => {
+    for (const [id, date, type] of [['grA', '2026-11-20', 'match'], ['grB', '2026-11-21', 'skins']]) {
+      await setDoc(doc(db, 'scorecards/' + id), vsCard('vs1', date, 'Games <i>Links</i>', [0, 0], { format: { type }, players, strokes, putts: empty(), fairways: empty() }));
+    }
+  });
+  await bdGo('#analysis/games', () => !$('gameStats').hidden, 'the tab');
+  await until(() => q('#grCard-last-grA') && q('#grCard-last-grB'), 'both games');
+  assert.ok($('gameStatsIntro').hidden);
+  assert.match(text($('gameStatsBody')), /Gus <i>G<\/i>/);
+  $('grSection-skins').focus();
+  click($('grSection-skins'));
+  assert.equal(document.activeElement.id, 'grSection-skins', 'the focus is put back after a redraw');
+  assert.match(text(q('#gameStats .gr-hero')), /You took 1 of 1 skin\b/);
+  snap('games-skins');
+  click($('grSection-all'));
+  click($('grCard-last-grA'));
+  assert.equal(window.location.hash, '#scorecards/grA');
+});
+
 await env.cleanup();
 console.log(`\n${passed} app checks passed, ${failures.length} failed.`);
 if (failures.length) {

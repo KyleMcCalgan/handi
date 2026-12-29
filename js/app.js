@@ -52,6 +52,7 @@ import { initPrince, renderPrince } from './prince-view.js?v=20261229-3';
 import { initHoles, renderHoles } from './holes-view.js?v=20261229-3';
 import { initPace, renderPace } from './pace-view.js?v=20261229-3';
 import { createVersus } from './versus-view.js?v=20261229-3';
+import { createGameStats } from './games-record-view.js?v=20261229-3';
 import { lostFields, lostOf } from './lost-balls.js?v=20261229-3';
 import { initYardage, renderYardage, resetYardage } from './yardage-view.js?v=20261229-3';
 import { normalizeClub, validUnit, UNIT_NAMES, MAX_CLUBS } from './yardage.js?v=20261229-3';
@@ -125,6 +126,7 @@ let friendsWaiting = 0; // friend requests to answer
 let liveFrom = null; // where the live round was opened from
 let celebration = null; // when a new round lowers the handicap (js/celebrate-view.js)
 let versus = null; // you against your friends (js/versus-view.js)
+let gameStats = null; // the games on your scorecards (js/games-record-view.js)
 let keeper = null; // the notes on your rounds that the badges need, and the pins (js/played-keeper.js)
 let badgesPage = null; // the Badges page (js/badges-view.js)
 let moment = null; // the badges of a new round (js/badges-moment.js)
@@ -464,6 +466,7 @@ function startSession(user) {
   joining.start(uid);
   safely(() => keeper.start(uid));
   safely(() => versus.start(uid));
+  safely(() => gameStats.start());
   sharing.start(uid);
   startNotify(uid);
 }
@@ -480,6 +483,7 @@ function stopSession() {
   joining?.stop();
   sharing.stop();
   safely(() => versus.stop());
+  safely(() => gameStats.stop());
   playingNow.reset();
   home?.reset();
   picker?.reset();
@@ -1235,6 +1239,7 @@ const ROUTES = {
   holes: 'analysis/holes',
   pace: 'analysis/pace',
   versus: 'analysis/head-to-head',
+  gameStats: 'analysis/games',
   play: 'play',
   friends: 'friends',
   account: 'account',
@@ -1263,6 +1268,7 @@ const TITLES = {
   holes: 'Analysis',
   pace: 'Analysis',
   versus: 'Analysis',
+  gameStats: 'Analysis',
   play: 'Handi Golf',
   friends: 'Friends',
   account: 'Account',
@@ -1292,8 +1298,9 @@ const PAGE_ACTIONS = {
   holes: ['addTop'],
   pace: ['addTop'],
   versus: ['addTop'],
+  gameStats: ['addTop'],
 };
-const ANALYSIS = ['forecast', 'insights', 'prince', 'holes', 'pace', 'versus']; // its tabs
+const ANALYSIS = ['forecast', 'insights', 'prince', 'holes', 'pace', 'versus', 'gameStats']; // its tabs
 const isLegal = (v) => v === 'privacy' || v === 'terms';
 const FLOW_STEPS = ['course', 'score', 'review'];
 const hashFor = (v, param) => {
@@ -1406,6 +1413,7 @@ function switchView(v, { history: record = 'push', param = null } = {}) {
   if (v === 'courseDetail') coursePage.show(courseAt);
   if (v === 'scorecards') showScorecards(param?.id);
   if (v === 'versus' && session) safely(() => versus.render());
+  if (v === 'gameStats' && session) safely(() => gameStats.render());
   if (v === 'badges') safely(() => badgesPage.show(badge));
   if (sessionReady) {
     renderCalcBar();
@@ -1489,6 +1497,7 @@ function scorecardsChanged() {
   sharing.changed();
   badgesChanged(); // the cards say who played
   safely(() => versus.update());
+  safely(() => gameStats.update());
   if (!sessionReady) return;
   publishToFriends();
   renderLiveHome();
@@ -1935,6 +1944,12 @@ function boot() {
     status: () => connection.status(),
     changed: renderVersus,
     openFriend: (uid) => switchView('friends', { param: { friend: uid } }),
+    openCard: (id) => switchView('scorecards', { param: { id } }),
+    esc: escapeHTML,
+    dateShort,
+  });
+  gameStats = createGameStats({
+    cards: allCards,
     openCard: (id) => switchView('scorecards', { param: { id } }),
     esc: escapeHTML,
     dateShort,

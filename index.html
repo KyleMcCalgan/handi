@@ -360,6 +360,7 @@
             <button type="button" data-view="holes" aria-pressed="false">Holes</button>
             <button type="button" data-view="pace" aria-pressed="false">Pace</button>
             <button type="button" data-view="versus" aria-pressed="false">Head to head</button>
+            <button type="button" data-view="gameStats" aria-pressed="false">Games</button>
           </div>
           <div id="forecast" class="atab">
             <p class="hint rule-line" id="ruleLine"></p>
@@ -479,6 +480,10 @@
               <div class="panel-head"><div class="panel-title"><h2>You against your friends</h2><button class="info-trigger" type="button" data-help="versus" aria-expanded="false" aria-label="About head to head">i</button></div></div>
               <div id="versusBody"></div>
             </div>
+          </div>
+          <div id="gameStats" class="atab" hidden>
+            <div class="panel welcome" id="gameStatsIntro" hidden></div>
+            <div id="gameStatsBody"></div>
           </div>
         </section>
 
@@ -1153,6 +1158,18 @@
                     </p>
                     <p>
                       A friend counts once they joined the card with their own account, which they can still do after the round. A name that was typed in does not count.
+                    </p>
+                  </div>
+                </details>
+                <details class="fold" data-words="games stats wolf skins matchplay partner picked points won lost record pot streak analysis">
+                  <summary>Who wins our games?</summary>
+                  <div class="guide-content fold-body">
+                    <p>
+                      Open <a href="#analysis/games">Games</a> in Analysis. It adds up every game you played on a scorecard: your record, who beats you, and your best partner. Wolf, skins
+                      and matchplay have a part of their own, such as who picks whom, the biggest pot and your best comeback.
+                    </p>
+                    <p>
+                      The round has to be finished with every hole filled in. Other players go by the name on the scorecard, so write it the same way every time.
                     </p>
                   </div>
                 </details>
