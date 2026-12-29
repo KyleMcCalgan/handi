@@ -30,7 +30,7 @@ The details below fill in what those decisions leave open. Change one only for a
 
 ## 2. The games
 
-Fourteen, in this order. Players 1 to 4 are the places on the card. "Pairs" means two sides of two.
+Fifteen, in this order. Players 1 to 4 are the places on the card. "Pairs" means two sides of two.
 
 | Group | `type` | Name | Players | Holes |
 | --- | --- | --- | --- | --- |
@@ -40,6 +40,7 @@ Fourteen, in this order. Players 1 to 4 are the places on the card. "Pairs" mean
 | | `stroke` | Strokeplay | 2 to 4 | 9, 18 |
 | | `nassau` | Nassau | 2, or 4 in pairs | 18 |
 | **In pairs** | `bestball` | Best ball | 4 in pairs | 9, 18 |
+| | `scramble` | Scramble (since 29 December 2026) | 2 to 4 as one team, or 4 in pairs | 9, 18 |
 | | `sixes` | Sixes | 4 | 18 |
 | | `highlow` | High-low | 4 in pairs | 9, 18 |
 | | `vegas` | Vegas | 4 in pairs | 9, 18 |
@@ -49,8 +50,8 @@ Fourteen, in this order. Players 1 to 4 are the places on the card. "Pairs" mean
 | | `rabbit` | Rabbit | 2 to 4 | 9, 18 |
 | | `par` | Against par | 1 to 4 | 9, 18 |
 
-**Not included: scramble, foursomes and greensomes.** The team plays one ball, so there are no strokes for each player, which
-the card and everybody's saved round depend on. They need a different kind of card.
+**Not included: foursomes and greensomes.** The team plays one ball. They could work as scramble does, with the score of the team on
+every player of it, but who hit which shot follows other rules there.
 
 ### Rules of each game
 
@@ -65,6 +66,7 @@ hole is the lower net of the two, unless it says otherwise.
 | Skins | The lowest net alone wins a skin and all that were carried. A tie carries one to the next hole | Most skins. Skins still carried after the last hole are not won by anybody; say how many |
 | Strokeplay | Net strokes added up | Lowest total. While players have played different numbers of holes, compare net against par |
 | Best ball | The side's lower net, added up | Lowest total |
+| Scramble | One score for the team, after the team's shots. See below | One team: against par, and nobody wins ("4 under par"; strokes while a par is missing). Two against two: lowest total, a tie is possible |
 | Sixes | Three matches of six holes: players 1+2 v 3+4, then 1+3 v 2+4, then 1+4 v 2+3 | One point to each player of the side that wins a match, half a point each if halved |
 | High-low | Two points a hole: the lower nets compared, and the higher nets compared. A tie gives nobody that point | Most points |
 | Vegas | A side's two nets make a number, lower digit first (4 and 5 is 45). If either net is 10 or more, the higher goes first (4 and 10 is 104). The lower number wins the difference in points. A net below 1 counts as 1 | Most points |
@@ -84,6 +86,23 @@ others, lower net of each side:
 - **Blind** (since 26 December 2026): the wolf says so before anyone tees off, tees off first and plays alone. Winning is worth 8 points,
   losing 2 to each of the others.
 - A tie gives nobody points.
+
+### Scramble
+
+Everybody hits, the team picks the best shot, and everybody plays the next one from there. The owner's idea: enter one score, and also see
+whose shots were used where.
+
+- **One score for a team.** The card keeps it as the same `strokes` (and `putts`) for every player of the team, and every change in
+  `js/live.js` is one for all of them, so older parts that read `strokes` still work. `teamScore(card)` says that they are the team's, and
+  `teamsOn(card)` who play together. The hole screen asks each team once, in both ways to enter scores. No fairways and no lost balls.
+- **Whose shots** is asked right after the score, one tap for each stroke: the tee shot, the ones between, and who holed it. "Nobody" is for a
+  penalty stroke or not known. It is always optional: Skip, or just go to the next hole. It can be told or changed later. A new score keeps
+  the tee shot and the holed one; the ones between go, or become not told.
+- **It is nobody's round.** `saveChoices` gives only `none`, so it is never added to rounds, not offered to players who joined, and never in a
+  handicap, a badge, the hole stats or the strokes and holes of head to head. Friends who follow see how far the round is, not a score. The
+  result of two against two does count in head to head and in the Games tab.
+- **No way in or out once a score is in** (`mayBecome`): a team's score would become a player's, or the other way round. The two teams cannot
+  change then either. Handicap shots can.
 
 ### Holes that cannot be worked out yet
 
@@ -127,6 +146,9 @@ back on the two highest stroke indexes, 18 and 17.
 - **Against each other** (matchplay, Nassau, sixes, skins, high-low, vegas, wolf, nines, rabbit): the lowest player plays with none,
   and the others get the difference.
 - **Against the course** (Stableford, strokeplay, best ball, against par): everybody gets their own.
+- **Scramble:** a team gets a part of its players' shots, from the lowest to the highest: 35% and 15% for two, 30%, 20% and 10% for
+  three, 25%, 20%, 15% and 10% for four. A half goes up. Shots of 4, 10, 16 and 20 give 1 + 2 + 2.4 + 2 = 7.4, so 7. The card has the
+  players' own shots, and `teamShots()` in `js/scramble.js` works out the rest. Two teams each play with all of theirs.
 - A course of nine holes has stroke indexes 1 to 9. For shots, count index `k` as `2k - 1`. The start screen knows this (`courseHoles`), the card does not,
   so it is stored in the game as `nineIndex: true`.
 - When a player's shots divide evenly by 18, no stroke index is needed.
@@ -200,11 +222,16 @@ format: {
 
 - `marks` for wolf: the partner's place on the card (`'0'` to `'3'`), `'x'` for alone, `'xx'` for blind, `''` for not picked. For bingo: three characters, a place or
   `'-'` for each of the three points, such as `'02-'`.
+- `marks` for scramble (`js/scramble.js`): whose shots, with one character for every stroke of the hole: a place, or `'-'` for not told or
+  nobody. The tee shot is first and the shot that was holed last. `'201-3'` is a five: Cat's tee shot, then Ann's, Ben's, one not told, and Dan
+  holed it. Two teams have a `/` between them, side 0 first: `'02-0/133'`, and `'/133'` when the first told nothing. `''` is nothing told.
+  A mark with more or fewer characters than the score is not used. An older version of the site cannot read this game and shows the card
+  as one without a game.
 - `points`: `OUTCOMES` in `js/formats.js` has the outcomes of each game, their order and their usual points, and is the only place with them. The
   order may never change, and an outcome can only be added at the end. Everything that pays or tells points asks `pointsOf(format)`. A text that is not
   right is left out, so the game goes on with the usual points. An older version of the site ignores the field and shows the usual points.
   Stableford's usual points have no most (4 under par is 6); a group's own stop at "Albatross or better". Matchplay, skins, strokeplay, best
-  ball and Vegas have none to choose.
+  ball, scramble and Vegas have none to choose.
 - **No names and no account numbers in here.** Deleting an account (`js/delete-account.js`) takes the name out of `players` and nothing else.
 - Results are never stored. They are always worked out from the card, so they cannot disagree with the scores.
 - `toDocument` and `readCard` in `js/live.js` already pass unknown fields through, so a phone with an older version of the site keeps the
@@ -313,5 +340,5 @@ Names come from `card.players`, so texts are not escaped: the screens escape the
 
 - Allowances for each game, and house rules: carry-over on or off, points for each result, wolf's last holes. See `ideas.md`.
 - A second game at the same time, such as skins beside a match.
-- Scramble and foursomes, with a card for teams.
+- Foursomes and greensomes, built on what scramble has.
 - Head to head and golf day (`ideas.md`), which can use `standing()` and the shots.

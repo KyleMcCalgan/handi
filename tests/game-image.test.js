@@ -7,7 +7,7 @@ import { gamePictureOf, linesOf } from '../js/game-image.js';
 /** A card of `type` with its first `done` holes scored. */
 function card(type, players, done, { holes = 18, first = 1, format = {}, status = 'playing', strokes } = {}) {
   const game = type && { ...fm.newFormat(type, { players, holes }), ...format };
-  if (game?.marks && !format.marks) game.marks = game.marks.map((_, i) => (i >= done ? '' : type === 'bingo' ? '010' : i >= holes - 2 ? 'x' : String((i + 1) % players)));
+  if (game?.marks && !format.marks && type !== 'scramble') game.marks = game.marks.map((_, i) => (i >= done ? '' : type === 'bingo' ? '010' : i >= holes - 2 ? 'x' : String((i + 1) % players)));
   return {
     status, holes, first, hole: done, courseName: 'Royal Durban', date: '2026-12-29', pars: Array(holes).fill(4), strokeIndex: Array.from({ length: holes }, (_, i) => i + 1),
     players: ['Ann', 'Ben', 'Cat', 'Dan'].slice(0, players).map((name, p) => ({ name, strokes: Array.from({ length: holes }, (_, i) => (i < done ? strokes?.[p]?.[i] ?? 3 + ((i * 7 + p * 5) % 4) : null)) })),
@@ -31,7 +31,7 @@ test('every game has a picture, at every length, and it ends where the game stan
           assert.doesNotMatch(JSON.stringify(p), /undefined|NaN/, what);
           for (const row of plain(p.rows)) assert.equal(row.cells.length, p.columns.length, what);
           const last = plain(p.rows).at(-1);
-          if (!['match', 'nassau', 'sixes', 'rabbit', 'stroke'].includes(type)) assert.deepEqual(last.cells.map((x) => x.text), p.totals.map((x) => x.text), what);
+          if (!['match', 'nassau', 'sixes', 'rabbit', 'stroke', 'scramble'].includes(type)) assert.deepEqual(last.cells.map((x) => x.text), p.totals.map((x) => x.text), what);
         }
 });
 

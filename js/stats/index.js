@@ -14,5 +14,6 @@ import nassau from './nassau.js?v=20261229-5';
 import bestball from './bestball.js?v=20261229-5';
 import sixes from './sixes.js?v=20261229-5';
 import bingo from './bingo.js?v=20261229-5';
+import scramble from './scramble.js?v=20261229-5';
 
-export const STATS = Object.fromEntries(Object.entries({ stableford, stroke, nassau, bestball, sixes, bingo }).filter(([, x]) => x));
+export const STATS = Object.fromEntries(Object.entries({ stableford, stroke, nassau, bestball, sixes, bingo, scramble }).filter(([, x]) => x));

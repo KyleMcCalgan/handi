@@ -23,7 +23,7 @@ import * as jn from './joining.js?v=20261229-5';
 import { cardPart } from './played.js?v=20261229-5';
 import { pictureOf, drawPicture, captionFor, pictureName } from './scorecard-image.js?v=20261229-5';
 import { gamePictureOf, drawGamePicture } from './game-image.js?v=20261229-5';
-import { formatOf } from './formats.js?v=20261229-5';
+import { formatOf, teamScore } from './formats.js?v=20261229-5';
 import { newCode } from './codes.js?v=20261229-5';
 import { MAX_PLAYERS, handicapOf, playerRound, roundIdFor, saveKind } from './live.js?v=20261229-5';
 import { describeError } from './firebase.js?v=20261229-5';
@@ -253,7 +253,7 @@ export function createJoining(root, host) {
       .map((e) => {
         const card = joined.get(e.id)?.card;
         const name = card?.players[e.player]?.name;
-        const what = card?.status === 'finished' ? 'See the card and add your score' : card ? 'Being played now' : '';
+        const what = card?.status === 'finished' ? (teamScore(card) ? 'See the card' : 'See the card and add your score') : card ? 'Being played now' : '';
         return `<div class="panel stack live-home jn-invite"><div><h2>${esc(e.ownerName)} added you to a scorecard</h2><p>${[esc(e.courseName), day(e.date), name && `you are ${esc(name)}`, what].filter(Boolean).join(' · ')}</p><p class="hint">Your name, handicap and scores show to everybody on it.</p></div>
         <div class="live-home-actions"><button type="button" class="btn primary" data-join="accept" data-card="${esc(e.id)}">Join</button><button type="button" class="btn" data-join="decline" data-card="${esc(e.id)}">No thanks</button></div></div>`;
       })
@@ -285,6 +285,7 @@ export function createJoining(root, host) {
     const added = host.savedRound(roundIdFor(id));
     let text = '';
     if (!entry.player) text = 'You joined to look, so there is no score of yours to add.';
+    else if (teamScore(card)) text = `You are ${esc(me.name)}. ${card.status === 'finished' ? '' : `Scores arrive every three holes while ${name} has signal. `}A scramble is a team score, so it is not added to your rounds.`;
     else if (added) text = `You are ${esc(me.name)}. Your score is in your rounds. If ${name} corrects the card, your round stays as it is.`;
     else if (kind === 'wait') text = `You are ${esc(me.name)}. Scores arrive every three holes while ${name} has signal. You can add yours when the round is finished.`;
     else if (kind === 'none') text = `You are ${esc(me.name)}. ${saveKind(card, entry.player) === 'none' ? 'Without a full nine or eighteen there is no round to add.' : 'A par is missing on the card, so your score cannot be added yet.'}`;

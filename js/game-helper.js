@@ -2,9 +2,9 @@
 // and why. Pure, no DOM (tests/game-helper.test.js); js/game-helper-view.js draws it. Every number comes from js/formats.js.
 // The texts hold the players' names and are NOT escaped. The plan is docs/game-helpers-plan.md.
 
-import { playGame, standing, shotsOn, net, wolfOn, wolfKnown, wolfOrder, wolfAlone, BLIND, gameNames, listed, vegasNumber, stablefordPoints, decided, pointsOf, hasOwnPoints, number, sixths } from './formats.js?v=20261229-5';
+import { playGame, standing, shotsOn, net, wolfOn, wolfKnown, wolfOrder, wolfAlone, BLIND, gameNames, listed, vegasNumber, stablefordPoints, decided, pointsOf, hasOwnPoints, number, sixths, teamsOn, shotsUsed } from './formats.js?v=20261229-5';
+import { MOST_STROKES, resultName } from './live.js?v=20261229-5';
 
-const MOST_STROKES = 15; // as in live.js, which this file does not need otherwise
 const range = (n) => Array.from({ length: n }, (_, i) => i);
 const sum = (a) => a.reduce((s, v) => s + v, 0);
 const count = (n, one) => `${number(n)} ${one}${Math.abs(n) === 1 ? '' : 's'}`;
@@ -37,7 +37,7 @@ function look(card, i) {
     no: holeNo(card, i), par: card.pars[i], left: card.holes - i,
     ready: before.at >= i, // the game is known up to this hole
     waits: holeNo(card, before.at),
-    groups: sides ? [0, 1].map((s) => all.filter((p) => sides[p] === s)) : all.map((p) => [p]),
+    groups: type === 'scramble' ? teamsOn(card) : sides ? [0, 1].map((s) => all.filter((p) => sides[p] === s)) : all.map((p) => [p]),
     netFor: (p) => net(card, p, i),
     /** 'net 4 (5 with a shot)', or just '4'. */
     score(p) {
@@ -164,6 +164,13 @@ const TEE = {
     const used = x.all.map((p) => range(x.i).filter((h) => net(x.card, p, h) === Math.min(...x.groups.find((g) => g.includes(p)).map((q) => net(x.card, q, h)))).length);
     return [text, chasing.length ? lastHole(x, chasing[0], leaders) : '', x.i ? `Scores that counted so far: ${x.groups.map((g) => g.map((p) => `${x.names[p]} ${used[p]}`).join(', ')).join('; ')}.` : 'Only the better score of each side counts.'];
   },
+  scramble(x) {
+    const all = teeShots(x);
+    if (x.groups.length < 2) return [all || 'Everybody tees off, and you pick the best ball.', all ? '' : 'Tap whose shots you used after the score, and you see here how many each of you has.'];
+    if (!x.ready) return [NEEDS_HOLE(x), all];
+    const { text, chasing, leaders } = chase(x, 'stroke', true);
+    return [text, chasing.length ? lastHole(x, chasing[0], leaders) : '', all];
+  },
   highlow(x) {
     if (!x.ready) return [NEEDS_HOLE(x)];
     const { text, chasing } = chase(x, 'point');
@@ -199,6 +206,13 @@ const TEE = {
   },
 };
 
+/** Scramble: how many tee shots of each player were used on the holes before this one. '' while none was told. */
+function teeShots(x) {
+  const n = x.all.map(() => 0);
+  range(x.i).forEach((h) => shotsUsed(x.card, h).forEach((team) => team && team[0] >= 0 && n[team[0]]++));
+  return sum(n) ? `Tee shots used: ${x.groups.map((g) => g.map((p) => `${x.names[p]} ${n[p]}`).join(', ')).join('; ')}.` : '';
+}
+
 /** What the closest side has to do on the last hole. */
 function lastHole(x, { group, gap }, leaders) {
   if (x.left > 1) return '';
@@ -228,6 +242,12 @@ function shotsHere(x) {
   if (!x.card.format.shots || ['stableford', 'par'].includes(x.type)) return '';
   const got = x.all.map((p) => x.shotsFor(p));
   if (got.includes(null)) return '';
+  if (x.type === 'scramble') {
+    const some = x.groups.filter(([p]) => got[p]);
+    const has = ([p]) => (got[p] < 0 ? `gives back ${-got[p]}` : count(got[p], 'shot'));
+    if (x.groups.length < 2) return some.length ? `The team ${got[0] < 0 ? has(some[0]) : `gets ${has(some[0])}`} here.` : 'The team gets no shot here.';
+    return some.length ? `Shots here: ${some.map((g) => `${x.team(g)} ${has(g).replace(/ shots?$/, '')}`).join('; ')}.` : 'Nobody gets a shot here.';
+  }
   const some = x.all.filter((p) => got[p]);
   return some.length ? `Shots here: ${some.map((p) => (got[p] < 0 ? `${x.names[p]} gives back ${-got[p]}` : `${x.names[p]} ${got[p]}`)).join(', ')}.` : 'Nobody gets a shot here.';
 }
@@ -241,7 +261,7 @@ const BY_WINNER = ['match', 'nassau', 'sixes'];
  */
 export function teeOrder(card, i) {
   const { type } = card.format;
-  if (type === 'wolf' || card.players.length < 2) return '';
+  if (type === 'wolf' || type === 'scramble' || card.players.length < 2) return ''; // in a scramble a team picks its own order
   const names = gameNames(card);
   if (BY_WINNER.includes(type)) {
     const from = type === 'sixes' ? i - (i % 6) : 0;
@@ -430,6 +450,21 @@ const AFTER = {
     const won = pa < pb ? a : b;
     const counts = [a, b].map((g) => { const low = x.lowest(g); return `${x.list(low)} ${verb(low, 'counts', 'count')}`; });
     return [pa === pb ? 'Nobody gains a stroke' : `${x.team(won)} gain ${count(Math.abs(pa - pb), 'stroke')}`, `${counts.join(', ')}.`];
+  },
+  scramble(x) {
+    const used = shotsUsed(x.card, x.i);
+    const shots = x.groups.map((g, t) => {
+      const list = used[t];
+      if (!list) return '';
+      const said = [list[0] >= 0 ? `tee shot ${x.names[list[0]]}` : '', list.length > 1 && list.at(-1) >= 0 ? `holed by ${x.names[list.at(-1)]}` : ''].filter(Boolean).join(', ');
+      return !said ? '' : x.groups.length > 1 ? `${x.team(g)}: ${said}.` : `${said[0].toUpperCase()}${said.slice(1)}.`;
+    });
+    if (x.groups.length < 2) {
+      const gross = x.card.players[0].strokes[x.i];
+      return [resultName(gross, x.par) || count(gross, 'stroke'), x.shotsFor(0) ? `N${x.score(0).slice(1)}.` : '', ...shots];
+    }
+    const { a, b, pa, pb } = twoSides(x);
+    return [pa === pb ? 'Nobody gains a stroke' : `${x.team(pa < pb ? a : b)} gain ${count(Math.abs(pa - pb), 'stroke')}`, `${x.team(a)} ${x.score(a[0])}, ${x.team(b)} ${x.score(b[0])}.`, ...shots];
   },
   highlow(x) {
     const { a, b, pa, pb } = twoSides(x);

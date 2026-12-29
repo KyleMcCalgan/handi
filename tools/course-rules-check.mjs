@@ -442,14 +442,17 @@ await check('a scorecard holds one to four players with sensible scores and noth
   const largest = {
     ...four, courseId: 'c'.repeat(200), courseName: 'C'.repeat(80), device: 'd'.repeat(40),
     players: [long('A', { uid: 'u1' }), long('B'), long('C'), long('D')],
-    format: { type: 'par', sides: [0, 1, 0, 1], shots: [-10, 54, 54, 54], nineIndex: true, marks: Array(18).fill('333'), points: '-99,-99,-99,-99,-99,-99,-99' },
+    format: { type: 'bingo', sides: [0, 1, 0, 1], shots: [-10, 54, 54, 54], nineIndex: true, marks: Array(18).fill('333'), points: '-99,-99,-99,-99,-99,-99,-99' },
   };
-  // wolf is the only game with `wolfFirst` and `lastWolf`, so it has its own
-  for (const [id, format] of [['largest', largest.format], ['largestwolf', { ...largest.format, type: 'wolf', wolfFirst: true, lastWolf: true }]]) {
+  // wolf is the only game with `wolfFirst` and `lastWolf`, and scramble has the longest marks, so they have their own. A scramble never
+  // comes with a round of its own, so its note has another game: this is more than is ever sent
+  const { points: _, ...scramble } = { ...largest.format, type: 'scramble', marks: Array(18).fill(`${'0'.repeat(14)}2/${'1'.repeat(14)}3`) };
+  for (const [id, format] of [['largest', largest.format], ['largestwolf', { ...largest.format, type: 'wolf', wolfFirst: true, lastWolf: true }], ['largestscramble', scramble]]) {
     for (const status of ['playing', 'finished']) {
       const batch = writeBatch(as('u1'));
       batch.set(doc(batch._firestore, 'scorecards', id), { ...largest, format, status });
-      batch.set(doc(batch._firestore, 'users/u1/rounds', 'sc-' + id), round({ scorecardId: id, holeScores: Array(18).fill(1), putts: Array(18).fill(2), fairways: Array(18).fill('left'), lost: Array(18).fill(9), played: { players: 4, scored: 3, handi: 3, game: format.type, won: true, minutes: 233, sections: Array(6).fill('120').join(',') } }));
+      batch.set(doc(batch._firestore, 'users/u1/rounds', 'sc-' + id), round({ scorecardId: id, holeScores: Array(18).fill(1), putts: Array(18).fill(2), fairways: Array(18).fill('left'), lost: Array(18).fill(9), played: { players: 4, scored: 3, handi: 3, game: format.type === 'scramble' ? 'bingo' : format.type, won: true, minutes: 233, sections: Array(6).fill('120').join(',') } }));
+      if (format.type === 'scramble') await ok(setDoc(liveRef('u1', 'onlyscramble'), { ...largest, format, status })); // what is really sent
       await ok(batch.commit());
     }
   }
@@ -500,6 +503,8 @@ await check('a scorecard can have a game, which can be changed and taken off', a
   await ok(save(format('match', 2, 18, { shots: [0, 9] })));
   await ok(save(format('bingo', 2, 18, { marks: ['01-', '---', ...Array(16).fill('')] })));
   await ok(save({ ...group(3), ...format('wolf', 3, 18, { shots: [10, 49, 50], marks: ['1', 'x', ...Array(16).fill('')] }) }));
+  await ok(save({ ...group(4), ...format('scramble', 4, 18, { marks: ['0123', '3-2/01', '', '/--1', ...Array(13).fill('0'.repeat(15)), '2'] }) }));
+  await ok(save({ ...group(4, 9), ...format('scramble', 4, 9, { sides: [0, 1, 0, 1], shots: [4, 10, 16, 20], marks: [...Array(8).fill(''), '02/1'] }) }));
   await ok(save({ ...group(3), ...format('wolf', 3, 18, { wolfFirst: true }) })); // the wolf tees off first
   for (const points of ['2,3,6,1,12,2', '2,1.5', '-1,0,99']) await ok(save({ ...group(3), ...format('wolf', 3, 18, { points }) })); // the reader checks that they are right
   await ok(save({}));
@@ -518,6 +523,8 @@ await check('a game on a scorecard holds nothing else', async () => {
   for (const points of [5, null, [1, 2], { a: 1 }, 'Ann', '1;2', '1'.repeat(41)]) await bad({ type: 'nines', points });
   for (const sides of [[], [0], [0, 0, 1, 1], [0, 2], ['0', '1'], ['Ann', 1], 'ab', null]) await bad({ type: 'match', sides });
   for (const shots of [[], [0], [0, 1, 2], [0, 55], [-11, 0], [0, 100], [0, 1.5], [0, null], ['Ann', 0], 'ab', null]) await bad({ type: 'match', shots });
+  for (const mark of ['0'.repeat(16), `/${'0'.repeat(16)}`, '0/1/2', 'x', '4', 'Ann', ','.repeat(30), 5]) await bad({ type: 'scramble', marks: [...Array(17).fill(''), mark] });
+  for (const type of ['bingo', 'wolf', 'par', 'match']) for (const mark of ['0123', '0/1']) await bad({ type, marks: [mark, ...Array(17).fill('')] });
   for (const marks of [[], Array(17).fill(''), Array(19).fill(''), ['Ann', ...Array(17).fill('')], ['0'.repeat(55), ...Array(17).fill('')], [{ a: 1 }, ...Array(17).fill('')], 'x'.repeat(18), null]) await bad({ type: 'bingo', marks });
 });
 await check('a round can point at its scorecard', async () => {
@@ -1085,7 +1092,7 @@ await check('a round can carry a whole note, part of one, or none (an older vers
   await ok(setDoc(mine('n3'), round({ played: { players: 1, scored: 0 } })));
   await ok(setDoc(mine('n4'), round()));
   for (const sections of ['41,,,,,', ',,,,,12', '52,41,38,45,47,109', '40,40,40', '12,,']) await ok(setDoc(mine('s'), round({ played: { minutes: 233, sections } })));
-  for (const f of FORMATS) await ok(setDoc(mine('g'), round({ played: { game: f.type, won: false } })));
+  for (const f of FORMATS) await (f.type === 'scramble' ? no : ok)(setDoc(mine('g'), round({ played: { game: f.type, won: false } }))); // a scramble is nobody's round
 });
 await check('a note that is not right is refused', async () => {
   const bad = [

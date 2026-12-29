@@ -2,9 +2,11 @@
 // and the result on the finish page. The sums are in js/formats.js, whose texts hold the players' names: everything that comes out
 // of it is escaped here. js/live-view.js hears the buttons: data-live-hole, data-live-go, data-live-game, data-card-sheet.
 
-import { standing, playGame, gaps, gameNames, shotsOn, wolfOn, wolfAlone, BLIND, formatOf, number, ownPointsLine } from './formats.js?v=20261229-5';
+import { teamScore, teamsOn, teamStrokes, shotsUsed, standing, playGame, gaps, gameNames, shotsOn, wolfOn, wolfAlone, BLIND, formatOf, number, ownPointsLine } from './formats.js?v=20261229-5';
 import { holeNumber } from './live.js?v=20261229-5';
 import { avatar } from './avatar.js?v=20261229-5';
+import { markHTML } from './marks.js?v=20261229-5';
+import { listOfShots } from './scramble-view.js?v=20261229-5';
 import { listed, rulesButton } from './format-picker.js?v=20261229-5';
 import { lastHoleHTML } from './game-helper-view.js?v=20261229-5';
 import { toPar, netToPar } from './hole-view.js?v=20261229-5';
@@ -105,12 +107,26 @@ function storyHTML(card, now, edit) {
   if (MATCHES.includes(type) || type === 'rabbit') {
     return { key: '', lines: played.map((i) => { const { winners, text } = now.holes[i]; return line(i, 'pays', `<span class="who">${faces(card, winners)}<b>${winners.length ? esc(listed(winners.map((p) => names[p]))) : ''}</b></span><span class="${winners.length ? 'won' : ''}">${type === 'rabbit' ? esc(text.replace(/^.* (takes|keeps) it$/, (_, what) => (what === 'takes' ? 'Takes it' : 'Kept'))) : winners.length ? 'Won' : 'Halved'}</span>`); }).join('') };
   }
+  if (type === 'scramble' && !sides) {
+    const told = played.some((i) => shotsUsed(card, i)[0]);
+    const pars = played.every((i) => card.pars[i] !== null);
+    let total = 0;
+    const lines = played.map((i) => {
+      const strokes = teamStrokes(card, teamsOn(card)[0], i);
+      total += now.holes[i].points[0] - (pars ? card.pars[i] : 0);
+      const html = `<span class="sb-line">${told ? listOfShots(card, i, 0) : ''}</span><span class="sb-score">${markHTML(strokes, card.pars[i])}</span><b>${pars ? toPar(total) : total}</b>`;
+      return edit ? `<button type="button" class="gs-line sb-holes" data-live-hole="${i}" aria-label="Go to hole ${holeNumber(card, i)}: ${strokes}"><i>${holeNumber(card, i)}</i>${html}</button>` : `<div class="gs-line sb-holes"><i>${holeNumber(card, i)}</i>${html}</div>`;
+    });
+    return { key: '', lines: `<div class="gs-line gs-head sb-holes"><i>Hole</i><span>${told ? 'Whose shots' : ''}</span><span>Score</span><span>${card.format.shots ? 'Net' : pars ? 'To par' : 'Total'}</span></div>${lines.join('')}` };
+  }
   // the others: a column for each player, or for each side
   const groups = sides ? [0, 1].map((s) => range(card.players.length).filter((p) => sides[p] === s)) : range(card.players.length).map((p) => [p]);
   const total = groups.map(() => 0);
   const running = type === 'stroke';
   const against = running && played.every((i) => card.pars[i] !== null);
-  const low = type === 'bestball';
+  const low = type === 'bestball' || type === 'scramble';
+  const tees = type === 'scramble' && played.some((i) => shotsUsed(card, i).some((x) => x?.[0] >= 0));
+  const tee = (i, g) => { const p = tees ? (shotsUsed(card, i)[g]?.[0] ?? -1) : -1; return p < 0 ? '' : avatar(card.players[p].name, p); };
   const lines = played.map((i) => {
     const { points, winners } = now.holes[i];
     const cells = groups.map(([p], g) => {
@@ -118,9 +134,9 @@ function storyHTML(card, now, edit) {
       return points[p];
     });
     const best = running ? Math.min(...total) : null;
-    return line(i, 'cols', groups.map(([p], g) => `<span class="${(running ? total[g] === best : winners.includes(p)) ? 'won' : ''}">${running ? (against ? toPar(total[g]) : total[g]) : `${type === 'par' && cells[g] > 0 ? '+' : ''}${number(cells[g])}`}</span>`).join(''));
+    return line(i, 'cols', groups.map(([p], g) => `<span class="${(running ? total[g] === best : winners.includes(p)) ? 'won' : ''}">${running ? (against ? toPar(total[g]) : total[g]) : `${type === 'par' && cells[g] > 0 ? '+' : ''}${number(cells[g])}${tee(i, g)}`}</span>`).join(''));
   });
-  return { key: running ? 'In the lead after that hole' : low ? 'Best score on the hole' : 'Most points on the hole', lines: `<div class="gs-line gs-head cols"><i>Hole</i>${groups.map((g) => `<span>${faces(card, g)}<span class="rs-hidden">${esc(listed(g.map((p) => names[p])))}</span></span>`).join('')}</div>${lines.join('')}` };
+  return { note: tees ? 'Beside a score: whose tee shot it was.' : '', key: running ? 'In the lead after that hole' : low ? 'Best score on the hole' : 'Most points on the hole', lines: `<div class="gs-line gs-head cols"><i>Hole</i>${groups.map((g) => `<span>${faces(card, g)}<span class="rs-hidden">${esc(listed(g.map((p) => names[p])))}</span></span>`).join('')}</div>${lines.join('')}` };
 }
 
 /**
@@ -133,13 +149,13 @@ export function gameHTML(card, { edit = false } = {}) {
   const said = now.result || now.headline;
   const names = gameNames(card);
   const left = card.holes - playGame(card).at;
-  const against = now.type === 'stroke' ? (p) => netToPar(card, p, now.counted) : () => null;
-  const rows = now.type === 'match' ? [] : now.rows.map((x) => { const n = against(x.players[0]); return `<li class="${x.lead ? 'lead' : ''}">${faces(card, x.players)}<small>${esc(listed(x.players.map((p) => names[p])))}</small><b>${esc(n === null || x.score === '–' ? x.score : toPar(n))}</b></li>`; });
-  const { key, lines } = storyHTML(card, now, edit);
+  const against = now.type === 'stroke' || now.type === 'scramble' ? (p) => netToPar(card, p, now.counted) : () => null;
+  const rows = now.type === 'match' || (teamScore(card) && !card.format.sides) ? [] : now.rows.map((x) => { const n = against(x.players[0]); return `<li class="${x.lead ? 'lead' : ''}">${faces(card, x.players)}<small>${esc(listed(x.players.map((p) => names[p])))}</small><b>${esc(n === null || x.score === '–' ? x.score : toPar(n))}</b></li>`; });
+  const { key, lines, note = '' } = storyHTML(card, now, edit);
   const own = ownPointsLine(card.format);
   return `<section class="gm-panel" aria-label="Game"><div class="gs-sum"><h3 class="gm-said">${esc(said || 'Not started')}</h3>${left && !/to play$/.test(said) ? `<span>${left} to play</span>` : ''}</div>
     ${missingHTML(card, now, edit)}${partsHTML(now)}${!edit && card.status === 'playing' ? lastHoleHTML(card) : ''}${rows.length ? `<ul class="gm-rows">${rows.join('')}</ul>` : ''}
-    ${key ? `<div class="gs-key"><i></i>${key}</div>` : ''}<div class="gs-holes">${lines}</div>
+    ${key ? `<div class="gs-key"><i></i>${key}</div>` : ''}${note ? `<p class="hint">${note}</p>` : ''}<div class="gs-holes">${lines}</div>
     ${cardStatsHTML(card)}${own ? `<p class="hint gm-own">Custom points: ${esc(own)}.</p>` : ''}<div class="gs-more">${rulesButton(now.type, now.name, card.format.points)}${edit ? '<button type="button" class="link-btn" data-live-game>Change game</button>' : ''}</div></section>`;
 }
 
@@ -168,7 +184,7 @@ function besides(card, now) {
   }
   if (type === 'wolf') { const most = Math.max(...won); return most ? `Most holes won: ${listed(names.filter((_, p) => won[p] === most))}, ${most}` : ''; }
   if (type === 'match') return playGame(card).matches[0].sides.map((g) => `${listed(g.map((p) => names[p]))} ${won[g[0]]}`).join(', ').replace(/^/, 'Holes won: ');
-  return type === 'stroke' && card.format.shots ? 'After handicap shots' : '';
+  return ['stroke', 'scramble'].includes(type) && card.format.shots ? 'After handicap shots' : '';
 }
 
 /** The result above the players on the finish page, with what is missing. */
@@ -177,7 +193,7 @@ export function resultHTML(card) {
   if (!now) return '';
   const said = now.result || now.headline;
   const best = now.rows.filter((x) => x.lead);
-  const top = best.length < now.rows.length ? best.flatMap((x) => x.players) : [];
+  const top = best.length < now.rows.length || (said && teamScore(card) && !card.format.sides) ? best.flatMap((x) => x.players) : []; // one team in a scramble: all of them
   const more = said ? besides(card, now) : '';
   return `<section class="gm-result" aria-label="Game">${top.length ? `<div class="faces">${faces(card, top)}</div>` : ''}<span>${esc(now.name)}</span>${said ? `<strong>${esc(said)}</strong>` : ''}${more ? `<p>${esc(more)}</p>` : ''}${partsHTML(now)}${missingHTML(ended(card), now, true)}</section>`;
 }

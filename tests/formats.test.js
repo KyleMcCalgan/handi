@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as fm from '../js/formats.js';
+import { joinParts } from '../js/scramble.js';
 
 const INDEX = [7, 3, 17, 1, 11, 9, 15, 5, 13, 8, 2, 18, 6, 12, 4, 16, 10, 14];
 const FOURS = Array(18).fill(4);
@@ -24,7 +25,7 @@ const nine = (...a) => a.map((s) => s + ' ' + s); // the same nine twice
 /* --------------------------------------------------------------- the list */
 
 test('the games are in order, and say what they need', () => {
-  assert.deepEqual(fm.FORMATS.map((f) => f.type), ['match', 'stableford', 'skins', 'stroke', 'nassau', 'bestball', 'sixes', 'highlow', 'vegas', 'wolf', 'nines', 'bingo', 'rabbit', 'par']);
+  assert.deepEqual(fm.FORMATS.map((f) => f.type), ['match', 'stableford', 'skins', 'stroke', 'nassau', 'bestball', 'scramble', 'sixes', 'highlow', 'vegas', 'wolf', 'nines', 'bingo', 'rabbit', 'par']);
   assert.ok(fm.FORMATS.every((f) => fm.GROUPS.includes(f.group) && f.name && f.line && f.rules && f.needs));
   const fits = (type, players, holes = 18) => fm.fits(type, { players, holes });
   assert.deepEqual([fits('match', 2), fits('match', 3), fits('nines', 4), fits('nassau', 2, 9), fits('wolf', 2), fits('golf', 2)],
@@ -492,12 +493,18 @@ function randomCard({ type, players, holes, pairs }, random, { missing = 0 } = {
   const format = fm.newFormat(type, { players, holes, pairs });
   if (format.sides) format.sides = [[0, 0, 1, 1], [0, 1, 0, 1], [1, 0, 0, 1]][pick(3)];
   if (fm.hasShots(type) && random() < 0.7) format.shots = range(players).map(() => pick(65) - 10);
-  if (format.marks) format.marks = format.marks.map((_, i) => maybe(type === 'bingo' ? range(3).map(() => pick(players)).join('') : ['x', ...range(players).filter((p) => p !== i % players).map(String)][pick(players)], ''));
+  if (format.marks && type !== 'scramble') format.marks = format.marks.map((_, i) => maybe(type === 'bingo' ? range(3).map(() => pick(players)).join('') : ['x', ...range(players).filter((p) => p !== i % players).map(String)][pick(players)], ''));
   const card = {
     holes, first: 1, status: random() < 0.5 ? 'playing' : 'finished', hole: pick(holes), format,
     pars: range(holes).map(() => maybe(3 + pick(3), null)), strokeIndex: index.map((v) => maybe(v, null)),
     players: range(players).map((p) => ({ name: NAMES[p], strokes: range(holes).map(() => maybe(2 + pick(6), null)) })),
   };
+  if (type === 'scramble') {
+    // one score for a team, and whose shots on most holes
+    const teams = fm.teamsOn(card);
+    for (const team of teams) for (const p of team) card.players[p].strokes = card.players[team[0]].strokes;
+    format.marks = format.marks.map((_, i) => joinParts(teams.map((team) => range(random() < 0.8 ? fm.teamStrokes(card, team, i) || 0 : 0).map(() => maybe(team[pick(team.length)], '-')).join(''))));
+  }
   // who the wolf of the last two holes is follows from the scores: not their own partner
   if (type === 'wolf') for (const i of [holes - 2, holes - 1]) if (!fm.markOn(card, i) && format.marks[i]) format.marks[i] = 'x';
   return card;
@@ -546,7 +553,7 @@ test('the order of the players makes no difference, except to wolf and sixes', (
       const { sides, shots, marks, ...rest } = card.format;
       const other = {
         ...card, players: move(card.players),
-        format: { ...rest, ...(sides ? { sides: move(sides) } : {}), ...(shots ? { shots: move(shots) } : {}), ...(marks ? { marks: marks.map((m) => [...m].map((c) => order.indexOf(Number(c))).join('')) } : {}) },
+        format: { ...rest, ...(sides ? { sides: move(sides) } : {}), ...(shots ? { shots: move(shots) } : {}), ...(marks ? { marks: marks.map((m) => [...m].map((c) => (/\d/.test(c) ? order.indexOf(Number(c)) : c)).join('')) } : {}) },
       };
       const seen = (c, place) => {
         const s = fm.standing(c);
@@ -570,7 +577,7 @@ test('the games of points, and what they usually pay', () => {
   assert.deepEqual(Object.fromEntries(Object.keys(fm.OUTCOMES).map((type) => [type, usualText(type)])), {
     stableford: '5,4,3,2,1,0,0', nassau: '1,1,1', sixes: '1,0.5', highlow: '1,1', wolf: '2,3,4,1,8,2', nines: '5,3,1', bingo: '1,1,1', rabbit: '1,1', par: '1,0,-1',
   });
-  assert.deepEqual(fm.FORMATS.filter((f) => !fm.hasPoints(f.type)).map((f) => f.type), ['match', 'skins', 'stroke', 'bestball', 'vegas']);
+  assert.deepEqual(fm.FORMATS.filter((f) => !fm.hasPoints(f.type)).map((f) => f.type), ['match', 'skins', 'stroke', 'bestball', 'scramble', 'vegas']);
   assert.ok(![undefined, '', 'constructor', 'golf'].some(fm.hasPoints));
   for (const type of Object.keys(fm.OUTCOMES)) for (const x of fm.OUTCOMES[type]) assert.ok(x.label && x.low <= x.value && x.value <= x.high, type);
 });

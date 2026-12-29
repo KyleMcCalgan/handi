@@ -79,11 +79,11 @@ export function createVersus(host) {
   const partText = (s) => (s.part ? `the ${s.part} nine` : s.holes === 9 ? 'nine holes' : '');
 
   function meetingHTML(m) {
-    const game = m.game ? `${m.game.name}${m.game.together ? ', as partners' : ''}: ${m.game.text}` : '';
+    const game = m.game ? `${m.game.name}${m.game.together ? ', as partners' : ''}: ${m.game.text}` : m.team ? 'Scramble, on one team' : '';
     const notes = [host.dateShort(m.date), m.strokes ? partText(m.strokes) : '', game].filter(Boolean).join(' · ');
     const score = m.strokes
       ? `<span class="vs-score"><b>${m.strokes.mine} v ${m.strokes.theirs}</b><small class="vs-tag ${m.strokes.diff < 0 ? 'won' : m.strokes.diff ? 'lost' : 'level'}">${byText(m.strokes.diff)}</small></span>`
-      : '<span class="vs-score"><small class="vs-tag level">Not complete</small></span>';
+      : `<span class="vs-score"><small class="vs-tag level">${m.team ? 'Team score' : 'Not complete'}</small></span>`;
     return `<li><button type="button" id="vsCard-${e(m.id)}" data-vs-card="${e(m.id)}"><span class="vs-what"><strong>${e(m.course || 'Unknown course')}</strong><small class="hint">${e(notes)}</small></span>${score}<span class="chev" aria-hidden="true">›</span></button></li>`;
   }
 

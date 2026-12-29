@@ -1252,8 +1252,11 @@ for (const [screen, options] of Object.entries(SCREENS)) {
         const count = Math.max(...can);
         const all = (fn) => Array.from({ length: count }, (_, p) => PARS.map((par, i) => fn(par, i, p))).flat();
         const format = newFormat(type, { players: count });
+        const team = type === 'scramble'; // one score for all four
+        const strokes = (par, i, p) => par + ((i * 7 + (team ? 0 : p * 5)) % 4);
         if (!['bingo'].includes(type)) format.shots = [5, 23, 40, -2].slice(0, count);
-        if (format.marks) format.marks = format.marks.map((_, i) => (type === 'wolf' ? (i % 2 ? 'x' : String((i + 1) % count)) : `${i % count}${(i + 1) % count}${(i + 2) % count}`));
+        if (team) format.marks = PARS.map((par, i) => Array.from({ length: strokes(par, i, 0) }, (_, k) => (i * 3 + k) % 4).join(''));
+        else if (format.marks) format.marks = format.marks.map((_, i) => (type === 'wolf' ? (i % 2 ? 'x' : String((i + 1) % count)) : `${i % count}${(i + 1) % count}${(i + 2) % count}`));
         assert.equal(Boolean(format.sides), Boolean(inPairs(type, count)));
         const id = `fit-${screen}-${type}`;
         cards.push([id, type]);
@@ -1261,7 +1264,7 @@ for (const [screen, options] of Object.entries(SCREENS)) {
           ownerUid: uid, courseId: 'royaldurban', courseName: 'Royal Durban', date: '2026-12-22', startedAt: n, status: 'finished', holes: 18, first: 1,
           pars: PARS, strokeIndex: PARS.map((_, i) => i + 1), typed: '', extras: true, hole: 17, turn: 1, device: 'x', updatedAt: new Date(), format,
           players: names.slice(0, count).map((name, p) => ({ name, ...tee, ...(p ? {} : { uid }), save: 'full' })),
-          strokes: all((par, i, p) => par + ((i * 7 + p * 5) % 4)), putts: all(() => 2), fairways: all(() => null),
+          strokes: all(strokes), putts: all(() => 2), fairways: all(() => null),
         });
       }
     });
@@ -1320,16 +1323,17 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     for (const [n, { type, players: can }] of FORMATS.entries()) {
       const count = Math.min(4, Math.max(...can));
       const all = (fn) => Array.from({ length: count }, (_, p) => PARS.map((par, i) => fn(par, i, p))).flat();
-      const format = newFormat(type, { players: count });
+      const team = type === 'scramble'; // two against two: the other team is still to score
+      const format = newFormat(type, { players: count, pairs: team });
       if (type !== 'bingo') format.shots = [5, 23, 40, -2].slice(0, count);
-      if (format.marks) format.marks = format.marks.map((_, i) => (i > 6 ? '' : type === 'wolf' ? (i % 2 ? 'x' : String((i + 1) % count)) : `${i % count}${(i + 1) % count}${(i + 2) % count}`));
+      if (format.marks && !team) format.marks = format.marks.map((_, i) => (i > 6 ? '' : type === 'wolf' ? (i % 2 ? 'x' : String((i + 1) % count)) : `${i % count}${(i + 1) % count}${(i + 2) % count}`));
       const id = `part-${screen}-${type}`;
       await env.withSecurityRulesDisabled((c) => setDoc(doc(c.firestore(), 'scorecards', id), {
         ownerUid: uid, courseId: 'royaldurban', courseName: 'Royal Durban', date: '2026-12-22', startedAt: n + 1, status: 'playing', holes: 18, first: 1,
         pars: PARS, strokeIndex: PARS.map((_, i) => i + 1), typed: '', extras: true, hole: 6, turn: 1, device: 'x', updatedAt: new Date(), format,
         players: names.slice(0, count).map((name, p) => ({ name, ...tee, ...(p ? {} : { uid }), save: 'full' })),
         // six holes, and the seventh with everybody but the last player
-        strokes: all((par, i, p) => (i < 6 || (i === 6 && p < count - 1) ? par + ((i * 7 + p * 5) % 4) : null)), putts: all(() => null), fairways: all(() => null),
+        strokes: all((par, i, p) => (i < 6 || (i === 6 && p < (team ? 2 : count - 1)) ? par + ((i * 7 + (team ? p >> 1 : p) * 5) % 4) : null)), putts: all(() => null), fairways: all(() => null),
       }));
       await context.setOffline(false);
       await page.evaluate((x) => (location.hash = '#scorecards/' + x), id);
@@ -1361,7 +1365,11 @@ for (const [screen, options] of Object.entries(SCREENS)) {
       await helper(false);
       await page.waitForSelector('#livePage .hb-one');
       // the last score of the hole brings the result
-      await score(page, count - 1);
+      await score(page, team ? 2 : count - 1);
+      if (team) {
+        await fits(`${type}, whose shots`);
+        await page.click('#livePage [data-live-skip]');
+      }
       await page.waitForSelector('#livePage .gh-result.done');
       await fits(`${type} with the hole explained`);
       await page.setViewportSize(options.viewport);

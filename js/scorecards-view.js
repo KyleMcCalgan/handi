@@ -13,6 +13,9 @@ import { ballsText } from './lost-balls.js?v=20261229-5';
 import { greensHit } from './hole-stats.js?v=20261229-5';
 import { partsHTML } from './pace-view.js?v=20261229-5';
 import { sheetHTML, gameName } from './format-view.js?v=20261229-5';
+import { teamScore, teamsOn, shotsUsed, gameNames, listed } from './formats.js?v=20261229-5';
+import { faces } from './scramble-view.js?v=20261229-5';
+import { avatar } from './avatar.js?v=20261229-5';
 
 const SHOWS = [['strokes', 'Strokes'], ['putts', 'Putts'], ['fairways', 'Fairways'], ['lost', 'Lost']];
 let host = null;
@@ -22,17 +25,25 @@ let sheet = 'game'; // or 'scores': the half of a card with a game
 
 const range = (from, to) => Array.from({ length: to - from }, (_, i) => from + i);
 
+/** What can be shown: a team in a scramble has strokes and putts, and the rest would be somebody's own. */
+const showsOf = (card) => (teamScore(card) ? SHOWS.slice(0, 2) : SHOWS);
 /** Strokes, putts, fairways or balls lost: what the full card shows. */
 export const showSwitch = (card, chosen) =>
   card.extras
-    ? `<div class="rs-seg card-show" role="group" aria-label="What the card shows">${SHOWS.map(([key, name]) => `<button type="button" class="${key === chosen ? 'on' : ''}" aria-pressed="${key === chosen}" data-card-shows="${key}">${name}</button>`).join('')}</div>`
+    ? `<div class="rs-seg card-show" role="group" aria-label="What the card shows">${showsOf(card).map(([key, name]) => `<button type="button" class="${key === chosen ? 'on' : ''}" aria-pressed="${key === chosen}" data-card-shows="${key}">${name}</button>`).join('')}</div>`
     : '';
 
 /**
  * The whole card, twice: all the holes in one row for a wide screen, and a table per nine for a phone held upright
- * (css shows one of them). With `tap`, a hole's cells carry data-live-hole and go to it.
+ * (css shows one of them). With `tap`, a hole's cells carry data-live-hole and go to it. In a scramble a team has one line, and
+ * another for whose tee shots it used.
  */
 export function cardTable(card, { esc, signed, chosen = 'strokes', tap = false }) {
+  const teams = teamScore(card) ? teamsOn(card) : null;
+  if (!showsOf(card).some(([key]) => key === chosen)) chosen = 'strokes';
+  const tee = (i, t) => shotsUsed(card, i)[t]?.[0] ?? -1;
+  const told = teams && card.pars.some((_, i) => teams.some((_, t) => tee(i, t) >= 0));
+  const teamNames = (team) => esc(listed(team.map((p) => gameNames(card)[p])));
   const nines = card.holes === 18 ? [range(0, 9), range(9, 18)] : [range(0, 9)];
   const ends = card.holes === 18 ? ['Out', 'In'] : ['Total'];
   const cell = (player, i) => {
@@ -61,14 +72,22 @@ export function cardTable(card, { esc, signed, chosen = 'strokes', tap = false }
       row('Par', (i) => card.pars[i] ?? '–', (holes) => known(holes.map((i) => card.pars[i])), known(all.map((i) => card.pars[i]))),
     ];
     if (card.strokeIndex.some((v) => v !== null)) rows.push(row('Stroke', (i) => card.strokeIndex[i] ?? '–', () => '', '', 'sc-index'));
-    card.players.forEach((x, p) => rows.push(row(esc(x.name), (i) => cell(x, i), (holes) => value(p, holes), value(p, all), 'sc-score')));
+    if (!teams) card.players.forEach((x, p) => rows.push(row(esc(x.name), (i) => cell(x, i), (holes) => value(p, holes), value(p, all), 'sc-score')));
+    teams?.forEach((team, t) => {
+      const [p] = team;
+      rows.push(row(`${faces(card, team)}<span class="rs-hidden">${teamNames(team)}</span>`, (i) => cell(card.players[p], i), (holes) => value(p, holes), value(p, all), 'sc-score'));
+      const by = (i) => { const q = tee(i, t); return q < 0 ? '–' : `${avatar(card.players[q].name, q)}<span class="rs-hidden">${esc(gameNames(card)[q])}</span>`; };
+      if (told && chosen === 'strokes') rows.push(row('Tee shot', by, () => '', '', 'sb-tees'));
+    });
     return `<div class="sc-scroll"><table class="sc-table"><tbody>${rows.join('')}</tbody></table></div>`;
   };
-  const sums = card.players.map((x, p) => {
+  const sums = (teams ? teams.map(([p]) => p) : card.players.map((_, p) => p)).map((p) => {
+    const x = card.players[p];
     const t = totals(card, p);
     const greens = card.holes === 18 && card.pars.every((v) => v !== null) && x.strokes.every((v) => v !== null) ? greensHit(x.strokes.map((v, i) => v - card.pars[i]), x.putts).filter((v) => v !== null) : [];
     const main = t.holes ? `${t.strokes}${t.toPar === null ? '' : ` (${t.toPar === 0 ? 'level' : signed(t.toPar)})`}` : 'No score yet';
     const more = [t.holes && t.holes < card.holes ? `after ${t.holes} ${t.holes === 1 ? 'hole' : 'holes'}` : '', x.putts.some((v) => v !== null) ? `${t.putts} putts` : '', greens.length ? `${greens.filter(Boolean).length} of ${greens.length} greens` : '', t.lost === null ? '' : ballsText(t.lost)].filter(Boolean);
+    if (teams) return `<li><strong>${teamNames(teams.find((team) => team.includes(p)))}</strong><span class="hint">${esc(more.join(' · '))}</span><b>${main}</b></li>`;
     return `<li><strong>${esc(x.name)}</strong><span class="hint">${esc([x.teeName, Number.isFinite(x.handicap) ? `Handicap ${x.handicap.toFixed(1)}` : '', ...more].filter(Boolean).join(' · '))}</span><b>${main}</b></li>`;
   });
   return `<div class="full-card"><div class="card-wide">${table(nines, ends, card.holes === 18)}</div>

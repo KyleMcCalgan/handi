@@ -13,6 +13,7 @@
 // Names and courses come from other people, so all of them are escaped here.
 
 import { totals, holeNumber, resultName } from './live.js?v=20261229-5';
+import { teamScore } from './formats.js?v=20261229-5';
 import { avatarColors, initial } from './profile.js?v=20261229-5';
 
 const HOUR = 60 * 60 * 1000;
@@ -50,13 +51,14 @@ export function latestHoles(strokes, most = 3) {
   return holes;
 }
 
-/** What friends see of player `p`, without the time. */
+/** What friends see of player `p`, without the time. In a scramble only how far the round is: the score is the team's, not theirs. */
 export function summaryOf(card, p, group) {
   const { strokes } = card.players[p];
   const t = totals(card, p);
-  const last = latestHoles(strokes);
+  const team = teamScore(card);
+  const last = team ? [] : latestHoles(strokes);
   return {
-    group, courseName: card.courseName, holes: card.holes, played: t.holes, toPar: t.toPar, others: card.players.length - 1,
+    group, courseName: card.courseName, holes: card.holes, played: t.holes, toPar: team ? null : t.toPar, others: card.players.length - 1,
     lastHoles: last.map((i) => holeNumber(card, i)), lastPars: last.map((i) => card.pars[i]), lastStrokes: last.map((i) => strokes[i]),
   };
 }
@@ -127,7 +129,7 @@ export const isQuiet = (row, now) => now - row.asOf >= QUIET_MS;
 /* --------------------------------------------------------------- the words */
 
 export const scoreText = (toPar) => (toPar === null ? '–' : toPar === 0 ? 'Level' : toPar > 0 ? `+${toPar}` : `−${-toPar}`);
-export const scoreSpoken = (toPar) => (toPar === null ? 'no score against par yet' : toPar === 0 ? 'level par' : `${Math.abs(toPar)} ${toPar > 0 ? 'over' : 'under'} par`);
+export const scoreSpoken = (toPar) => (toPar === null ? 'no score against par' : toPar === 0 ? 'level par' : `${Math.abs(toPar)} ${toPar > 0 ? 'over' : 'under'} par`);
 export const progressText = ({ played, holes }) => (played ? `After ${played} of ${holes} holes` : 'Just started');
 
 const list = (parts) => (parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts[0]);

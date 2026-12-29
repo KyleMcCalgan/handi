@@ -7,6 +7,7 @@
 //            as it was written last. The second of two players with the same name on one card is somebody else: "Kyle (2)"
 //   won      in front alone, or your side alone. Never told from points: a group can make winning worth nothing
 //   even     what you would win if every player or side in a game won as often as the others
+// On your own, or all of you in one team in a scramble, there is nobody to win against: such a game has no result ('').
 // Points of wolf are only added up over rounds that were played for the same points.
 
 import { placeOf } from './versus.js?v=20261229-5';
@@ -49,12 +50,12 @@ function gameOn(card) {
   if (!told?.done) return { unfinished: true };
   const people = peopleOn(card, me);
   const places = range(people.length);
-  const side = card.format.sides || places;
+  const side = card.format.sides || (told.against ? places : places.map(() => 0));
   return {
     id: card.id, date: card.date || '', startedAt: card.startedAt || 0, course: tidy(card.courseName), courseId: card.courseId || '',
     type: told.type, name: told.name, result: told.result, holes: card.holes, facts: told.facts, card, me, people, side,
     even: 1 / new Set(side).size,
-    results: places.map((p) => (people.length < 2 ? '' : told.leaders.includes(p) ? (told.alone ? 'won' : 'tied') : told.leaders.length ? 'lost' : 'tied')),
+    results: places.map((p) => (!told.against ? '' : told.leaders.includes(p) ? (told.alone ? 'won' : 'tied') : told.leaders.length ? 'lost' : 'tied')),
   };
 }
 
@@ -88,7 +89,7 @@ function runsOf(results) {
   return { now: { result: results[0] || '', games: other < 0 ? results.length : other }, best };
 }
 
-/** Everything of every game. Games on your own (Stableford can be) are counted, but have no winner. */
+/** Everything of every game. Games on your own (Stableford can be) and of one team (scramble) are counted, but have no winner. */
 export function overall(games) {
   const versus = games.filter((x) => x.results[x.me]);
   const mine = versus.map((x) => x.results[x.me]);
@@ -106,7 +107,7 @@ export function overall(games) {
   const favourite = sole(types, (x) => x.count);
   const met = company(versus);
   return {
-    ...withTally(games), alone: games.length - versus.length, runs: runsOf(mine), form: mine.slice(0, 10), types,
+    ...withTally(games), alone: games.filter((x) => !x.results[x.me] && x.people.length < 2).length, asTeam: games.filter((x) => !x.results[x.me] && x.people.length > 1).length, runs: runsOf(mine), form: mine.slice(0, 10), types,
     favourite: favourite?.count >= ENOUGH ? favourite : null,
     strongest: strongest && above(strongest) > 0 ? strongest : null,
     course: course && above(course) > 0 ? course : null,

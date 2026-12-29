@@ -2,7 +2,7 @@
 // and the section about games on the Help page. The words and example cards are in js/games-guide.js, the rules and every
 // result in js/formats.js; the looks are in css/games.css. Strings only, no DOM (tests/games-guide.test.js).
 
-import { FORMATS, OUTCOMES, formatOf, standing, shotsOn, gameNames, hasPoints, hasOwnPoints, pointsOf, number } from './formats.js?v=20261229-5';
+import { FORMATS, OUTCOMES, formatOf, standing, shotsOn, gameNames, hasPoints, hasOwnPoints, pointsOf, number, teamScore, teamsOn, shotsUsed } from './formats.js?v=20261229-5';
 import { GUIDE, INTRO, BASICS } from './games-guide.js?v=20261229-5';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -18,7 +18,7 @@ const items = (list, tag = 'ul') => `<${tag}>${list.map((x) => `<li>${esc(x)}</l
 const upTo = (card, i) => ({ ...card, status: 'playing', hole: i + 1, players: card.players.map((x) => ({ ...x, strokes: x.strokes.map((v, h) => (h > i ? null : v)) })) });
 
 const PER_PLAYER = { stableford: pts, nines: pts, wolf: pts, bingo: pts, par: signed };
-const TOTAL = { skins: 'Skins', stroke: 'Net', bestball: 'Total', par: 'Score', match: '' };
+const TOTAL = { skins: 'Skins', stroke: 'Net', bestball: 'Total', scramble: 'Total', par: 'Score', match: '' };
 
 /** The last column, what happened on the hole, or null for a game whose cells say it all. */
 const HAPPENED = {
@@ -27,6 +27,7 @@ const HAPPENED = {
   sixes: ({ hole }) => won(hole),
   skins: ({ hole }) => esc(hole.text),
   rabbit: ({ hole }) => esc(hole.text),
+  scramble: ({ hole, card, i, names }) => (card.format.marks[i] ? esc(shotsUsed(card, i)[0].map((p) => (p < 0 ? 'nobody' : names[p])).join(', ')) : esc(hole.points[0] === hole.points[2] ? 'Tied' : `${hole.points[0]} v ${hole.points[2]}`)),
   bestball: ({ hole }) => esc(`${hole.points[0]} v ${hole.points[2]}`),
   highlow: ({ hole }) => esc(`${hole.points[0]}–${hole.points[2]}`),
   vegas({ hole, names }) {
@@ -46,7 +47,7 @@ function cellHTML(card, now, p, i) {
   const gross = card.players[p].strokes[i];
   const shots = card.format.shots ? shotsOn(card, p, i) : 0;
   const hole = now.holes[i];
-  const best = card.format.type !== 'stroke' && Boolean(hole?.winners.includes(p)); // strokeplay has no winner of a hole
+  const best = card.format.type !== 'stroke' && !(teamScore(card) && !card.format.sides) && Boolean(hole?.winners.includes(p)); // strokeplay has no winner of a hole
   const own = PER_PLAYER[card.format.type];
   const dots = shots > 0 ? `<i aria-hidden="true">${'•'.repeat(shots)}</i><span class="gg-sr"> with ${shots === 1 ? 'a shot' : `${shots} shots`}</span>` : '';
   return `<td${best ? ' class="gg-win"' : ''}><b>${gross}${dots}</b>${shots ? small(`net ${gross - shots}`) : ''}${own && hole?.points ? `<em>${own(hole.points[p])}</em>` : ''}${best ? '<span class="gg-sr">, best on the hole</span>' : ''}</td>`;
@@ -57,7 +58,7 @@ function footHTML(card, now, last) {
   const { type, shots, sides } = card.format;
   if (TOTAL[type] === '') return '';
   const groups = sides ? [[0, 1], [2, 3]] : card.players.map((_, p) => [p]);
-  const cells = groups.map((group) => `<td colspan="${group.length}"><b>${esc(now.rows.find((r) => r.players.includes(group[0])).score)}</b></td>`).join('');
+  const cells = (teamScore(card) ? teamsOn(card) : groups).map((group) => `<td colspan="${teamScore(card) ? 1 : group.length}"><b>${esc(now.rows.find((r) => r.players.includes(group[0])).score)}</b></td>`).join('');
   const rest = last ? '<td></td>' : '';
   const gross = type === 'stroke' && shots ? `<tr><th scope="row">Gross</th>${card.players.map((x) => `<td>${x.strokes.reduce((s, v) => s + (v ?? 0), 0)}</td>`).join('')}${rest}</tr>` : '';
   return `<tfoot>${gross}<tr><th scope="row">${TOTAL[type] || 'Points'}</th>${cells}${rest}</tr></tfoot>`;
@@ -76,23 +77,25 @@ function exampleHTML(example) {
   const names = gameNames(card);
   const show = example.show || card.players[0].strokes.map((v, i) => (v === null ? null : i)).filter((i) => i !== null);
   const happened = HAPPENED[card.format.type];
-  const sides = card.format.sides ? `<tr class="gg-sides"><td></td>${[[0, 1], [2, 3]].map((s) => `<th scope="colgroup" colspan="2">${esc(s.map((p) => names[p]).join(' & '))}</th>`).join('')}${happened ? '<td></td>' : ''}</tr>` : '';
-  const rows = show.map((i) => `<tr><th scope="row">${i + 1}${small(`Par ${card.pars[i]}`)}${card.format.shots ? small(`SI ${card.strokeIndex[i]}`) : ''}</th>${card.players.map((_, p) => cellHTML(card, now, p, i)).join('')}${happened ? `<td class="gg-what">${happened({ hole: now.holes[i], card, i, names })}</td>` : ''}</tr>`).join('');
+  const teams = teamScore(card) ? teamsOn(card) : null; // one column for each team, which has one score
+  const heads = teams ? teams.map((t) => (teams.length > 1 ? t.map((p) => names[p]).join(' & ') : 'Team')) : names;
+  const sides = card.format.sides && !teams ? `<tr class="gg-sides"><td></td>${[[0, 1], [2, 3]].map((s) => `<th scope="colgroup" colspan="2">${esc(s.map((p) => names[p]).join(' & '))}</th>`).join('')}${happened ? '<td></td>' : ''}</tr>` : '';
+  const rows = show.map((i) => `<tr><th scope="row">${i + 1}${small(`Par ${card.pars[i]}`)}${card.format.shots ? small(`SI ${card.strokeIndex[i]}`) : ''}</th>${(teams ? teams.map(([p]) => p) : card.players.map((_, p) => p)).map((p) => cellHTML(card, now, p, i)).join('')}${happened ? `<td class="gg-what">${happened({ hole: now.holes[i], card, i, names })}</td>` : ''}</tr>`).join('');
   const shots = card.format.shots ? `<p class="gg-note">Shots: ${esc(names.map((n, p) => `${n} ${card.format.shots[p]}`).join(', '))}.</p>` : '';
   const parts = now.parts.length ? `<dl class="gg-parts">${now.parts.map((x) => `<div><dt>${esc(x.name)}</dt><dd>${esc(x.text)}</dd></div>`).join('')}</dl>` : '';
   const after = now.done ? 'Result' : `After ${now.counted} holes`;
   const left = restText(example);
   return `<figure class="gg-example"><figcaption><h4>${esc(title)}</h4><p>${esc(text)}</p></figcaption>${shots}
-    <div class="gg-scroll"><table class="gg-card gg-n${card.players.length}"><thead>${sides}<tr><th scope="col">Hole</th>${names.map((n) => `<th scope="col">${esc(n)}</th>`).join('')}${happened ? `<th scope="col" class="gg-what">${card.format.type === 'bingo' ? 'Points to' : 'Result'}</th>` : ''}</tr></thead><tbody>${rows}</tbody>${footHTML(card, now, happened)}</table></div>
+    <div class="gg-scroll"><table class="gg-card gg-n${heads.length}"><thead>${sides}<tr><th scope="col">Hole</th>${heads.map((n) => `<th scope="col">${esc(n)}</th>`).join('')}${happened ? `<th scope="col" class="gg-what">${card.format.type === 'bingo' ? 'Points to' : teams?.length === 1 ? 'Shots used' : 'Result'}</th>` : ''}</tr></thead><tbody>${rows}</tbody>${footHTML(card, now, happened)}</table></div>
     ${left ? `<p class="gg-note">${esc(left)}</p>` : ''}${parts}<p class="gg-result"><span>${after}</span> <strong>${esc(now.headline)}</strong></p></figure>`;
 }
 
 /* ---------------------------------------------------------------- one game */
 
-const SHOTS_CHIP = { others: 'Shots: off the lowest', course: 'Shots: your own', '': 'No handicap shots' };
+const SHOTS_CHIP = { others: 'Shots: off the lowest', course: 'Shots: your own', team: 'Shots: for the team', '': 'No handicap shots' };
 
 function chips(f) {
-  const pairs = f.pairs === 'either' ? 'Alone or in pairs' : f.pairs === 'always' ? (f.players.length > 1 ? 'Pairs with four' : 'In pairs') : f.type === 'sixes' ? 'Partners change' : f.type === 'wolf' ? 'Partners by choice' : 'No pairs';
+  const pairs = f.type === 'scramble' ? 'One team, or two against two' : f.pairs === 'either' ? 'Alone or in pairs' : f.pairs === 'always' ? (f.players.length > 1 ? 'Pairs with four' : 'In pairs') : f.type === 'sixes' ? 'Partners change' : f.type === 'wolf' ? 'Partners by choice' : 'No pairs';
   return [f.needs.split(',')[0], f.holes.length > 1 ? '9 or 18 holes' : `${f.holes[0]} holes only`, pairs, SHOTS_CHIP[f.shots]];
 }
 

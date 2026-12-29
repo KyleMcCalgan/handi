@@ -3,20 +3,23 @@
 //
 // A card with a game has one more field, `format`:
 //   type        a `type` from FORMATS
-//   sides       games in pairs only: 0 or 1 for each player, two of each
+//   sides       games in pairs only: 0 or 1 for each player, two of each. A scramble without them is one team
 //   shots       with handicap shots only: one whole number per player, for 18 holes
 //   nineIndex   true when the course's stroke indexes go from 1 to 9
 //   wolfFirst   wolf only: true when the wolf tees off first. Absent, the wolf tees off last
 //   lastWolf    wolf only: true when the last two holes have the last player on points as the wolf. Every new game has it;
 //               absent on cards from before 29 December 2026, where the wolf keeps going round
-//   marks       wolf and bingo only, one text per hole. Wolf: the partner's place ('0' to '3'), 'x' for alone, 'xx' for
-//               blind (alone, chosen before anybody teed off, and worth double), '' for not picked. Bingo: three characters, a place or '-', for first on the green, nearest the pin, first in the hole
+//   marks       wolf, bingo and scramble only, one text per hole. Wolf: the partner's place ('0' to '3'), 'x' for alone, 'xx' for
+//               blind (alone, chosen before anybody teed off, and worth double), '' for not picked. Bingo: three characters, a place or '-', for first on the green, nearest the pin, first in the hole.
+//               Scramble: whose shots the team used, see js/scramble.js
 //   points      a group's own points, one text with a number for every outcome in the order of OUTCOMES: '2,3,6,1,12,2' for wolf.
 //               Absent when they are the usual ones. pointsOf() reads it
+// In a scramble a team has one score. It is on the card as the same strokes for every player of it, and teamOf() says who they are.
 // No names, account numbers or handicaps go in it, because everybody on the card can read it. Results are never stored:
 // standing() works them out from the card every time. Its texts hold players' names and are NOT escaped.
 
 import { courseHandicap } from './courses.js?v=20261229-5';
+import { NOT_TOLD, partsOf, teamShots, validShots } from './scramble.js?v=20261229-5';
 
 export const LEAST_SHOTS = -10;
 export const MOST_SHOTS = 54;
@@ -31,7 +34,7 @@ const whole = (v, low, high) => Number.isInteger(v) && v >= low && v <= high;
 
 // `players` are the numbers it can be played with, `pairs` whether four play as two sides: 'always', 'either' or ''.
 // `shots` is how handicap shots are given: 'others' (the lowest player has none, the rest the difference), 'course'
-// (everybody their own) or '' (not used).
+// (everybody their own), 'team' (a team gets a part of its players' shots, see teamShots()) or '' (not used).
 export const FORMATS = [
   {
     type: 'match', name: 'Matchplay', group: 'Popular', players: [2, 4], holes: [9, 18], pairs: 'always', shots: 'others',
@@ -62,6 +65,11 @@ export const FORMATS = [
     type: 'bestball', name: 'Best ball', group: 'In pairs', players: [4], holes: [9, 18], pairs: 'always', shots: 'course',
     line: 'The better score of each pair, added up',
     rules: 'On each hole, a side counts the lower score of its two players. The side with the lowest total wins.',
+  },
+  {
+    type: 'scramble', name: 'Scramble', group: 'In pairs', players: [2, 3, 4], holes: [9, 18], pairs: 'either', shots: 'team',
+    line: 'One score for the team, always from the best shot',
+    rules: 'Everybody hits, the team picks the best shot, and everybody plays the next one from there. The team has one score on each hole. Play as one team against the course, or two against two, where the lowest total wins. You can tap whose shots you used. It is a team score, so it is not added to anybody’s rounds.',
   },
   {
     type: 'sixes', name: 'Sixes', group: 'In pairs', players: [4], holes: [18], pairs: '', shots: 'others',
@@ -124,10 +132,12 @@ export function fits(type, { players, holes }) {
 export const hasShots = (type) => Boolean(formatOf(type)?.shots);
 /** Does it always have two fixed sides with this many players? */
 export const inPairs = (type, players) => players === 4 && formatOf(type)?.pairs === 'always';
-/** Can the group choose between two sides and everybody alone? (Stableford with four.) */
+/** Can the group choose between two sides and none? (Stableford and scramble with four.) */
 export const mayPair = (type, players) => players === 4 && formatOf(type)?.pairs === 'either';
 /** Does it need something marked on every hole? */
-export const hasMarks = (type) => type === 'wolf' || type === 'bingo';
+export const hasMarks = (type) => type === 'wolf' || type === 'bingo' || type === 'scramble';
+/** Does a team have one score on this card, which is nobody's own? Then it can never be a round, or count for anybody. */
+export const teamScore = (card) => card?.format?.type === 'scramble';
 
 /* --------------------------------------------------------------- points */
 
@@ -214,9 +224,10 @@ export function newFormat(type, { players, holes = 18, pairs = false, nineIndex 
   };
 }
 
-function validMark(type, mark, players, wolf) {
+function validMark({ type, sides }, mark, players, wolf) {
   if (mark === '') return true;
   if (typeof mark !== 'string') return false;
+  if (type === 'scramble') return validShots(mark, teams({ format: { type, sides }, players: range(players) }));
   if (type === 'wolf') return wolfAlone(mark) || (/^[0-3]$/.test(mark) && Number(mark) < players && Number(mark) !== wolf);
   return /^[-0-3]{3}$/.test(mark) && [...mark].every((c) => c === '-' || Number(c) < players);
 }
@@ -243,7 +254,7 @@ export function readFormat(value, { players, holes }) {
   if (hasMarks(type)) {
     // who the last wolf is depends on the scores, which are not here: markOn() looks at that
     const wolf = (i) => (byPoints({ holes, format }, i) ? -1 : i % players);
-    if (!Array.isArray(marks) || marks.length !== holes || !range(holes).every((i) => validMark(type, marks[i], players, wolf(i)))) return null;
+    if (!Array.isArray(marks) || marks.length !== holes || !range(holes).every((i) => validMark(format, marks[i], players, wolf(i)))) return null;
     format.marks = [...marks];
   }
   return format;
@@ -259,10 +270,11 @@ export function toShots({ handicap, mode = 'differential', rating = null, slope 
   return shots === 0 ? 0 : shots; // never "-0"
 }
 
-/** The shots each player plays with: their own, or the difference with the lowest player. */
+/** The shots each player plays with: their own, the difference with the lowest player, or in a scramble those of the team. */
 function playing(card) {
   const { type, shots } = card.format;
   if (!shots) return card.players.map(() => 0);
+  if (type === 'scramble') return card.players.map((_, p) => shotsOfTeam(card, teamOf(card, p)));
   const least = formatOf(type).shots === 'others' ? Math.min(...shots) : 0;
   return shots.map((n) => n - least);
 }
@@ -312,6 +324,32 @@ export const markOn = (card, i) => {
 };
 /** The places in the order they tee off on hole `i` of wolf: the others in the order of the card, going round, and the wolf last, or first. A blind wolf is always first. */
 export const wolfOrder = (card, i) => range(card.players.length).map((k) => (wolfOn(card, i) + (card.format.wolfFirst || card.format.marks?.[i] === BLIND ? 0 : 1) + k) % card.players.length);
+
+/* ---- scramble: a team has one score, and can say whose shots it used */
+
+/** The teams of a scramble, by place: everybody, or the two sides. */
+export const teamsOn = (card) => teams(card);
+/** The places that share a score with player `p`: their team in a scramble, otherwise only themselves. */
+export const teamOf = (card, p) => (teamScore(card) ? teams(card).find((team) => team.includes(p)) : [p]);
+/** The score of a team on hole `i`, or null. It is the same for all of them; if a card says otherwise, the lowest counts. */
+export function teamStrokes(card, team, i) {
+  const all = team.map((p) => card.players[p].strokes[i]);
+  return all.includes(null) ? null : Math.min(...all);
+}
+/**
+ * Whose shots each team used on hole `i`: a list for each with a place for every stroke, -1 where it was not told, or null for a team
+ * that told nothing. Shots that do not fit the score are none.
+ */
+export function shotsUsed(card, i) {
+  const groups = teams(card);
+  return partsOf(card.format.marks[i], groups.length).map((part, t) => (part && part.length === teamStrokes(card, groups[t], i) ? [...part].map((c) => (c === NOT_TOLD ? -1 : Number(c))) : null));
+}
+/** The handicap shots of a team for 18 holes, or 0. */
+export const shotsOfTeam = ({ format: { shots } }, team) => (shots ? teamShots(team.map((p) => shots[p])) : 0);
+/** May the game change to `next` (null for none) now? With a score in, a team's score would become a player's, or the other way round, or that of another team. */
+export const mayBecome = (card, next) =>
+  card.players.every((x) => x.strokes.every((v) => v === null)) ||
+  (teamScore(card) ? next?.type === 'scramble' && String(next.sides) === String(card.format.sides) : next?.type !== 'scramble');
 
 /* ---------------------------------------------------------------- names */
 
@@ -415,9 +453,10 @@ export const net = (card, p, i) => card.players[p].strokes[i] - (card.format.sho
 const count = (n, one) => `${number(n)} ${one}${Math.abs(n) === 1 ? '' : 's'}`;
 const signed = (n) => (n > 0 ? `+${n}` : String(n).replace('-', '−'));
 
-/** Who play together: [[0, 1], [2, 3]] in pairs, otherwise everybody alone. */
+/** Who play together: [[0, 1], [2, 3]] in pairs, one team in a scramble without sides, otherwise everybody alone. */
 const teams = ({ format, players }) =>
-  format.sides ? [0, 1].map((side) => range(players.length).filter((p) => format.sides[p] === side)) : players.map((_, p) => [p]);
+  format.sides ? [0, 1].map((side) => range(players.length).filter((p) => format.sides[p] === side))
+    : format.type === 'scramble' ? [range(players.length)] : players.map((_, p) => [p]);
 
 /** How many holes from the first one can be worked out. */
 function holesReady(card) {
@@ -546,6 +585,7 @@ const POINTS = {
   stableford: (nets, { par, groups, format }) => together(nets.map((n) => stablefordPoints(n, par, format)), groups, Math.max),
   stroke: (nets) => nets,
   bestball: (nets, { groups }) => together(nets, groups, Math.min),
+  scramble: (nets, { groups }) => together(nets, groups, Math.min), // the same number for all of a team
   par: (nets, { par, pay }) => nets.map((n) => [pay.under, pay.level, pay.over][Math.sign(n - par) + 1]),
   highlow(nets, { groups, pay }) {
     const [a, b] = groups.map((side) => side.map((p) => nets[p]).sort((x, y) => x - y));
@@ -580,7 +620,7 @@ const together = (values, groups, better) => values.map((_, p) => better(...grou
 function playPoints(card, names) {
   const { type, shots, marks } = card.format;
   const groups = teams(card);
-  const low = type === 'stroke' || type === 'bestball';
+  const low = lowWins(type);
   const at = holesReady(card);
   const pay = pointsOf(card.format);
   const holes = range(card.holes).map((i) => {
@@ -591,9 +631,21 @@ function playPoints(card, names) {
     return { winners: hole.winners ?? bestOf(points, low), text: hole.text ?? '', points };
   });
   const totals = groups.map(([p]) => sixths(sum(range(at).map((i) => holes[i].points[p]))));
-  const gross = (g) => (type === 'stroke' && shots ? count(sum(card.players[g].strokes.slice(0, at)), 'stroke') : '');
+  const gross = (g) => (shots && ['stroke', 'scramble'].includes(type) ? count(sum(range(at).map((i) => teamStrokes(card, groups[g], i))), 'stroke') : '');
   const t = table(names, groups, totals, { started: at > 0, low, text: type === 'par' ? signed : low ? String : number, detail: gross });
-  return { at, counted: at, holes, totals: card.players.map((_, p) => totals[groups.findIndex((g) => g.includes(p))]), rows: t.rows, headline: at ? pointsLine(type === 'par' && hasOwnPoints(card.format) ? 'points' : type, t, at, at === card.holes, groups.length === 1) : '' };
+  const line = () => (type === 'scramble' && groups.length === 1 ? teamLine(card, totals[0], at) : pointsLine(type === 'par' && hasOwnPoints(card.format) ? 'points' : type, t, at, at === card.holes, groups.length === 1));
+  return { at, counted: at, holes, totals: card.players.map((_, p) => totals[groups.findIndex((g) => g.includes(p))]), rows: t.rows, headline: at ? line() : '' };
+}
+
+/** Every hole gives strokes here, and the lowest total is the best. */
+const lowWins = (type) => ['stroke', 'bestball', 'scramble'].includes(type);
+
+/** One team in a scramble, against the course: '4 under par', or the strokes while a par is missing. */
+function teamLine(card, total, at) {
+  const pars = card.pars.slice(0, at);
+  const over = pars.includes(null) ? null : total - sum(pars);
+  const said = over === null ? count(total, 'stroke') : over ? `${Math.abs(over)} ${over > 0 ? 'over' : 'under'} par` : 'level par';
+  return `${card.format.shots ? 'Net ' : ''}${card.format.shots ? said : said[0].toUpperCase() + said.slice(1)}${at === card.holes ? '' : ` after ${count(at, 'hole')}`}`;
 }
 
 /** Against par with a group's own points they no longer say how many holes somebody is up, so it is told as `points`. */
@@ -603,7 +655,7 @@ function pointsLine(type, t, played, done, single) {
     const mine = type === 'par' ? onPar[0].toUpperCase() + onPar.slice(1) : count(t.best, 'point');
     return done ? mine : `${mine} after ${count(played, 'hole')}`;
   }
-  const low = type === 'stroke' || type === 'bestball';
+  const low = lowWins(type);
   if (!done && t.alone) return `${t.who} ${t.leads} by ${type === 'par' ? t.by : count(t.by, low ? 'stroke' : 'point')}`;
   if (done && t.alone && low) return `${t.who} won by ${count(t.by, 'stroke')}`;
   const how = t.alone ? 'won' : done ? 'tied' : 'level';
