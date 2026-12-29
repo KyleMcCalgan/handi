@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { GONE } from '../js/live.js';
 import { newFormat, FORMATS } from '../js/formats.js';
 import { YOU, readGames, overall, wolfRecord, skinsRecord, matchRecord, ranked, sole } from '../js/games-record.js';
-import { gameStatsHTML, introHTML } from '../js/games-record-view.js';
+import { gameStatsHTML, introHTML, chooserHTML } from '../js/games-record-view.js';
 
 const NAMES = ['Kyle', 'Jamie', 'Ann', 'Bob'];
 let made = 0;
@@ -208,4 +208,15 @@ test('the page says nothing about handicap shots, and the empty page says what i
   assert.doesNotMatch(page(readGames([x]), 'match'), /\b13\b/);
   assert.match(introHTML(0), /No games yet/);
   assert.match(introHTML(2), /2 games have a hole missing/);
+});
+
+test('the chooser: what you played, most rounds first, and which other games have stats', () => {
+  const r = read(card('match', [[3], [4]]), card('skins', [[3], [4]]), card('match', [[3], [4]]), card('vegas', [[3], [4], [4], [4]]));
+  const html = chooserHTML(r, 'match');
+  assert.deepEqual([...html.matchAll(/data-gr-section="(\w+)" aria-pressed="(\w+)"/g)].map((m) => m.slice(1)), [['all', 'false'], ['match', 'true'], ['skins', 'false']]);
+  assert.match(html, /4 games/);
+  assert.match(html, /Matchplay<\/strong><small>Won 2, lost 0<\/small><\/span><b>2 rounds/);
+  assert.match(html, /once you play them: Wolf/);
+  assert.doesNotMatch(html, /Vegas/, 'there are no stats for it to show');
+  assert.match(gameStatsHTML(r, { section: 'match', by: {}, open: new Set() }, { esc: String, dateShort: String }), /id="grPick"[^>]*>.*Matchplay<\/strong><\/span><b>2 rounds/);
 });

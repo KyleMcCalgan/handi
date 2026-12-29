@@ -8875,6 +8875,61 @@ p.vs-none {
   outline: 2px solid var(--green);
   outline-offset: 2px;
 }
+/* which game is shown, and the window to choose another */
+.gr-pick {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(100%, 420px);
+  min-height: 58px;
+  margin: 0 0 18px;
+  padding: 8px 18px;
+  border: 1px solid #cfdcd2;
+  border-radius: 14px;
+  background: #fff;
+  color: inherit;
+  text-align: left;
+}
+.gr-pick:hover {
+  border-color: var(--green);
+}
+.gr-pick:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+.gr-pick span {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.gr-pick small,
+.gr-pick b {
+  color: #55695e;
+  font-size: 13px;
+  font-weight: 500;
+}
+.gr-pick strong {
+  font-size: 18px;
+}
+.gr-pick i {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  margin: -4px 4px 0 2px;
+  border: solid var(--green);
+  border-width: 0 2.5px 2.5px 0;
+  transform: rotate(45deg);
+}
+.gr-tick {
+  flex: none;
+  width: 16px;
+  color: var(--green);
+  font-style: normal;
+  font-weight: 700;
+}
+#chooserBody .gr-row.on strong {
+  color: var(--green);
+}
 .gr-panel,
 .gr-hero {
   margin-bottom: 18px;
@@ -9187,13 +9242,8 @@ button.gr-row:hover {
   .gr-facts {
     gap: 12px 24px;
   }
-  .gr-sections {
-    gap: 6px;
+  .gr-pick {
     margin-bottom: 12px;
-  }
-  .gr-sections .gr-chip {
-    flex: 1 1 auto;
-    padding: 5px 8px;
   }
 }
 /* ten results in a row on the smallest phones */

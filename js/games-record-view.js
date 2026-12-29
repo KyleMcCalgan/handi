@@ -1,14 +1,16 @@
-// The Games tab of Analysis: every game you played on a scorecard, with a part of its own for wolf, skins and matchplay.
+// The Games tab of Analysis: every game you played on a scorecard, with a part of its own for each game that has stats. Which one
+// is shown is chosen in a window (chooserHTML), because there are too many of them for a row of buttons.
 // The sums are in js/games-record.js. (js/games-view.js is something else: the rules of the games.)
 //
 // `host` is what the app provides:
 //   cards()      your own scorecards and those you joined (they have an `entry`), newest first, or null while they load
 //   openCard(id), esc, dateShort
+//   openWindow(id), closeWindow(id)   the windows of the app, by the id of their backdrop
 // Names and courses are other people's words: they are escaped where they go into HTML and nowhere else. Buttons have an id,
 // by which draw() gives the focus back.
 
 import { YOU, ENOUGH, ENOUGH_HOLES, HOWS, SOURCES, SCORES, readGames, overall, recordOf, ranked } from './games-record.js?v=20261229-5';
-import { formatOf } from './formats.js?v=20261229-5';
+import { formatOf, listed } from './formats.js?v=20261229-5';
 import { TOLD } from './game-facts.js?v=20261229-5';
 import { STATS } from './stats/index.js?v=20261229-5';
 import { isMatch, plural, part, dec, times, tallyText, wonOf, bar, meter, info, panel, note, line, row, list, hero, columns, resultOf, boxes, share, roundsWon } from './stats/record-html.js?v=20261229-5';
@@ -247,14 +249,26 @@ export function gameStatsHTML(read, state, { esc, dateShort }) {
     );
   }
 
-  const chips = `<div class="chips gr-chips gr-sections" role="group" aria-label="Which game">${SECTIONS.map(([id, label]) => `<button type="button" class="chip gr-chip${id === state.section ? ' on' : ''}" id="grSection-${id}" data-gr-section="${id}" aria-pressed="${id === state.section}">${label}</button>`).join('')}</div>`;
   const record = state.section === 'all' ? overall(games) : recordOf(state.section, games);
   const ui = { who, esc, dateShort, cardRow, capped, board, company };
   const [, name] = SECTIONS.find(([id]) => id === state.section);
   const body = record
     ? ({ all: overview, wolf, skins, match }[state.section] || STATS[state.section].recordHTML)(record, ui)
     : `<section class="panel gr-panel gr-none"><h2>No ${name.toLowerCase()} yet</h2><p>Choose ${name} as the game when you score a round live. Once every hole is in and the round is finished, it shows here.</p><button type="button" class="btn primary" data-live-new>Score it live</button></section>`;
-  return chips + body;
+  const count = state.section === 'all' ? plural(games.length, 'game') : roundsOf(games.filter((x) => x.type === state.section).length);
+  const pick = `<button type="button" class="gr-pick" id="grPick" data-gr-pick aria-haspopup="dialog"><span><small>Showing</small><strong>${name === 'Overview' ? 'All games' : name}</strong></span><b>${count}</b><i aria-hidden="true"></i></button>`;
+  return pick + body;
+}
+const roundsOf = (n) => (n ? plural(n, 'round') : 'Not played yet');
+
+/** The window to choose a game in: the ones you played, most rounds first, and then which others there are stats for. */
+export function chooserHTML({ games }, section) {
+  const { types } = overall(games);
+  const told = types.filter((x) => TOLD.includes(x.type));
+  const item = (id, name, value, sub, tally) => `<li><button type="button" class="gr-row${id === section ? ' on' : ''}" id="grSection-${id}" data-gr-section="${id}" aria-pressed="${id === section}"><span><strong>${name}</strong><small>${sub}</small></span><b>${value}</b><i class="gr-tick" aria-hidden="true">${id === section ? '✓' : ''}</i></button>${tally ? bar(tally) : ''}</li>`;
+  const rows = told.map((x) => item(x.type, x.name, roundsOf(x.count), x.games ? tallyText(x, isMatch(x.type) ? 'halved' : 'tied') : 'No winner in these', x.games ? x : null));
+  const others = SECTIONS.slice(1).filter(([id]) => !told.some((x) => x.type === id)).map(([, name]) => name);
+  return `${list([item('all', 'All games', plural(games.length, 'game'), 'Who wins, and your record in each', null), ...rows])}${others.length ? `<p class="gr-note">Also with stats, once you play them: ${listed(others)}.</p>` : ''}`;
 }
 export function introHTML(unfinished) {
   return `<h2>No games yet</h2><p>Pick a game when you score a round live, such as wolf, skins or matchplay. Once the round is finished you see here who wins, who picks whom, and where the points come from.</p>${unfinished ? `<p>${unfinished === 1 ? 'One game has' : `${unfinished} games have`} a hole missing, so nobody can say who won. You can still fill it in from Scorecards.</p>` : ''}<button type="button" class="btn primary" data-live-new>Score it live</button>`;
@@ -286,6 +300,13 @@ export function createGameStats(host) {
     if (redrawn && focused?.startsWith('gr')) $(focused)?.focus({ preventScroll: true });
   }
 
+  const CHOOSER = 'chooserOverlay';
+  function choose() {
+    $('chooserBody').innerHTML = chooserHTML(read, state.section);
+    host.openWindow(CHOOSER);
+    $(`grSection-${state.section}`)?.focus({ preventScroll: true });
+  }
+
   /** Reads the cards again. Only called while the tab is open. */
   function render() {
     if (!on) return;
@@ -295,18 +316,20 @@ export function createGameStats(host) {
   }
 
   document.addEventListener('click', (evt) => {
-    const el = evt.target.closest?.('[data-gr-section], [data-gr-to], [data-gr-by], [data-gr-more], [data-gr-card]');
+    const el = evt.target.closest?.('[data-gr-pick], [data-gr-section], [data-gr-to], [data-gr-by], [data-gr-more], [data-gr-card]');
     if (!el || !read) return;
     const { grSection, grTo, grBy, grMore, grCard } = el.dataset;
     if (grCard) return host.openCard(grCard);
+    if ('grPick' in el.dataset) return choose();
+    if (grSection) host.closeWindow(CHOOSER);
     if (grMore && !state.open.delete(grMore)) state.open.add(grMore);
     if (grBy) state.by[state.section] = grBy;
     if (grSection || grTo) state.section = grSection || grTo;
     draw();
-    if (!grTo) return;
-    // the row it was tapped on is gone, and it was further down
-    $(`grSection-${grTo}`).focus({ preventScroll: true });
-    $('gameStats').scrollIntoView?.({ block: 'start' });
+    if (!grTo && !grSection) return;
+    // what was tapped is gone. A row of the overview was further down
+    $('grPick').focus({ preventScroll: true });
+    if (grTo) $('gameStats').scrollIntoView?.({ block: 'start' });
   });
 
   return {
@@ -318,7 +341,7 @@ export function createGameStats(host) {
       on = false;
       read = null;
       state = fresh();
-      for (const id of ['gameStatsIntro', 'gameStatsBody']) if ($(id)) $(id).innerHTML = $(id).grHTML = '';
+      for (const id of ['gameStatsIntro', 'gameStatsBody', 'chooserBody']) if ($(id)) $(id).innerHTML = $(id).grHTML = '';
     },
     /** The cards changed. Called often, and mostly this is not on screen. */
     update() {

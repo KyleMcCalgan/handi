@@ -124,7 +124,7 @@ const HELP = {
     title: 'Matchplay',
     text:
       'Holes count until the match was decided. A comeback is a match you won after being behind at any point.\n\n' +
-      'Nassau and sixes are also made of matches, but they have their own rules and only count under Overview.',
+      'Nassau and sixes are also made of matches, but they have their own rules and a part of their own.',
   }),
   gamesBoard: () => ({
     title: 'The whole group',

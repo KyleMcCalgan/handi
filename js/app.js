@@ -130,7 +130,7 @@ let gameStats = null; // the games on your scorecards (js/games-record-view.js)
 let keeper = null; // the notes on your rounds that the badges need, and the pins (js/played-keeper.js)
 let badgesPage = null; // the Badges page (js/badges-view.js)
 let moment = null; // the badges of a new round (js/badges-moment.js)
-const OVER = ['guideOverlay', 'pointsOverlay']; // windows that open over another one, the topmost first: the one under them stays
+const OVER = ['guideOverlay', 'pointsOverlay', 'chooserOverlay']; // windows that open over another one, the topmost first: the one under them stays
 const cameFrom = {}; // what had the focus when one of those was opened
 let badgeCache = null; // what evaluate() gave, until the rounds, their courses or their cards change
 let roundsConfirmed = false; // the server has answered with the rounds, not only this device's copy
@@ -1950,6 +1950,8 @@ function boot() {
   });
   gameStats = createGameStats({
     cards: allCards,
+    openWindow: open,
+    closeWindow: close,
     openCard: (id) => switchView('scorecards', { param: { id } }),
     esc: escapeHTML,
     dateShort,
