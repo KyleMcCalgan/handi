@@ -3689,8 +3689,8 @@ await t('games: the tab adds up the games on your scorecards, by the names on th
   assert.equal(document.activeElement.id, 'grSection-skins', 'the focus is put back after a redraw');
   assert.match(text(q('#gameStats .gr-hero')), /You took 1 of 1 skin\b/);
   snap('games-skins');
-  click($('grSection-match'));
-  click($('grCard-best-grA'));
+  click($('grSection-all'));
+  click($('grCard-last-grA'));
   assert.equal(window.location.hash, '#scorecards/grA');
 });
 
