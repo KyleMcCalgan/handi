@@ -9268,3 +9268,38 @@ button.gr-row:hover {
     grid-column: span 2;
   }
 }
+/* the last rounds of Stableford as columns, with a line at two points a hole */
+.gr-stableford > div {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 108px;
+}
+.gr-stableford > div > span {
+  display: grid;
+  flex: 1;
+  justify-items: center;
+  min-width: 0;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.gr-stableford i {
+  width: 100%;
+  max-width: 52px;
+  border-radius: 5px 5px 0 0;
+  background: var(--green2);
+}
+.gr-stableford em {
+  position: absolute;
+  right: 0;
+  left: 0;
+  border-top: 2px dashed #b27a25;
+}
+.gr-stableford > p {
+  display: flex;
+  justify-content: space-between;
+  margin: 6px 0 0;
+  color: #55695e;
+  font-size: 13px;
+}

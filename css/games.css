@@ -2321,3 +2321,48 @@
     width: 28px;
   }
 }
+/* Stableford and strokeplay: all holes of a player by what was made on them. Light is the poorest */
+.gt-of.gt-stableford {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.gt-stats i.gt-stableford-0,
+.gt-stats i.gt-stroke-3 {
+  background: repeating-linear-gradient(135deg, #a9b8ae 0 3px, #d5ded8 3px 6px);
+}
+.gt-stats i.gt-stableford-1,
+.gt-stats i.gt-stroke-2 {
+  background: #e3b565;
+}
+.gt-stats i.gt-stableford-2,
+.gt-stats i.gt-stroke-1 {
+  background: #55a27b;
+}
+.gt-stats i.gt-stableford-3,
+.gt-stats i.gt-stroke-0 {
+  background: #1f5a41;
+}
+.gt-stats i.gt-stableford-4 {
+  background: #7566ab;
+}
+/* strokeplay with three or four: after which holes a player led */
+.gt-stroke-led {
+  display: grid;
+  grid-template-columns: repeat(var(--holes), minmax(0, 1fr));
+  align-items: end;
+  gap: 2px;
+  height: 20px;
+  margin-top: 4px;
+}
+.gt-stroke-led i {
+  height: 3px;
+  border-radius: 2px;
+  background: #dbe4dd;
+}
+.gt-stroke-led .shared {
+  height: 10px;
+  background: #55a27b;
+}
+.gt-stats .gt-stroke-led .alone {
+  height: 20px;
+  background: #1f5a41;
+}
