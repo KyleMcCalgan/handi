@@ -1,27 +1,18 @@
-// The stats of the game on one scorecard: wolf, skins and matchplay. Pure sums over what js/game-facts.js tells, no DOM
+// The stats of the game on one scorecard: wolf, skins and matchplay here, the others in js/stats. Pure sums over what js/game-facts.js tells, no DOM
 // (tests/game-card-stats.test.js). js/game-card-stats-view.js draws them. Players are places on the card (0 to 3), and `hole` is the
 // number on the card. Points can be anything a group chose, also 0, so who won a hole always comes from the winners.
 
-import { gameFacts } from './game-facts.js?v=20261229-4';
-import { net } from './formats.js?v=20261229-4';
-
-const FEWEST = 3; // holes that count, before there is anything to say
-const sum = (a) => a.reduce((s, v) => s + v, 0);
-const each = (card, fn) => card.players.map((_, p) => fn(p));
+import { gameFacts } from './game-facts.js?v=20261229-5';
+import { net } from './formats.js?v=20261229-5';
+import { STATS } from './stats/index.js?v=20261229-5';
+import { FEWEST, sum, each, most, wonWith, longest } from './stats/tools.js?v=20261229-5';
 
 /** The stats of a card: { type, counted, … } with what its game adds below. null for the other games, and after too few holes. */
 export function cardStats(card) {
   const told = gameFacts(card);
   if (!told?.facts || told.counted < FEWEST) return null;
   const { type, name, counted, facts } = told;
-  return { type, name, counted, ...{ wolf, skins, match }[type](card, facts) };
-}
-
-/** Everybody with the highest of `values`, as { players, n }, or null when that is below `least` or all have the same. */
-function most(values, least) {
-  const n = Math.max(...values);
-  const players = values.flatMap((v, p) => (v === n ? [p] : []));
-  return n < least || players.length === values.length ? null : { players, n };
+  return { type, name, counted, ...({ wolf, skins, match }[type] || STATS[type].card)(card, facts) };
 }
 
 /**
@@ -68,15 +59,6 @@ function wolf(card, { holes }) {
   };
 }
 
-/** What each player scored on the holes they won, before handicap shots: [under par, par, over par]. null for only a hole or two. */
-function wonWith(card, wins) {
-  const known = wins.filter(({ i }) => card.pars[i] !== null);
-  if (known.length < FEWEST) return null;
-  const table = each(card, () => [0, 0, 0]);
-  for (const { i, p } of known) table[p][Math.sign(card.players[p].strokes[i] - card.pars[i]) + 1]++;
-  return table;
-}
-
 /**
  * pots     what each player won, in order: [[{ hole, size }]]
  * skins    each player's skins
@@ -99,20 +81,6 @@ function skins(card, { holes, left }) {
     drought: wait && { ...wait, from: waits[wait.players[0]].from, to: waits[wait.players[0]].to },
     scores: wonWith(card, won.map((h) => ({ i: h.i, p: h.winner }))),
   };
-}
-
-/** The longest runs of holes that pass, all of the same length: [{ n, from, to }]. */
-function longest(holes, passes) {
-  const runs = [];
-  let run = null;
-  for (const h of holes) {
-    if (!passes(h)) { run = null; continue; }
-    if (!run) runs.push((run = { n: 0, from: h.hole }));
-    run.n++;
-    run.to = h.hole;
-  }
-  const n = Math.max(0, ...runs.map((x) => x.n));
-  return runs.filter((x) => x.n === n);
 }
 
 /**

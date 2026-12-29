@@ -9,19 +9,16 @@
 //   even     what you would win if every player or side in a game won as often as the others
 // Points of wolf are only added up over rounds that were played for the same points.
 
-import { placeOf, ENOUGH } from './versus.js?v=20261229-4';
-import { GONE } from './live.js?v=20261229-4';
-import { FORMATS, pointsOf, hasOwnPoints } from './formats.js?v=20261229-4';
-import { gameFacts } from './game-facts.js?v=20261229-4';
+import { placeOf } from './versus.js?v=20261229-5';
+import { GONE } from './live.js?v=20261229-5';
+import { FORMATS } from './formats.js?v=20261229-5';
+import { gameFacts } from './game-facts.js?v=20261229-5';
+import { STATS } from './stats/index.js?v=20261229-5';
+import { YOU, ENOUGH, ENOUGH_HOLES, range, sum, at, none, add, tallyOf, rate, sole, ranked, values, company, everybody, enoughOf, standouts, samePoints, ofType } from './stats/tools.js?v=20261229-5';
 
-export { ENOUGH };
-export const ENOUGH_HOLES = 8; // holes before a rate per hole is ranked or named
-export const YOU = 'you';
+export { ENOUGH, ENOUGH_HOLES, YOU, tallyOf, sole, ranked };
 
-const range = (n) => Array.from({ length: n }, (_, i) => i);
-const sum = (a) => a.reduce((s, v) => s + v, 0);
 const tidy = (name) => String(name ?? '').trim().replace(/\s+/g, ' ');
-const at = (map, key, make) => map.get(key) || map.set(key, make()).get(key);
 
 /* ------------------------------------------------------------- one card */
 
@@ -80,33 +77,6 @@ export function readGames(cards) {
   return { games, names, unfinished };
 }
 
-/* --------------------------------------------------------- small helpers */
-
-const none = () => ({ games: 0, won: 0, tied: 0, lost: 0 });
-function add(tally, result) {
-  tally.games++;
-  tally[result]++;
-  return tally;
-}
-export const tallyOf = (results) => results.reduce(add, none());
-const rate = (x) => x.won / x.games;
-
-/** The one with the highest `value`, or null when it is shared or there is nobody to compare with. */
-export function sole(list, value) {
-  if (list.length < 2) return null;
-  const [first, second] = [...list].sort((a, b) => value(b) - value(a));
-  return value(first) > value(second) ? first : null;
-}
-
-/** The people of a board, best first, with the same `rank` for the same value. Whoever has too few games or holes for it comes after, by how many they have. */
-export function ranked(list, { value, sample, enough }) {
-  const rows = list.filter((x) => sample(x) > 0).map((x) => ({ ...x, value: value(x), sample: sample(x), enough: sample(x) >= enough }));
-  rows.sort((a, b) => b.enough - a.enough || (a.enough ? b.value - a.value || b.sample - a.sample : b.sample - a.sample) || (a.key === YOU ? -1 : b.key === YOU ? 1 : a.key.localeCompare(b.key)));
-  return rows.map((x) => ({ ...x, rank: x.enough ? 1 + rows.filter((o) => o.enough && o.value > x.value).length : 0 }));
-}
-
-const values = (map) => [...map].map(([key, x]) => ({ key, ...x }));
-
 /* ------------------------------------------------------------- all games */
 
 /** Games in a row with the same result, from the newest: { result, games }, and the most you ever won in a row. */
@@ -116,40 +86,6 @@ function runsOf(results) {
   let now = 0;
   for (const r of results) best = Math.max(best, (now = r === 'won' ? now + 1 : 0));
   return { now: { result: results[0] || '', games: other < 0 ? results.length : other }, best };
-}
-
-/** You with somebody and against somebody: { partners, opponents } as [{ key, games, won, tied, lost, theirs }], most games first. */
-function company(games) {
-  const partners = new Map();
-  const opponents = new Map();
-  for (const { people, side, me, results } of games) {
-    people.forEach((x, p) => {
-      if (!x || p === me) return;
-      const together = side[p] === side[me];
-      const tally = add(at(together ? partners : opponents, x.key, () => ({ ...none(), theirs: 0 })), results[me]);
-      if (!together && results[p] === 'won') tally.theirs++;
-    });
-  }
-  const often = (a, b) => b.games - a.games || b.won - a.won || a.key.localeCompare(b.key);
-  return { partners: values(partners).sort(often), opponents: values(opponents).sort(often) };
-}
-
-/** Games won by everybody, you too. */
-function everybody(games) {
-  const all = new Map();
-  for (const { people, results } of games) people.forEach((x, p) => x && add(at(all, x.key, none), results[p]));
-  return values(all);
-}
-
-const enoughOf = (list) => list.filter((x) => x.games >= ENOUGH);
-
-/** What can be said about whom you play with: whoever wins more against you than you do, the other way round, and your best partner. */
-function standouts({ partners, opponents }) {
-  const ahead = (x) => (x.won - x.theirs) / x.games;
-  const list = enoughOf(opponents);
-  const [toughest, easiest] = [sole(list, (x) => -ahead(x)), sole(list, ahead)];
-  const partner = sole(enoughOf(partners), rate);
-  return { toughest: toughest && ahead(toughest) < 0 ? toughest : null, easiest: easiest && ahead(easiest) > 0 ? easiest : null, partner: partner?.won ? partner : null };
 }
 
 /** Everything of every game. Games on your own (Stableford can be) are counted, but have no winner. */
@@ -178,8 +114,6 @@ export function overall(games) {
   };
 }
 
-const ofType = (games, type) => games.filter((x) => x.type === type && x.facts);
-
 /* ------------------------------------------------------------------ wolf */
 
 export const HOWS = ['pair', 'alone', 'blind'];
@@ -189,14 +123,6 @@ const wolfPerson = () => ({
   rounds: none(), holes: 0, as: { pair: asWolf(), alone: asWolf(), blind: asWolf() }, wolf: 0, chances: 0, picked: 0, even: 0,
   points: 0, counted: 0, from: Object.fromEntries(SOURCES.map((k) => [k, 0])), last: { points: 0, holes: 0, wolf: 0 }, picks: new Map(), pickers: new Map(),
 });
-
-/** The rounds with the points that most of them were played for, the usual ones when it is even: only those can be added up. */
-function samePoints(games) {
-  const sets = new Map();
-  for (const x of games) at(sets, Object.values(pointsOf(x.card.format)).join(), () => []).push(x);
-  const [most = []] = [...sets.values()].sort((a, b) => b.length - a.length || hasOwnPoints(a[0].card.format) - hasOwnPoints(b[0].card.format));
-  return { list: new Set(most), rounds: most.length, own: Boolean(most.length && hasOwnPoints(most[0].card.format)) };
-}
 
 function wolfRound(all, { people, facts, results, holes }, adds) {
   const n = people.length;
@@ -375,4 +301,14 @@ export function matchRecord(all) {
     close: tallyOf(matches.filter((m) => !m.left).map((m) => m.result)),
     ...met, ...standouts(met),
   };
+}
+
+/* ------------------------------------------------------- the other games */
+
+/** The record of one game, or null when you never played it. Each of the other games has its own file in js/stats. */
+export function recordOf(type, games) {
+  const own = { wolf: wolfRecord, skins: skinsRecord, match: matchRecord }[type];
+  if (own) return own(games);
+  const mine = ofType(games, type);
+  return mine.length ? STATS[type].record(mine) : null;
 }

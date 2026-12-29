@@ -1,5 +1,7 @@
 // What each "i" circle says. `state` is { settings, method } so the text can follow the player's choices.
 
+import { STATS } from './stats/index.js?v=20261229-5';
+
 const value = (s) => (s.settings.useCourseRatings ? 'differential' : 'score over par');
 
 const HELP = {
@@ -220,6 +222,9 @@ const HELP = {
       'Friends see all of yours with their counts, and up to three you pick beside your name. Tap a badge to swipe through its grades and see what each takes, or to pick it.',
   }),
 };
+
+// games with stats in a file of their own bring their text along
+for (const [type, { help }] of Object.entries(STATS)) HELP[`games-${type}`] = () => help;
 
 export function helpFor(key, state) {
   return HELP[key] ? HELP[key](state) : null;

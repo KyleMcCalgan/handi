@@ -7,48 +7,21 @@
 // Names and courses are other people's words: they are escaped where they go into HTML and nowhere else. Buttons have an id,
 // by which draw() gives the focus back.
 
-import { YOU, ENOUGH, ENOUGH_HOLES, HOWS, SOURCES, SCORES, readGames, overall, wolfRecord, skinsRecord, matchRecord, ranked } from './games-record.js?v=20261229-4';
+import { YOU, ENOUGH, ENOUGH_HOLES, HOWS, SOURCES, SCORES, readGames, overall, recordOf, ranked } from './games-record.js?v=20261229-5';
+import { formatOf } from './formats.js?v=20261229-5';
+import { TOLD } from './game-facts.js?v=20261229-5';
+import { STATS } from './stats/index.js?v=20261229-5';
+import { isMatch, plural, part, dec, times, tallyText, wonOf, bar, meter, info, panel, note, line, row, list, hero, columns, resultOf, boxes, share, roundsWon } from './stats/record-html.js?v=20261229-5';
 
 const $ = (id) => document.getElementById(id);
 const SHOWN = 5; // rows of a list before "Show all"
-const SECTIONS = [['all', 'Overview'], ['wolf', 'Wolf'], ['skins', 'Skins'], ['match', 'Matchplay']];
-const RECORDS = { all: overall, wolf: wolfRecord, skins: skinsRecord, match: matchRecord };
-
-const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
-const pct = (share) => `${Math.round(share * 100)}%`;
-const part = (n, of) => pct(of ? n / of : 0);
-/** 1.3, or 2 when it is a whole number. */
-const dec = (n, digits = 1) => String(Number(n.toFixed(digits)));
-const times = (n) => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`);
-/** 'Won 3, tied 1, lost 4' */
-const tallyText = ({ won, tied, lost }, word = 'tied') => `Won ${won}, ${tied ? `${word} ${tied}, ` : ''}lost ${lost}`;
-const wonOf = (x, one) => `Won ${x.won} of ${plural(x.games, one)}`;
-const isMatch = (type) => type === 'match';
-
-const bar = (t) => `<div class="gr-tally" aria-hidden="true">${['won', 'tied', 'lost'].map((k) => (t[k] ? `<span class="gr-${k}" style="flex-grow:${t[k]}"></span>` : '')).join('')}</div>`;
-const meter = (share, you = true) => `<i class="gr-meter" aria-hidden="true"><em class="${you ? 'gr-you' : ''}" style="width:${Math.max(0, Math.min(100, Math.round(share * 100)))}%"></em></i>`;
-const info = (key, about) => `<button class="info-trigger" type="button" data-help="${key}" aria-expanded="false" aria-label="About ${about}">i</button>`;
-const panel = (title, body, more = '') => (body ? `<section class="panel gr-panel"><div class="gr-head"><h2>${title}</h2>${more}</div>${body}</section>` : '');
-const note = (text) => (text ? `<p class="gr-note">${text}</p>` : '');
-const line = (text) => (text ? `<p class="gr-line">${text}</p>` : '');
-/** A row of text with something on the right. `sub` and `under` go below the text. */
-const row = (main, value, sub = '', under = '') => `<li><div class="gr-row"><span><strong>${main}</strong>${sub ? `<small>${sub}</small>` : ''}</span>${value ? `<b>${value}</b>` : ''}</div>${under}</li>`;
-const list = (rows) => `<ul class="gr-list">${rows.join('')}</ul>`;
-/** The big number of a part, and three small ones. */
-const hero = (title, sub, facts, under = '') =>
-  `<section class="panel gr-hero"><div class="gr-top"><p class="gr-title">${title.text}</p>${info(title.help, title.about)}</div>${sub ? `<p class="gr-sub">${sub}</p>` : ''}${under}<dl class="gr-facts">${facts.filter(Boolean).map(([n, label]) => `<div><dd>${n}</dd><dt>${label}</dt></div>`).join('')}</dl></section>`;
-const columns = (left, right) => {
-  const [a, b] = [left, right].map((x) => x.filter(Boolean).join(''));
-  return `<div class="gr-columns${a && b ? '' : ' one'}">${[a, b].filter(Boolean).map((x) => `<div>${x}</div>`).join('')}</div>`;
-};
+const SECTIONS = [['all', 'Overview'], ...TOLD.map((type) => [type, formatOf(type).name])];
 
 /* ------------------------------------------------- who does best at what */
 
 // What the group can be put in order by. `value` is from 0 to 1 where `share` is true: the bar is then that part of the whole.
 const lone = (x) => x.as.alone.games + x.as.blind.games;
 const asWolfWon = (x) => HOWS.reduce((n, how) => n + x.as[how].won, 0);
-const share = (id, label, value, sample, enough, text) => ({ id, label, value, sample, enough, note: text, show: pct, share: true });
-const roundsWon = (label, of) => share('won', label, (x) => of(x).won / of(x).games, (x) => of(x).games, ENOUGH, (x) => `${of(x).won} of ${of(x).games}`);
 const BOARDS = {
   all: [roundsWon('Win rate', (x) => x), { id: 'wins', label: 'Games won', value: (x) => x.won, sample: (x) => x.games, enough: 1, show: String, note: (x) => `of ${x.games}` }],
   wolf: [
@@ -65,6 +38,7 @@ const BOARDS = {
     roundsWon('Rounds won', (x) => x.rounds),
   ],
   match: [roundsWon('Matches won', (x) => x), share('holes', 'Holes won', (x) => x.holesWon / x.holes, (x) => x.holes, ENOUGH * ENOUGH_HOLES, (x) => `${x.holesWon} of ${plural(x.holes, 'hole')}`)],
+  ...Object.fromEntries(Object.entries(STATS).map(([type, x]) => [type, x.boards])),
 };
 
 /* -------------------------------------------------------------- the parts */
@@ -101,11 +75,6 @@ export function gameStatsHTML(read, state, { esc, dateShort }) {
     const chips = all.map((x) => `<button type="button" class="chip gr-chip${x === by ? ' on' : ''}" id="grBy-${x.id}" data-gr-by="${x.id}" aria-pressed="${x === by}">${x.label}</button>`).join('');
     return panel(title, `<div class="chips gr-chips" role="group" aria-label="In order of">${chips}</div>${capped(`board-${section}`, shown)}${more}`, info('gamesBoard', 'the order of the group'));
   }
-
-  const boxes = (all) => {
-    const some = all.filter(Boolean);
-    return some.length ? `<div class="gr-boxes">${some.map(([label, name, text]) => `<div><small>${label}</small><strong>${name}</strong><span>${text}</span></div>`).join('')}</div>` : '';
-  };
 
   /** People you played with or against, with how it went. */
   const company = (id, people, one, text) => capped(id, people.map((x) => row(who(x.key), part(x.won, x.games), text(x, one), bar(x))));
@@ -279,16 +248,14 @@ export function gameStatsHTML(read, state, { esc, dateShort }) {
   }
 
   const chips = `<div class="chips gr-chips gr-sections" role="group" aria-label="Which game">${SECTIONS.map(([id, label]) => `<button type="button" class="chip gr-chip${id === state.section ? ' on' : ''}" id="grSection-${id}" data-gr-section="${id}" aria-pressed="${id === state.section}">${label}</button>`).join('')}</div>`;
-  const record = RECORDS[state.section](games);
+  const record = state.section === 'all' ? overall(games) : recordOf(state.section, games);
+  const ui = { who, esc, dateShort, cardRow, capped, board, company };
   const [, name] = SECTIONS.find(([id]) => id === state.section);
   const body = record
-    ? { all: overview, wolf, skins, match }[state.section](record)
+    ? ({ all: overview, wolf, skins, match }[state.section] || STATS[state.section].recordHTML)(record, ui)
     : `<section class="panel gr-panel gr-none"><h2>No ${name.toLowerCase()} yet</h2><p>Choose ${name} as the game when you score a round live. Once every hole is in and the round is finished, it shows here.</p><button type="button" class="btn primary" data-live-new>Score it live</button></section>`;
   return chips + body;
 }
-/** The result in a tally of one. */
-const resultOf = (tally) => ['won', 'tied', 'lost'].find((k) => tally[k]);
-
 export function introHTML(unfinished) {
   return `<h2>No games yet</h2><p>Pick a game when you score a round live, such as wolf, skins or matchplay. Once the round is finished you see here who wins, who picks whom, and where the points come from.</p>${unfinished ? `<p>${unfinished === 1 ? 'One game has' : `${unfinished} games have`} a hole missing, so nobody can say who won. You can still fill it in from Scorecards.</p>` : ''}<button type="button" class="btn primary" data-live-new>Score it live</button>`;
 }

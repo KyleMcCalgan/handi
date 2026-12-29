@@ -2,7 +2,7 @@
 // and why. Pure, no DOM (tests/game-helper.test.js); js/game-helper-view.js draws it. Every number comes from js/formats.js.
 // The texts hold the players' names and are NOT escaped. The plan is docs/game-helpers-plan.md.
 
-import { playGame, standing, shotsOn, net, wolfOn, wolfKnown, wolfOrder, wolfAlone, BLIND, gameNames, listed, vegasNumber, stablefordPoints, decided, pointsOf, hasOwnPoints, number, sixths } from './formats.js?v=20261229-4';
+import { playGame, standing, shotsOn, net, wolfOn, wolfKnown, wolfOrder, wolfAlone, BLIND, gameNames, listed, vegasNumber, stablefordPoints, decided, pointsOf, hasOwnPoints, number, sixths } from './formats.js?v=20261229-5';
 
 const MOST_STROKES = 15; // as in live.js, which this file does not need otherwise
 const range = (n) => Array.from({ length: n }, (_, i) => i);

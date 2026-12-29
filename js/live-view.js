@@ -21,25 +21,25 @@
 //   begun(id, card, friends, invited), share(id, kind), shareButton(id), friends(), picker   joining (js/join-view.js)
 //   formatPicker, shared(uid)   the game the group plays (js/format-picker.js, js/live-start.js)
 
-import * as cd from './course-data.js?v=20261229-4';
-import * as sc from './scorecards-firebase.js?v=20261229-4';
-import * as lv from './live.js?v=20261229-4';
-import { cardPart, withCardPart } from './played.js?v=20261229-4';
-import { describeError } from './firebase.js?v=20261229-4';
-import { cardFor, myRatingKey } from './courses.js?v=20261229-4';
-import { readKept, keep, deviceId } from './live-store.js?v=20261229-4';
-import { noteLive } from './splash.js?v=20261229-4';
-import { createLiveStart } from './live-start.js?v=20261229-4';
-import { avatar } from './avatar.js?v=20261229-4';
-import { cardTable, showSwitch, focusAgain } from './scorecards-view.js?v=20261229-4';
-import { buildFormat, handicapText, readHandicap, shotsOnTee } from './format-picker.js?v=20261229-4';
-import { waitingHTML, needsIndex, sheetHTML, resultHTML } from './format-view.js?v=20261229-4';
-import { boardHTML, bingoMark, newUi, everybodyIn, current, partsOf, entryStyle } from './hole-view.js?v=20261229-4';
-import { showToast, confirmDialog, alertDialog, withUndo } from './dialog.js?v=20261229-4';
-import { gameHelp } from './game-helper.js?v=20261229-4';
-import { spoken, setHelpOpen } from './game-helper-view.js?v=20261229-4';
-import { ballsText } from './lost-balls.js?v=20261229-4';
-import { savedText } from './connection.js?v=20261229-4';
+import * as cd from './course-data.js?v=20261229-5';
+import * as sc from './scorecards-firebase.js?v=20261229-5';
+import * as lv from './live.js?v=20261229-5';
+import { cardPart, withCardPart } from './played.js?v=20261229-5';
+import { describeError } from './firebase.js?v=20261229-5';
+import { cardFor, myRatingKey } from './courses.js?v=20261229-5';
+import { readKept, keep, deviceId } from './live-store.js?v=20261229-5';
+import { noteLive } from './splash.js?v=20261229-5';
+import { createLiveStart } from './live-start.js?v=20261229-5';
+import { avatar } from './avatar.js?v=20261229-5';
+import { cardTable, showSwitch, focusAgain } from './scorecards-view.js?v=20261229-5';
+import { buildFormat, handicapText, readHandicap, shotsOnTee } from './format-picker.js?v=20261229-5';
+import { waitingHTML, needsIndex, sheetHTML, resultHTML } from './format-view.js?v=20261229-5';
+import { boardHTML, bingoMark, newUi, everybodyIn, current, partsOf, entryStyle } from './hole-view.js?v=20261229-5';
+import { showToast, confirmDialog, alertDialog, withUndo } from './dialog.js?v=20261229-5';
+import { gameHelp } from './game-helper.js?v=20261229-5';
+import { spoken, setHelpOpen } from './game-helper-view.js?v=20261229-5';
+import { ballsText } from './lost-balls.js?v=20261229-5';
+import { savedText } from './connection.js?v=20261229-5';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);

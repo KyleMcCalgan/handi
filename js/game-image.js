@@ -5,10 +5,10 @@
 // each player, each side or each match. How the game stands comes from js/formats.js, as on the scorecard itself. Never how
 // many handicap shots anybody has, only that the game has them.
 
-import { standing, playGame, gameNames, listed, wolfOn, wolfAlone, BLIND, decided, number, sixths, ownPointsLine } from './formats.js?v=20261229-4';
-import { holeNumber } from './live.js?v=20261229-4';
-import { toPar } from './hole-view.js?v=20261229-4';
-import { WIDE, EDGE, HEAD, INK, newPicture, longDate } from './picture-draw.js?v=20261229-4';
+import { standing, playGame, gameNames, listed, wolfOn, wolfAlone, BLIND, decided, number, sixths, ownPointsLine } from './formats.js?v=20261229-5';
+import { holeNumber } from './live.js?v=20261229-5';
+import { toPar } from './hole-view.js?v=20261229-5';
+import { WIDE, EDGE, HEAD, INK, newPicture, longDate } from './picture-draw.js?v=20261229-5';
 
 const range = (n) => Array.from({ length: n }, (_, i) => i);
 const signed = (n) => (n > 0 ? `+${number(n)}` : number(n).replace('-', '−'));

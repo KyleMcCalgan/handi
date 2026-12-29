@@ -1,17 +1,18 @@
-// What happened in a game of wolf, skins or matchplay, hole by hole, for everything that counts it up: the stats on a scorecard
+// What happened in a game, hole by hole, for everything that counts it up: the stats on a scorecard
 // (js/game-card-stats.js) and the Games tab of Analysis (js/games-record.js). Pure, no DOM and no Firebase
 // (tests/game-facts.test.js). The rules are in js/formats.js; nothing here works out a score again.
 //
 // Only holes that count are in it, so it can be asked during a round. Players are places on the card (0 to 3). `i` is a hole
 // counted from 0 and `hole` its number on the card.
 
-import { standing, playGame, wolfOn, wolfAlone, BLIND } from './formats.js?v=20261229-4';
-import { holeNumber } from './live.js?v=20261229-4';
+import { standing, playGame, wolfOn, wolfAlone, BLIND } from './formats.js?v=20261229-5';
+import { holeNumber } from './live.js?v=20261229-5';
+import { STATS } from './stats/index.js?v=20261229-5';
 
 const range = (n) => Array.from({ length: n }, (_, i) => i);
 
 /** The games there are facts for. */
-export const TOLD = ['wolf', 'skins', 'match'];
+export const TOLD = ['wolf', 'skins', 'match', ...Object.keys(STATS)];
 
 /**
  * The facts of a card, or null without a game or before a hole counts:
@@ -19,7 +20,7 @@ export const TOLD = ['wolf', 'skins', 'match'];
  *   counted                    how many holes count
  *   leaders                    the places in front: whoever won, once it is done. All of a side in pairs, more when tied
  *   alone                      is only one player or side in front?
- * and for the games in TOLD, `facts` with one of these (otherwise null):
+ * and for the games in TOLD, `facts` with one of these, or what facts() of its file in js/stats gives (otherwise null):
  *   wolf   { holes: [{ i, hole, wolf, how: 'pair' | 'alone' | 'blind', partner: place or -1, won: true | false | null when tied,
  *            winners, points: [per player], byPoints: is it one of the last two holes, where the last player is the wolf? }] }
  *   skins  { holes: [{ i, hole, winner: place or -1, size: skins taken, at: skins it was played for }], left: not won at the end or so far }
@@ -31,7 +32,7 @@ export function gameFacts(card) {
   if (!now?.counted) return null;
   const front = now.rows.filter((x) => x.lead);
   const played = range(card.holes).filter((i) => now.holes[i]).map((i) => ({ i, hole: holeNumber(card, i), ...now.holes[i] }));
-  const tell = { wolf, skins, match }[now.type];
+  const tell = { wolf, skins, match }[now.type] || STATS[now.type]?.facts;
   return {
     type: now.type, name: now.name, done: now.done, result: now.result, counted: now.counted,
     leaders: front.flatMap((x) => x.players).sort(), alone: front.length === 1,

@@ -10,8 +10,8 @@
 //                            stroke index is missing. False while they load and after a failed load
 //   changed()                pins, seen or the notes changed: draw again
 
-import { completeNotes, missingNotes, followingNotes, toKeep, validPlayed, cardKeys, lacksCard, mayRise } from './played.js?v=20261229-4';
-import { watchBadges, saveBadges, writeNotes, claimedOn } from './played-firebase.js?v=20261229-4';
+import { completeNotes, missingNotes, followingNotes, toKeep, validPlayed, cardKeys, lacksCard, mayRise } from './played.js?v=20261229-5';
+import { watchBadges, saveBadges, writeNotes, claimedOn } from './played-firebase.js?v=20261229-5';
 
 const idle = (fn) => (globalThis.requestIdleCallback ? globalThis.requestIdleCallback(fn, { timeout: 4000 }) : setTimeout(fn, 200));
 
