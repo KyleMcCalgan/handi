@@ -24,7 +24,7 @@ const outcome = (diff) => (diff < 0 ? 'won' : diff > 0 ? 'lost' : 'level');
 /* ------------------------------------------------------------- one card */
 
 /** Your place on a card, or -1 when you only looked. */
-const placeOf = (card) => (!card.entry ? 0 : card.entry.joined !== false && card.players[card.entry.player] && card.entry.player ? card.entry.player : -1);
+export const placeOf = (card) => (!card.entry ? 0 : card.entry.joined !== false && card.players[card.entry.player] && card.entry.player ? card.entry.player : -1);
 
 /** The account of every player, '' where that is not known. */
 export function accountsOn(card, me, claims) {
