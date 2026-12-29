@@ -8,6 +8,7 @@ import { avatar } from './avatar.js?v=20261229-3';
 import { listed, rulesButton } from './format-picker.js?v=20261229-3';
 import { lastHoleHTML } from './game-helper-view.js?v=20261229-3';
 import { toPar, netToPar } from './hole-view.js?v=20261229-3';
+import { cardStatsHTML } from './game-card-stats-view.js?v=20261229-3';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -123,7 +124,7 @@ function storyHTML(card, now, edit) {
 }
 
 /**
- * The whole game: how it stands, everybody's score and the holes. '' for a card without one. `edit` is for whoever scores the
+ * The whole game: how it stands, everybody's score, the holes and the stats. '' for a card without one. `edit` is for whoever scores the
  * round: the game can be changed, and the holes open.
  */
 export function gameHTML(card, { edit = false } = {}) {
@@ -139,7 +140,7 @@ export function gameHTML(card, { edit = false } = {}) {
   return `<section class="gm-panel" aria-label="Game"><div class="gs-sum"><h3 class="gm-said">${esc(said || 'Not started')}</h3>${left && !/to play$/.test(said) ? `<span>${left} to play</span>` : ''}</div>
     ${missingHTML(card, now, edit)}${partsHTML(now)}${!edit && card.status === 'playing' ? lastHoleHTML(card) : ''}${rows.length ? `<ul class="gm-rows">${rows.join('')}</ul>` : ''}
     ${key ? `<div class="gs-key"><i></i>${key}</div>` : ''}<div class="gs-holes">${lines}</div>
-    ${own ? `<p class="hint gm-own">Custom points: ${esc(own)}.</p>` : ''}<div class="gs-more">${rulesButton(now.type, now.name, card.format.points)}${edit ? '<button type="button" class="link-btn" data-live-game>Change game</button>' : ''}</div></section>`;
+    ${cardStatsHTML(card)}${own ? `<p class="hint gm-own">Custom points: ${esc(own)}.</p>` : ''}<div class="gs-more">${rulesButton(now.type, now.name, card.format.points)}${edit ? '<button type="button" class="link-btn" data-live-game>Change game</button>' : ''}</div></section>`;
 }
 
 /**
