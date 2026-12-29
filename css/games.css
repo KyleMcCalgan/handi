@@ -2247,5 +2247,75 @@
 @media (max-width: 370px) {
   .gt-table.gt-bingo-path thead th {
     width: 32px;
+/* Nassau: the nines next to each other and all 18 below them. Sixes: a bar for each six, and a badge for the partner in a table */
+.gt-nassau {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.gt-nassau.one {
+  grid-template-columns: minmax(0, 1fr);
+}
+.gt-nassau-key {
+  display: grid;
+  gap: 3px;
+}
+/* the last number is wider than its column on a small phone */
+.gt-nassau .axis span:last-child {
+  justify-content: end;
+}
+.gt-nassau .all {
+  grid-column: 1 / -1;
+}
+.gt-nassau p,
+.gt-six p {
+  color: #43544b;
+  font-size: 13px;
+  line-height: 1.35;
+}
+.gt-nassau p b,
+.gt-six p b {
+  color: var(--text);
+  font-size: 14px;
+}
+.gt-nassau p :is(b, span) {
+  display: block;
+}
+.gt-six p {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 10px;
+  margin-bottom: 6px;
+}
+.gt-six + .gt-six {
+  padding-top: 12px;
+  border-top: 1px solid #edf2ee;
+}
+.gt-table.sixes td .lv-avatar {
+  display: inline-grid;
+  width: 22px;
+  height: 22px;
+}
+.gt-table.sixes td > span:first-child {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+.gt-table.sixes thead th {
+  width: 50px;
+}
+@media (max-width: 370px) {
+  .gt-table.sixes thead th {
+    width: 45px;
+  }
+  /* only numbers in this one, and a column more: the names need the room */
+  .gt-table.carried thead th {
+    width: 40px;
+    padding: 0 0 3px;
+  }
+  .gt-table.carried thead th:last-child {
+    width: 28px;
   }
 }
