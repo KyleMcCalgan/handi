@@ -106,7 +106,7 @@ test('nothing for other games, no game, or before three holes', () => {
   const two = Array.from({ length: 2 }, (_, p) => [3 + p, 4]);
   assert.equal(cardStatsHTML(card('skins', two)), '');
   assert.equal(cardStatsHTML(card('skins', two.map((s) => [...s, 4]))) === '', false);
-  assert.equal(cardStatsHTML(card('stroke', two.map((s) => [...s, 4, 4]))), '');
+  assert.equal(cardStatsHTML(card('rabbit', two.map((s) => [...s, 4, 4]))), '');
   assert.equal(cardStatsHTML({ ...card('skins', two), format: undefined }), '');
 });
 
