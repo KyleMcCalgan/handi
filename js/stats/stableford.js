@@ -198,7 +198,7 @@ function recordHTML(s, { esc: safe, dateShort, cardRow, board }) {
     { text: single ? `You made ${count(scores[0].points, 'point')} in ${s.games > 1 ? 'one round' : 'your one round'} of ${holes}` : `You average ${mean} points a round of ${holes}`, help: 'games-stableford', about: 'your Stableford numbers' },
     against || 'Played for points of your own, so there is no usual score to hold it against.',
     [
-      !single && [number(s.best.points), 'your best round'],
+      scores.length >= ENOUGH && [number(s.best.points), 'your best round'],
       [minus(dec((s.blanks / s.total) * holes)), `${single ? 'holes' : 'holes a round'} without points`],
       s.versus && [`${rounds.won} of ${s.versus}`, `${s.versus === 1 ? 'round' : 'rounds'} won against others`],
     ],
@@ -208,7 +208,7 @@ function recordHTML(s, { esc: safe, dateShort, cardRow, board }) {
   const few = rest ? `Points are from your ${plural(usual.rounds, 'round')} ${kind}. ${rest === 1 ? 'The other one is' : `The other ${rest} are`} not added to them.` : '';
 
   const marks = [
-    !single && cardRow('best', s.best.game.id, 'Your best round', plural(number(s.best.points), 'point'), ''),
+    scores.length >= ENOUGH && cardRow('best', s.best.game.id, 'Your best round', plural(number(s.best.points), 'point'), ''),
     scores.length >= ENOUGH && s.low.points < s.best.points && cardRow('low', s.low.game.id, 'Your lowest round', plural(number(s.low.points), 'point'), ''),
     s.run && s.run.n >= 4 && cardRow('run', s.run.game.id, 'Longest scoring run', plural(s.run.n, 'hole'), 'Points on every hole'),
   ].filter(Boolean);
@@ -243,7 +243,7 @@ function recordHTML(s, { esc: safe, dateShort, cardRow, board }) {
 
 const boards = [
   { id: 'average', label: 'Points a round', value: (x) => x.scored.points / x.scored.rounds, sample: (x) => x.scored.rounds, enough: ENOUGH, show: (n) => minus(dec(n)), note: (x) => plural(x.scored.rounds, 'round') },
-  { id: 'best', label: 'Best round', value: (x) => x.scored.best, sample: (x) => x.scored.rounds, enough: 1, show: number, note: (x) => `in ${plural(x.scored.rounds, 'round')}` },
+  { id: 'best', label: 'Best round', value: (x) => x.scored.best, sample: (x) => x.scored.rounds, enough: ENOUGH, show: number, note: (x) => `in ${plural(x.scored.rounds, 'round')}` },
   share('scoring', 'Holes with points', (x) => x.scoring / x.holes, (x) => x.holes, ENOUGH * ENOUGH_HOLES, (x) => `${x.scoring} of ${plural(x.holes, 'hole')}`),
   roundsWon('Rounds won', (x) => x.rounds),
 ];
