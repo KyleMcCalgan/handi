@@ -2247,6 +2247,8 @@
 @media (max-width: 370px) {
   .gt-table.gt-bingo-path thead th {
     width: 32px;
+  }
+}
 /* Nassau: the nines next to each other and all 18 below them. Sixes: a bar for each six, and a badge for the partner in a table */
 .gt-nassau {
   display: grid;
