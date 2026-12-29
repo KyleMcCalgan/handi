@@ -3686,7 +3686,7 @@ await t('versus: the Games tab adds up the games on your scorecards, by the name
   assert.match(text($('gameStatsBody')), /Gus <i>G<\/i>/);
   click($('grPick'));
   assert.ok($('chooserOverlay').classList.contains('show'));
-  assert.match(text($('chooserBody')), /Matchplay.*1 round.*Skins.*1 round|Skins.*1 round.*Matchplay.*1 round/);
+  assert.match(text($('chooserBody')), /Matchplay.*2 rounds.*Skins.*1 round/);
   assert.match(text($('chooserBody')), /once you play them: Wolf/);
   click($('grSection-skins'));
   assert.ok(!$('chooserOverlay').classList.contains('show'));
