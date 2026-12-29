@@ -84,7 +84,8 @@ export function gameStatsHTML(read, state, { esc, dateShort }) {
   function overview(s) {
     const solo = s.alone ? `${plural(s.alone, 'round')} on your own ${s.alone === 1 ? 'has' : 'have'} no winner and ${s.alone === 1 ? 'is' : 'are'} left out.` : '';
     const wait = unfinished ? `${plural(unfinished, 'game')} with a hole missing ${unfinished === 1 ? 'does' : 'do'} not count.` : '';
-    const left = note([solo, wait].filter(Boolean).join(' '));
+    const team = s.asTeam ? `${plural(s.asTeam, 'round')} as one team against the course ${s.asTeam === 1 ? 'has' : 'have'} no winner either.`.replace(solo ? '' : ' either', '') : '';
+    const left = note([solo, team, wait].filter(Boolean).join(' '));
     const { now, best } = s.runs;
     const spoken = { won: 'won', tied: 'tied', lost: 'lost' };
     const form = s.form.length > 1

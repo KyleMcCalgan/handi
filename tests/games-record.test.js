@@ -34,8 +34,8 @@ test('what counts: finished cards you played on, with the game played out', () =
   assert.equal(read(card('skins', [[3], [4]], { names: [GONE, 'Jamie'] })).games.length, 0);
 });
 
-test('every game has a result, and one on your own has no winner', () => {
-  for (const { type, players, holes } of FORMATS) {
+test('every game has a result, and one on your own or of one team has no winner', () => {
+  for (const { type, players, holes } of FORMATS.filter((f) => f.type !== 'scramble')) {
     const n = Math.max(...players);
     const [first, ...rest] = Array.from({ length: n }, (_, p) => Array(18).fill(p ? 5 + p : 3));
     const x = card(type, [first, ...rest], { holes: Math.max(...holes), format: type === 'bingo' ? { marks: Array(18).fill('000') } : type === 'wolf' ? { marks: Array(18).fill('x') } : {} });
@@ -45,6 +45,10 @@ test('every game has a result, and one on your own has no winner', () => {
   }
   const solo = total(card('stableford', [[3]]));
   assert.deepEqual([solo.games, solo.alone, solo.types[0].count, solo.people.length], [0, 1, 1, 0]);
+  const team = total(card('scramble', [[3], [3], [3]]));
+  assert.deepEqual([team.games, team.asTeam, team.won, team.opponents.length], [0, 1, 0, 0]);
+  const two = total(card('scramble', [[3], [3], [4], [4]], { format: { sides: [0, 0, 1, 1] } }));
+  assert.deepEqual([two.games, two.won, two.partners.map((x) => x.key), two.opponents.length], [1, 1, ['name:jamie'], 2]);
 });
 
 test('won is in front alone: a tie, a loss, pairs, and a card somebody else scored', () => {

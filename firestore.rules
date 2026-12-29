@@ -341,8 +341,8 @@ service cloud.firestore {
     // checks the rest, and leaves out a game that is not right.
     function validFormat(f, d) {
       return f.keys().hasOnly(['type', 'sides', 'shots', 'nineIndex', 'wolfFirst', 'lastWolf', 'marks', 'points'])
-        && f.type in ['match', 'stableford', 'skins', 'stroke', 'nassau', 'bestball', 'sixes', 'highlow', 'vegas', 'wolf',
-                      'nines', 'bingo', 'rabbit', 'par']
+        // as one text: a list costs a step for each name, and the largest card has few to spare
+        && f.type.matches('^(match|stableford|skins|stroke|nassau|bestball|scramble|sixes|highlow|vegas|wolf|nines|bingo|rabbit|par)$')
         && (!('sides' in f) || (f.sides.size() == d.players.size() && f.sides.hasOnly([0, 1])))
         // −10 to 54, as text: a list of all those numbers takes 20 steps more
         && (!('shots' in f) || (f.shots.size() == d.players.size()
@@ -352,7 +352,9 @@ service cloud.firestore {
         && f.get('wolfFirst', true) == true
         && f.get('lastWolf', true) == true
         && (f.type == 'wolf' || !f.keys().hasAny(['wolfFirst', 'lastWolf']))
-        && (!('marks' in f) || (f.marks.size() == d.holes && f.marks.join('').matches('^[-x0-3]{0,54}$')));
+        // the type and all holes in one text, 'bingo01-,---': three characters a hole, or in a scramble 15 for each of two teams
+        && (!('marks' in f) || (f.marks.size() == d.holes
+          && (f.type + f.marks.join(',')).matches('^(scramble([-0-3]{0,15}(/[-0-3]{0,15})?(,|$)){1,18}|(wolf|bingo)([-x0-3]{0,3}(,|$)){1,18})$')));
     }
 
     function validScorecard(d) {

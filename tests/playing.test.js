@@ -149,7 +149,7 @@ test('the note: the device that waited and another one come to the same answer',
 
 test('the words', () => {
   assert.deepEqual([5, -2, 0, null].map(pn.scoreText), ['+5', '−2', 'Level', '–']);
-  assert.deepEqual([5, -2, 0, null].map(pn.scoreSpoken), ['5 over par', '2 under par', 'level par', 'no score against par yet']);
+  assert.deepEqual([5, -2, 0, null].map(pn.scoreSpoken), ['5 over par', '2 under par', 'level par', 'no score against par']);
   assert.deepEqual([pn.progressText({ played: 12, holes: 18 }), pn.progressText({ played: 0, holes: 9 })], ['After 12 of 18 holes', 'Just started']);
   const ann = { uid: 'a', name: 'Ann' };
   const says = (you, friends, rest) => pn.companyText({ you, friends, rest });

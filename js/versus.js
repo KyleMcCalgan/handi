@@ -9,9 +9,10 @@
 //   holes     the lower gross score on each hole both have a score on, also when the round is not complete
 //   game      decided games only. Whoever stands higher in it did better, and the same score is halved. On one side in
 //             pairs you play together, and it is that side which won or lost
+// In a scramble the strokes are the team's, so only a game of two against two counts there.
 
 import { GONE } from './live.js?v=20261229-5';
-import { standing } from './formats.js?v=20261229-5';
+import { standing, teamScore } from './formats.js?v=20261229-5';
 
 export const ENOUGH = 3; // rounds before anything is said about who is tough or who you play most with
 
@@ -81,10 +82,11 @@ function gameOf(card, p, q) {
 export function meetingOf(card, p, q) {
   const [a, b] = [p, q].map((x) => card.players[x].strokes);
   if (!a.some(scored) || !b.some(scored)) return null;
-  const strokes = strokesOf(card, a, b);
+  const team = teamScore(card);
+  const strokes = team ? null : strokesOf(card, a, b);
   const holes = { won: 0, lost: 0, level: 0 };
-  for (const i of range(card.holes)) if (scored(a[i]) && scored(b[i])) holes[outcome(a[i] - b[i])]++;
-  return { id: card.id, date: card.date, startedAt: card.startedAt || 0, course: card.courseName, strokes, net: netOf(card, strokes, p, q), holes, game: gameOf(card, p, q) };
+  for (const i of range(card.holes)) if (!team && scored(a[i]) && scored(b[i])) holes[outcome(a[i] - b[i])]++;
+  return { id: card.id, date: card.date, startedAt: card.startedAt || 0, course: card.courseName, strokes, net: netOf(card, strokes, p, q), holes, team, game: gameOf(card, p, q) };
 }
 
 /* ----------------------------------------------------------- all of them */

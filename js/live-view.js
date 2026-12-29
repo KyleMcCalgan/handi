@@ -32,9 +32,12 @@ import { noteLive } from './splash.js?v=20261229-5';
 import { createLiveStart } from './live-start.js?v=20261229-5';
 import { avatar } from './avatar.js?v=20261229-5';
 import { cardTable, showSwitch, focusAgain } from './scorecards-view.js?v=20261229-5';
+import { teamScore, teamsOn, teamOf, mayBecome } from './formats.js?v=20261229-5';
+import { NOT_TOLD, nextStep, partsOf as shotParts } from './scramble.js?v=20261229-5';
 import { buildFormat, handicapText, readHandicap, shotsOnTee } from './format-picker.js?v=20261229-5';
 import { waitingHTML, needsIndex, sheetHTML, resultHTML } from './format-view.js?v=20261229-5';
 import { boardHTML, bingoMark, newUi, everybodyIn, current, partsOf, entryStyle } from './hole-view.js?v=20261229-5';
+import { faces, teamName } from './scramble-view.js?v=20261229-5';
 import { showToast, confirmDialog, alertDialog, withUndo } from './dialog.js?v=20261229-5';
 import { gameHelp } from './game-helper.js?v=20261229-5';
 import { spoken, setHelpOpen } from './game-helper-view.js?v=20261229-5';
@@ -357,6 +360,7 @@ export function createLive(root, host) {
     const before = card.format || null;
     if (JSON.stringify(before) === JSON.stringify(format)) return;
     const put = (next) => {
+      if (!mayBecome(at().card, next)) return showToast('Scores are in, so it is too late to change to or from a scramble');
       change(lv.setFormat(at().card, next));
       if (!fix) copy(); // the others see it now, and not only after some more holes
       render();
@@ -386,6 +390,7 @@ export function createLive(root, host) {
       game: format ? { type: format.type, pairs: Boolean(format.sides), on: Boolean(format.shots), ...(format.wolfFirst ? { wolfFirst: true } : {}), ...(format.points ? { points: format.points } : {}) } : null,
       seats,
       holes: card.holes,
+      locked: card.players.some((x) => x.strokes.some((v) => v !== null)), // too late to change to a scramble or away from it
       shotsFor,
       done(game) {
         if (at()?.id !== id) return;
@@ -552,18 +557,20 @@ export function createLive(root, host) {
   function finishPage() {
     const { id, card } = at();
     const round = fix && host.savedRound(lv.roundIdFor(id));
-    const rows = card.players.map((x, p) => {
+    const team = teamScore(card);
+    const rows = (team ? teamsOn(card).map(([p]) => p) : card.players.map((_, p) => p)).map((p) => {
+      const x = card.players[p];
       const missing = lv.missingHoles(card, p);
       const t = lv.totals(card, p);
       const choices = lv.saveChoices(card, p);
       const kind = lv.saveKind(card, p);
       const pick = choices.length > 1
         ? `<div class="rs-choices">${choices.map((c) => `<label class="rs-choice"><input type="radio" name="lvSave${p}" value="${c}" data-live-save="${p}"${c === kind ? ' checked' : ''}> ${p && c === 'none' ? 'No round to add' : SAVES[c]}</label>`).join('')}</div>`
-        : !p && kind === 'none' ? '<p class="hint">Without a full nine or eighteen, nothing is added to your rounds. The scorecard is still kept.</p>' : '';
+        : !p && kind === 'none' && !team ? '<p class="hint">Without a full nine or eighteen, nothing is added to your rounds. The scorecard is still kept.</p>' : '';
       const pars = lv.parsNeeded(card, p).map((i) => lv.holeNumber(card, i));
-      return `<div class="rv-card lv-check"><div class="lv-check-top">${avatar(x.name, p)}<strong>${esc(x.name)}</strong><b>${t.holes ? t.strokes : '–'}</b></div>
+      return `<div class="rv-card lv-check"><div class="lv-check-top">${team ? `${faces(card, teamOf(card, p))}<strong>${esc(teamName(card, teamOf(card, p)))}</strong>` : `${avatar(x.name, p)}<strong>${esc(x.name)}</strong>`}<b>${t.holes ? t.strokes : '–'}</b></div>
         ${missing.length ? `<p class="lv-missing">No score on ${listed(missing.map((i) => lv.holeNumber(card, i)))}</p>` : ''}
-        ${pars.length ? `<p class="lv-missing">Par missing on ${listed(pars)}</p>` : ''}${pick}${lostHTML(card, t, p)}
+        ${pars.length ? `<p class="lv-missing">Par missing on ${listed(pars)}</p>` : ''}${pick}${team ? '' : lostHTML(card, t, p)}
         ${p ? '' : lv.saveKind(card, 0) === 'none' ? '' : `<p class="hint">${fix ? (round ? 'Your round is updated too.' : fix.before.players[0].save === 'none' ? 'This is added to your rounds.' : 'You deleted this round, so it stays out of your rounds.') : 'This is added to your rounds.'}</p>`}</div>`;
     });
     const took = lv.roundMinutes(card);
@@ -574,7 +581,7 @@ export function createLive(root, host) {
     page(
       'live-finish',
       head(card.courseName, (fix ? 'Check the corrections' : 'Check the scores') + (took ? ` · Round time ${lv.durationText(took)}` : '')),
-      `<div class="lv-checks">${resultHTML(card)}${rows.join('')}</div>${share}${fix ? '' : '<div class="rd-danger"><button type="button" class="link-btn danger-link" data-live-discard>Discard this round</button></div>'}`,
+      `<div class="lv-checks">${resultHTML(card)}${rows.join('')}${team ? '<p class="hint">A scramble is a team score, so it is not added to your rounds. The scorecard is kept.</p>' : ''}</div>${share}${fix ? '' : '<div class="rd-danger"><button type="button" class="link-btn danger-link" data-live-discard>Discard this round</button></div>'}`,
       `<button type="button" class="btn" data-live-card>Scorecard</button><button type="button" class="btn primary" data-live-done>${fix ? 'Save corrections' : 'Finish round'}</button>`,
     );
   }
@@ -676,16 +683,42 @@ export function createLive(root, host) {
   }
 
   /** What to show after a score: the next player, or with "Everyone" the putts once all scores are in. */
-  function afterScore(card, next) {
+  function afterScore(card, next, p) {
     const i = card.hole;
     const shown = { cur: null, more: null, morePutts: null };
+    if (teamScore(next)) return { ...shown, ...afterTeamScore(card, next, p) };
     if (entryStyle() === 'one') return { ...shown, edit: false };
     return !everybodyIn(card, i) && everybodyIn(next, i) && partsOf(next, i).length > 1 ? { ...shown, edit: true, part: 'putts' } : shown;
+  }
+
+  /* ---- scramble: a team has one score, and then says whose shots they were */
+
+  const DONE = { tell: null, step: null, one: false, cur: null, edit: false };
+  const teamIndex = (card, p) => teamsOn(card).findIndex((team) => team.includes(p));
+  const shotsOf = (card, p) => shotParts(card.format.marks[card.hole], teamsOn(card).length)[teamIndex(card, p)];
+  /** Asks whose shots the team of `p` used, from the first that is not told. Nothing to ask: on to the next team, or the result. */
+  const askShots = (card, p) => {
+    const step = shotsOf(card, p) ? nextStep(shotsOf(card, p)) : 0;
+    return step < 0 ? DONE : { ...DONE, tell: teamOf(card, p)[0], step };
+  };
+  /** Both scores at once, as "Everyone" does with two teams. */
+  const bothAtOnce = (card) => entryStyle() === 'all' && teamsOn(card).length > 1;
+  function afterTeamScore(card, next, p) {
+    if (!bothAtOnce(next)) return askShots(next, p);
+    if (!everybodyIn(next, next.hole)) return {};
+    if (next.extras && !everybodyIn(card, card.hole)) return { ...DONE, edit: true, part: 'putts' };
+    return everybodyIn(card, card.hole) ? askShots(next, p) : askShots(next, 0);
+  }
+  /** After the last shot of a team, or "Skip": the other team when both scores came first, or whatever is next. */
+  function afterShots(card, p) {
+    const other = bothAtOnce(card) && !ui.one && !teamIndex(card, p) ? teamsOn(card)[1][0] : -1;
+    return other >= 0 && !shotsOf(card, other) ? askShots(card, other) : DONE;
   }
 
   /** With "Everyone", the next thing comes up by itself once a thing is there for all of them, and the result after the last. */
   function afterStat(next, part) {
     const i = next.hole;
+    if (teamScore(next)) return bothAtOnce(next) && everybodyIn(next, i) && next.players.every((x) => x.putts[i] !== null) ? askShots(next, teamsOn(next)[0][0]) : {};
     if (entryStyle() === 'one' || !everybodyIn(next, i) || next.players.some((x) => x[part][i] === null)) return {};
     if (part === 'putts' && next.pars[i] !== 3 && next.players.some((x) => x.fairways[i] === null)) return { part: 'fairways' };
     return { edit: false, cur: null };
@@ -711,7 +744,7 @@ export function createLive(root, host) {
     const pair = (text) => text.split(':').map(Number);
     if ((el = hit('score'))) {
       const next = lv.setStrokes(card, pair(el.dataset.liveScore)[0], i, pair(el.dataset.liveScore)[1]);
-      enter(el, next, afterScore(card, next));
+      enter(el, next, afterScore(card, next, pair(el.dataset.liveScore)[0]));
     } else if ((el = hit('putts'))) {
       const [p, value] = pair(el.dataset.livePutts);
       const next = lv.tapPutts(card, p, i, value);
@@ -725,8 +758,18 @@ export function createLive(root, host) {
       enter(el, lv.setLost(card, p, i, value), { cur: p });
     } else if ((el = hit('more'))) draw(el, { more: el.dataset.liveMore === '' ? null : Number(el.dataset.liveMore) });
     else if ((el = hit('more-putts'))) draw(el, { morePutts: el.dataset.liveMorePutts === '' ? null : Number(el.dataset.liveMorePutts) });
-    else if ((el = hit('cur'))) draw(el, { cur: Number(el.dataset.liveCur), more: null, morePutts: null });
-    else if ((el = hit('fix'))) draw(el, { cur: Number(el.dataset.liveFix), edit: true, part: 'strokes', more: null, morePutts: null });
+    else if ((el = hit('cur'))) draw(el, { cur: Number(el.dataset.liveCur), more: null, morePutts: null, tell: null, ...(teamScore(card) && everybodyIn(card, i) ? { edit: true } : {}) });
+    else if ((el = hit('fix'))) draw(el, { cur: Number(el.dataset.liveFix), edit: true, part: 'strokes', more: null, morePutts: null, tell: null });
+    else if ((el = hit('shot'))) draw(el, { ...(ui.tell === null ? { ...DONE, one: true } : {}), tell: Number(el.dataset.liveOf), step: Number(el.dataset.liveShot) });
+    else if ((el = hit('tell'))) draw(el, { ...DONE, tell: Number(el.dataset.liveTell), step: 0 });
+    else if (hit('skip')) draw(hit('skip'), afterShots(card, ui.tell));
+    else if ((el = hit('by'))) {
+      const p = ui.tell;
+      if (p === null) return;
+      const next = lv.tellShot(card, p, i, ui.step, el.dataset.liveBy);
+      const step = ui.one ? -1 : nextStep(shotsOf(next, p) || NOT_TOLD.repeat(next.players[p].strokes[i]), ui.step);
+      enter(el, next, step < 0 ? afterShots(next, p) : { step });
+    }
     else if ((el = hit('part'))) draw(el, { part: el.dataset.livePart, more: null, morePutts: null, edit: true });
     else if ((el = hit('result'))) draw(el, { edit: false, cur: null });
     else if ((el = hit('pick'))) draw(el, { pick: true, later: false });

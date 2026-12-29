@@ -5,7 +5,7 @@
 // each player, each side or each match. How the game stands comes from js/formats.js, as on the scorecard itself. Never how
 // many handicap shots anybody has, only that the game has them.
 
-import { standing, playGame, gameNames, listed, wolfOn, wolfAlone, BLIND, decided, number, sixths, ownPointsLine } from './formats.js?v=20261229-5';
+import { standing, playGame, gameNames, listed, wolfOn, wolfAlone, BLIND, decided, number, sixths, ownPointsLine, teamsOn, teamStrokes, shotsUsed } from './formats.js?v=20261229-5';
 import { holeNumber } from './live.js?v=20261229-5';
 import { toPar } from './hole-view.js?v=20261229-5';
 import { WIDE, EDGE, HEAD, INK, newPicture, longDate } from './picture-draw.js?v=20261229-5';
@@ -14,6 +14,8 @@ const range = (n) => Array.from({ length: n }, (_, i) => i);
 const signed = (n) => (n > 0 ? `+${number(n)}` : number(n).replace('-', '−'));
 const holesText = (n) => `${n} ${n === 1 ? 'hole' : 'holes'}`;
 const WANTS = { score: 'a score', par: 'the par', index: 'the stroke index', wolf: 'the wolf’s pick', bingo: 'the points' };
+
+// In a scramble a face beside a score is whose tee shot was used, and one team has all its shots in a wide column of faces.
 
 /* A cell: { text, gain, on, players, quiet }. `gain` is what the hole itself gave, `on` makes it green, `players` are faces before
    the text, and `quiet` is for what matters less. */
@@ -98,9 +100,11 @@ function numbers(card, now, played, names) {
   const groups = sides ? [0, 1].map((s) => range(card.players.length).filter((p) => sides[p] === s)) : range(card.players.length).map((p) => [p]);
   const total = groups.map(() => 0);
   const stroke = type === 'stroke';
-  const low = stroke || type === 'bestball';
+  const scramble = type === 'scramble';
+  const tees = scramble && played.some((i) => shotsUsed(card, i).some((x) => x?.[0] >= 0));
+  const low = stroke || scramble || type === 'bestball';
   const net = Boolean(card.format.shots?.some(Boolean)); // a score less its shots is not the one on the card, so it is left out
-  const against = stroke && played.every((i) => card.pars[i] !== null);
+  const against = (stroke || scramble) && played.every((i) => card.pars[i] !== null);
   let carried = 0;
   const rows = played.map((i) => {
     const { winners, points, text } = now.holes[i];
@@ -112,6 +116,7 @@ function numbers(card, now, played, names) {
       text: against ? toPar(total[k]) : type === 'par' ? signed(total[k]) : number(total[k]),
       gain: low ? (net ? '' : number(gained[p])) : gained[p] ? signed(gained[p]) : '',
       on: stroke ? total[k] === least : winners.includes(p),
+      ...(tees ? { players: [shotsUsed(card, i)[k]?.[0] ?? -1].filter((q) => q >= 0) } : {}),
     }));
     for (const x of cells) x.quiet = !x.on;
     let lead = null;
@@ -124,8 +129,30 @@ function numbers(card, now, played, names) {
     if (winners.length) carried = 0;
     return { hole: holeNumber(card, i), ...(lead && { lead }), cells };
   });
-  const says = low ? `${against ? 'Against par' : 'Total'} after each hole${net ? '' : ', and the score on it'}. Green: ${stroke ? 'in the lead' : 'best score on the hole'}` : SAYS[type] || `${HOW} Green: most on the hole`;
+  const says = low ? `${against ? 'Against par' : 'Total'} after each hole${net ? '' : ', and the score on it'}. Green: ${stroke ? 'in the lead' : 'best score on the hole'}${tees ? '. Face: whose tee shot' : ''}` : SAYS[type] || `${HOW} Green: most on the hole`;
   return { kind: 'table', lead: { wolf: 'Wolf', skins: 'Won by', bingo: 'Order', vegas: 'Numbers' }[type] || '', columns: groups.map((players) => ({ players, name: players.length > 1 ? '' : names[players[0]] })), rows, says };
+}
+
+/** One team in a scramble: whose shots they were, the score of the hole and how the round stands. */
+function oneTeam(card, now, played) {
+  const [team] = teamsOn(card);
+  const net = Boolean(card.format.shots?.some(Boolean));
+  const against = played.every((i) => card.pars[i] !== null);
+  const used = (i) => shotsUsed(card, i)[0];
+  const told = played.some(used);
+  let total = 0;
+  const rows = played.map((i) => {
+    total += now.holes[i].points[0] - (against ? card.pars[i] : 0);
+    const score = teamStrokes(card, team, i);
+    const under = card.pars[i] !== null && score < card.pars[i];
+    return { hole: holeNumber(card, i), ...(told && { lead: { players: used(i) || [], text: '' } }), cells: [{ text: String(score), on: under, quiet: !under }, { text: against ? toPar(total) : String(total) }] };
+  });
+  return {
+    kind: 'table', lead: told ? 'Whose shots' : '', wide: 500, rows,
+    columns: ['Score', `${net ? 'Net ' : ''}${against ? 'to par' : 'total'}`].map((name) => ({ players: [], name: name[0].toUpperCase() + name.slice(1) })),
+    says: `Green: under par${told ? '. Faces: the tee shot first, the holed one last' : ''}`,
+    totals: [{ players: team, text: against ? toPar(total) : String(total) }],
+  };
 }
 
 export function gamePictureOf(card) {
@@ -134,7 +161,7 @@ export function gamePictureOf(card) {
   if (!played.length) return null;
   const names = gameNames(card);
   const { type, shots } = card.format;
-  const draw = { match: matchplay, nassau: matches, sixes: matches, rabbit }[type] || numbers;
+  const draw = { match: matchplay, nassau: matches, sixes: matches, rabbit, ...(card.format.sides ? {} : { scramble: oneTeam }) }[type] || numbers;
   const { says, ...table } = draw(card, now, played, names);
   const own = ownPointsLine(card.format);
   const wait = now.waiting;
@@ -264,7 +291,7 @@ export function drawGamePicture(picture) {
     });
   } else {
     const first = 96;
-    const lead = picture.lead ? 236 : 0;
+    const lead = picture.lead ? picture.wide || 236 : 0;
     const from = EDGE + first + lead;
     const wide = (INNER - first - lead) / columns.length;
     text('Hole', EDGE + 20, y + TOP / 2, label);
@@ -282,9 +309,11 @@ export function drawGamePicture(picture) {
       if (row.lead) {
         let x = EDGE + first + 20;
         // apart, because their order says something: the wolf first, or who won which point
+        const step = Math.min(56, (lead - 30) / row.lead.players.length); // a hole of many strokes in a scramble
         for (const p of row.lead.players) {
-          faces([p], x, m);
-          x += 56;
+          if (p < 0) text('–', x + 22, m, { size: 28, colour: INK.faint, align: 'center' }); // nobody told whose shot this was
+          else faces([p], x, m);
+          x += step;
         }
         text(row.lead.text, x + (row.lead.players.length ? 2 : 0), m + 1, { size: 28, weight: row.lead.quiet ? 400 : 600, colour: row.lead.quiet ? INK.soft : INK.text, most: from - x - 10 });
       }

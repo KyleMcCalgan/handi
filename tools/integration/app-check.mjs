@@ -2378,6 +2378,7 @@ const pickWolf = (value) => {
   tap(`[data-live-wolf="${value}"]`);
 };
 const newCardFrom = async (had) => (await until(async () => (await cardsOf('g1')).find((c) => !had.has(c.id)), 'the card')).id;
+const seedRounds = async (uid) => { let ids; await seed(async (db) => (ids = (await getDocs(collection(db, `users/${uid}/rounds`))).docs.map((d) => d.id).sort())); return ids; };
 const knownCards = async () => new Set((await cardsOf('g1')).map((c) => c.id));
 async function startAt(course) {
   goTo('#live');
@@ -2633,6 +2634,62 @@ await t('games: three players at a nine-hole course, whose stroke indexes and ra
   await until(async () => !(await myCard(id)), 'the card to go');
 });
 
+await t('games: a scramble has one score for four players and whose shots it was, and is nobody\'s round', async () => {
+  await startAt('ninelinks');
+  ['Bea', 'Cat', 'Dan'].forEach(addNamed);
+  click(q('#playerBody [data-pick-done]'));
+  pickGame('scramble');
+  assert.match(text(F), /not added to your rounds/);
+  gameDone();
+  assert.match(text($('lvGame')), /Scramble.*One team against the course/);
+  const had = await knownCards();
+  tap('[data-live-start]');
+  const id = await newCardFrom(had);
+  assert.deepEqual((await myCard(id)).format, { type: 'scramble', marks: Array(9).fill('') });
+  const enter = (v) => { if (!q(`[data-live-score="0:${v}"]`, L)) tap('[data-live-more="0"]'); tap(`[data-live-score="0:${v}"]`); };
+  const by = (...who) => who.forEach((p) => tap(`[data-live-by="${p}"]`));
+  enter(4);
+  assert.match(text(q('.sb-tell h3', L)), /Whose tee shot\?/);
+  by(2, 0, '-', 3);
+  assert.match(paid(), /Par.*Team score/);
+  assert.deepEqual(qa('.hb-res [data-live-shot]', L).map((x) => x.getAttribute('aria-label')), ['Tee shot, Cat', 'Shot 2, Gus', 'Shot 3, not told', 'Holed, Dan']);
+  tap('.hb-res [data-live-shot="1"]');
+  by(1); // a correction asks for nothing else
+  assert.ok(paid());
+  tap('[data-live-step="1"]');
+  assert.match(board(), /Level par after 1 hole.*Tee shots used: Gus 0, Bea 0, Cat 1, Dan 0/);
+  enter(4); // one under
+  tap('[data-live-skip]');
+  assert.match(paid(), /Birdie/);
+  // once a score is in, there is no way out of a scramble
+  tap('[data-live-card]');
+  tap('[data-live-game]');
+  assert.match(text(F), /this round stays a scramble/);
+  assert.deepEqual(qa('[data-format]', F).map((x) => x.dataset.format), ['scramble']);
+  click(q('[data-close=formatOverlay]'));
+  tap('.card-tall [data-live-hole="2"] button');
+  for (let i = 2; i < 9; i++) {
+    enter(GPARS[i]);
+    by(0);
+    if (i < 8) tap('[data-live-step="1"]'); // the way on is there while shots are not told
+  }
+  tap('[data-live-finish]');
+  assert.match(text(q('.gm-result', L)), /1 under par/);
+  assert.match(text(L), /A scramble is a team score, so it is not added to your rounds/);
+  assert.ok(!q('[data-live-save]', L));
+  const before = await seedRounds('g1');
+  tap('[data-live-done]');
+  await until(async () => (await myCard(id)).status === 'finished', 'the finished card');
+  const card = lv.readCard(await myCard(id));
+  assert.deepEqual(card.players.map((x) => x.strokes), Array(4).fill([4, 4, 3, 4, 4, 4, 3, 5, 4]));
+  assert.deepEqual(card.players.map((x) => x.save), Array(4).fill('none'));
+  assert.deepEqual(card.format.marks.slice(0, 3), ['21-3', '', '0--']);
+  assert.deepEqual(await seedRounds('g1'), before, 'no round is added');
+  await until(() => q('.gt-stats', S), 'its stats');
+  assert.match(text(q('.gt-stats', S)), /Whose shots you used/);
+  await seed((db) => deleteDoc(doc(db, 'scorecards', id)));
+});
+
 await t('games: Help has every game, and opens its full rules', async () => {
   for (const { type } of FORMATS) assert.ok(q(`#helpGames [data-game-rules="${type}"]`), type);
   click(q('#helpGames [data-game-rules="wolf"]'));
@@ -2677,7 +2734,7 @@ await t('games: a game that no longer fits goes back to Just score, and a card w
   goTo('#scorecards/broken');
   await until(() => q('.full-card', S), 'the card');
   assert.ok(!q('.gm-panel', S));
-  assert.equal(FORMATS.length, 14);
+  assert.equal(FORMATS.length, 15);
 });
 
 /* ---- the help for a game on the hole screen (js/game-helper-view.js) */

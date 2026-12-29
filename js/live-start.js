@@ -228,7 +228,7 @@ export function createLiveStart(root, host) {
     const missing = withoutShots(s.game, list, shotsFor);
     const side = (n) => listed(list.filter((_, p) => format?.sides[p] === n).map((x) => x.name.trim()));
     const own = ownPointsLine(s.game);
-    const facts = [format?.sides ? `${side(0)} v ${side(1)}` : '', s.game.on ? 'With handicap shots' : '', format?.wolfFirst ? 'The wolf tees off first' : '', own ? `Custom points: ${own}` : ''].filter(Boolean);
+    const facts = [format?.sides ? `${side(0)} v ${side(1)}` : '', s.game.type === 'scramble' && !format?.sides ? 'One team against the course' : '', s.game.on ? `With handicap shots${s.game.type === 'scramble' ? ` for the team${format?.sides ? 's' : ''}` : ''}` : '', format?.wolfFirst ? 'The wolf tees off first' : '', own ? `Custom points: ${own}` : '', s.game.type === 'scramble' ? 'Not added to your rounds' : ''].filter(Boolean);
     return `<strong>${esc(formatOf(s.game.type).name)}</strong>${facts.map((x) => `<small>${esc(x)}</small>`).join('')}${missing.length ? `<small class="lv-missing">Shots missing for ${esc(listed(missing))}</small>` : ''}`;
   }
   const gameHTML = () => `<section class="lv-part"><h4>Game</h4><div class="gm-choice"><div id="lvGame">${gameNowHTML()}</div><button type="button" class="btn" data-live-game aria-label="Change the game">Change</button></div><button type="button" class="btn gm-points" id="lvPoints" data-live-points aria-haspopup="dialog"${hasPoints(s.game?.type) ? '' : ' hidden'}>Customise points</button></section>`;

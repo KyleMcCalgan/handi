@@ -17,14 +17,16 @@
 //                                 counted, and from then on a null is a hole without one. `save` is set at the end:
 //                                 'full' | 'front' | 'back' | 'none'. `handicap` is what the player had at the start,
 //                                 when it is known, and `mode` how it was worked out: 'differential' | 'overPar'
-//   format                        the game the group plays, described in formats.js. Not there: just scoring
+//   format                        the game the group plays, described in formats.js. Not there: just scoring. In a scramble all
+//                                 players of a team have the score of the team: every change here is one for all of them
 // Every function returns a new card and leaves the one it was given alone.
 
 import { validHoleScores } from './prince.js?v=20261229-5';
 import { MOST_PUTTS, validPutts, validFairways } from './hole-stats.js?v=20261229-5';
 import { MOST_LOST, validLost, validLostTotal } from './lost-balls.js?v=20261229-5';
 import { validHolePars, validStrokeIndex } from './courses.js?v=20261229-5';
-import { readFormat } from './formats.js?v=20261229-5';
+import { readFormat, teamOf, teamScore, teamsOn, teamStrokes } from './formats.js?v=20261229-5';
+import { fitPart, joinParts, partsOf, withShot } from './scramble.js?v=20261229-5';
 
 export const MAX_PLAYERS = 4;
 export const MOST_STROKES = 15;
@@ -78,17 +80,33 @@ export const withoutGone = (card, theirs) =>
     ? { ...card, players: card.players.map((x, i) => (theirs.players[i]?.name === GONE ? withoutName(x) : x)) }
     : card;
 
-const withPlayer = (card, p, change) => ({ ...card, players: card.players.map((x, i) => (i === p ? { ...x, ...change(x) } : x)) });
+const withPlayers = (card, places, change) => ({ ...card, players: card.players.map((x, i) => (places.includes(i) ? { ...x, ...change(x) } : x)) });
+const withPlayer = (card, p, change) => withPlayers(card, [p], change);
 
-/** The score of a hole. Putts never stay above the strokes. */
+/** The score of a hole. Putts never stay above the strokes, and whose shots a team used follow its score. */
 export function setStrokes(card, p, i, value) {
   const strokes = clamp(value, 1, MOST_STROKES);
-  return withPlayer(card, p, (x) => ({ strokes: put(x.strokes, i, strokes), putts: put(x.putts, i, x.putts[i] === null ? null : Math.min(x.putts[i], strokes)) }));
+  return withFit(withPlayers(card, teamOf(card, p), (x) => ({ strokes: put(x.strokes, i, strokes), putts: put(x.putts, i, x.putts[i] === null ? null : Math.min(x.putts[i], strokes)) })), i);
+}
+
+/** In a scramble: the shots of a hole, made to fit the score of each team. */
+function withFit(card, i) {
+  if (!teamScore(card) || !card.format.marks[i]) return card;
+  const teams = teamsOn(card);
+  return setMark(card, i, joinParts(partsOf(card.format.marks[i], teams.length).map((part, t) => fitPart(part, teamStrokes(card, teams[t], i)))));
+}
+/** In a scramble: shot `step` of the team of player `p` was the one of `who`, a place, or '-' for nobody or not known. */
+export function tellShot(card, p, i, step, who) {
+  const teams = teamsOn(card);
+  const mine = teams.findIndex((team) => team.includes(p));
+  const strokes = teamStrokes(card, teams[mine], i);
+  if (!strokes || step >= strokes) return card;
+  return setMark(card, i, joinParts(partsOf(card.format.marks[i], teams.length).map((part, t) => (t === mine ? withShot(part, strokes, step, who) : part))));
 }
 
 /** The putts of a hole. The number that is there already takes it off again. */
 export const tapPutts = (card, p, i, value) =>
-  withPlayer(card, p, (x) => ({ putts: put(x.putts, i, x.putts[i] === value ? null : clamp(value, 0, Math.min(MOST_PUTTS, x.strokes[i] ?? MOST_PUTTS))) }));
+  withPlayers(card, teamOf(card, p), (x) => ({ putts: put(x.putts, i, x.putts[i] === value ? null : clamp(value, 0, Math.min(MOST_PUTTS, x.strokes[i] ?? MOST_PUTTS))) }));
 
 export const tapFairway = (card, p, i, side) =>
   withPlayer(card, p, (x) => ({ fairways: put(x.fairways, i, x.fairways[i] === side ? null : side) }));
@@ -102,11 +120,11 @@ export const countsLost = (x) => Boolean(x.lost?.some((v) => v !== null));
 /** A round without a lost ball, which nobody taps in hole by hole: 0 everywhere, or back to not counted. */
 export const setNoneLost = (card, p, none) => withPlayer(card, p, () => ({ lost: Array(card.holes).fill(none ? 0 : null) }));
 
-/** Takes one player's hole back to nothing entered. */
+/** Takes one player's hole back to nothing entered, or that of their team. */
 export const clearHole = (card, p, i) =>
-  withPlayer(card, p, (x) => ({
+  withFit(withPlayers(card, teamOf(card, p), (x) => ({
     strokes: put(x.strokes, i, null), putts: put(x.putts, i, null), fairways: put(x.fairways, i, null), ...(x.lost ? { lost: put(x.lost, i, null) } : {}),
-  }));
+  })), i);
 
 /** Notes the handicap a player turned out to have, for the shots of a game that is added on the way round. */
 export const setHandicap = (card, p, handicap) => withPlayer(card, p, () => handicapOf(handicap));
@@ -120,10 +138,15 @@ export function strokeIndexClash(card, i, value) {
 }
 export const setStrokeIndex = (card, i, value) => ({ ...card, strokeIndex: put(card.strokeIndex, i, value) });
 
-/** Plays `format` (formats.js) on this card from now on, or no game with null. The scores stay. */
+/**
+ * Plays `format` (formats.js) on this card from now on, or no game with null. The scores stay. To a scramble and away from it is only
+ * for a card without scores, see mayBecome(): putts that were tapped before the first score go, because they were somebody else's.
+ */
 export function setFormat(card, format) {
   const { format: _, ...rest } = card;
-  return format ? { ...rest, format } : rest;
+  const next = format ? { ...rest, format } : rest;
+  if (teamScore(card) === teamScore(next)) return next;
+  return { ...next, players: next.players.map(({ lost, ...x }) => ({ ...x, putts: empty(card.holes), fairways: empty(card.holes) })) };
 }
 /** What a game needs marked on a hole, such as the wolf's partner. '' takes it off. */
 export const setMark = (card, i, mark) =>
@@ -266,8 +289,9 @@ export const copyDue = (card, copied) => holesPlayed(card) - copied >= COPY_EVER
 
 /* ------------------------------------------------------- into a round */
 
-/** What can be saved for a player, best first: the full card, a finished nine, or no round. */
+/** What can be saved for a player, best first: the full card, a finished nine, or no round. The score of a team is never a round. */
 export function saveChoices(card, p) {
+  if (teamScore(card)) return ['none'];
   const missing = missingHoles(card, p);
   if (!missing.length) return ['full'];
   if (card.holes === 9) return ['none'];

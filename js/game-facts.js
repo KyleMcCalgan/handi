@@ -20,6 +20,7 @@ export const TOLD = ['wolf', 'skins', 'match', ...Object.keys(STATS)];
  *   counted                    how many holes count
  *   leaders                    the places in front: whoever won, once it is done. All of a side in pairs, more when tied
  *   alone                      is only one player or side in front?
+ *   against                    is there anybody to beat? Not on your own, and not for one team in a scramble
  * and for the games in TOLD, `facts` with one of these, or what facts() of its file in js/stats gives (otherwise null):
  *   wolf   { holes: [{ i, hole, wolf, how: 'pair' | 'alone' | 'blind', partner: place or -1, won: true | false | null when tied,
  *            winners, points: [per player], byPoints: is it one of the last two holes, where the last player is the wolf? }] }
@@ -35,7 +36,7 @@ export function gameFacts(card) {
   const tell = { wolf, skins, match }[now.type] || STATS[now.type]?.facts;
   return {
     type: now.type, name: now.name, done: now.done, result: now.result, counted: now.counted,
-    leaders: front.flatMap((x) => x.players).sort(), alone: front.length === 1,
+    leaders: front.flatMap((x) => x.players).sort(), alone: front.length === 1, against: now.rows.length > 1,
     facts: tell ? tell(card, played) : null,
   };
 }

@@ -9,12 +9,14 @@
 //                   shots, byHand    shots that were set with − and +, instead of worked out from the handicap
 //                   side             0 or 1, in games with two sides
 //   holes         9 or 18
+//   locked        a score is in: nobody may change to a scramble or away from it, or change its teams
 //   shotsFor(seat, place)   the shots for that seat's handicap on that player's tees, or null
 //   done(game)    the choice, in the same form as `game`
 // The points have a window of their own, which js/live-start.js also opens by itself: points({ type, holes, points, done(points) }).
 // Closing a window in any other way changes nothing. `host` is { open(id), close(id), closeHelp() }.
 
 import { FORMATS, GROUPS, LEAST_SHOTS, MOST_SHOTS, OUTCOMES, formatOf, fits, hasPoints, hasShots, inPairs, mayPair, newFormat, number, ownPointsLine, pointsOf, readFormat, toShots, writePoints } from './formats.js?v=20261229-5';
+import { ALLOWANCE, teamShots } from './scramble.js?v=20261229-5';
 import { RATING_MIN, blockFor, effectiveRating } from './courses.js?v=20261229-5';
 
 const esc = (s) =>
@@ -63,6 +65,19 @@ export function buildFormat(game, seats, { holes, nineIndex = false, marks = nul
 export const withoutShots = (game, seats, shotsFor) =>
   game?.on && hasShots(game.type) ? seats.filter((x, p) => (x.byHand ? x.shots : shotsFor(x, p)) === null).map((x) => x.name) : [];
 
+/**
+ * Scramble: the shots of each team and how they are worked out, in one line. `shots` are those of the players for 18 holes, null while
+ * one is not known, and `sides` who plays together, or null for one team.
+ */
+export function teamShotsLine(shots, sides, names) {
+  const teams = sides ? [0, 1].map((s) => shots.map((_, p) => p).filter((p) => sides[p] === s)) : [shots.map((_, p) => p)];
+  const percent = ALLOWANCE[teams[0].length].map((n) => `${n}%`);
+  const how = `${listed(percent)} of ${sides ? 'their' : 'your'} shots, the lowest first`;
+  if (shots.includes(null)) return `The team${sides ? 's get' : ' gets'} ${how}.`;
+  const given = teams.map((team) => teamShots(team.map((p) => shots[p])));
+  return sides ? `Shots for 18 holes: ${teams.map((team, t) => `${listed(team.map((p) => names[p]))} ${given[t]}`).join('; ')}. That is ${how}.` : `The team gets ${given[0]} for 18 holes: ${how}.`;
+}
+
 /* ------------------------------------------------------------ the window */
 
 export function createFormatPicker(host) {
@@ -77,6 +92,8 @@ export function createFormatPicker(host) {
 
   const shotsOf = (p) => (seats[p].byHand ? seats[p].shots : o.shotsFor(seats[p], p));
   const chosen = () => (game.type ? { type: game.type, pairs: mayPair(game.type, seats.length) && game.pairs, on: hasShots(game.type) && game.on, ...(game.type === 'wolf' && game.wolfFirst ? { wolfFirst: true } : {}), ...(game.points ? { points: game.points } : {}) } : null);
+  const team = () => game.type === 'scramble';
+  const isLocked = () => Boolean(o.locked) && o.game?.type === 'scramble';
   const twoSides = () => inPairs(game.type, seats.length) || (mayPair(game.type, seats.length) && game.pairs);
 
   /* ---- what a game needs */
@@ -87,7 +104,7 @@ export function createFormatPicker(host) {
   }
 
   const pairsHTML = () =>
-    `<div class="rs-seg lv-wide" role="group" aria-label="Alone or in pairs">${[[false, 'Everybody alone'], [true, 'In pairs']].map(([v, name]) => `<button type="button" class="${game.pairs === v ? 'on' : ''}" aria-pressed="${game.pairs === v}" data-format-pairs="${v ? 1 : ''}">${name}</button>`).join('')}</div>`;
+    `<div class="rs-seg lv-wide" role="group" aria-label="${team() ? 'One team or two' : 'Alone or in pairs'}">${(team() ? [[false, 'One team'], [true, 'Two against two']] : [[false, 'Everybody alone'], [true, 'In pairs']]).map(([v, name]) => `<button type="button" class="${game.pairs === v ? 'on' : ''}" aria-pressed="${game.pairs === v}" data-format-pairs="${v ? 1 : ''}">${name}</button>`).join('')}</div>`;
 
   const wolfTeeHTML = () =>
     `<div class="fp-tee"><span id="fpTee">The wolf tees off</span><div class="rs-seg lv-wide" role="group" aria-labelledby="fpTee">${[[false, 'Last'], [true, 'First']].map(([v, name]) => `<button type="button" class="${Boolean(game.wolfFirst) === v ? 'on' : ''}" aria-pressed="${Boolean(game.wolfFirst) === v}" data-format-wolf="${v ? 1 : ''}">${name}</button>`).join('')}</div></div>`;
@@ -105,10 +122,11 @@ export function createFormatPicker(host) {
   };
 
   const shotsHTML = () =>
-    `<label class="toggle"><input type="checkbox" data-format-switch${game.on ? ' checked' : ''}><span><strong>Handicap shots</strong><span class="hint">Everybody on the card sees the shots.</span></span></label>${game.on ? `<ul class="fp-seats">${seats.map(shotRow).join('')}</ul>` : ''}`;
+    `<label class="toggle"><input type="checkbox" data-format-switch${game.on ? ' checked' : ''}><span><strong>Handicap shots</strong><span class="hint">Everybody on the card sees the shots.</span></span></label>${game.on ? `<ul class="fp-seats">${seats.map(shotRow).join('')}</ul>${team() ? `<p class="hint" data-format-team>${esc(teamLine())}</p>` : ''}` : ''}`;
+  const teamLine = () => teamShotsLine(seats.map((_, p) => shotsOf(p)), twoSides() ? seats.map((x) => x.side) : null, seats.map((x) => x.name));
 
   function setupHTML() {
-    const parts = [mayPair(game.type, seats.length) ? pairsHTML() : '', twoSides() ? sidesHTML() : '', game.type === 'wolf' ? wolfTeeHTML() : '', hasPoints(game.type) ? pointsHTML() : '', hasShots(game.type) ? shotsHTML() : ''].join('');
+    const parts = [mayPair(game.type, seats.length) && !isLocked() ? pairsHTML() : '', twoSides() && !isLocked() ? sidesHTML() : '', game.type === 'wolf' ? wolfTeeHTML() : '', hasPoints(game.type) ? pointsHTML() : '', hasShots(game.type) ? shotsHTML() : '', team() ? '<p class="hint">It is a team score, so it is not added to your rounds.</p>' : ''].join('');
     return parts && `<div class="fp-setup">${parts}</div>`;
   }
 
@@ -121,12 +139,14 @@ export function createFormatPicker(host) {
 
   function render() {
     const at = { players: seats.length, holes: o.holes };
-    const can = FORMATS.filter((f) => fits(f.type, at) === true);
-    const cannot = FORMATS.filter((f) => !can.includes(f));
+    const stays = isLocked();
+    const can = FORMATS.filter((f) => fits(f.type, at) === true && (!stays || f.type === 'scramble'));
+    const cannot = stays ? [] : FORMATS.filter((f) => !can.includes(f));
+    const late = (f) => (o.locked && !stays && f.type === 'scramble' ? 'Only before the first score' : '');
     const none = !game.type;
     const old = $('fpList')?.scrollTop || 0;
-    box.innerHTML = `<div class="fp-list" id="fpList"><ul><li class="fp-game${none ? ' on' : ''}"><div class="fp-tile"><button type="button" data-format="" aria-pressed="${none}"><strong>Just score</strong></button></div></li></ul>
-      ${GROUPS.map((g) => [g, can.filter((f) => f.group === g)]).filter(([, list]) => list.length).map(([g, list]) => `<h3>${g}</h3><ul>${list.map((f) => tile(f)).join('')}</ul>`).join('')}
+    box.innerHTML = `<div class="fp-list" id="fpList">${stays ? '<p class="hint">Scores are in, so this round stays a scramble with the same teams.</p>' : `<ul><li class="fp-game${none ? ' on' : ''}"><div class="fp-tile"><button type="button" data-format="" aria-pressed="${none}"><strong>Just score</strong></button></div></li></ul>`}
+      ${GROUPS.map((g) => [g, can.filter((f) => f.group === g)]).filter(([, list]) => list.length).map(([g, list]) => `<h3>${g}</h3><ul>${list.map((f) => tile(f, late(f))).join('')}</ul>`).join('')}
       ${cannot.length ? `<details class="fold fp-others"${others ? ' open' : ''}><summary>With other numbers of players</summary><ul>${cannot.map((f) => tile(f, fits(f.type, at))).join('')}</ul></details>` : ''}</div>
       <div class="rs-error" id="fpError" role="alert"${error ? '' : ' hidden'}>${esc(error)}</div>
       <div class="pk-foot"><span id="fpChosen" role="status">${esc(formatOf(game.type)?.name || 'Just score')}</span><button type="button" class="btn primary" data-format-done>Done</button></div>`;
@@ -150,6 +170,8 @@ export function createFormatPicker(host) {
       out.textContent = shown(n);
       out.classList.toggle('none', n === null);
     });
+    const line = box.querySelector('[data-format-team]');
+    if (line) line.textContent = teamLine();
   }
 
   /* ---- taps */

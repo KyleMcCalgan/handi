@@ -205,6 +205,37 @@ export const GUIDE = {
       },
     ],
   },
+  scramble: {
+    idea: 'Everybody hits, you pick the best ball, and everybody plays the next shot from there. The team has one score.',
+    scoring: [
+      'Everybody tees off. The team picks the shot it likes best.',
+      'Everybody plays the next shot from that spot, and so on until a ball is in the hole.',
+      'The strokes the team needed are its score on the hole. A penalty stroke on the ball you pick counts too.',
+      'As one team you play against the course: how far under or over par can you go?',
+      'Four players can also play two against two. The lowest total wins.',
+    ],
+    shots: 'The team gets a part of its players’ shots, counted from the lowest number up. Four players: 25%, 20%, 15% and 10%. Three: 30%, 20% and 10%. Two: 35% and 15%. With 4, 10, 16 and 20 shots, a team of four gets 1 + 2 + 2.4 + 2, which is 7.4 and rounds to 7. They fall on the hardest holes, by stroke index.',
+    know: [
+      'After the score you can tap whose shots you used, from the tee shot to the one that was holed. It is one tap for each shot, and you can skip it.',
+      'Handi counts whose tee shots, shots between and holed putts you used, on the holes where you told it.',
+      'It is a team score, so it is not added to anybody’s rounds or handicap, and the hole stats leave it out.',
+      'Choose it before the first score. After that the game and the teams stay as they are.',
+      'Some groups agree on a number of tee shots from everybody, such as three each. The hole screen says how many you have used.',
+    ],
+    tips: ['Let a steady player hit first. With one ball safe, the others can go for it.'],
+    examples: [
+      {
+        title: 'Four players, one team',
+        text: 'On hole 1 they use Cat’s tee shot, two of Ann’s shots, and Dan holes the putt: 4 strokes. On hole 5 the third stroke is a penalty, so it is nobody’s shot. After five holes they are 2 under par.',
+        card: card('scramble', Array(4).fill([4, 3, 3, 4, 4]), { marks: ['2003', '122', '031', '2013', '30-1'] }),
+      },
+      {
+        title: 'Two against two, with shots',
+        text: 'Ann and Ben have 4 and 10 shots, so their team gets 3. Cat and Dan have 16 and 20, so theirs gets 9. Both teams took 20 strokes. Two shots fall on these holes for Ann and Ben, and three for Cat and Dan, who lead by 1.',
+        card: card('scramble', [[4, 4, 3, 5, 4], [4, 4, 3, 5, 4], [5, 4, 3, 4, 4], [5, 4, 3, 4, 4]], { shots: [4, 10, 16, 20], pairs: true }),
+      },
+    ],
+  },
   sixes: {
     idea: 'Three short matches of six holes. Partners change each time, so you play with everybody once.',
     scoring: [
@@ -453,6 +484,6 @@ export const BASICS = [
   },
   {
     title: 'Who tees off first',
-    text: ['In matchplay, Nassau and sixes, whoever won the last hole. In the other games, the fewest strokes on the last hole, before shots. A tie keeps the order of the tee before. On the first tee you decide. In wolf, the wolf goes last, unless you chose first.'],
+    text: ['In matchplay, Nassau and sixes, whoever won the last hole. In the other games, the fewest strokes on the last hole, before shots. A tie keeps the order of the tee before. On the first tee you decide. In wolf, the wolf goes last, unless you chose first. In a scramble the team chooses.'],
   },
 ];

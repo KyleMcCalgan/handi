@@ -9,7 +9,7 @@
 import { calculate, valueOf } from './handicap.js?v=20261229-5';
 import { countedScores } from './hole-limit.js?v=20261229-5';
 import { scoreFields, roundMinutes, sectionMinutes, SECTION_MINUTES } from './live.js?v=20261229-5';
-import { FORMATS, standing } from './formats.js?v=20261229-5';
+import { FORMATS, standing, teamScore } from './formats.js?v=20261229-5';
 
 const HANDICAP_KEYS = ['mode', 'best', 'of', 'before', 'after', 'value'];
 const CARD_KEYS = ['players', 'scored', 'handi', 'game', 'won', 'minutes', 'sections'];
@@ -36,7 +36,7 @@ const CHECKS = {
   players: (v) => whole(v, 1, 4),
   scored: (v) => whole(v, 0, 3),
   handi: (v) => whole(v, 0, 3),
-  game: (v) => FORMATS.some((f) => f.type === v),
+  game: (v) => v !== 'scramble' && FORMATS.some((f) => f.type === v), // a scramble is nobody's round, so no note can have it
   won: (v) => typeof v === 'boolean',
   minutes: (v) => whole(v, 45, 720),
   sections: (v) => readSections(v) !== null,
@@ -66,7 +66,7 @@ export const mayRise = (r, now) => Number.isFinite(now) && String(r.date) >= new
  * knows, which leaves `handi` out. The owner (place 0) always has one.
  */
 export function cardPart(card, player, claimed = null) {
-  if (!card?.players?.[player]) return {};
+  if (!card?.players?.[player] || teamScore(card)) return {}; // the score of a team is nobody's round
   const players = Math.min(4, card.players.length);
   const fields = (p) => {
     try {
