@@ -1153,6 +1153,23 @@ for (const [screen, options] of Object.entries(SCREENS)) {
       // on the last two holes the wolf goes by points, so anybody can be it: alone is always there
       if (i !== 4) await tap(`[data-live-wolf="${i % 2 || i > 15 ? 'x' : (i + 1) % 3}"]`);
       for (let p = 0; p < 3; p++) await score(page, p, ((i + p) % 3) + 1);
+      if (i === 3) {
+        // the scorecard can be sent in the middle of a round, also without signal
+        await tap('[data-live-card]');
+        await fits('the scorecard with Share');
+        await shot(page, screen + '-share-button');
+        await page.click('#livePage [data-join=picture]');
+        await page.waitForFunction(() => [...document.querySelectorAll('#pictureOverlay.show .share-shots img')].filter((x) => x.naturalWidth === 1080).length === 2);
+        if (screen === 'phone') {
+          await page.setViewportSize({ width: 320, height: 568 });
+          await fits('the Share window on the smallest phone');
+          await page.locator('#pictureBody .share-go').scrollIntoViewIfNeeded();
+          await shot(page, 'phone-share-small');
+          await page.setViewportSize(options.viewport);
+        }
+        await page.click('#pictureOverlay [data-close]');
+        await tap('[data-live-go="4"]');
+      }
       if (i === 6) {
         assert.match(await gameText(page, '.gm-wait'), /Wolf needs a pick on hole 5/);
         await fits('a hole of wolf');
@@ -1199,7 +1216,7 @@ for (const [screen, options] of Object.entries(SCREENS)) {
   });
 
   await t(`${screen}: games: the result is on the picture and in the caption, and the shots are not`, async () => {
-    await page.evaluate(() => { navigator.canShare = () => true; navigator.share = async (x) => (window.shared = { text: x.text }); });
+    await page.evaluate(() => { navigator.canShare = () => true; navigator.share = async (x) => (window.shared = { text: x.text, files: x.files.map((f) => f.name) }); });
     await page.click('#scorecardsBody [data-join=picture]');
     await page.waitForFunction(() => document.querySelector('#pictureBody img')?.naturalWidth === 1080);
     const image = await page.evaluate(async () => {
@@ -1207,11 +1224,19 @@ for (const [screen, options] of Object.entries(SCREENS)) {
       return btoa(bytes.reduce((s, b) => s + String.fromCharCode(b), ''));
     });
     if (process.env.SHOTS) writeFileSync(join(process.env.SHOTS, screen + '-game-picture.png'), Buffer.from(image, 'base64'));
+    await fits('the Share window');
+    await shot(page, screen + '-share-window');
+    await page.click('#pictureBody [data-player=game]');
+    await page.waitForSelector('#pictureBody.big .share-shots img[alt^="Wolf scorecard"]');
+    await fits('a picture larger');
+    await shot(page, screen + '-share-larger');
+    await page.click('#pictureBody .share-back');
     if (options.hasTouch) {
       await page.click('#pictureBody [data-join=picture-share]');
       const sent = await page.waitForFunction(() => window.shared).then((x) => x.jsonValue());
       assert.match(sent.text, /^Our round at Royal Durban\. Wolf: .+ points\. Join Handi/);
       assert.doesNotMatch(sent.text, /shots/);
+      assert.deepEqual([sent.files.length, /-wolf\.png$/.test(sent.files[1])], [2, true], sent.files.join());
     } else await page.click('#pictureOverlay [data-close]');
     await page.waitForFunction(() => !document.querySelector('#pictureOverlay.show'));
   });
@@ -1250,6 +1275,17 @@ for (const [screen, options] of Object.entries(SCREENS)) {
         await page.locator('#scorecardsBody .gm-panel').screenshot({ path: join(process.env.SHOTS, `${screen}-game-fit-${type}.png`) });
         await page.setViewportSize(options.viewport);
       }
+      await page.click('#scorecardsBody [data-join=picture]');
+      await page.waitForFunction(() => [...document.querySelectorAll('#pictureOverlay.show .share-shots img')].filter((x) => x.naturalWidth === 1080).length === 2);
+      await fits(type + ' to share');
+      if (process.env.SHOTS) {
+        const image = await page.evaluate(async () => {
+          const bytes = new Uint8Array(await (await fetch(document.querySelector('.share-shots [data-player=game] img').src)).arrayBuffer());
+          return btoa(bytes.reduce((s, b) => s + String.fromCharCode(b), ''));
+        });
+        writeFileSync(join(process.env.SHOTS, `${screen}-game-picture-${type}.png`), Buffer.from(image, 'base64'));
+      }
+      await page.click('#pictureOverlay [data-close]');
       await page.click('#scorecardsBody [data-live-correct]');
       await page.evaluate(() => (location.hash = '#live/7'));
       await page.waitForSelector('#livePage .hb-res');

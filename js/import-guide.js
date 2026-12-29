@@ -6,11 +6,11 @@
 // change this too. tests/import-guide.test.js checks the examples, and tools/integration/app-check.mjs imports one.
 // Nothing touches the document until initImportGuide().
 
-import { RATING_MIN, RATING_MAX, SLOPE_MIN, SLOPE_MAX } from './courses.js?v=20261229-1';
-import { LOWEST_HOLE, HIGHEST_HOLE } from './prince.js?v=20261229-1';
-import { MOST_PUTTS } from './hole-stats.js?v=20261229-1';
-import { MOST_LOST, MOST_LOST_ROUND } from './lost-balls.js?v=20261229-1';
-import { MISSES, MAX_CLUBS, MAX_NAME, MAX_NOTES, MAX_DISTANCE, MAX_LOFT } from './yardage.js?v=20261229-1';
+import { RATING_MIN, RATING_MAX, SLOPE_MIN, SLOPE_MAX } from './courses.js?v=20261229-3';
+import { LOWEST_HOLE, HIGHEST_HOLE } from './prince.js?v=20261229-3';
+import { MOST_PUTTS } from './hole-stats.js?v=20261229-3';
+import { MOST_LOST, MOST_LOST_ROUND } from './lost-balls.js?v=20261229-3';
+import { MISSES, MAX_CLUBS, MAX_NAME, MAX_NOTES, MAX_DISTANCE, MAX_LOFT } from './yardage.js?v=20261229-3';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 

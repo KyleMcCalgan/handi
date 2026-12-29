@@ -12,17 +12,17 @@
 //   refresh()      shows this page again, if it is the one on screen
 //   keep(value)    remembers it on this phone, or nothing with null
 
-import * as cd from './course-data.js?v=20261229-1';
-import { cleanName, docId, teeKey, myRatingKey, cardFor, effectiveRating, courseHandicap, shotsText } from './courses.js?v=20261229-1';
-import { createCourseSearch, courseListHTML, playedTees } from './course-picker.js?v=20261229-1';
-import { avatar } from './avatar.js?v=20261229-1';
-import { MAX_PLAYERS } from './live.js?v=20261229-1';
-import { friendsFirst, seatPeople, lobbyPlayers, codeText } from './joining.js?v=20261229-1';
-import { createLobby, today } from './lobby.js?v=20261229-1';
-import { showToast, confirmDialog } from './dialog.js?v=20261229-1';
-import { isInstalled } from './offline.js?v=20261229-1';
-import { fits, formatOf, hasPoints, inPairs, mayPair, ownPointsLine } from './formats.js?v=20261229-1';
-import { buildFormat, handicapText, listed, readHandicap, shotsOnTee, withoutShots } from './format-picker.js?v=20261229-1';
+import * as cd from './course-data.js?v=20261229-3';
+import { cleanName, docId, teeKey, myRatingKey, cardFor, effectiveRating, courseHandicap, shotsText } from './courses.js?v=20261229-3';
+import { createCourseSearch, courseListHTML, playedTees } from './course-picker.js?v=20261229-3';
+import { avatar } from './avatar.js?v=20261229-3';
+import { MAX_PLAYERS } from './live.js?v=20261229-3';
+import { friendsFirst, seatPeople, lobbyPlayers, codeText } from './joining.js?v=20261229-3';
+import { createLobby, today } from './lobby.js?v=20261229-3';
+import { showToast, confirmDialog } from './dialog.js?v=20261229-3';
+import { isInstalled } from './offline.js?v=20261229-3';
+import { fits, formatOf, hasPoints, inPairs, mayPair, ownPointsLine } from './formats.js?v=20261229-3';
+import { buildFormat, handicapText, listed, readHandicap, shotsOnTee, withoutShots } from './format-picker.js?v=20261229-3';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);

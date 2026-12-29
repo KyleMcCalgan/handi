@@ -1,9 +1,9 @@
 // The help for a game (js/game-helper.js) on the hole screen, folded behind an "i" until somebody opens it, and the last hole for
 // people who follow the round on their own phone. The looks are in css/games.css (.gh-*). js/live-view.js hears data-live-helper.
 
-import { playGame, formatOf } from './formats.js?v=20261229-1';
-import { rulesButton } from './format-picker.js?v=20261229-1';
-import { lastResult } from './game-helper.js?v=20261229-1';
+import { playGame, formatOf } from './formats.js?v=20261229-3';
+import { rulesButton } from './format-picker.js?v=20261229-3';
+import { lastResult } from './game-helper.js?v=20261229-3';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const KEY = 'handi-game-help'; // 'open' or 'folded', on this device

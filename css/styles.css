@@ -5145,26 +5145,101 @@ body.on-play .offline-bar {
   margin-top: 6px;
   font-size: 20px;
 }
-#pictureBody img {
+.share-btn {
+  gap: 7px;
+  align-items: center;
+  min-height: 44px;
+  white-space: nowrap;
+}
+.share-btn svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* the Share window: the pictures, what to send, and one of them larger */
+.share-shots {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 12px;
+  height: min(216px, 28vh);
+  margin-bottom: 14px;
+}
+.share-shots button {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.share-shots img {
   display: block;
   max-width: 100%;
-  max-height: 58vh;
-  max-height: 58dvh;
-  margin: 0 auto;
+  max-height: min(216px, 28vh);
   border: 1px solid var(--border);
+  border-radius: 9px;
+}
+.share-shots p {
+  display: grid;
+  place-items: center;
+  margin: 0;
+  border: 1px dashed #b9cabd;
   border-radius: 12px;
+  color: #566a5e;
 }
-#pictureBody .hint {
-  margin: 12px 0;
+.share-options {
+  display: grid;
+  gap: 8px;
 }
-.jn-send {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
+.share-options .toggle {
+  padding: 11px 13px;
+  cursor: pointer;
 }
-.jn-send .btn {
-  flex: 1 1 140px;
+.share-options .toggle:has(:disabled) {
+  cursor: default;
+}
+.share-options input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+}
+.share-options :is(strong, small) {
+  display: block;
+}
+.share-options strong {
+  font-size: 15px;
+}
+.share-options small {
+  color: #566a5e;
+  font-size: 13px;
+  line-height: 1.35;
+}
+#pictureBody > .btn {
+  justify-content: center;
+  width: 100%;
   min-height: 48px;
+  margin-top: 14px;
+}
+.big .share-shots {
+  display: block;
+  height: auto;
+  margin: 0;
+}
+.big .share-shots img {
+  max-height: 66vh;
+  max-height: 66dvh;
+  margin: 0 auto;
+}
+.big :is(.share-options, .share-go),
+#pictureBody:not(.big) .share-back {
+  display: none;
 }
 .live-home-actions {
   display: flex;

@@ -153,6 +153,8 @@ Each card has **one** link and one code, which are the same thing: 8 letters and
 
 ### The picture, for people without Handi
 
+(Since 29 December 2026: **Share**, at any time and with a second picture of the game; see `status-and-next-steps.md`.)
+
 After the round, **Share picture** opens the phone's own share menu (WhatsApp and so on) with a picture and this caption:
 
 > Our round at Royal Durban. Join Handi to see the full scorecard and add your score to your rounds: *link*

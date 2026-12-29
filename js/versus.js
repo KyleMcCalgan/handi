@@ -10,8 +10,8 @@
 //   game      decided games only. Whoever stands higher in it did better, and the same score is halved. On one side in
 //             pairs you play together, and it is that side which won or lost
 
-import { GONE } from './live.js?v=20261229-1';
-import { standing } from './formats.js?v=20261229-1';
+import { GONE } from './live.js?v=20261229-3';
+import { standing } from './formats.js?v=20261229-3';
 
 export const ENOUGH = 3; // rounds before anything is said about who is tough or who you play most with
 

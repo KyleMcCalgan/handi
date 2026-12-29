@@ -1,14 +1,16 @@
-// The picture of a finished scorecard, drawn on the phone and never uploaded. It has to be readable in a chat, so it
+// The picture of a scorecard, during a round or after it, drawn on the phone and never uploaded. It has to be readable in a chat, so it
 // holds only the course, date, pars, short names, strokes and totals, the game and its result, and the code to join with
 // and where. Never the handicap shots.
 //   pictureOf(card, code, site)   what goes on it (pure, tests/scorecard-image.test.js)
 //   drawPicture(picture)          a Promise of a PNG Blob
 //   captionFor(card, link)        the text sent with it
+// The picture of the game, hole by hole, is in js/game-image.js.
 
-import { totals, holeNumber } from './live.js?v=20261229-1';
-import { markOf } from './marks.js?v=20261229-1';
-import { codeText } from './codes.js?v=20261229-1';
-import { shortNames, standing } from './formats.js?v=20261229-1';
+import { totals, holeNumber } from './live.js?v=20261229-3';
+import { markOf } from './marks.js?v=20261229-3';
+import { codeText } from './codes.js?v=20261229-3';
+import { shortNames, standing } from './formats.js?v=20261229-3';
+import { WIDE, EDGE, HEAD, newPicture, longDate } from './picture-draw.js?v=20261229-3';
 
 export { shortNames };
 
@@ -28,7 +30,7 @@ export function pictureOf(card, code = '', site = '') {
   const nines = card.holes === 18 ? [range(0, 9), range(9, 18)] : [range(0, 9)];
   return {
     course: card.courseName,
-    date: new Date(card.date + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }),
+    date: longDate(card.date),
     players: names.map((name, p) => {
       const t = totals(card, p);
       const part = t.holes && t.holes < card.holes ? `${t.holes} holes` : '';
@@ -57,10 +59,6 @@ export const pictureName = (card) => `${card.courseName.toLowerCase().replace(/[
 
 /* ------------------------------------------------------------- drawing */
 
-const WIDE = 1080;
-const EDGE = 48;
-const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
-const FACES = [['#215a42', '#fff'], ['#f6dfb4', '#6f4a10'], ['#cfdff3', '#28507f'], ['#f3d2cb', '#863526']];
 // the colours of .mk in css/styles.css
 const MARKS = {
   u1: { fill: '#e3f3e8', line: '#2b7955', ink: '#215a42' },
@@ -73,36 +71,13 @@ const MARKS = {
 };
 const ROW = 64;
 const PLAYER = 92;
-const HEAD = 224;
 const BAND = 136;
 const FOOT = 196;
 
 export function drawPicture(picture) {
   const { players, game, nines, code } = picture;
   const table = ROW * (2 + players.length);
-  const canvas = document.createElement('canvas');
-  canvas.width = WIDE;
-  canvas.height = HEAD + 32 + PLAYER * players.length + 24 + (game.result ? BAND + 32 : 0) + nines.length * (table + 32) + (code ? FOOT : 72);
-  const g = canvas.getContext('2d');
-  const box = (x, y, w, h, r) => {
-    g.beginPath();
-    g.moveTo(x + r, y);
-    g.arcTo(x + w, y, x + w, y + h, r);
-    g.arcTo(x + w, y + h, x, y + h, r);
-    g.arcTo(x, y + h, x, y, r);
-    g.arcTo(x, y, x + w, y, r);
-    g.closePath();
-  };
-  /** Text on its middle line, made smaller until it fits `most`. */
-  const text = (value, x, y, { size = 30, weight = 400, colour = '#16261f', align = 'left', most = 0 } = {}) => {
-    g.fillStyle = colour;
-    g.textAlign = align;
-    g.textBaseline = 'middle';
-    let at = size;
-    do g.font = `${weight} ${at}px ${FONT}`;
-    while (most && at > 16 && g.measureText(value).width > most && (at -= 2));
-    g.fillText(value, x, y);
-  };
+  const { g, box, text, green, face, head, png } = newPicture(HEAD + 32 + PLAYER * players.length + 24 + (game.result ? BAND + 32 : 0) + nines.length * (table + 32) + (code ? FOOT : 72));
   /** A score's mark (js/marks.js): circles under par, squares over, one for each shot. */
   const badge = (mark, x, y) => {
     const { fill, line } = MARKS[mark];
@@ -131,47 +106,13 @@ export function drawPicture(picture) {
       g.stroke();
     }
   };
-  const green = (x, y, w, h) => {
-    const fill = g.createLinearGradient(x, y, x + w, y + h);
-    fill.addColorStop(0, '#123e2d');
-    fill.addColorStop(1, '#2b7955');
-    return fill;
-  };
-
-  g.fillStyle = '#f5f7f4';
-  g.fillRect(0, 0, WIDE, canvas.height);
-
-  // course and date, with Handi's flag
-  g.fillStyle = green(0, 0, WIDE, HEAD);
-  g.fillRect(0, 0, WIDE, HEAD);
-  g.fillStyle = '#d6edcc';
-  box(EDGE, 34, 48, 48, 12);
-  g.fill();
-  g.strokeStyle = '#20533c';
-  g.lineWidth = 4;
-  g.lineJoin = g.lineCap = 'round';
-  g.beginPath();
-  g.moveTo(EDGE + 16, 72);
-  g.lineTo(EDGE + 16, 44);
-  g.lineTo(EDGE + 35, 44);
-  g.lineTo(EDGE + 29, 51);
-  g.lineTo(EDGE + 35, 58);
-  g.lineTo(EDGE + 16, 58);
-  g.stroke();
-  text('Handi', EDGE + 62, 59, { size: 32, weight: 800, colour: '#fff' });
-  text(picture.date, WIDE - EDGE, 59, { size: 28, colour: '#cfe5d5', align: 'right' });
-  text(picture.course, EDGE, 150, { size: 64, weight: 800, colour: '#fff', most: WIDE - 2 * EDGE });
+  head(picture.course, picture.date);
 
   // the totals
   let y = HEAD + 32;
   players.forEach((x, p) => {
-    const [fill, ink] = FACES[p];
     const middle = y + PLAYER / 2;
-    g.fillStyle = fill;
-    g.beginPath();
-    g.arc(EDGE + 34, middle, 34, 0, Math.PI * 2);
-    g.fill();
-    text([...x.name.trim()][0]?.toUpperCase() || '?', EDGE + 34, middle + 1, { size: 32, weight: 800, colour: ink, align: 'center' });
+    face(x.name, p, EDGE + 34, middle, 34);
     text(x.name, EDGE + 90, middle, { size: 40, weight: 700, most: 420 });
     text(x.note, WIDE - EDGE - 140, middle, { size: 30, colour: '#566a5e', align: 'right' });
     text(x.total, WIDE - EDGE, middle, { size: 60, weight: 800, align: 'right' });
@@ -234,5 +175,5 @@ export function drawPicture(picture) {
     text(code, EDGE + inner - 32, y + 63, { size: 54, weight: 800, colour: '#fff', align: 'right', most: 360 });
   } else text('Scored with Handi', WIDE / 2, y + 12, { size: 26, colour: '#718178', align: 'center' });
 
-  return new Promise((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('The picture could not be drawn.'))), 'image/png'));
+  return png();
 }

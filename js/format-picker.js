@@ -14,8 +14,8 @@
 // The points have a window of their own, which js/live-start.js also opens by itself: points({ type, holes, points, done(points) }).
 // Closing a window in any other way changes nothing. `host` is { open(id), close(id), closeHelp() }.
 
-import { FORMATS, GROUPS, LEAST_SHOTS, MOST_SHOTS, OUTCOMES, formatOf, fits, hasPoints, hasShots, inPairs, mayPair, newFormat, number, ownPointsLine, pointsOf, readFormat, toShots, writePoints } from './formats.js?v=20261229-1';
-import { RATING_MIN, blockFor, effectiveRating } from './courses.js?v=20261229-1';
+import { FORMATS, GROUPS, LEAST_SHOTS, MOST_SHOTS, OUTCOMES, formatOf, fits, hasPoints, hasShots, inPairs, mayPair, newFormat, number, ownPointsLine, pointsOf, readFormat, toShots, writePoints } from './formats.js?v=20261229-3';
+import { RATING_MIN, blockFor, effectiveRating } from './courses.js?v=20261229-3';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);

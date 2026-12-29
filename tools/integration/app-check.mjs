@@ -1890,6 +1890,7 @@ await t('joining: the friend gets a badge and an invite on Home, joins, and sees
   await until(() => /You are Ann\. Scores arrive/.test(text(S)), 'the card');
   assert.ok(q('.cards-badge').hidden);
   assert.ok(!q('[data-live-continue], [data-live-correct], [data-card-delete], [data-join=remove]', S), 'nothing only the owner may do');
+  assert.ok(q('[data-join=picture]', S), 'everybody on the card can share it');
   assert.match(text($('liveHome')), /^$/, 'Home does not offer to continue it');
 });
 
@@ -2019,11 +2020,29 @@ await t('joining: the owner shares a picture of the finished card, with the link
   URL.revokeObjectURL = () => {};
   const phone = { canShare: () => true, share: async (x) => void shared.push(x) };
   for (const [k, value] of Object.entries(phone)) Object.defineProperty(navigator, k, { value, configurable: true });
-  click(await until(() => q('[data-join=picture]', S), 'Share picture'));
+  localStorage.removeItem('handi-share-code');
+  click(await until(() => q('[data-join=picture]', S), 'Share'));
   await until(() => $('pictureOverlay').classList.contains('show') || q('.dlg'), 'the picture');
   assert.equal(text(q('.dlg')), '');
   const code = await codeNow();
   assert.ok(drawn.includes('Royal Durban Golf Club') && drawn.includes(code.slice(0, 4) + ' ' + code.slice(4)) && drawn.includes('90'), drawn.join('|'));
+  // the code can be left off, which is remembered, and then the link is not in the message
+  const box = (key) => q(`#pictureBody [data-share=${key}]`);
+  const choose = (key, on) => { box(key).checked = on; box(key).dispatchEvent(new window.Event('change', { bubbles: true })); };
+  assert.ok(!box('game') && box('code').checked, 'no game on this card, and the code is on');
+  choose('card', false);
+  assert.ok(q('#pictureBody .share-go').disabled, 'nothing to send');
+  choose('card', true);
+  choose('code', false);
+  click(q('#pictureBody [data-join=picture-share]'));
+  await until(() => shared.length === 1, 'the first one');
+  assert.equal(shared[0].text, 'Our round at Royal Durban Golf Club.');
+  assert.equal(shared.pop().files.length, 1);
+  await until(() => !$('pictureOverlay').classList.contains('show'), 'it to close');
+  click(q('[data-join=picture]', S));
+  await until(() => $('pictureOverlay').classList.contains('show'), 'the pictures again');
+  assert.equal(box('code').checked, false, 'the choice is remembered');
+  choose('code', true);
   click(q('#pictureBody [data-join=picture-share]'));
   await until(() => !$('pictureOverlay').classList.contains('show'), 'it to close');
   assert.match(shared[0].files[0].name, /^royal-durban-golf-club-.*\.png$/);
@@ -3612,7 +3631,7 @@ await t('versus: cards you scored and joined count by account, on the tab and on
   const friend = await until(() => /2 rounds together/.test(text($('versusBody'))) && $('vsFriend-u8'), 'Ann on the tab');
   assert.equal(qa('#versusBody [data-vs-friend]').length, 1, 'neither the stranger nor a friend you never played with');
   assert.match(text(friend), /Ann <b>Bold<\/b>2 rounds together, last 08\/11\/2026Won 1, lost 1 on strokes · on average levelWon 1, lost 0 in games/);
-  assert.match(text($('versusBody')), /On one scorecard somebody has no account linked/);
+  await until(() => /On one scorecard somebody has no account linked/.test(text($('versusBody'))), 'the last card to be looked up');
   assert.ok(!q('#versusBody .statbox'), 'nothing stands out after two rounds');
   snap('versus');
   click(friend);

@@ -1,8 +1,19 @@
 # Status and next steps
 
-Last updated 28 December 2026. The live site is version `20261228-3`. The published Firestore rules match `firestore.rules`.
+Last updated 29 December 2026. The live site is version `20261229-3`. The published Firestore rules match `firestore.rules`.
 
 ## Done
+
+### Sharing at any time (29 December 2026)
+
+Published 29 December 2026, version 20261229-3. No new data and no new Firestore rules.
+
+| Area | What exists now |
+| --- | --- |
+| The button | **Share** at the top of every scorecard, during a round and after it, for its owner and everybody who joined (`shareButton` in `js/join-view.js`). Not while correcting a card. |
+| The window | Both pictures, and a box for each: the scorecard, the game, and for the owner **Show the join code**. Without the code there is no link in the message either. That last choice is kept on the device (`handi-share-code`). A tap on a picture shows it larger. On a computer the pictures are downloaded and the text is copied. |
+| The game's picture | `js/game-image.js`: a line for each hole, for all 14 games. It says that a game has handicap shots, never how many; a net score is left out of strokeplay and best ball. |
+| Drawing | Every picture is drawn before the window opens, because a phone only opens its share menu straight after a tap. `js/picture-draw.js` has what the two have in common. |
 
 ### The wolf of the last two holes (29 December 2026)
 
@@ -241,7 +252,7 @@ Deployed for testing on real phones. No Firestore rules changed.
 
 | Area | What exists now |
 | --- | --- |
-| Share picture | On the owner's finished scorecard. The picture is drawn on the phone (`js/scorecard-image.js`) and shown first, because a phone only opens its share menu straight after a tap. Then **Share picture** and **Send link**. On a computer: **Download picture**, which also copies the text, and **Copy link**. |
+| Share | See "Sharing at any time" above. |
 | On the picture | Course, date, short names, totals against par, strokes per hole with birdie and bogey marks, the code and Handi's address. With the link turned off it goes without a code. |
 | Signing up | A link opened while signed out says a scorecard is waiting and starts on Create account. Somebody who has an account is moved to Sign in. The link is also kept on the device for a day (`handi.join`), for somebody who closes the page on the way. |
 | Firestore rules | Not changed. |

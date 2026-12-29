@@ -18,28 +18,28 @@
 //   go(sub, history)          '' | hole number | 'card' | 'finish'
 //   leave(), openCard(id, history)
 //   scoring(id, card, guests), ended(id, uids), handedOver(id)   showing friends that you play (js/playing-share.js)
-//   begun(id, card, friends, invited), share(id, kind), friends(), picker   joining (js/join-view.js)
+//   begun(id, card, friends, invited), share(id, kind), shareButton(id), friends(), picker   joining (js/join-view.js)
 //   formatPicker, shared(uid)   the game the group plays (js/format-picker.js, js/live-start.js)
 
-import * as cd from './course-data.js?v=20261229-1';
-import * as sc from './scorecards-firebase.js?v=20261229-1';
-import * as lv from './live.js?v=20261229-1';
-import { cardPart, withCardPart } from './played.js?v=20261229-1';
-import { describeError } from './firebase.js?v=20261229-1';
-import { cardFor, myRatingKey } from './courses.js?v=20261229-1';
-import { readKept, keep, deviceId } from './live-store.js?v=20261229-1';
-import { noteLive } from './splash.js?v=20261229-1';
-import { createLiveStart } from './live-start.js?v=20261229-1';
-import { avatar } from './avatar.js?v=20261229-1';
-import { cardTable, showSwitch, focusAgain } from './scorecards-view.js?v=20261229-1';
-import { buildFormat, handicapText, readHandicap, shotsOnTee } from './format-picker.js?v=20261229-1';
-import { waitingHTML, needsIndex, sheetHTML, resultHTML } from './format-view.js?v=20261229-1';
-import { boardHTML, bingoMark, newUi, everybodyIn, current, partsOf, entryStyle } from './hole-view.js?v=20261229-1';
-import { showToast, confirmDialog, alertDialog, withUndo } from './dialog.js?v=20261229-1';
-import { gameHelp } from './game-helper.js?v=20261229-1';
-import { spoken, setHelpOpen } from './game-helper-view.js?v=20261229-1';
-import { ballsText } from './lost-balls.js?v=20261229-1';
-import { savedText } from './connection.js?v=20261229-1';
+import * as cd from './course-data.js?v=20261229-3';
+import * as sc from './scorecards-firebase.js?v=20261229-3';
+import * as lv from './live.js?v=20261229-3';
+import { cardPart, withCardPart } from './played.js?v=20261229-3';
+import { describeError } from './firebase.js?v=20261229-3';
+import { cardFor, myRatingKey } from './courses.js?v=20261229-3';
+import { readKept, keep, deviceId } from './live-store.js?v=20261229-3';
+import { noteLive } from './splash.js?v=20261229-3';
+import { createLiveStart } from './live-start.js?v=20261229-3';
+import { avatar } from './avatar.js?v=20261229-3';
+import { cardTable, showSwitch, focusAgain } from './scorecards-view.js?v=20261229-3';
+import { buildFormat, handicapText, readHandicap, shotsOnTee } from './format-picker.js?v=20261229-3';
+import { waitingHTML, needsIndex, sheetHTML, resultHTML } from './format-view.js?v=20261229-3';
+import { boardHTML, bingoMark, newUi, everybodyIn, current, partsOf, entryStyle } from './hole-view.js?v=20261229-3';
+import { showToast, confirmDialog, alertDialog, withUndo } from './dialog.js?v=20261229-3';
+import { gameHelp } from './game-helper.js?v=20261229-3';
+import { spoken, setHelpOpen } from './game-helper-view.js?v=20261229-3';
+import { ballsText } from './lost-balls.js?v=20261229-3';
+import { savedText } from './connection.js?v=20261229-3';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -492,7 +492,7 @@ export function createLive(root, host) {
 
   /* ------------------------------------------------------------- screens */
 
-  const head = (title, small) => `<header class="flow-head"><div class="flow-title"><h2>${esc(title)}</h2><span class="hint">${small}</span></div>
+  const head = (title, small, more = '') => `<header class="flow-head"><div class="flow-title"><h2>${esc(title)}</h2><span class="hint">${small}</span></div>${more}
     <button class="iconbtn" type="button" data-live-close aria-label="${fix ? 'Close without saving' : 'Close. The round is kept'}">×</button></header>`;
   const page = (cls, top, body, foot) => {
     root.innerHTML = `<div class="flow live ${cls}">${top}<div class="flow-body">${body}${error ? `<div class="rs-error" role="alert">${esc(error)}</div>` : ''}</div><footer class="flow-foot"><div class="flow-actions">${foot}</div></footer></div>`;
@@ -534,7 +534,7 @@ export function createLive(root, host) {
     const { card } = at();
     page(
       'live-card',
-      head(card.courseName, fix ? 'Correcting the scorecard. Tap a hole to change it' : 'Tap a hole to go to it'),
+      head(card.courseName, fix ? 'Correcting the scorecard. Tap a hole to change it' : 'Tap a hole to go to it', fix ? '' : host.shareButton(live.id)),
       `${sheetHTML(card, showSwitch(card, show) + cardTable(card, { esc, signed, chosen: card.extras ? show : 'strokes', tap: true }), { shown: sheet, edit: true })}${fix ? '' : host.share(live.id)}`,
       `<button type="button" class="btn" data-live-go="${lv.holeNumber(card, card.hole)}">Hole ${lv.holeNumber(card, card.hole)}</button><button type="button" class="btn primary" data-live-finish>${fix ? 'Check and save' : 'Check and finish'}</button>`,
     );

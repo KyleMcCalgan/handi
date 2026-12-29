@@ -7,12 +7,12 @@
 //   esc, signed, dateShort
 // Its buttons (data-live-continue, data-live-correct, data-card-delete, data-round-go) are heard by js/app.js.
 
-import { totals, countsLost, holeNumber, lastHolePlayed, roundIdFor, roundMinutes, sectionMinutes, SECTION, durationText } from './live.js?v=20261229-1';
-import { markHTML } from './marks.js?v=20261229-1';
-import { ballsText } from './lost-balls.js?v=20261229-1';
-import { greensHit } from './hole-stats.js?v=20261229-1';
-import { partsHTML } from './pace-view.js?v=20261229-1';
-import { sheetHTML, gameName } from './format-view.js?v=20261229-1';
+import { totals, countsLost, holeNumber, lastHolePlayed, roundIdFor, roundMinutes, sectionMinutes, SECTION, durationText } from './live.js?v=20261229-3';
+import { markHTML } from './marks.js?v=20261229-3';
+import { ballsText } from './lost-balls.js?v=20261229-3';
+import { greensHit } from './hole-stats.js?v=20261229-3';
+import { partsHTML } from './pace-view.js?v=20261229-3';
+import { sheetHTML, gameName } from './format-view.js?v=20261229-3';
 
 const SHOWS = [['strokes', 'Strokes'], ['putts', 'Putts'], ['fairways', 'Fairways'], ['lost', 'Lost']];
 let host = null;
@@ -108,10 +108,10 @@ function cardHTML(card) {
   const playing = card.status === 'playing';
   const actions = [
     host.hasRound(card.id) ? `<button type="button" class="btn" data-round-go="${e(roundIdFor(card.id))}">My round</button>` : '',
-    entry ? '' : playing ? `<button type="button" class="btn primary" data-live-continue="${e(card.id)}">Continue round</button>` : `<button type="button" class="btn" data-live-correct="${e(card.id)}">Correct scores</button><button type="button" class="btn primary" data-join="picture" data-card="${e(card.id)}">Share picture</button>`,
+    entry ? '' : playing ? `<button type="button" class="btn primary" data-live-continue="${e(card.id)}">Continue round</button>` : `<button type="button" class="btn" data-live-correct="${e(card.id)}">Correct scores</button>`,
   ];
   const foot = entry ? `<button type="button" class="btn" data-join="leave" data-card="${e(card.id)}">Remove from my scorecards</button>` : `<button type="button" class="btn danger" data-card-delete="${e(card.id)}">Delete scorecard</button>`;
-  return `<div class="rd">${back}<div class="rd-actions">${actions.join('')}</div></div>${entry ? host.joining.mineHTML(card.id) : ''}
+  return `<div class="rd">${back}${entry && !entry.joined ? '' : host.joining.shareButton(card.id)}</div>${actions.some(Boolean) ? `<div class="rd-actions">${actions.join('')}</div>` : ''}${entry ? host.joining.mineHTML(card.id) : ''}
     <section class="panel"><h2 class="rd-course">${e(card.courseName)}</h2>
       <div class="hint">${e([host.dateShort(card.date), card.holes === 9 ? (card.first === 10 ? 'back nine' : '9 holes') : '18 holes', stateText(card), timeText(card), entry ? `Scored by ${entry.ownerName}` : ''].filter(Boolean).join(' · '))}</div>${waitingPill(card)}
       ${sheetHTML(card, showSwitch(card, show) + cardTable(card, { ...host, chosen: card.extras ? show : 'strokes' }), { shown: sheet })}${partsText(card)}</section>
