@@ -9,11 +9,11 @@
 //   openFriend(uid), openCard(id), esc, dateShort
 // Buttons have an id, by which js/friends.js and draw() below give the focus back after a redraw.
 
-import { versusAll, toAsk, mostOften, standouts } from './versus.js?v=20261229-3';
-import { createClaims } from './versus-claims.js?v=20261229-3';
-import { claimsOn } from './versus-firebase.js?v=20261229-3';
-import { readKept, keep } from './live-store.js?v=20261229-3';
-import { avatar } from './friends-list.js?v=20261229-3';
+import { versusAll, toAsk, mostOften, standouts } from './versus.js?v=20261229-4';
+import { createClaims } from './versus-claims.js?v=20261229-4';
+import { claimsOn } from './versus-firebase.js?v=20261229-4';
+import { readKept, keep } from './live-store.js?v=20261229-4';
+import { avatar } from './friends-list.js?v=20261229-4';
 
 const LATEST = 5; // rounds listed on a friend's page
 const $ = (id) => document.getElementById(id);

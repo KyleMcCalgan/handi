@@ -17,19 +17,19 @@
 // there when something changes. A round that has not started has only a code (js/lobby.js): whoever joins it waits on the
 // Join page, and the scorer's phone invites them to the card when it starts. Buttons anywhere with data-join="<action>" are heard here.
 
-import * as cd from './course-data.js?v=20261229-3';
-import * as sc from './scorecards-firebase.js?v=20261229-3';
-import * as jn from './joining.js?v=20261229-3';
-import { cardPart } from './played.js?v=20261229-3';
-import { pictureOf, drawPicture, captionFor, pictureName } from './scorecard-image.js?v=20261229-3';
-import { gamePictureOf, drawGamePicture } from './game-image.js?v=20261229-3';
-import { formatOf } from './formats.js?v=20261229-3';
-import { newCode } from './codes.js?v=20261229-3';
-import { MAX_PLAYERS, handicapOf, playerRound, roundIdFor, saveKind } from './live.js?v=20261229-3';
-import { describeError } from './firebase.js?v=20261229-3';
-import { avatar } from './avatar.js?v=20261229-3';
-import { showToast, confirmDialog, alertDialog } from './dialog.js?v=20261229-3';
-import { savedText, askAgain } from './connection.js?v=20261229-3';
+import * as cd from './course-data.js?v=20261229-4';
+import * as sc from './scorecards-firebase.js?v=20261229-4';
+import * as jn from './joining.js?v=20261229-4';
+import { cardPart } from './played.js?v=20261229-4';
+import { pictureOf, drawPicture, captionFor, pictureName } from './scorecard-image.js?v=20261229-4';
+import { gamePictureOf, drawGamePicture } from './game-image.js?v=20261229-4';
+import { formatOf } from './formats.js?v=20261229-4';
+import { newCode } from './codes.js?v=20261229-4';
+import { MAX_PLAYERS, handicapOf, playerRound, roundIdFor, saveKind } from './live.js?v=20261229-4';
+import { describeError } from './firebase.js?v=20261229-4';
+import { avatar } from './avatar.js?v=20261229-4';
+import { showToast, confirmDialog, alertDialog } from './dialog.js?v=20261229-4';
+import { savedText, askAgain } from './connection.js?v=20261229-4';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);

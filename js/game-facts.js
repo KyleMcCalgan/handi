@@ -5,8 +5,8 @@
 // Only holes that count are in it, so it can be asked during a round. Players are places on the card (0 to 3). `i` is a hole
 // counted from 0 and `hole` its number on the card.
 
-import { standing, playGame, wolfOn, wolfAlone, BLIND } from './formats.js?v=20261229-3';
-import { holeNumber } from './live.js?v=20261229-3';
+import { standing, playGame, wolfOn, wolfAlone, BLIND } from './formats.js?v=20261229-4';
+import { holeNumber } from './live.js?v=20261229-4';
 
 const range = (n) => Array.from({ length: n }, (_, i) => i);
 

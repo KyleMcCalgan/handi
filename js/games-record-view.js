@@ -7,7 +7,7 @@
 // Names and courses are other people's words: they are escaped where they go into HTML and nowhere else. Buttons have an id,
 // by which draw() gives the focus back.
 
-import { YOU, ENOUGH, ENOUGH_HOLES, HOWS, SOURCES, SCORES, readGames, overall, wolfRecord, skinsRecord, matchRecord, ranked } from './games-record.js?v=20261229-3';
+import { YOU, ENOUGH, ENOUGH_HOLES, HOWS, SOURCES, SCORES, readGames, overall, wolfRecord, skinsRecord, matchRecord, ranked } from './games-record.js?v=20261229-4';
 
 const $ = (id) => document.getElementById(id);
 const SHOWN = 5; // rows of a list before "Show all"

@@ -1,9 +1,9 @@
 // The stats of the game under its holes on a scorecard (js/format-view.js): bars, small tables and a few facts. The sums are in
 // js/game-card-stats.js and the looks in css/games.css (.gt-*). Names are not to be trusted: everything with one in it is escaped.
 
-import { cardStats } from './game-card-stats.js?v=20261229-3';
-import { gameNames, listed, number } from './formats.js?v=20261229-3';
-import { avatar } from './avatar.js?v=20261229-3';
+import { cardStats } from './game-card-stats.js?v=20261229-4';
+import { gameNames, listed, number } from './formats.js?v=20261229-4';
+import { avatar } from './avatar.js?v=20261229-4';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const count = (n, one) => `${number(n)} ${one}${n === 1 ? '' : 's'}`;

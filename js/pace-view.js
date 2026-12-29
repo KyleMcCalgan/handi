@@ -8,9 +8,9 @@
 //   esc, dateShort
 // Rows with data-round-go and the button data-live-new are heard by js/app.js.
 
-import { ENOUGH, timedRounds, paceSummary, paceSections, paceByCourse, atCourse, paceByPlayers, paceAndScore } from './pace.js?v=20261229-3';
-import { durationText } from './live.js?v=20261229-3';
-import { lineChart } from './charts.js?v=20261229-3';
+import { ENOUGH, timedRounds, paceSummary, paceSections, paceByCourse, atCourse, paceByPlayers, paceAndScore } from './pace.js?v=20261229-4';
+import { durationText } from './live.js?v=20261229-4';
+import { lineChart } from './charts.js?v=20261229-4';
 
 const $ = (id) => document.getElementById(id);
 const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;

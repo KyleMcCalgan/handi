@@ -222,6 +222,9 @@ Importing adds courses to the shared catalogue when they are new, reuses ones th
 │   ├── formats.js       The games and handicap shots on a live round (pure)
 │   ├── format-picker.js The window to choose and set up a game, and the one for its points
 │   ├── format-view.js   How the game stands, on every page that shows it
+│   ├── game-facts.js    What happened in wolf, skins or matchplay, hole by hole (pure)
+│   ├── game-card-stats.js The stats of the game on one scorecard; game-card-stats-view.js shows them
+│   ├── games-record.js  All your games added up; games-record-view.js is the Games tab of Analysis
 │   ├── scorecards-firebase.js Firestore for scorecards and joining them
 │   ├── joining.js       Who may join as whom, codes and links (pure)
 │   ├── join-view.js     Invites, the Join page, the link and code, Add to my rounds

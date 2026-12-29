@@ -9,10 +9,10 @@
 //   even     what you would win if every player or side in a game won as often as the others
 // Points of wolf are only added up over rounds that were played for the same points.
 
-import { placeOf, ENOUGH } from './versus.js?v=20261229-3';
-import { GONE } from './live.js?v=20261229-3';
-import { FORMATS, pointsOf, hasOwnPoints } from './formats.js?v=20261229-3';
-import { gameFacts } from './game-facts.js?v=20261229-3';
+import { placeOf, ENOUGH } from './versus.js?v=20261229-4';
+import { GONE } from './live.js?v=20261229-4';
+import { FORMATS, pointsOf, hasOwnPoints } from './formats.js?v=20261229-4';
+import { gameFacts } from './game-facts.js?v=20261229-4';
 
 export { ENOUGH };
 export const ENOUGH_HOLES = 8; // holes before a rate per hole is ranked or named

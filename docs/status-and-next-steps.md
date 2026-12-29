@@ -1,8 +1,22 @@
 # Status and next steps
 
-Last updated 29 December 2026. The live site is version `20261229-3`. The published Firestore rules match `firestore.rules`.
+Last updated 29 December 2026. The live site is version `20261229-4`. The published Firestore rules match `firestore.rules`.
 
 ## Done
+
+### Stats of the games (29 December 2026)
+
+No new data, no extra reading and no new Firestore rules: everything is worked out from the scorecards.
+
+| Area | What exists now |
+| --- | --- |
+| The facts | `gameFacts()` in `js/game-facts.js`: what happened in a game of wolf, skins or matchplay, hole by hole. Everything below counts it up. To add a game: its facts there (`TOLD`), then the two below. |
+| On a scorecard | Under the holes of the game, from three holes on, during a round too. Wolf: where the points came from, who picked whom, the record as the wolf. Skins: the pots, and the scores that won them. Matchplay: the lead hole by hole, runs, and whose score counted in pairs. `js/game-card-stats.js`, `js/game-card-stats-view.js`. |
+| The Games tab | Analysis -> Games (`analysis/games`): Overview over every kind of game, and a part each for Wolf, Skins and Matchplay. `js/games-record.js`, `js/games-record-view.js`. |
+| What counts | Finished scorecards you played on, with the game played out. A game with a hole missing is left out, and Overview says how many. |
+| Who is who | You by your place on the card, everybody else by the name on it, because most never link an account. "Jamie" and "Jamie S" are two people. |
+| Points | Wolf points are only added up over rounds played for the same points. Who won never comes from points, because a group can make a win worth nothing. |
+| Best and most | Only from three games or eight holes on, and not when it is shared. |
 
 ### Sharing at any time (29 December 2026)
 

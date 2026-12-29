@@ -13,12 +13,12 @@
 // data-live-balls="player:lost", data-live-more, data-live-more-putts, data-live-cur, data-live-fix, data-live-part, data-live-result,
 // data-live-wolf, data-live-pick, data-live-later, data-live-bingo + data-player.
 
-import { playGame, standing, gameNames, fullNames, listed, shotsOn, net, wolfOn, wolfKnown, markOn, wolfOrder, wolfAlone, BLIND, pointsOf, hasOwnPoints, number } from './formats.js?v=20261229-3';
-import { cardBefore, scoreWords } from './game-helper.js?v=20261229-3';
-import { helpHTML } from './game-helper-view.js?v=20261229-3';
-import { avatar } from './avatar.js?v=20261229-3';
-import { totals, resultName, holeNumber, MOST_STROKES } from './live.js?v=20261229-3';
-import { markHTML } from './marks.js?v=20261229-3';
+import { playGame, standing, gameNames, fullNames, listed, shotsOn, net, wolfOn, wolfKnown, markOn, wolfOrder, wolfAlone, BLIND, pointsOf, hasOwnPoints, number } from './formats.js?v=20261229-4';
+import { cardBefore, scoreWords } from './game-helper.js?v=20261229-4';
+import { helpHTML } from './game-helper-view.js?v=20261229-4';
+import { avatar } from './avatar.js?v=20261229-4';
+import { totals, resultName, holeNumber, MOST_STROKES } from './live.js?v=20261229-4';
+import { markHTML } from './marks.js?v=20261229-4';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const range = (n) => Array.from({ length: n }, (_, i) => i);

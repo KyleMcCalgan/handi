@@ -2303,7 +2303,7 @@ await t('stats: putts, fairways and greens are in Statistics, with what they are
   assert.match(body, /37\.0putts a round6 full rounds/, body); // three of 36 and three of 38
   assert.match(body, /108 holes in 6 rounds/);
   assert.match(body, /You miss right more often: 0 left, 3 right/);
-  assert.equal(qa('.analysis-tabs button').length, 6, 'no new tab');
+  assert.equal(qa('.analysis-tabs button').length, 7, 'no tab of its own');
   assert.equal(qa('#spChart .dot').length, 6);
   click(q('[data-shot-kind=fairways]'));
   assert.equal(qa('#spChart .dot').length, 3);
@@ -3670,7 +3670,7 @@ await t('versus: who was on a card is kept on the device for that account, and t
   await until(() => /3 rounds together/.test(text($('versusBody'))), 'all three rounds again');
 });
 
-await t('games: the tab adds up the games on your scorecards, by the names on them, and a row opens its card', async () => {
+await t('versus: the Games tab adds up the games on your scorecards, by the names on them, and a row opens its card', async () => {
   const empty = () => Array(36).fill(null);
   const players = ['Vera', 'Gus <i>G</i>'].map((name) => ({ name, teeId: 'white', teeName: 'White' }));
   // Vera takes the first hole and the rest is tied, so the match goes to the last hole and one skin is won
@@ -3687,7 +3687,7 @@ await t('games: the tab adds up the games on your scorecards, by the names on th
   $('grSection-skins').focus();
   click($('grSection-skins'));
   assert.equal(document.activeElement.id, 'grSection-skins', 'the focus is put back after a redraw');
-  assert.match(text(q('#gameStats .gr-hero')), /You took 1 of 1 skin\b/);
+  assert.match(text(q('#gameStats .gr-hero')), /You took 1 of 1 skin(?!s)/);
   snap('games-skins');
   click($('grSection-all'));
   click($('grCard-last-grA'));

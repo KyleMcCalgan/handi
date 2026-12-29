@@ -2,8 +2,8 @@
 // (tests/game-card-stats.test.js). js/game-card-stats-view.js draws them. Players are places on the card (0 to 3), and `hole` is the
 // number on the card. Points can be anything a group chose, also 0, so who won a hole always comes from the winners.
 
-import { gameFacts } from './game-facts.js?v=20261229-3';
-import { net } from './formats.js?v=20261229-3';
+import { gameFacts } from './game-facts.js?v=20261229-4';
+import { net } from './formats.js?v=20261229-4';
 
 const FEWEST = 3; // holes that count, before there is anything to say
 const sum = (a) => a.reduce((s, v) => s + v, 0);
