@@ -8856,3 +8856,365 @@ p.vs-none {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
+/* ---- The Games tab of Analysis (js/games-record-view.js) ---- */
+.gr-chips {
+  gap: 8px;
+  margin: 0 0 16px;
+}
+.gr-chip {
+  min-height: 44px;
+  padding: 5px 16px;
+  color: #4c6156;
+}
+.gr-chip.on {
+  color: #fff;
+}
+.gr-chip:focus-visible,
+.gr-row:focus-visible,
+.gr-more:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+.gr-panel,
+.gr-hero {
+  margin-bottom: 18px;
+}
+.gr-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 0 18px;
+}
+.gr-columns.one {
+  grid-template-columns: minmax(0, 1fr);
+}
+.gr-hero {
+  border: 0;
+  background: linear-gradient(135deg, #174a35, #215f43);
+  color: #fff;
+}
+.gr-top,
+.gr-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.gr-head {
+  margin-bottom: 12px;
+}
+.gr-hero .info-trigger {
+  flex: none;
+  border-color: #ffffff80;
+  background: none;
+  color: #fff;
+}
+.gr-hero .gr-title {
+  margin: 0;
+  color: #fff;
+  font-size: 24px;
+  font-weight: 850;
+  letter-spacing: -0.5px;
+  line-height: 1.2;
+}
+.gr-hero .gr-sub {
+  margin: 6px 0 0;
+  color: #d9eee0;
+  font-size: 14px;
+}
+.gr-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 32px;
+  margin: 18px 0 0;
+}
+.gr-facts:empty {
+  display: none;
+}
+.gr-facts div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.gr-facts dd {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+}
+.gr-facts dt {
+  color: #d9eee0;
+  font-size: 13px;
+}
+.gr-tally {
+  display: flex;
+  gap: 2px;
+  height: 8px;
+  margin: 0 0 10px;
+}
+.gr-hero .gr-tally {
+  height: 12px;
+  margin: 16px 0 0;
+}
+.gr-tally span {
+  min-width: 4px;
+  border-radius: 4px;
+}
+.gr-tally .gr-won {
+  background: var(--green2);
+}
+.gr-tally .gr-tied {
+  background: #cfdad2;
+}
+.gr-tally .gr-lost {
+  background: var(--gold);
+}
+.gr-hero .gr-tally .gr-won {
+  background: #8fd9ac;
+}
+.gr-hero .gr-tally .gr-tied {
+  background: #ffffff66;
+}
+.gr-hero .gr-tally .gr-lost {
+  background: #e7b565;
+}
+.gr-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-top: 14px;
+  color: #d9eee0;
+  font-size: 13px;
+}
+.gr-form ol {
+  display: flex;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gr-form li {
+  display: grid;
+  place-items: center;
+  width: 25px;
+  height: 25px;
+  border-radius: 7px;
+  color: #17382a;
+  font-size: 13px;
+  font-weight: 800;
+}
+.gr-form .gr-won {
+  background: #a5e3bc;
+}
+.gr-form .gr-tied {
+  background: #dfe8e2;
+}
+.gr-form .gr-lost {
+  background: #efc987;
+}
+.gr-boxes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 122px), 1fr));
+  gap: 10px;
+}
+.gr-boxes > div,
+.gr-two > div {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  min-width: 0;
+  padding: 13px 14px;
+  border-radius: 12px;
+  background: #f3f7f3;
+  overflow-wrap: anywhere;
+}
+.gr-boxes small,
+.gr-boxes span,
+.gr-two small {
+  color: #55695e;
+  font-size: 13px;
+}
+.gr-boxes strong {
+  font-size: 18px;
+  letter-spacing: -0.3px;
+  line-height: 1.25;
+}
+.gr-two {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.gr-two b {
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+}
+.gr-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gr-list li + li {
+  border-top: 1px solid #e9efea;
+}
+.gr-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 7px 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  text-align: left;
+}
+button.gr-row:hover {
+  background: #f5f9f5;
+}
+.gr-row > span:first-child {
+  display: grid;
+  flex: 1;
+  gap: 1px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.gr-row strong {
+  font-size: 14px;
+}
+.gr-row small {
+  color: #55695e;
+  font-size: 13px;
+}
+.gr-row b {
+  flex: none;
+  max-width: 45%;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.gr-rank {
+  display: inline-block;
+  min-width: 20px;
+  color: #55695e;
+  font-variant-numeric: tabular-nums;
+}
+.gr-go {
+  flex: none;
+  color: #55695e;
+  font-size: 18px;
+  font-style: normal;
+}
+.gr-meter {
+  display: block;
+  height: 8px;
+  margin: 0 0 10px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: #e9f0ea;
+}
+.gr-meter em {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: #9dbfa9;
+}
+.gr-meter .gr-you {
+  background: var(--green2);
+}
+.gr-tag {
+  padding: 3px 10px;
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: 750;
+}
+.gr-tag.gr-won {
+  background: var(--mint);
+  color: var(--green);
+}
+.gr-tag.gr-tied {
+  background: #eceeec;
+  color: #46584e;
+}
+.gr-tag.gr-lost {
+  background: #f8ecd6;
+  color: #7a5415;
+}
+.gr-panel h3 {
+  margin: 20px 0 2px;
+  color: #3d5247;
+  font-size: 14px;
+}
+.gr-panel .gr-line {
+  margin: 12px 0 0;
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.gr-panel .gr-note,
+.gr-none p,
+#gameStatsBody > .gr-note {
+  margin: 10px 0 0;
+  color: #55695e;
+  font-size: 13px;
+}
+.btn.gr-more {
+  min-height: 44px;
+  margin-top: 8px;
+  font-size: 13px;
+}
+.gr-none .btn {
+  margin-top: 14px;
+}
+#gameStatsIntro p {
+  color: #55695e;
+  font-size: 14px;
+}
+@media (max-width: 900px) {
+  .gr-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 700px) {
+  .gr-panel,
+  .gr-hero {
+    margin-bottom: 12px;
+    padding: 18px 16px;
+  }
+  .gr-hero .gr-title {
+    font-size: 21px;
+  }
+  .gr-facts {
+    gap: 12px 24px;
+  }
+  .gr-sections {
+    gap: 6px;
+    margin-bottom: 12px;
+  }
+  .gr-sections .gr-chip {
+    flex: 1 1 auto;
+    padding: 5px 8px;
+  }
+}
+/* ten results in a row on the smallest phones */
+@media (max-width: 360px) {
+  .gr-form li {
+    width: 22px;
+  }
+}
+/* seven tabs on a phone: three, and then four of the width they need */
+@media (max-width: 700px) {
+  .analysis-tabs {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+  }
+  .analysis-tabs button {
+    grid-column: span 4;
+  }
+  .analysis-tabs button[data-view='holes'],
+  .analysis-tabs button[data-view='gameStats'] {
+    grid-column: span 3;
+  }
+  .analysis-tabs button[data-view='pace'] {
+    grid-column: span 2;
+  }
+}

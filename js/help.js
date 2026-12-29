@@ -97,6 +97,39 @@ const HELP = {
       'Strokes are gross: every stroke, with no handicap taken off. The lower score wins, when you both have a full 18 or the same full nine. The average uses rounds of 18, or nines while there are no others. With shots takes off the handicap shots of a game that was played with them.\n\n' +
       'Holes compares your gross scores on every hole you both have a score on. Games counts finished games: whoever stands higher in the game wins, also among three or four players, and equal is halved. When you were on the same side it counts under As partners.',
     }),
+  games: () => ({
+    title: 'Your games',
+    text:
+      'Every game on a finished scorecard that you played on, also when somebody else scored it. A game with a hole missing does not count.\n\n' +
+      'You win when you, or your side, are in front alone. An even share is what you would win if everybody in your games won as often: one in four with four players, one in two in pairs.\n\n' +
+      'Other players go by the name on the scorecard, because most of them never link an account. Two people with the same name count as one, and one person under two names as two.\n\n' +
+      'Nobody is named the best or the toughest before three games, or when two are level.',
+  }),
+  gamesWolf: () => ({
+    title: 'Wolf',
+    text:
+      'A hole is won as the wolf when the wolf, or the wolf and partner, have the lower score. A tied hole is not won.\n\n' +
+      'You have a chance to be picked on every hole where somebody else is the wolf and takes a partner. With four players an even share is one in three of those.\n\n' +
+      'Points are only added up over rounds played for the same points. If your group changed them, the points most of your rounds were played for are used. Everything else counts every round.',
+  }),
+  gamesSkins: () => ({
+    title: 'Skins',
+    text:
+      'Your part of all the skins that were won in your rounds, so skins left over after the last hole are not in it. Skins a round uses rounds of 18, or of nine while there are no others.\n\n' +
+      'A carried pot is a hole won with skins from tied holes before it. Your best holes are single holes at one course that you won more than once.',
+  }),
+  gamesMatch: () => ({
+    title: 'Matchplay',
+    text:
+      'Holes count until the match was decided. A comeback is a match you won after being behind at any point.\n\n' +
+      'Nassau and sixes are also made of matches, but they have their own rules and only count under Overview.',
+  }),
+  gamesBoard: () => ({
+    title: 'The whole group',
+    text:
+      'Everybody who was in these games with you, best first. Only games you played in are known here, so the others may have played more.\n\n' +
+      'A place in the order takes three games, or enough holes. Until then somebody is listed below it.',
+  }),
   pace: () => ({
     title: 'How long a round takes',
     text:
