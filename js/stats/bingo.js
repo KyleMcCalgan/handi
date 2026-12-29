@@ -1,10 +1,10 @@
 // Bingo bango bongo: who takes which of the three points, on the scorecard and in the Games tab; js/stats/index.js says what each
 // part is. A group can choose what the points are worth, also nothing, so mostly this counts how often somebody took one.
 
-import { OUTCOMES, listed, number } from '../formats.js?v=20261229-5';
-import { ENOUGH, ENOUGH_HOLES, YOU, range, sum, at, none, add, sole, values, each, most, longest, samePoints } from './tools.js?v=20261229-5';
-import { esc, count, times, part, factsHTML, tableHTML } from './card-html.js?v=20261229-5';
-import * as tab from './record-html.js?v=20261229-5';
+import { OUTCOMES, listed, number } from '../formats.js?v=20261229-6';
+import { ENOUGH, ENOUGH_HOLES, YOU, range, sum, at, none, add, sole, values, each, most, longest, samePoints } from './tools.js?v=20261229-6';
+import { esc, count, times, part, factsHTML, tableHTML } from './card-html.js?v=20261229-6';
+import * as tab from './record-html.js?v=20261229-6';
 
 const KINDS = OUTCOMES.bingo.map((x) => x.label); // in the order of the marks
 const NAMES = ['Bingo', 'Bango', 'Bongo'];

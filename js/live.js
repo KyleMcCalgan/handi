@@ -21,12 +21,12 @@
 //                                 players of a team have the score of the team: every change here is one for all of them
 // Every function returns a new card and leaves the one it was given alone.
 
-import { validHoleScores } from './prince.js?v=20261229-5';
-import { MOST_PUTTS, validPutts, validFairways } from './hole-stats.js?v=20261229-5';
-import { MOST_LOST, validLost, validLostTotal } from './lost-balls.js?v=20261229-5';
-import { validHolePars, validStrokeIndex } from './courses.js?v=20261229-5';
-import { readFormat, teamOf, teamScore, teamsOn, teamStrokes } from './formats.js?v=20261229-5';
-import { fitPart, joinParts, partsOf, withShot } from './scramble.js?v=20261229-5';
+import { validHoleScores } from './prince.js?v=20261229-6';
+import { MOST_PUTTS, validPutts, validFairways } from './hole-stats.js?v=20261229-6';
+import { MOST_LOST, validLost, validLostTotal } from './lost-balls.js?v=20261229-6';
+import { validHolePars, validStrokeIndex } from './courses.js?v=20261229-6';
+import { readFormat, teamOf, teamScore, teamsOn, teamStrokes } from './formats.js?v=20261229-6';
+import { fitPart, joinParts, partsOf, withShot } from './scramble.js?v=20261229-6';
 
 export const MAX_PLAYERS = 4;
 export const MOST_STROKES = 15;

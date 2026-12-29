@@ -10,12 +10,12 @@
 // On your own, or all of you in one team in a scramble, there is nobody to win against: such a game has no result ('').
 // Points of wolf are only added up over rounds that were played for the same points.
 
-import { placeOf } from './versus.js?v=20261229-5';
-import { GONE } from './live.js?v=20261229-5';
-import { FORMATS } from './formats.js?v=20261229-5';
-import { gameFacts } from './game-facts.js?v=20261229-5';
-import { STATS } from './stats/index.js?v=20261229-5';
-import { YOU, ENOUGH, ENOUGH_HOLES, range, sum, at, none, add, tallyOf, rate, sole, ranked, values, company, everybody, enoughOf, standouts, samePoints, ofType } from './stats/tools.js?v=20261229-5';
+import { placeOf } from './versus.js?v=20261229-6';
+import { GONE } from './live.js?v=20261229-6';
+import { FORMATS } from './formats.js?v=20261229-6';
+import { gameFacts } from './game-facts.js?v=20261229-6';
+import { STATS } from './stats/index.js?v=20261229-6';
+import { YOU, ENOUGH, ENOUGH_HOLES, range, sum, at, none, add, tallyOf, rate, sole, ranked, values, company, everybody, enoughOf, standouts, samePoints, ofType } from './stats/tools.js?v=20261229-6';
 
 export { ENOUGH, ENOUGH_HOLES, YOU, tallyOf, sole, ranked };
 

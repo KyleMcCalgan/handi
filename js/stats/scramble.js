@@ -5,10 +5,10 @@
 // Scores are the strokes of the team, before any handicap shots: they are what it is proud of. "An even share" is what everybody
 // would have if the team used them all equally often: a quarter each in a team of four.
 
-import { teamsOn, teamStrokes, shotsUsed } from '../formats.js?v=20261229-5';
-import { YOU, ENOUGH, ENOUGH_HOLES, range, sum, at, most, sole, values, tallyOf, company } from './tools.js?v=20261229-5';
-import { esc, part, factsHTML, splitHTML } from './card-html.js?v=20261229-5';
-import { plural, dec, part as percent, pct, tallyText, wonOf, bar, meter, panel, note, line, row, list, hero, columns, boxes } from './record-html.js?v=20261229-5';
+import { teamsOn, teamStrokes, shotsUsed } from '../formats.js?v=20261229-6';
+import { YOU, ENOUGH, ENOUGH_HOLES, range, sum, at, most, sole, values, tallyOf, company } from './tools.js?v=20261229-6';
+import { esc, part, factsHTML, splitHTML } from './card-html.js?v=20261229-6';
+import { plural, dec, part as percent, pct, tallyText, wonOf, bar, meter, panel, note, line, row, list, hero, columns, boxes } from './record-html.js?v=20261229-6';
 
 const SIZE = { 2: 'two', 3: 'three', 4: 'four' };
 /** '3 under par', '1.3 over par' or 'level par'. */

@@ -4,12 +4,12 @@
 // evaluate() goes through the rounds once, oldest first, because runs, records and totals need the order. It keeps what
 // each round earned, and only then adds everything up: Golf Bug takes a badge back from an earlier round.
 
-import { BADGES, badgeOf, orderOf, topGrade, topCount } from './badge-list.js?v=20261229-5';
-import { validHoleScores, HOLE_COUNT } from './prince.js?v=20261229-5';
-import { validPutts, validFairways, greensHit } from './hole-stats.js?v=20261229-5';
-import { lostOf, validLost } from './lost-balls.js?v=20261229-5';
-import { durationText } from './live.js?v=20261229-5';
-import { formatOf } from './formats.js?v=20261229-5';
+import { BADGES, badgeOf, orderOf, topGrade, topCount } from './badge-list.js?v=20261229-6';
+import { validHoleScores, HOLE_COUNT } from './prince.js?v=20261229-6';
+import { validPutts, validFairways, greensHit } from './hole-stats.js?v=20261229-6';
+import { lostOf, validLost } from './lost-balls.js?v=20261229-6';
+import { durationText } from './live.js?v=20261229-6';
+import { formatOf } from './formats.js?v=20261229-6';
 
 const EARLIER_FOR_BEST = 5; // rounds before Personal Best can be earned
 const EARLIER_FOR_COURSE_BEST = 2;

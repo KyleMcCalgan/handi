@@ -2,8 +2,8 @@
 // and the section about games on the Help page. The words and example cards are in js/games-guide.js, the rules and every
 // result in js/formats.js; the looks are in css/games.css. Strings only, no DOM (tests/games-guide.test.js).
 
-import { FORMATS, OUTCOMES, formatOf, standing, shotsOn, gameNames, hasPoints, hasOwnPoints, pointsOf, number, teamScore, teamsOn, shotsUsed } from './formats.js?v=20261229-5';
-import { GUIDE, INTRO, BASICS } from './games-guide.js?v=20261229-5';
+import { FORMATS, OUTCOMES, formatOf, standing, shotsOn, gameNames, hasPoints, hasOwnPoints, pointsOf, number, teamScore, teamsOn, shotsUsed } from './formats.js?v=20261229-6';
+import { GUIDE, INTRO, BASICS } from './games-guide.js?v=20261229-6';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const listed = (names) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);

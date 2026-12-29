@@ -1,11 +1,11 @@
 // The stats of the game under its holes on a scorecard (js/format-view.js): bars, small tables and a few facts. The sums are in
 // js/game-card-stats.js and the looks in css/games.css (.gt-*). Names are not to be trusted: everything with one in it is escaped.
 
-import { cardStats } from './game-card-stats.js?v=20261229-5';
-import { gameNames, listed, number } from './formats.js?v=20261229-5';
-import { avatar } from './avatar.js?v=20261229-5';
-import { STATS } from './stats/index.js?v=20261229-5';
-import { esc, count, times, hidden, part, factsHTML, tableHTML, splitHTML, scoresHTML } from './stats/card-html.js?v=20261229-5';
+import { cardStats } from './game-card-stats.js?v=20261229-6';
+import { gameNames, listed, number } from './formats.js?v=20261229-6';
+import { avatar } from './avatar.js?v=20261229-6';
+import { STATS } from './stats/index.js?v=20261229-6';
+import { esc, count, times, hidden, part, factsHTML, tableHTML, splitHTML, scoresHTML } from './stats/card-html.js?v=20261229-6';
 
 /** The stats, or '' without a game that has them or before there is something to say. */
 export function cardStatsHTML(card) {

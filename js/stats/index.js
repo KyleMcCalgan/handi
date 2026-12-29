@@ -8,12 +8,12 @@
 //   boards                 what the group can be put in order by, see js/stats/record-html.js
 //   help                   { title, text } behind the "i" of its hero, with the key `games-<type>`
 
-import stableford from './stableford.js?v=20261229-5';
-import stroke from './stroke.js?v=20261229-5';
-import nassau from './nassau.js?v=20261229-5';
-import bestball from './bestball.js?v=20261229-5';
-import sixes from './sixes.js?v=20261229-5';
-import bingo from './bingo.js?v=20261229-5';
-import scramble from './scramble.js?v=20261229-5';
+import stableford from './stableford.js?v=20261229-6';
+import stroke from './stroke.js?v=20261229-6';
+import nassau from './nassau.js?v=20261229-6';
+import bestball from './bestball.js?v=20261229-6';
+import sixes from './sixes.js?v=20261229-6';
+import bingo from './bingo.js?v=20261229-6';
+import scramble from './scramble.js?v=20261229-6';
 
 export const STATS = Object.fromEntries(Object.entries({ stableford, stroke, nassau, bestball, sixes, bingo, scramble }).filter(([, x]) => x));

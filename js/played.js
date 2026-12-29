@@ -6,10 +6,10 @@
 //
 // Rounds are in the shape of rebuild() in js/app.js, oldest first, with `played` as it is stored (or null).
 
-import { calculate, valueOf } from './handicap.js?v=20261229-5';
-import { countedScores } from './hole-limit.js?v=20261229-5';
-import { scoreFields, roundMinutes, sectionMinutes, SECTION_MINUTES } from './live.js?v=20261229-5';
-import { FORMATS, standing, teamScore } from './formats.js?v=20261229-5';
+import { calculate, valueOf } from './handicap.js?v=20261229-6';
+import { countedScores } from './hole-limit.js?v=20261229-6';
+import { scoreFields, roundMinutes, sectionMinutes, SECTION_MINUTES } from './live.js?v=20261229-6';
+import { FORMATS, standing, teamScore } from './formats.js?v=20261229-6';
 
 const HANDICAP_KEYS = ['mode', 'best', 'of', 'before', 'after', 'value'];
 const CARD_KEYS = ['players', 'scored', 'handi', 'game', 'won', 'minutes', 'sections'];

@@ -2,10 +2,10 @@
 // Everything here is each player's own ball, in pairs too: the points of the side are in the standing, and there both have the same.
 // Points can be the group's own, also below 0, so a hole is told by its score to par and "without points" is 0 or less.
 
-import { net, number, pointsOf, hasOwnPoints, stablefordPoints } from '../formats.js?v=20261229-5';
-import { ENOUGH, ENOUGH_HOLES, range, sum, at, each, most, longest, none, add, sole, values } from './tools.js?v=20261229-5';
-import { esc, count, part, hidden, factsHTML, tableHTML, splitHTML } from './card-html.js?v=20261229-5';
-import { plural, part as partOf, dec, meter, bar, panel, note, line, row, list, hero, columns, share, roundsWon } from './record-html.js?v=20261229-5';
+import { net, number, pointsOf, hasOwnPoints, stablefordPoints } from '../formats.js?v=20261229-6';
+import { ENOUGH, ENOUGH_HOLES, range, sum, at, each, most, longest, none, add, sole, values } from './tools.js?v=20261229-6';
+import { esc, count, part, hidden, factsHTML, tableHTML, splitHTML } from './card-html.js?v=20261229-6';
+import { plural, part as partOf, dec, meter, bar, panel, note, line, row, list, hero, columns, share, roundsWon } from './record-html.js?v=20261229-6';
 
 /** Two over par or worse, bogey, par, birdie, and better: with the usual points 0, 1, 2, 3 and more. */
 const KINDS = 5;

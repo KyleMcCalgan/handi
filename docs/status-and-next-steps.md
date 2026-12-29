@@ -1,10 +1,25 @@
 # Status and next steps
 
-Last updated 29 December 2026. The live site is version `20261229-4`. The published Firestore rules match `firestore.rules`.
+Last updated 29 December 2026. The live site is version `20261229-6`. The published Firestore rules match `firestore.rules`.
 
 ## Done
 
+### Scramble, and stats for six more games (29 December 2026)
+
+Published 29 December 2026, version 20261229-6, the Firestore rules before the site: `validFormat` has the type `scramble`, with longer `marks`.
+
+| Area | What exists now |
+| --- | --- |
+| Scramble | Two to four players as one team against the course, or two against two. One score for the team, on the card as the same strokes for each of its players. Rules, allowances and marks: `game-formats-plan.md`. |
+| Whose shots | After the score the hole screen asks for each stroke whose it was, one tap each. Always optional: a hole counts without it. `js/scramble.js`, `js/scramble-view.js`. |
+| Nobody's round | A scramble is never saved or offered as a round, and never counts for a handicap, badges, hole stats, or strokes and holes in Head to head. Friends who follow see how far it is, not a score. Two against two does count as a game won. Once a score is in, a game cannot change to or from a scramble. |
+| Older versions | A phone that has not updated yet does not know the game: it shows an ordinary card, and could offer the team's score as a round. |
+| Stats of a game | Stableford, strokeplay, Nassau, best ball, sixes, bingo bango bongo and scramble have a file each in `js/stats/`, for the scorecard and the Games tab. `js/stats/index.js` says what a file has: another game needs one file and one line there. Without stats: high-low, vegas, nines, rabbit, against par. |
+| Choosing a game | The Games tab has one button that says which game is shown, and opens a list of those you played, most rounds first. |
+
 ### Stats of the games (29 December 2026)
+
+Published 29 December 2026, version 20261229-4.
 
 No new data, no extra reading and no new Firestore rules: everything is worked out from the scorecards.
 

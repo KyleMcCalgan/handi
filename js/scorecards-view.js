@@ -7,15 +7,15 @@
 //   esc, signed, dateShort
 // Its buttons (data-live-continue, data-live-correct, data-card-delete, data-round-go) are heard by js/app.js.
 
-import { totals, countsLost, holeNumber, lastHolePlayed, roundIdFor, roundMinutes, sectionMinutes, SECTION, durationText } from './live.js?v=20261229-5';
-import { markHTML } from './marks.js?v=20261229-5';
-import { ballsText } from './lost-balls.js?v=20261229-5';
-import { greensHit } from './hole-stats.js?v=20261229-5';
-import { partsHTML } from './pace-view.js?v=20261229-5';
-import { sheetHTML, gameName } from './format-view.js?v=20261229-5';
-import { teamScore, teamsOn, shotsUsed, gameNames, listed } from './formats.js?v=20261229-5';
-import { faces } from './scramble-view.js?v=20261229-5';
-import { avatar } from './avatar.js?v=20261229-5';
+import { totals, countsLost, holeNumber, lastHolePlayed, roundIdFor, roundMinutes, sectionMinutes, SECTION, durationText } from './live.js?v=20261229-6';
+import { markHTML } from './marks.js?v=20261229-6';
+import { ballsText } from './lost-balls.js?v=20261229-6';
+import { greensHit } from './hole-stats.js?v=20261229-6';
+import { partsHTML } from './pace-view.js?v=20261229-6';
+import { sheetHTML, gameName } from './format-view.js?v=20261229-6';
+import { teamScore, teamsOn, shotsUsed, gameNames, listed } from './formats.js?v=20261229-6';
+import { faces } from './scramble-view.js?v=20261229-6';
+import { avatar } from './avatar.js?v=20261229-6';
 
 const SHOWS = [['strokes', 'Strokes'], ['putts', 'Putts'], ['fairways', 'Fairways'], ['lost', 'Lost']];
 let host = null;

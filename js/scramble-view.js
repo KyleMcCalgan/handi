@@ -6,9 +6,9 @@
 // Buttons: data-live-shot="step" + data-live-of="player" asks a step, data-live-by="place or -" answers it, data-live-tell="player"
 // starts, data-live-skip stops.
 
-import { gameNames, fullNames, listed, teamsOn, teamOf, teamScore, teamStrokes, shotsUsed } from './formats.js?v=20261229-5';
-import { NOT_TOLD, stepNames } from './scramble.js?v=20261229-5';
-import { avatar } from './avatar.js?v=20261229-5';
+import { gameNames, fullNames, listed, teamsOn, teamOf, teamScore, teamStrokes, shotsUsed } from './formats.js?v=20261229-6';
+import { NOT_TOLD, stepNames } from './scramble.js?v=20261229-6';
+import { avatar } from './avatar.js?v=20261229-6';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const NONE = '<span class="lv-avatar sb-none" aria-hidden="true"></span>';

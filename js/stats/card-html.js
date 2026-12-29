@@ -1,8 +1,8 @@
 // The parts the stats on a scorecard are drawn with (js/game-card-stats-view.js and the files next to this one). The looks are in
 // css/games.css (.gt-*). Names are not to be trusted: whatever has one in it is escaped.
 
-import { number } from '../formats.js?v=20261229-5';
-import { avatar } from '../avatar.js?v=20261229-5';
+import { number } from '../formats.js?v=20261229-6';
+import { avatar } from '../avatar.js?v=20261229-6';
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 export const count = (n, one) => `${number(n)} ${one}${n === 1 ? '' : 's'}`;

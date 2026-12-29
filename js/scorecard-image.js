@@ -6,11 +6,11 @@
 //   captionFor(card, link)        the text sent with it
 // The picture of the game, hole by hole, is in js/game-image.js.
 
-import { totals, holeNumber } from './live.js?v=20261229-5';
-import { markOf } from './marks.js?v=20261229-5';
-import { codeText } from './codes.js?v=20261229-5';
-import { shortNames, standing, teamScore, teamsOn, teamStrokes, shotsUsed, gameNames, listed } from './formats.js?v=20261229-5';
-import { WIDE, EDGE, HEAD, newPicture, longDate } from './picture-draw.js?v=20261229-5';
+import { totals, holeNumber } from './live.js?v=20261229-6';
+import { markOf } from './marks.js?v=20261229-6';
+import { codeText } from './codes.js?v=20261229-6';
+import { shortNames, standing, teamScore, teamsOn, teamStrokes, shotsUsed, gameNames, listed } from './formats.js?v=20261229-6';
+import { WIDE, EDGE, HEAD, newPicture, longDate } from './picture-draw.js?v=20261229-6';
 
 export { shortNames };
 

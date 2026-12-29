@@ -1,6 +1,6 @@
 // What each "i" circle says. `state` is { settings, method } so the text can follow the player's choices.
 
-import { STATS } from './stats/index.js?v=20261229-5';
+import { STATS } from './stats/index.js?v=20261229-6';
 
 const value = (s) => (s.settings.useCourseRatings ? 'differential' : 'score over par');
 

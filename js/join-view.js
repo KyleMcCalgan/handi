@@ -17,19 +17,19 @@
 // there when something changes. A round that has not started has only a code (js/lobby.js): whoever joins it waits on the
 // Join page, and the scorer's phone invites them to the card when it starts. Buttons anywhere with data-join="<action>" are heard here.
 
-import * as cd from './course-data.js?v=20261229-5';
-import * as sc from './scorecards-firebase.js?v=20261229-5';
-import * as jn from './joining.js?v=20261229-5';
-import { cardPart } from './played.js?v=20261229-5';
-import { pictureOf, drawPicture, captionFor, pictureName } from './scorecard-image.js?v=20261229-5';
-import { gamePictureOf, drawGamePicture } from './game-image.js?v=20261229-5';
-import { formatOf, teamScore } from './formats.js?v=20261229-5';
-import { newCode } from './codes.js?v=20261229-5';
-import { MAX_PLAYERS, handicapOf, playerRound, roundIdFor, saveKind } from './live.js?v=20261229-5';
-import { describeError } from './firebase.js?v=20261229-5';
-import { avatar } from './avatar.js?v=20261229-5';
-import { showToast, confirmDialog, alertDialog } from './dialog.js?v=20261229-5';
-import { savedText, askAgain } from './connection.js?v=20261229-5';
+import * as cd from './course-data.js?v=20261229-6';
+import * as sc from './scorecards-firebase.js?v=20261229-6';
+import * as jn from './joining.js?v=20261229-6';
+import { cardPart } from './played.js?v=20261229-6';
+import { pictureOf, drawPicture, captionFor, pictureName } from './scorecard-image.js?v=20261229-6';
+import { gamePictureOf, drawGamePicture } from './game-image.js?v=20261229-6';
+import { formatOf, teamScore } from './formats.js?v=20261229-6';
+import { newCode } from './codes.js?v=20261229-6';
+import { MAX_PLAYERS, handicapOf, playerRound, roundIdFor, saveKind } from './live.js?v=20261229-6';
+import { describeError } from './firebase.js?v=20261229-6';
+import { avatar } from './avatar.js?v=20261229-6';
+import { showToast, confirmDialog, alertDialog } from './dialog.js?v=20261229-6';
+import { savedText, askAgain } from './connection.js?v=20261229-6';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);

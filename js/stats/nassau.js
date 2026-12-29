@@ -1,10 +1,10 @@
 // Nassau: three matches in one round, so the stats are about each of them. What js/stats/index.js asks of a game.
 // Tests: tests/stats-nassau.test.js.
 
-import { matchesOf, carriedBy, margin, scoreOf, endOf, resultFor } from './matches.js?v=20261229-5';
-import { YOU, ENOUGH, ENOUGH_HOLES, at, none, add, sole, values, company, standouts, wonWith } from './tools.js?v=20261229-5';
-import { esc, part, factsHTML, splitHTML, scoresHTML } from './card-html.js?v=20261229-5';
-import { plural, part as partOf, times, tallyText, wonOf, bar, panel, note, line, row, list, hero, columns, resultOf, boxes, share, roundsWon } from './record-html.js?v=20261229-5';
+import { matchesOf, carriedBy, margin, scoreOf, endOf, resultFor } from './matches.js?v=20261229-6';
+import { YOU, ENOUGH, ENOUGH_HOLES, at, none, add, sole, values, company, standouts, wonWith } from './tools.js?v=20261229-6';
+import { esc, part, factsHTML, splitHTML, scoresHTML } from './card-html.js?v=20261229-6';
+import { plural, part as partOf, times, tallyText, wonOf, bar, panel, note, line, row, list, hero, columns, resultOf, boxes, share, roundsWon } from './record-html.js?v=20261229-6';
 
 const NAMES = ['Front nine', 'Back nine', 'All 18'];
 const ON = ['on the front nine', 'on the back nine', 'on all 18'];

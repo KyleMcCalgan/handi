@@ -15,13 +15,13 @@
 // data-live-balls="player:lost", data-live-more, data-live-more-putts, data-live-cur, data-live-fix, data-live-part, data-live-result,
 // data-live-wolf, data-live-pick, data-live-later, data-live-bingo + data-player. For the shots of a scramble see js/scramble-view.js.
 
-import { playGame, standing, gameNames, fullNames, listed, shotsOn, net, wolfOn, wolfKnown, markOn, wolfOrder, wolfAlone, BLIND, pointsOf, hasOwnPoints, number, teamScore, teamsOn, teamOf, teamStrokes } from './formats.js?v=20261229-5';
-import { faces, teamName, telling, tellHTML, usedHTML } from './scramble-view.js?v=20261229-5';
-import { cardBefore, scoreWords } from './game-helper.js?v=20261229-5';
-import { helpHTML } from './game-helper-view.js?v=20261229-5';
-import { avatar } from './avatar.js?v=20261229-5';
-import { totals, resultName, holeNumber, MOST_STROKES } from './live.js?v=20261229-5';
-import { markHTML } from './marks.js?v=20261229-5';
+import { playGame, standing, gameNames, fullNames, listed, shotsOn, net, wolfOn, wolfKnown, markOn, wolfOrder, wolfAlone, BLIND, pointsOf, hasOwnPoints, number, teamScore, teamsOn, teamOf, teamStrokes } from './formats.js?v=20261229-6';
+import { faces, teamName, telling, tellHTML, usedHTML } from './scramble-view.js?v=20261229-6';
+import { cardBefore, scoreWords } from './game-helper.js?v=20261229-6';
+import { helpHTML } from './game-helper-view.js?v=20261229-6';
+import { avatar } from './avatar.js?v=20261229-6';
+import { totals, resultName, holeNumber, MOST_STROKES } from './live.js?v=20261229-6';
+import { markHTML } from './marks.js?v=20261229-6';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const range = (n) => Array.from({ length: n }, (_, i) => i);

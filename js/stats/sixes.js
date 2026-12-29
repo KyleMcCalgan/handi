@@ -1,12 +1,12 @@
 // Sixes: a new partner every six holes, so the stats are about who wins with whom. What js/stats/index.js asks of a game.
 // Tests: tests/stats-sixes.test.js.
 
-import { matchesOf, carriedBy, margin, scoreOf, endOf, resultFor } from './matches.js?v=20261229-5';
-import { YOU, ENOUGH, ENOUGH_HOLES, FEWEST, sum, at, each, most, none, add, rate, sole, ranked, values, samePoints } from './tools.js?v=20261229-5';
-import { pointsOf, number } from '../formats.js?v=20261229-5';
-import { holeNumber } from '../live.js?v=20261229-5';
-import { part, factsHTML, tableHTML, splitHTML } from './card-html.js?v=20261229-5';
-import { plural, part as partOf, dec, times, tallyText, bar, meter, panel, note, line, row, list, hero, columns, resultOf, boxes, share, roundsWon } from './record-html.js?v=20261229-5';
+import { matchesOf, carriedBy, margin, scoreOf, endOf, resultFor } from './matches.js?v=20261229-6';
+import { YOU, ENOUGH, ENOUGH_HOLES, FEWEST, sum, at, each, most, none, add, rate, sole, ranked, values, samePoints } from './tools.js?v=20261229-6';
+import { pointsOf, number } from '../formats.js?v=20261229-6';
+import { holeNumber } from '../live.js?v=20261229-6';
+import { part, factsHTML, tableHTML, splitHTML } from './card-html.js?v=20261229-6';
+import { plural, part as partOf, dec, times, tallyText, bar, meter, panel, note, line, row, list, hero, columns, resultOf, boxes, share, roundsWon } from './record-html.js?v=20261229-6';
 
 const sideOf = (m, p) => m.sides.findIndex((side) => side.includes(p));
 const mateOf = (m, p) => m.sides[sideOf(m, p)].find((x) => x !== p);

@@ -2,10 +2,10 @@
 // the Games tab; js/stats/index.js says what each part is. Every score is the one that counts in the game: less the handicap shots,
 // where the group plays with them. A side is 0 or 1, and `up` is how many strokes side 0 is ahead: fewer is better, so not its total.
 
-import { net } from '../formats.js?v=20261229-5';
-import { ENOUGH, ENOUGH_HOLES, FEWEST, YOU, range, sum, at, none, add, tallyOf, sole, values, each, company, standouts } from './tools.js?v=20261229-5';
-import { esc, count, times, part, factsHTML, tableHTML, splitHTML } from './card-html.js?v=20261229-5';
-import * as tab from './record-html.js?v=20261229-5';
+import { net } from '../formats.js?v=20261229-6';
+import { ENOUGH, ENOUGH_HOLES, FEWEST, YOU, range, sum, at, none, add, tallyOf, sole, values, each, company, standouts } from './tools.js?v=20261229-6';
+import { esc, count, times, part, factsHTML, tableHTML, splitHTML } from './card-html.js?v=20261229-6';
+import * as tab from './record-html.js?v=20261229-6';
 
 /** 3 under par, as a number: '−3', '+1.5' or 'Level'. */
 const against = (n) => { const text = tab.dec(Math.abs(n)); return text === '0' ? 'Level' : `${n < 0 ? '−' : '+'}${text}`; };
