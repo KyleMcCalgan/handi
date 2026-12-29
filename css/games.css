@@ -2200,3 +2200,52 @@
     display: none;
   }
 }
+
+/* best ball: the total under the names of a side */
+.gt-bestball-total {
+  display: block;
+  color: #566a5e;
+  font-size: 13px;
+  font-weight: 500;
+}
+/* bingo bango bongo: a box for every hole with how many of the three somebody took */
+.gt-bingo-strip {
+  display: grid;
+  grid-template-columns: repeat(var(--holes), minmax(0, 1fr));
+  gap: 2px;
+  margin-top: 6px;
+}
+.gt-bingo-strip i {
+  display: grid;
+  place-items: center;
+  height: 24px;
+  border-radius: 4px;
+  background: #edf2ee;
+  color: #173f2d;
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 750;
+}
+.gt-bingo-strip .n1 {
+  background: #cbe4d2;
+}
+.gt-bingo-strip .n2 {
+  background: #8fc3a0;
+}
+.gt-bingo-strip .n3 {
+  background: #1f5a41;
+  color: #fff;
+}
+/* not played yet */
+.gt-bingo-strip .later {
+  border: 1px dashed #d5dfd8;
+  background: none;
+}
+.gt-table.gt-bingo-path thead th {
+  width: 42px;
+}
+@media (max-width: 370px) {
+  .gt-table.gt-bingo-path thead th {
+    width: 32px;
+  }
+}
