@@ -220,7 +220,7 @@ Importing adds courses to the shared catalogue when they are new, reuses ones th
 │   ├── lobby.js         Inviting players before the start, for the scorer
 │   ├── live-view.js     Scoring, checking, finishing and correcting it
 │   ├── formats.js       The games and handicap shots on a live round (pure)
-│   ├── format-picker.js The window to choose and set up a game
+│   ├── format-picker.js The window to choose and set up a game, and the one for its points
 │   ├── format-view.js   How the game stands, on every page that shows it
 │   ├── scorecards-firebase.js Firestore for scorecards and joining them
 │   ├── joining.js       Who may join as whom, codes and links (pure)

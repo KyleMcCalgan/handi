@@ -2,8 +2,8 @@
 // and the section about games on the Help page. The words and example cards are in js/games-guide.js, the rules and every
 // result in js/formats.js; the looks are in css/games.css. Strings only, no DOM (tests/games-guide.test.js).
 
-import { FORMATS, formatOf, standing, shotsOn, gameNames } from './formats.js?v=20261228-3';
-import { GUIDE, INTRO, BASICS } from './games-guide.js?v=20261228-3';
+import { FORMATS, OUTCOMES, formatOf, standing, shotsOn, gameNames, hasPoints, hasOwnPoints, pointsOf, number } from './formats.js?v=20261229-1';
+import { GUIDE, INTRO, BASICS } from './games-guide.js?v=20261229-1';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const listed = (names) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
@@ -98,15 +98,24 @@ function chips(f) {
 
 const section = (title, body) => `<section class="panel gg-sec"><h3>${title}</h3>${body}</section>`;
 
-/** One game's whole explanation, or '' for an unknown type. */
-export function guideHTML(type) {
+/** The points a group chose for its round, above the rules with the usual ones. '' when they are the usual ones. */
+function ownHTML(format) {
+  if (!hasOwnPoints(format)) return '';
+  const own = pointsOf(format);
+  return section('Points in this round', `<table class="gg-points"><thead><tr><th scope="col">What happens</th><th scope="col">Points</th><th scope="col">Usually</th></tr></thead><tbody>${OUTCOMES[format.type].map((x) => `<tr><th scope="row">${esc(x.label)}</th><td>${number(own[x.key])}${x.each ? ' each' : ''}</td><td class="gg-usual">${number(x.value)}</td></tr>`).join('')}</tbody></table><p class="gg-note">The rest of this page is about the usual points.</p>`);
+}
+const MAY_CHANGE = '<p class="gg-note">These are the usual points. Tap <strong>Customise points</strong> before you start to choose your own.</p>';
+
+/** One game's whole explanation, or '' for an unknown type. `points` are those of the round it is opened from, if they are its own. */
+export function guideHTML(type, points = '') {
   const f = formatOf(type);
   if (!f) return '';
   const g = GUIDE[f.type];
   const table = g.points ? `<table class="gg-points"><thead><tr>${g.points.head.map((x) => `<th scope="col">${esc(x)}</th>`).join('')}</tr></thead><tbody>${g.points.rows.map(([a, b]) => `<tr><th scope="row">${esc(a)}</th><td>${esc(b)}</td></tr>`).join('')}</tbody></table>` : '';
   return `<article class="gg-guide"><header class="gg-head"><p>${esc(f.line)}</p><ul class="gg-chips">${chips(f).map((x) => `<li>${esc(x)}</li>`).join('')}</ul></header>
+    ${ownHTML({ type, points })}
     ${section('The idea', `<p>${esc(g.idea)}</p>`)}
-    ${section('How it is scored', items(g.scoring, 'ol') + table)}
+    ${section('How it is scored', items(g.scoring, 'ol') + table + (hasPoints(type) ? MAY_CHANGE : ''))}
     ${section(g.examples.length > 1 ? 'Worked examples' : 'Worked example', g.examples.map(exampleHTML).join(''))}
     ${section('With handicap shots', `<p>${esc(g.shots)}</p>`)}
     ${section('Good to know', items(g.know))}

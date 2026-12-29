@@ -1474,6 +1474,85 @@
   font-size: 14px;
   font-weight: 650;
 }
+/* ---- a group's own points: the button, and its window */
+.fp-points {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+.fp-points .btn,
+.gm-points {
+  min-height: 44px;
+}
+.gm-points {
+  margin-top: 8px;
+}
+.gm-points[hidden] {
+  display: none;
+}
+.fp-points small {
+  flex: 1 1 130px;
+  color: #566a5e;
+  font-size: 13px;
+}
+#pointsOverlay .modal {
+  padding: 20px;
+}
+#pointsOverlay .modal-header {
+  margin-bottom: 12px;
+}
+#pointsOverlay .iconbtn {
+  width: 44px;
+  height: 44px;
+}
+.pp-list {
+  display: grid;
+  gap: 8px;
+  max-height: 64vh;
+  max-height: 64dvh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+}
+.pp-list .fp-seat {
+  flex-wrap: nowrap;
+}
+.pp-name {
+  display: grid;
+  min-width: 0;
+}
+.pp-name small {
+  color: #566a5e;
+  font-size: 13px;
+}
+.pp-list .lv-step button {
+  width: 44px;
+  height: 44px;
+}
+/* wide enough for −99 */
+.pp-list .lv-step output {
+  width: 46px;
+  margin: 0;
+  font-size: 20px;
+}
+.pp-list .lv-step output.changed {
+  color: var(--green);
+}
+.pk-foot [data-points-usual] {
+  min-height: 44px;
+  text-align: left;
+}
+.pk-foot [aria-disabled='true'] {
+  color: #66776d;
+  text-decoration: none;
+}
+.gg-points .gg-usual {
+  color: #566a5e;
+  font-weight: 500;
+}
 /* the stroke index is on the hole itself: a phone held upright leaves it out of the table */
 .card-tall .sc-index {
   display: none;

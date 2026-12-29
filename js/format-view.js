@@ -2,12 +2,12 @@
 // and the result on the finish page. The sums are in js/formats.js, whose texts hold the players' names: everything that comes out
 // of it is escaped here. js/live-view.js hears the buttons: data-live-hole, data-live-go, data-live-game, data-card-sheet.
 
-import { standing, playGame, gaps, gameNames, shotsOn, wolfOn, wolfAlone, BLIND, formatOf } from './formats.js?v=20261228-3';
-import { holeNumber } from './live.js?v=20261228-3';
-import { avatar } from './avatar.js?v=20261228-3';
-import { listed, rulesButton } from './format-picker.js?v=20261228-3';
-import { lastHoleHTML } from './game-helper-view.js?v=20261228-3';
-import { toPar, netToPar } from './hole-view.js?v=20261228-3';
+import { standing, playGame, gaps, gameNames, shotsOn, wolfOn, wolfAlone, BLIND, formatOf, number, ownPointsLine } from './formats.js?v=20261229-1';
+import { holeNumber } from './live.js?v=20261229-1';
+import { avatar } from './avatar.js?v=20261229-1';
+import { listed, rulesButton } from './format-picker.js?v=20261229-1';
+import { lastHoleHTML } from './game-helper-view.js?v=20261229-1';
+import { toPar, netToPar } from './hole-view.js?v=20261229-1';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -96,7 +96,7 @@ function storyHTML(card, now, edit) {
       const { winners, points } = now.holes[i];
       const wolf = wolfOn(card, i);
       const won = winners.includes(wolf);
-      const n = winners.length ? `${points[winners[0]]} ${points[winners[0]] === 1 ? 'pt' : 'pts'}` : '';
+      const n = winners.length ? `${number(points[winners[0]])} ${points[winners[0]] === 1 ? 'pt' : 'pts'}` : '';
       return line(i, 'pays', `<span class="who">${faces(card, wolfAlone(marks[i]) ? [wolf] : [wolf, Number(marks[i])])}<b>${marks[i] === BLIND ? 'Blind' : wolfAlone(marks[i]) ? 'Alone' : ''}</b></span><span class="${won ? 'won' : ''}">${!n ? 'Tied' : won ? `Wolf wins ${n}` : `Others win ${n}`}</span>`);
     });
     return { key: '', lines: lines.join('') };
@@ -117,7 +117,7 @@ function storyHTML(card, now, edit) {
       return points[p];
     });
     const best = running ? Math.min(...total) : null;
-    return line(i, 'cols', groups.map(([p], g) => `<span class="${(running ? total[g] === best : winners.includes(p)) ? 'won' : ''}">${running ? (against ? toPar(total[g]) : total[g]) : type === 'par' ? (cells[g] > 0 ? '+1' : cells[g] < 0 ? '−1' : '0') : cells[g]}</span>`).join(''));
+    return line(i, 'cols', groups.map(([p], g) => `<span class="${(running ? total[g] === best : winners.includes(p)) ? 'won' : ''}">${running ? (against ? toPar(total[g]) : total[g]) : `${type === 'par' && cells[g] > 0 ? '+' : ''}${number(cells[g])}`}</span>`).join(''));
   });
   return { key: running ? 'In the lead after that hole' : low ? 'Best score on the hole' : 'Most points on the hole', lines: `<div class="gs-line gs-head cols"><i>Hole</i>${groups.map((g) => `<span>${faces(card, g)}<span class="rs-hidden">${esc(listed(g.map((p) => names[p])))}</span></span>`).join('')}</div>${lines.join('')}` };
 }
@@ -135,10 +135,11 @@ export function gameHTML(card, { edit = false } = {}) {
   const against = now.type === 'stroke' ? (p) => netToPar(card, p, now.counted) : () => null;
   const rows = now.type === 'match' ? [] : now.rows.map((x) => { const n = against(x.players[0]); return `<li class="${x.lead ? 'lead' : ''}">${faces(card, x.players)}<small>${esc(listed(x.players.map((p) => names[p])))}</small><b>${esc(n === null || x.score === '–' ? x.score : toPar(n))}</b></li>`; });
   const { key, lines } = storyHTML(card, now, edit);
+  const own = ownPointsLine(card.format);
   return `<section class="gm-panel" aria-label="Game"><div class="gs-sum"><h3 class="gm-said">${esc(said || 'Not started')}</h3>${left && !/to play$/.test(said) ? `<span>${left} to play</span>` : ''}</div>
     ${missingHTML(card, now, edit)}${partsHTML(now)}${!edit && card.status === 'playing' ? lastHoleHTML(card) : ''}${rows.length ? `<ul class="gm-rows">${rows.join('')}</ul>` : ''}
     ${key ? `<div class="gs-key"><i></i>${key}</div>` : ''}<div class="gs-holes">${lines}</div>
-    <div class="gs-more">${rulesButton(now.type, now.name)}${edit ? '<button type="button" class="link-btn" data-live-game>Change game</button>' : ''}</div></section>`;
+    ${own ? `<p class="hint gm-own">Custom points: ${esc(own)}.</p>` : ''}<div class="gs-more">${rulesButton(now.type, now.name, card.format.points)}${edit ? '<button type="button" class="link-btn" data-live-game>Change game</button>' : ''}</div></section>`;
 }
 
 /**

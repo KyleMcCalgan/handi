@@ -442,10 +442,10 @@ await check('a scorecard holds one to four players with sensible scores and noth
   const largest = {
     ...four, courseId: 'c'.repeat(200), courseName: 'C'.repeat(80), device: 'd'.repeat(40),
     players: [long('A', { uid: 'u1' }), long('B'), long('C'), long('D')],
-    format: { type: 'par', sides: [0, 1, 0, 1], shots: [-10, 54, 54, 54], nineIndex: true, marks: Array(18).fill('333') },
+    format: { type: 'par', sides: [0, 1, 0, 1], shots: [-10, 54, 54, 54], nineIndex: true, marks: Array(18).fill('333'), points: '-99,-99,-99,-99,-99,-99,-99' },
   };
-  // wolf is the only game with `wolfFirst`, so it has its own
-  for (const [id, format] of [['largest', largest.format], ['largestwolf', { ...largest.format, type: 'wolf', wolfFirst: true }]]) {
+  // wolf is the only game with `wolfFirst` and `lastWolf`, so it has its own
+  for (const [id, format] of [['largest', largest.format], ['largestwolf', { ...largest.format, type: 'wolf', wolfFirst: true, lastWolf: true }]]) {
     for (const status of ['playing', 'finished']) {
       const batch = writeBatch(as('u1'));
       batch.set(doc(batch._firestore, 'scorecards', id), { ...largest, format, status });
@@ -501,6 +501,7 @@ await check('a scorecard can have a game, which can be changed and taken off', a
   await ok(save(format('bingo', 2, 18, { marks: ['01-', '---', ...Array(16).fill('')] })));
   await ok(save({ ...group(3), ...format('wolf', 3, 18, { shots: [10, 49, 50], marks: ['1', 'x', ...Array(16).fill('')] }) }));
   await ok(save({ ...group(3), ...format('wolf', 3, 18, { wolfFirst: true }) })); // the wolf tees off first
+  for (const points of ['2,3,6,1,12,2', '2,1.5', '-1,0,99']) await ok(save({ ...group(3), ...format('wolf', 3, 18, { points }) })); // the reader checks that they are right
   await ok(save({}));
 });
 await check('a game on a scorecard holds nothing else', async () => {
@@ -510,8 +511,11 @@ await check('a game on a scorecard holds nothing else', async () => {
   await bad({ type: 'match', name: 'Ann' });
   await bad({ type: 'match', nineIndex: false });
   for (const wolfFirst of [false, 'true', 1, null]) await bad({ type: 'wolf', marks: Array(18).fill(''), wolfFirst });
+  for (const lastWolf of [false, 'true', 1, null]) await bad({ type: 'wolf', marks: Array(18).fill(''), lastWolf });
   await bad({ type: 'match', wolfFirst: true });
+  await bad({ type: 'match', lastWolf: true });
   await bad({ type: 'match', nineIndex: 'Ann' });
+  for (const points of [5, null, [1, 2], { a: 1 }, 'Ann', '1;2', '1'.repeat(41)]) await bad({ type: 'nines', points });
   for (const sides of [[], [0], [0, 0, 1, 1], [0, 2], ['0', '1'], ['Ann', 1], 'ab', null]) await bad({ type: 'match', sides });
   for (const shots of [[], [0], [0, 1, 2], [0, 55], [-11, 0], [0, 100], [0, 1.5], [0, null], ['Ann', 0], 'ab', null]) await bad({ type: 'match', shots });
   for (const marks of [[], Array(17).fill(''), Array(19).fill(''), ['Ann', ...Array(17).fill('')], ['0'.repeat(55), ...Array(17).fill('')], [{ a: 1 }, ...Array(17).fill('')], 'x'.repeat(18), null]) await bad({ type: 'bingo', marks });

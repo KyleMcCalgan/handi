@@ -4,6 +4,22 @@ Last updated 28 December 2026. The live site is version `20261228-3`. The publis
 
 ## Done
 
+### The wolf of the last two holes (29 December 2026)
+
+Published 29 December 2026, version 20261229-1, the Firestore rules before the site: `lastWolf` is a new field in `validFormat`.
+
+On the last two holes the wolf is whoever is last on points at that moment; of players level in last place, the one whose turn would come first (`wolfOn` in `js/formats.js`). Every new game has `lastWolf`; cards without it keep the old order. It was added by hand to the scorecard of 29 December 2026. If a corrected score makes the chosen partner the wolf, the game asks for the pick again.
+
+### Own points for a game (29 December 2026)
+
+Published 29 December 2026, version 20261229-1, the Firestore rules before the site: `points` is a new field in `validFormat`.
+
+| Area | What exists now |
+| --- | --- |
+| Choosing | **Customise points** under Game on the start screen, and with the game in the window to choose one (also during a round). For Stableford, Nassau, sixes, high-low, wolf, nines, bingo, rabbit and against par. `js/format-picker.js`. |
+| Seeing | What was changed is on the start screen and the Game panel, and **Rules** opened from the round has a table of all of them. |
+| The sums | `OUTCOMES` and `pointsOf()` in `js/formats.js`. A card without `format.points` is as before (`game-formats-plan.md`, section 5). |
+
 ### Head to head (28 December 2026)
 
 | Area | What exists now |

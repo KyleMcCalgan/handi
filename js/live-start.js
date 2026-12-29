@@ -6,23 +6,23 @@
 //   playedWith()   names from your earlier scorecards, latest first
 //   picker         the window to choose players in, see js/player-picker.js
 //   friends()      [{ uid, name, status }], see js/social.js; one who is picked is invited (`friend` on the player)
-//   formatPicker   the window to choose a game in, see js/format-picker.js
+//   formatPicker   the window to choose a game in, see js/format-picker.js, and the one for its points
 //   shared(uid)    what a friend shares, { handicap, mode } or null; it may fail, or never answer
 //   cancel()
 //   refresh()      shows this page again, if it is the one on screen
 //   keep(value)    remembers it on this phone, or nothing with null
 
-import * as cd from './course-data.js?v=20261228-3';
-import { cleanName, docId, teeKey, myRatingKey, cardFor, effectiveRating, courseHandicap, shotsText } from './courses.js?v=20261228-3';
-import { createCourseSearch, courseListHTML, playedTees } from './course-picker.js?v=20261228-3';
-import { avatar } from './avatar.js?v=20261228-3';
-import { MAX_PLAYERS } from './live.js?v=20261228-3';
-import { friendsFirst, seatPeople, lobbyPlayers, codeText } from './joining.js?v=20261228-3';
-import { createLobby, today } from './lobby.js?v=20261228-3';
-import { showToast, confirmDialog } from './dialog.js?v=20261228-3';
-import { isInstalled } from './offline.js?v=20261228-3';
-import { fits, formatOf, inPairs, mayPair } from './formats.js?v=20261228-3';
-import { buildFormat, handicapText, listed, readHandicap, shotsOnTee, withoutShots } from './format-picker.js?v=20261228-3';
+import * as cd from './course-data.js?v=20261229-1';
+import { cleanName, docId, teeKey, myRatingKey, cardFor, effectiveRating, courseHandicap, shotsText } from './courses.js?v=20261229-1';
+import { createCourseSearch, courseListHTML, playedTees } from './course-picker.js?v=20261229-1';
+import { avatar } from './avatar.js?v=20261229-1';
+import { MAX_PLAYERS } from './live.js?v=20261229-1';
+import { friendsFirst, seatPeople, lobbyPlayers, codeText } from './joining.js?v=20261229-1';
+import { createLobby, today } from './lobby.js?v=20261229-1';
+import { showToast, confirmDialog } from './dialog.js?v=20261229-1';
+import { isInstalled } from './offline.js?v=20261229-1';
+import { fits, formatOf, hasPoints, inPairs, mayPair, ownPointsLine } from './formats.js?v=20261229-1';
+import { buildFormat, handicapText, listed, readHandicap, shotsOnTee, withoutShots } from './format-picker.js?v=20261229-1';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -227,15 +227,17 @@ export function createLiveStart(root, host) {
     const format = theFormat();
     const missing = withoutShots(s.game, list, shotsFor);
     const side = (n) => listed(list.filter((_, p) => format?.sides[p] === n).map((x) => x.name.trim()));
-    const facts = [format?.sides ? `${side(0)} v ${side(1)}` : '', s.game.on ? 'With handicap shots' : '', format?.wolfFirst ? 'The wolf tees off first' : ''].filter(Boolean);
+    const own = ownPointsLine(s.game);
+    const facts = [format?.sides ? `${side(0)} v ${side(1)}` : '', s.game.on ? 'With handicap shots' : '', format?.wolfFirst ? 'The wolf tees off first' : '', own ? `Custom points: ${own}` : ''].filter(Boolean);
     return `<strong>${esc(formatOf(s.game.type).name)}</strong>${facts.map((x) => `<small>${esc(x)}</small>`).join('')}${missing.length ? `<small class="lv-missing">Shots missing for ${esc(listed(missing))}</small>` : ''}`;
   }
-  const gameHTML = () => `<section class="lv-part"><h4>Game</h4><div class="gm-choice"><div id="lvGame">${gameNowHTML()}</div><button type="button" class="btn" data-live-game aria-label="Change the game">Change</button></div></section>`;
+  const gameHTML = () => `<section class="lv-part"><h4>Game</h4><div class="gm-choice"><div id="lvGame">${gameNowHTML()}</div><button type="button" class="btn" data-live-game aria-label="Change the game">Change</button></div><button type="button" class="btn gm-points" id="lvPoints" data-live-points aria-haspopup="dialog"${hasPoints(s.game?.type) ? '' : ' hidden'}>Customise points</button></section>`;
 
   /** Only the words, so that the button being tapped at this moment is still there. */
   function paintGame() {
     keepGame();
     if ($('lvGame')) $('lvGame').innerHTML = gameNowHTML();
+    if ($('lvPoints')) $('lvPoints').hidden = !hasPoints(s.game?.type);
     host.formatPicker.refresh();
   }
 
@@ -252,6 +254,22 @@ export function createLiveStart(root, host) {
         s.gameNote = s.error = '';
         render();
         root.querySelector('[data-live-game]')?.focus({ preventScroll: true });
+      },
+    });
+  }
+
+  /** What each outcome of the game pays, without going through the window of the games. */
+  function choosePoints() {
+    const { game } = s;
+    host.formatPicker.points({
+      type: game.type,
+      holes: s.holes,
+      points: game.points,
+      done(points) {
+        if (s.game !== game) return; // it ended meanwhile: somebody joined, or left
+        game.points = points;
+        render();
+        $('lvPoints')?.focus({ preventScroll: true });
       },
     });
   }
@@ -415,6 +433,7 @@ export function createLiveStart(root, host) {
       render();
     } else if (t.closest('[data-live-add]')) choosePlayers();
     else if (t.closest('[data-live-game]')) chooseGame();
+    else if (t.closest('[data-live-points]')) choosePoints();
     else if ((el = t.closest('[data-live-drop]'))) {
       drop(Number(el.dataset.liveDrop));
     } else if (t.closest('[data-live-start]')) start();

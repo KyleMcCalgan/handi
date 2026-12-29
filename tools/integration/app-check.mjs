@@ -2853,6 +2853,90 @@ await t('games: the group can have the wolf tee off first, and it is still so wh
   await discardRound(id);
 });
 
+await t('games: a group chooses its own points before the start, everybody sees them, and they can change during the round', async () => {
+  const P = $('pointsBody');
+  const shows = () => qa('[data-points-out]', P).map(text);
+  const more = (k, by) => click(q(`[data-points-step="${k}"][data-by="${by}"]`, P));
+  const closed = () => !$('pointsOverlay').classList.contains('show');
+  await swap('g1', 'Gus');
+  await startAt('gamelinks');
+  addNamed('Bea');
+  addNamed('Cat');
+  click(q('#playerBody [data-pick-done]'));
+  assert.ok($('lvPoints').hidden, 'nothing to choose without a game');
+  tap('[data-live-game]');
+  click(q('[data-format=skins]', F));
+  assert.ok(!q('[data-format-points]', F), 'skins has no points');
+  click(q('[data-format=wolf]', F));
+  const button = q('[data-format-points]', F);
+  button.focus();
+  click(button);
+  assert.equal(text($('pointsTitle')), 'Points for Wolf');
+  assert.deepEqual(shows(), ['2', '3', '4', '1', '8', '2']);
+  more(2, 1);
+  // Escape closes only this window, and what was typed in it goes
+  window.document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  assert.ok(closed() && $('formatOverlay').classList.contains('show'));
+  assert.equal(window.document.activeElement, button);
+  click(button);
+  assert.deepEqual(shows(), ['2', '3', '4', '1', '8', '2']);
+  more(2, 1);
+  more(2, 1);
+  for (let n = 0; n < 3; n++) more(3, -1);
+  assert.deepEqual(shows(), ['2', '3', '6', '0', '8', '2'], 'never below 0');
+  click(q('[data-points-done]', P));
+  assert.ok(closed());
+  assert.match(text(q('.fp-points', F)), /Custom points: Wolf alone wins 6, The others beat a lone wolf 0 each/);
+  // another game starts with its usual points
+  click(q('[data-format=nines]', F));
+  assert.match(text(q('.fp-points', F)), /The usual points/);
+  click(q('[data-format=wolf]', F));
+  assert.match(text(q('.fp-points', F)), /The usual points/);
+  gameDone();
+  // the button on the page itself
+  assert.ok(!$('lvPoints').hidden);
+  tap('#lvPoints');
+  more(4, 1);
+  click(q('[data-points-usual]', P));
+  assert.deepEqual(shows(), ['2', '3', '4', '1', '8', '2']);
+  more(4, 1);
+  click(q('[data-points-done]', P));
+  assert.match(text($('lvGame')), /Custom points: Blind wolf wins 9/);
+  assert.equal(window.document.activeElement, $('lvPoints'));
+  const had = await knownCards();
+  tap('[data-live-start]');
+  const id = await newCardFrom(had);
+  assert.equal((await myCard(id)).format.points, '2,3,4,1,9,2');
+  await until(() => q('.hb-pick', L), 'the first hole');
+  assert.match(text(q('.hb-pick .blind', L)), /Win 9/);
+  tap('[data-live-wolf="xx"]');
+  scoreHole([3, 4, 5]);
+  assert.match(paid(), /9 points/);
+  tap('[data-live-card]');
+  assert.match(text(q('.gm-panel', L)), /Custom points: Blind wolf wins 9\./);
+  click(q('.gm-panel [data-game-rules]', L));
+  assert.match(text($('guideBody')), /Points in this round/);
+  click(q('[data-close=guideOverlay]'));
+  // changed during the round: the hole is worked out again, and the pick stays
+  tap('.gm-panel [data-live-game]');
+  assert.match(text(q('.fp-points', F)), /Blind wolf wins 9/);
+  click(q('[data-format-points]', F));
+  more(4, 1);
+  click(q('[data-points-done]', P));
+  gameDone();
+  await until(async () => (await myCard(id)).format.points === '2,3,4,1,10,2', 'the new points');
+  assert.equal((await myCard(id)).format.marks[0], 'xx');
+  assert.match(text(q('.gm-panel', L)), /leads by 10 points/);
+  tap('.gm-panel [data-live-game]');
+  click(q('[data-format-points]', F));
+  click(q('[data-points-usual]', P));
+  click(q('[data-points-done]', P));
+  gameDone();
+  await until(async () => !('points' in (await myCard(id)).format), 'the usual points');
+  tap('.flow-foot [data-live-go]');
+  await discardRound(id);
+});
+
 let friendly = '';
 await t('games: a friend who follows sees the last hole and why, until the round is finished', async () => {
   await swap('g1', 'Gus', [{ id: 'g1_g2', uid: 'g2', name: 'Ann', status: 'friend' }]);

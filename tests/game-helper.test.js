@@ -1062,3 +1062,30 @@ test('“wolf tees off first” is kept only for wolf, and only when it is exact
   for (const wolfFirst of [false, 'true', 1, null, undefined]) assert.ok(!('wolfFirst' in fm.readFormat({ ...wolf, wolfFirst }, at)), String(wolfFirst));
   assert.ok(!('wolfFirst' in fm.readFormat({ type: 'skins', wolfFirst: true }, at)));
 });
+
+/* ---------------------------------------------------------- own points */
+
+test('with its own points the help says those', () => {
+  const own = (type, scores, points, extra = {}) => game(type, scores, { ...extra, format: { ...extra.format, points } });
+  const result = (card) => { const { main, lines } = gameHelp(card, 0).result; return [main, ...lines]; };
+  const tee = (card, i = 0) => { const { main, lines } = gameHelp(card, i).tee; return [main, ...lines].join(' '); };
+  assert.equal(result(own('nines', ['4', '4', '5'], '6,3,0')).at(-1), 'Ann and Ben tie for best and share 6 and 3: 4½ each.');
+  assert.equal(result(own('nines', ['4', '5', '5'], '6,4,3')).at(-1), 'Ben and Cat tie for last and share 4 and 3: 3½ each.');
+  assert.equal(result(own('nines', ['4', '4', '4'], '5,2,1')).at(-1), 'All three tie, so everybody gets 2⅔.');
+  assert.match(tee(own('nines', ['', '', ''], '6,3,0')), /6, 3 and 0 points, and ties share\. The most you can gain on somebody is 6\./);
+  assert.match(tee(own('highlow', ['', '', '', ''], '3,2')), /3 points for the best score, 2 for the lower of the worst scores\./);
+  assert.equal(result(own('highlow', ['4', '6', '5', '5'], '3,2'))[0], 'Ann and Ben take 3 points to 2');
+  assert.equal(result(own('highlow', ['4', '4', '5', '5'], '3,2'))[0], 'Ann and Ben take 5 points');
+  assert.match(tee(own('bingo', ['', ''], '1,2,5')), /First on the green 1, nearest the pin 2, first in the hole 5\./);
+  assert.match(tee(own('wolf', ['', '', '', ''], '1,7,11,0,22,5')), /Partner: 1 point each if you win, 7 to each of the others if you lose\. Alone: 11, or 0 to each of the others\. Blind: 22, or 5 each\./);
+  assert.equal(result(own('wolf', ['6', '4', '4', '5'], '2,3,4,0,8,2', { format: { marks: ['x', ...Array(17).fill('')] } }))[0], 'Ann loses alone, 0 points each to the others');
+  const stableford = own('stableford', ['', ''], '9,6,4,1,0,-2,-5');
+  assert.match(tee(stableford), /^For 1 point: Ann 4, Ben 4\./);
+  assert.deepEqual(gameHelp(stableford, 0).tee.heads, ['4 pts', '1 pt', '0 pts', '−2 pts']);
+  assert.deepEqual(gameHelp(game('stableford', ['', '']), 0).tee.heads, ['3 pts', '2 pts', '1 pt', 'Pick up']);
+  assert.deepEqual(scoreWords(stableford, 0, 0, [3, 4, 5, 6, 7]), { 3: '4 pts', 4: '1 pt', 5: '0 pts', 6: '−2 pts', 7: '−5 pts' });
+  assert.deepEqual(scoreWords(own('par', ['', ''], '3,1,-1'), 0, 0, [3, 4, 5]), { 3: '3 pts', 4: '1 pt', 5: '−1 pt' });
+  const six = own('sixes', ['333', '444', '444', '444'].map((x) => x + '444'), '3,1.5');
+  assert.match(gameHelp(six, 3).result.lines.join(' '), /3 points each\./);
+  assert.match(gameHelp(own('rabbit', ['3' + f(8), f(9)], '4,1'), 8).result.lines.join(' '), /That is 4 points for Ann\./);
+});

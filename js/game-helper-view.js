@@ -1,9 +1,9 @@
 // The help for a game (js/game-helper.js) on the hole screen, folded behind an "i" until somebody opens it, and the last hole for
 // people who follow the round on their own phone. The looks are in css/games.css (.gh-*). js/live-view.js hears data-live-helper.
 
-import { playGame, formatOf } from './formats.js?v=20261228-3';
-import { rulesButton } from './format-picker.js?v=20261228-3';
-import { lastResult } from './game-helper.js?v=20261228-3';
+import { playGame, formatOf } from './formats.js?v=20261229-1';
+import { rulesButton } from './format-picker.js?v=20261229-1';
+import { lastResult } from './game-helper.js?v=20261229-1';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const KEY = 'handi-game-help'; // 'open' or 'folded', on this device
@@ -19,17 +19,17 @@ export function setHelpOpen(open) {
 
 const lines = (list) => list.map((x) => `<p>${esc(x)}</p>`).join('');
 
-function tableHTML(rows) {
-  return `<table class="gh-table"><caption class="rs-hidden">Strokes each player needs on this hole</caption><thead><tr><td></td>${['3 pts', '2 pts', '1 pt', 'Pick up'].map((x) => `<th scope="col">${x}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr><th scope="row">${esc(r.name)}</th>${r.strokes.map((v) => `<td>${v}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+function tableHTML(rows, heads) {
+  return `<table class="gh-table"><caption class="rs-hidden">Strokes each player needs on this hole</caption><thead><tr><td></td>${heads.map((x) => `<th scope="col">${x}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr><th scope="row">${esc(r.name)}</th>${r.strokes.map((v) => `<td>${v}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
 }
 
-/** The help for a hole: the "i" that opens it, and what it opens. `type` is the game, for its rules. */
-export function helpHTML(help, type) {
-  const { main, lines: more, table } = help.tee;
+/** The help for a hole: the "i" that opens it, and what it opens. `type` is the game, for its rules, with the `points` its group chose. */
+export function helpHTML(help, type, points = '') {
+  const { main, lines: more, table, heads } = help.tee;
   const open = helpOpen();
   return {
     button: `<button type="button" class="info-trigger" data-live-helper aria-expanded="${open}" aria-controls="ghMore" aria-label="Help for this hole">i</button>`,
-    panel: `<div id="ghMore" class="gh-more"${open ? '' : ' hidden'}>${table ? tableHTML(table) : lines([main])}${lines(more)}${rulesButton(type, formatOf(type).name)}</div>`,
+    panel: `<div id="ghMore" class="gh-more"${open ? '' : ' hidden'}>${table ? tableHTML(table, heads) : lines([main])}${lines(more)}${rulesButton(type, formatOf(type).name, points)}</div>`,
   };
 }
 

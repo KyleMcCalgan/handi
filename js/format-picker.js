@@ -1,7 +1,7 @@
-// The window for choosing the game a group plays and setting it up: the sides, and the handicap shots.
+// The window for choosing the game a group plays and setting it up: the sides, the handicap shots, and what each outcome pays.
 // js/live-start.js and js/live-view.js open it with show(options):
-//   game          { type, pairs, on, wolfFirst } or null for just scoring; `on` is the handicap switch, and `wolfFirst`
-//                 is only there when the wolf tees off first
+//   game          { type, pairs, on, wolfFirst, points } or null for just scoring; `on` is the handicap switch, and `wolfFirst`
+//                 is only there when the wolf tees off first, `points` when they are not the usual ones (see js/formats.js)
 //   seats         one object per player, in the order of the card. Done writes the choices back into them:
 //                   name
 //                   handicap, mode   the text in the field, and how it was worked out (see toShots in js/formats.js)
@@ -11,16 +11,17 @@
 //   holes         9 or 18
 //   shotsFor(seat, place)   the shots for that seat's handicap on that player's tees, or null
 //   done(game)    the choice, in the same form as `game`
-// Closing the window in any other way changes nothing. `host` is { open(id), close(id), closeHelp() }.
+// The points have a window of their own, which js/live-start.js also opens by itself: points({ type, holes, points, done(points) }).
+// Closing a window in any other way changes nothing. `host` is { open(id), close(id), closeHelp() }.
 
-import { FORMATS, GROUPS, LEAST_SHOTS, MOST_SHOTS, formatOf, fits, hasShots, inPairs, mayPair, newFormat, readFormat, toShots } from './formats.js?v=20261228-3';
-import { RATING_MIN, blockFor, effectiveRating } from './courses.js?v=20261228-3';
+import { FORMATS, GROUPS, LEAST_SHOTS, MOST_SHOTS, OUTCOMES, formatOf, fits, hasPoints, hasShots, inPairs, mayPair, newFormat, number, ownPointsLine, pointsOf, readFormat, toShots, writePoints } from './formats.js?v=20261229-1';
+import { RATING_MIN, blockFor, effectiveRating } from './courses.js?v=20261229-1';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 export const listed = (names) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
-/** Opens the rules of a game in a window (js/app.js hears it). */
-export const rulesButton = (type, name) => `<button type="button" class="link-btn gm-rules" data-game-rules="${type}" aria-haspopup="dialog" aria-label="Rules of ${esc(name)}">Rules</button>`;
+/** Opens the rules of a game in a window (js/app.js hears it), with the `points` its group chose. */
+export const rulesButton = (type, name, points = '') => `<button type="button" class="link-btn gm-rules" data-game-rules="${type}"${points ? ` data-game-points="${esc(points)}"` : ''} aria-haspopup="dialog" aria-label="Rules of ${esc(name)}">Rules</button>`;
 
 /* ------------------------------------------------------------- the seats */
 
@@ -44,11 +45,14 @@ export function shotsOnTee({ handicap, mode }, tee, { ratingSet, mine = null, ow
 
 const evenSides = (seats) => seats.length === 4 && seats.every((x) => x.side === 0 || x.side === 1) && seats.filter((x) => x.side).length === 2;
 
-/** The game as the card keeps it, from the choice and its seats, or null. `marks` are kept when they still belong to it. */
-export function buildFormat(game, seats, { holes, nineIndex = false, marks = null, shotsFor }) {
+/**
+ * The game as the card keeps it, from the choice and its seats, or null. `marks` are kept when they still belong to it.
+ * `lastWolf` is false only for a card that began wolf before the last two holes went by points.
+ */
+export function buildFormat(game, seats, { holes, nineIndex = false, marks = null, lastWolf = true, shotsFor }) {
   if (!game) return null;
   const at = { players: seats.length, holes };
-  const format = newFormat(game.type, { ...at, pairs: game.pairs, nineIndex, wolfFirst: game.wolfFirst });
+  const format = newFormat(game.type, { ...at, pairs: game.pairs, nineIndex, wolfFirst: game.wolfFirst, lastWolf, points: game.points });
   if (format.sides && evenSides(seats)) format.sides = seats.map((x) => x.side);
   if (format.marks && marks) format.marks = marks;
   if (game.on && hasShots(game.type)) format.shots = seats.map((x, p) => (x.byHand ? x.shots : shotsFor(x, p)));
@@ -63,6 +67,7 @@ export const withoutShots = (game, seats, shotsFor) =>
 
 export function createFormatPicker(host) {
   const box = document.getElementById('formatBody');
+  const points = createPointsWindow(host);
   const $ = (id) => document.getElementById(id);
   let o = null;
   let game = { type: '', pairs: false, on: false };
@@ -71,7 +76,7 @@ export function createFormatPicker(host) {
   let error = '';
 
   const shotsOf = (p) => (seats[p].byHand ? seats[p].shots : o.shotsFor(seats[p], p));
-  const chosen = () => (game.type ? { type: game.type, pairs: mayPair(game.type, seats.length) && game.pairs, on: hasShots(game.type) && game.on, ...(game.type === 'wolf' && game.wolfFirst ? { wolfFirst: true } : {}) } : null);
+  const chosen = () => (game.type ? { type: game.type, pairs: mayPair(game.type, seats.length) && game.pairs, on: hasShots(game.type) && game.on, ...(game.type === 'wolf' && game.wolfFirst ? { wolfFirst: true } : {}), ...(game.points ? { points: game.points } : {}) } : null);
   const twoSides = () => inPairs(game.type, seats.length) || (mayPair(game.type, seats.length) && game.pairs);
 
   /* ---- what a game needs */
@@ -87,6 +92,11 @@ export function createFormatPicker(host) {
   const wolfTeeHTML = () =>
     `<div class="fp-tee"><span id="fpTee">The wolf tees off</span><div class="rs-seg lv-wide" role="group" aria-labelledby="fpTee">${[[false, 'Last'], [true, 'First']].map(([v, name]) => `<button type="button" class="${Boolean(game.wolfFirst) === v ? 'on' : ''}" aria-pressed="${Boolean(game.wolfFirst) === v}" data-format-wolf="${v ? 1 : ''}">${name}</button>`).join('')}</div></div>`;
 
+  function pointsHTML() {
+    const own = ownPointsLine(game);
+    return `<div class="fp-points"><button type="button" class="btn" data-format-points aria-haspopup="dialog">Customise points</button><small>${own ? `Custom points: ${esc(own)}` : 'The usual points'}</small></div>`;
+  }
+
   const shown = (n) => (n === null ? '–' : n);
   const shotRow = (x, p) => {
     const n = shotsOf(p);
@@ -98,7 +108,7 @@ export function createFormatPicker(host) {
     `<label class="toggle"><input type="checkbox" data-format-switch${game.on ? ' checked' : ''}><span><strong>Handicap shots</strong><span class="hint">Everybody on the card sees the shots.</span></span></label>${game.on ? `<ul class="fp-seats">${seats.map(shotRow).join('')}</ul>` : ''}`;
 
   function setupHTML() {
-    const parts = [mayPair(game.type, seats.length) ? pairsHTML() : '', twoSides() ? sidesHTML() : '', game.type === 'wolf' ? wolfTeeHTML() : '', hasShots(game.type) ? shotsHTML() : ''].join('');
+    const parts = [mayPair(game.type, seats.length) ? pairsHTML() : '', twoSides() ? sidesHTML() : '', game.type === 'wolf' ? wolfTeeHTML() : '', hasPoints(game.type) ? pointsHTML() : '', hasShots(game.type) ? shotsHTML() : ''].join('');
     return parts && `<div class="fp-setup">${parts}</div>`;
   }
 
@@ -106,7 +116,7 @@ export function createFormatPicker(host) {
 
   function tile(f, needs = '') {
     const on = game.type === f.type;
-    return `<li class="fp-game${on ? ' on' : ''}"><div class="fp-tile"><button type="button" data-format="${f.type}" aria-pressed="${on}"${needs ? ' disabled' : ''}><strong>${esc(f.name)}</strong><small>${esc(f.line)}</small>${needs ? `<small class="fp-needs">${esc(needs)}</small>` : ''}</button>${rulesButton(f.type, f.name)}</div>${on ? setupHTML() : ''}</li>`;
+    return `<li class="fp-game${on ? ' on' : ''}"><div class="fp-tile"><button type="button" data-format="${f.type}" aria-pressed="${on}"${needs ? ' disabled' : ''}><strong>${esc(f.name)}</strong><small>${esc(f.line)}</small>${needs ? `<small class="fp-needs">${esc(needs)}</small>` : ''}</button>${rulesButton(f.type, f.name, on ? game.points : '')}</div>${on ? setupHTML() : ''}</li>`;
   }
 
   function render() {
@@ -147,6 +157,7 @@ export function createFormatPicker(host) {
   function choose(type) {
     if (type === game.type) return;
     game.type = type;
+    game.points = ''; // they belonged to the other game
     if (!evenSides(seats)) seats.forEach((x, p) => (x.side = p < 2 ? 0 : 1));
     redraw(`[data-format="${type}"]`);
     box.querySelector('.fp-game.on')?.scrollIntoView({ block: 'nearest' });
@@ -167,6 +178,16 @@ export function createFormatPicker(host) {
     paintShots();
     fail('');
   }
+
+  const choosePoints = () => points.show({
+    type: game.type,
+    holes: o.holes,
+    points: game.points,
+    done(chosenPoints) {
+      game.points = chosenPoints;
+      redraw('[data-format-points]');
+    },
+  });
 
   function fail(message) {
     error = message;
@@ -199,6 +220,7 @@ export function createFormatPicker(host) {
       game.wolfFirst = Boolean(el.dataset.formatWolf);
       redraw(`[data-format-wolf="${el.dataset.formatWolf}"]`);
     } else if ((el = hit('-shots'))) stepShots(Number(el.dataset.formatShots), Number(el.dataset.by));
+    else if (hit('-points')) choosePoints();
     else if (hit('-done')) done();
   });
   box.addEventListener('change', (evt) => {
@@ -245,11 +267,81 @@ export function createFormatPicker(host) {
       });
       paintShots();
     },
+    points: points.show,
     reset() {
+      points.reset();
       o = null;
       seats = [];
       box.innerHTML = '';
       host.close('formatOverlay');
+    },
+  };
+}
+
+/* ---------------------------------------------- the window of the points */
+
+/** What each outcome of a game pays, with − and +. The host is that of the game window, which it opens over. */
+function createPointsWindow(host) {
+  const box = document.getElementById('pointsBody');
+  let o = null;
+  let values = [];
+
+  const usual = () => OUTCOMES[o.type].map((x) => x.value);
+  const own = () => writePoints(o.type, values) !== '';
+
+  function row(x, k) {
+    if (x.holes && x.holes !== o.holes) return ''; // not in a round of nine holes
+    const id = `ppName${k}`;
+    return `<li class="fp-seat"><div class="pp-name"><strong id="${id}">${esc(x.label)}</strong><small>${x.each ? 'Each player. ' : ''}Usually ${number(x.value)}</small></div><div class="lv-step" role="group" aria-labelledby="${id}"><button type="button" data-points-step="${k}" data-by="-1" aria-label="Less">−</button><output data-points-out="${k}"></output><button type="button" data-points-step="${k}" data-by="1" aria-label="More">+</button></div></li>`;
+  }
+
+  /** The numbers alone, so that the button being tapped is still there. */
+  function paint() {
+    OUTCOMES[o.type].forEach((x, k) => {
+      const out = box.querySelector(`[data-points-out="${k}"]`);
+      if (!out) return;
+      out.textContent = number(values[k]);
+      out.classList.toggle('changed', values[k] !== x.value);
+    });
+    // not `disabled`: that would take the keyboard focus away from it
+    box.querySelector('[data-points-usual]').setAttribute('aria-disabled', String(!own()));
+  }
+
+  function step(k, by) {
+    const { low, high, step: size } = OUTCOMES[o.type][k];
+    values[k] = Math.min(high, Math.max(low, values[k] + by * size));
+    paint();
+  }
+
+  box.addEventListener('click', (evt) => {
+    const el = evt.target.closest('button');
+    if (!el || !o) return;
+    if (el.dataset.pointsStep) step(Number(el.dataset.pointsStep), Number(el.dataset.by));
+    else if ('pointsUsual' in el.dataset) {
+      values = usual();
+      paint();
+    } else if ('pointsDone' in el.dataset) {
+      const { type, done } = o;
+      host.close('pointsOverlay');
+      done(writePoints(type, values));
+    }
+  });
+
+  return {
+    show(options) {
+      o = options;
+      values = Object.values(pointsOf(o));
+      document.getElementById('pointsTitle').textContent = `Points for ${formatOf(o.type).name}`;
+      box.innerHTML = `<ul class="fp-seats pp-list">${OUTCOMES[o.type].map(row).join('')}</ul><div class="pk-foot"><button type="button" class="link-btn" data-points-usual>Back to the usual points</button><button type="button" class="btn primary" data-points-done>Done</button></div>`;
+      paint();
+      host.open('pointsOverlay');
+      box.querySelector('.pp-list').scrollTop = 0;
+      box.querySelector('[data-points-step]').focus({ preventScroll: true });
+    },
+    reset() {
+      o = null;
+      box.innerHTML = '';
+      host.close('pointsOverlay');
     },
   };
 }

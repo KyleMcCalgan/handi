@@ -92,3 +92,32 @@ test('the way to enter scores is kept, also where nothing can be stored', () => 
   setEntryStyle('one');
   assert.equal(entryStyle(), 'one');
 });
+
+test('a game with its own points draws everywhere, and says them', () => {
+  const OWN = { stableford: '9,6,4,2,0,-2,-5', nassau: '5,1,2', sixes: '3,1.5', highlow: '3,2', wolf: '1,7,11,0,22,5', nines: '7,2,1', bingo: '1,2,5', rabbit: '4,0', par: '3,1,-2' };
+  assert.deepEqual(Object.keys(OWN), Object.keys(fm.OUTCOMES));
+  for (const [type, points] of Object.entries(OWN))
+    for (const players of fm.formatOf(type).players) for (const done of [0, 7, 9, 17, 18]) {
+      const c = card(type, players, done);
+      c.format.points = points;
+      assert.equal(fm.readFormat(c.format, { players, holes: 18 }).points, points);
+      const i = Math.min(done, 17);
+      for (const at of [i, Math.max(0, i - 1)]) for (const style of ['one', 'all']) for (const ui of [newUi(), { ...newUi(), edit: true }]) {
+        const what = `${type} ${players} players, ${done} done, hole ${at + 1}`;
+        const most = { ...c, players: c.players.map((x, p) => (p === players - 1 ? x : { ...x, strokes: x.strokes.with(at, 5) })) };
+        for (const x of [c, most]) { const html = board(x, at, ui, style); sound(html, what); assert.ok(!/\d\.\d\d/.test(html.replace(/style="[^"]*"/g, '')), `${what}: a long number`); }
+      }
+      const sheet = sheetHTML(c, '', {});
+      sound(sheet, type);
+      assert.match(sheet, /Custom points: /);
+      assert.ok(sheet.includes(`data-game-points="${points}"`));
+      sound(resultHTML(c), type);
+    }
+  const c = card('wolf', 4, 0, { names: ['Ann', 'Ben', 'Cat', 'Dan'], marks: [''] });
+  c.format.points = OWN.wolf;
+  const text = (html) => html.replace(/<[^>]+>/g, ' ');
+  assert.match(text(board(c, 0, newUi(), 'one')), /Win 22 *or lose 5 each.*Win 1 each, or lose 7 each.*Win 11 *or lose 0 each/s);
+  c.format.marks[0] = '1';
+  assert.match(text(board(c, 0, newUi(), 'one')), /Win 1 point each, or the others get 7 each/);
+  assert.ok(!/Custom points/.test(sheetHTML(card('wolf', 4, 3), '', {})));
+});

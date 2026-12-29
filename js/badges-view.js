@@ -8,9 +8,9 @@
 
 import {
   BADGES, GROUPS, GRADES, MAX_PINS, badgeOf, needsText, topGrade, topCount, spokenBadge, cleanPins, pinsToShow, hardestFirst,
-} from './badge-list.js?v=20261228-3';
-import { badgeHTML, tierArtHTML, TICK, LOCK } from './badge-art.js?v=20261228-3';
-import { wake, playBadge } from './sound.js?v=20261228-3';
+} from './badge-list.js?v=20261229-1';
+import { badgeHTML, tierArtHTML, TICK, LOCK } from './badge-art.js?v=20261229-1';
+import { wake, playBadge } from './sound.js?v=20261229-1';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const SHOWN_ROUNDS = 10;

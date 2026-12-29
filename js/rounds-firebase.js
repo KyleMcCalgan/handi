@@ -1,8 +1,8 @@
 // Firestore adapter for invited nine-hole rounds. The game itself stays Firebase-free.
-import { getDb } from './firebase.js?v=20261228-3';
-import { listenAgain, askAgain } from './connection.js?v=20261228-3';
-import { GEN_VERSION } from './game/constants.js?v=20261228-3';
-import { roundHoles } from './game/rounds-model.js?v=20261228-3';
+import { getDb } from './firebase.js?v=20261229-1';
+import { listenAgain, askAgain } from './connection.js?v=20261229-1';
+import { GEN_VERSION } from './game/constants.js?v=20261229-1';
+import { roundHoles } from './game/rounds-model.js?v=20261229-1';
 import { doc, collection, getDoc, getDocs, setDoc, writeBatch, onSnapshot, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
 export function createRoundsBackend(user, socialBackend) {

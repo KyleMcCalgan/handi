@@ -74,8 +74,9 @@ hole is the lower net of the two, unless it says otherwise.
 | Rabbit | Winning a hole alone, by net, takes the rabbit from whoever has it. A tie changes nothing | Holding it after 9 and after 18 is worth a point each. A 9-hole round has one |
 | Against par | Net below par +1, net par 0, net above par -1 | Highest total |
 
-**Wolf.** The wolf changes every hole, in the order of the card, from the first hole played (it does not change for the last
-holes, unlike some versions). After the tee shots, the wolf picks a partner or plays alone. The wolf's side against the
+**Wolf.** The wolf changes every hole, in the order of the card, from the first hole played. On the last two holes
+(since 29 December 2026, `lastWolf`) it is whoever is last on points at that moment; of players level in last place, the one whose
+turn would come first. Cards from before keep the old order. After the tee shots, the wolf picks a partner or plays alone. The wolf's side against the
 others, lower net of each side:
 
 - Wolf and partner win: 2 points each. The others win: 3 points each.
@@ -191,12 +192,19 @@ format: {
   shots: [0, 12, 18, 5],     // only with the switch on: one whole number per player, for 18 holes
   nineIndex: true,           // only when the course's stroke indexes go from 1 to 9
   wolfFirst: true,           // only for wolf, when the group chose that the wolf tees off first. Absent: the wolf tees off last
+  lastWolf: true,            // only for wolf: the last two holes go by points. Absent on cards from before 29 December 2026
   marks: ['1', 'x', '', …],  // only for wolf and bingo: one text per hole
+  points: '2,3,6,1,12,2',    // only when the group chose its own points: a number for each outcome, in the order of OUTCOMES
 }
 ```
 
 - `marks` for wolf: the partner's place on the card (`'0'` to `'3'`), `'x'` for alone, `'xx'` for blind, `''` for not picked. For bingo: three characters, a place or
   `'-'` for each of the three points, such as `'02-'`.
+- `points`: `OUTCOMES` in `js/formats.js` has the outcomes of each game, their order and their usual points, and is the only place with them. The
+  order may never change, and an outcome can only be added at the end. Everything that pays or tells points asks `pointsOf(format)`. A text that is not
+  right is left out, so the game goes on with the usual points. An older version of the site ignores the field and shows the usual points.
+  Stableford's usual points have no most (4 under par is 6); a group's own stop at "Albatross or better". Matchplay, skins, strokeplay, best
+  ball and Vegas have none to choose.
 - **No names and no account numbers in here.** Deleting an account (`js/delete-account.js`) takes the name out of `players` and nothing else.
 - Results are never stored. They are always worked out from the card, so they cannot disagree with the scores.
 - `toDocument` and `readCard` in `js/live.js` already pass unknown fields through, so a phone with an older version of the site keeps the

@@ -238,10 +238,48 @@ test('wolf: with a partner, alone, and the wolf changes every hole', () => {
   assert.deepEqual(texts(s).slice(0, 5), ['Ann with Bob', 'Bob alone', 'Cat alone', 'Dan with Ann', 'Ann with Dan']);
   assert.deepEqual([s.headline, s.holes[0].winners, s.holes[4].winners], ['Bob leads by 7 points', [0, 1], []]);
   const card = game('wolf', ['4444', '4444', '4444', '4444']);
-  assert.deepEqual(range(18).map((i) => fm.wolfOn(card, i)), [0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1]);
+  assert.deepEqual(range(16).map((i) => fm.wolfOn(card, i)), [0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3]);
   // three players: the wolf and a partner against one
   const three = stands('wolf', ['55', '54', '43'], { holes: 9, format: { marks: ['1', '2', '', '', '', '', '', '', ''] } });
   assert.deepEqual([0, 1, 2].map((p) => points(three, p)), [[0, 0], [0, 2], [3, 2]]);
+});
+
+test('the last two holes of wolf have the last player on points as the wolf', () => {
+  const four = '4'.repeat(16);
+  const x = Array(18).fill('x');
+  // Ann wins hole 1 alone (4), Bob hole 2 and Dan hole 4: Cat has nothing
+  const rows = (cat = '4', end = ['', '', '', '']) => ['3' + '4'.repeat(15) + end[0], '43' + '4'.repeat(14) + end[1], cat.padEnd(16, '4') + end[2], '4443' + '4'.repeat(12) + end[3]];
+  const at = (strokes, format = {}) => game('wolf', strokes, { format: { marks: x, ...format } });
+  assert.equal(fm.wolfOn(at(rows()), 16), 2);
+  assert.deepEqual([fm.wolfKnown(at(rows()), 16), fm.wolfKnown(at(rows()), 17)], [true, false], 'hole 17 is still to come');
+  // Cat wins hole 17 alone: 4 each, all level, so hole 18 goes to the one whose turn it is
+  const won = at(rows('4', ['4', '4', '3', '4']));
+  assert.deepEqual(fm.playGame(won).totals, [4, 4, 4, 4]);
+  assert.equal(fm.wolfOn(won, 17), 1);
+  // a tie leaves Cat last for hole 18 as well
+  assert.equal(fm.wolfOn(at(rows('4', ['4', '4', '4', '4'])), 17), 2);
+  // level in last place: the turn goes 0, 1, 2, 3 from hole 17, and 1, 2, 3, 0 from hole 18
+  const level = at([four + '4', four + '4', four + '4', four + '4']);
+  assert.deepEqual([fm.wolfOn(level, 16), fm.wolfOn(level, 17)], [0, 1]);
+  // nine holes: the eighth and ninth
+  const nineHoles = game('wolf', ['3444444', '4344444', '4444444'], { holes: 9, format: { marks: Array(9).fill('x') } });
+  assert.deepEqual(range(9).map((i) => fm.wolfOn(nineHoles, i)), [0, 1, 2, 0, 1, 2, 0, 2, 2]);
+  // a card from before the rule keeps going round
+  const { lastWolf, ...old } = at(rows()).format;
+  assert.equal(lastWolf, true);
+  assert.deepEqual([16, 17].map((i) => fm.wolfOn({ ...at(rows()), format: old }, i)), [0, 1]);
+});
+
+test('a last wolf who had been picked as the partner has to be asked again', () => {
+  const at = { players: 4, holes: 18 };
+  const marks = [...Array(16).fill('x'), '2', ''];
+  const card = game('wolf', ['3' + '4'.repeat(16), '43' + '4'.repeat(15), '4'.repeat(17), '4443' + '4'.repeat(13)], { format: { marks } });
+  assert.deepEqual(fm.readFormat(card.format, at), card.format, 'the game is kept');
+  assert.equal(fm.markOn(card, 16), '');
+  assert.deepEqual(fm.standing(card).waiting, { hole: 16, needs: 'wolf' });
+  assert.equal(fm.readFormat({ ...card.format, marks: ['0', ...marks.slice(1)] }, at), null, 'on the other holes it is not a pick');
+  for (const lastWolf of [false, 'true', 1, null]) assert.ok(!('lastWolf' in fm.readFormat({ ...card.format, lastWolf, marks: Array(18).fill('') }, at)));
+  assert.ok(!('lastWolf' in fm.newFormat('skins', at)) && !('lastWolf' in fm.newFormat('wolf', { ...at, lastWolf: false })));
 });
 
 test('a blind wolf plays for double: 8, or 2 to each of the others, and tees off first', () => {
@@ -455,11 +493,14 @@ function randomCard({ type, players, holes, pairs }, random, { missing = 0 } = {
   if (format.sides) format.sides = [[0, 0, 1, 1], [0, 1, 0, 1], [1, 0, 0, 1]][pick(3)];
   if (fm.hasShots(type) && random() < 0.7) format.shots = range(players).map(() => pick(65) - 10);
   if (format.marks) format.marks = format.marks.map((_, i) => maybe(type === 'bingo' ? range(3).map(() => pick(players)).join('') : ['x', ...range(players).filter((p) => p !== i % players).map(String)][pick(players)], ''));
-  return {
+  const card = {
     holes, first: 1, status: random() < 0.5 ? 'playing' : 'finished', hole: pick(holes), format,
     pars: range(holes).map(() => maybe(3 + pick(3), null)), strokeIndex: index.map((v) => maybe(v, null)),
     players: range(players).map((p) => ({ name: NAMES[p], strokes: range(holes).map(() => maybe(2 + pick(6), null)) })),
   };
+  // who the wolf of the last two holes is follows from the scores: not their own partner
+  if (type === 'wolf') for (const i of [holes - 2, holes - 1]) if (!fm.markOn(card, i) && format.marks[i]) format.marks[i] = 'x';
+  return card;
 }
 
 test('every game with every number of players and holes, on random cards', () => {
@@ -517,4 +558,106 @@ test('the order of the players makes no difference, except to wolf and sixes', (
       };
       assert.deepEqual(seen(other, (p) => order[p]), seen(card, (p) => p), JSON.stringify({ card, order }));
     }
+});
+
+/* ---------------------------------------------------------- own points */
+
+const usualText = (type) => fm.OUTCOMES[type].map((x) => x.value).join();
+/** The first score of the holes: what each player got. */
+const paid = (type, strokes, points, extra = {}) => stands(type, strokes, { ...extra, format: { ...extra.format, points } }).holes[0].points;
+
+test('the games of points, and what they usually pay', () => {
+  assert.deepEqual(Object.fromEntries(Object.keys(fm.OUTCOMES).map((type) => [type, usualText(type)])), {
+    stableford: '5,4,3,2,1,0,0', nassau: '1,1,1', sixes: '1,0.5', highlow: '1,1', wolf: '2,3,4,1,8,2', nines: '5,3,1', bingo: '1,1,1', rabbit: '1,1', par: '1,0,-1',
+  });
+  assert.deepEqual(fm.FORMATS.filter((f) => !fm.hasPoints(f.type)).map((f) => f.type), ['match', 'skins', 'stroke', 'bestball', 'vegas']);
+  assert.ok(![undefined, '', 'constructor', 'golf'].some(fm.hasPoints));
+  for (const type of Object.keys(fm.OUTCOMES)) for (const x of fm.OUTCOMES[type]) assert.ok(x.label && x.low <= x.value && x.value <= x.high, type);
+});
+
+test('the usual Stableford points have no most, also with many shots, and a group’s own stop at an albatross', () => {
+  for (let par = 3; par <= 6; par++) for (let net = -5; net <= 15; net++) {
+    assert.equal(fm.stablefordPoints(net, par), Math.max(0, 2 + par - net));
+    assert.equal(fm.stablefordPoints(net, par, { type: 'stableford' }), Math.max(0, 2 + par - net));
+    assert.equal(fm.stablefordPoints(net, par, { type: 'stableford', points: '5,4,3,2,1,0,0' }), Math.max(0, 2 + par - net), 'the usual ones, written out');
+  }
+  const own = { type: 'stableford', points: '8,5,2,0,-1,-3,-4' };
+  assert.deepEqual([-2, 0, 1, 2, 3, 4, 5, 6, 7, 12].map((net) => fm.stablefordPoints(net, 4, own)), [8, 8, 8, 5, 2, 0, -1, -3, -4, -4]);
+});
+
+test('own points: readFormat keeps good ones, and plays for the usual ones when they are not right', () => {
+  const read = (type, points, players = 4) => fm.readFormat({ ...fm.newFormat(type, { players }), points }, { players, holes: 18 });
+  for (const [type, points, players] of [['wolf', '2,3,6,1,12,2'], ['stableford', '8,5,2,0,-1,-3,-99'], ['sixes', '2,1.5'], ['nines', '6,3,0', 3], ['bingo', '1,2,3'], ['highlow', '2,1'], ['nassau', '1,1,2'], ['rabbit', '0,99'], ['par', '2,0,-2']]) {
+    assert.equal(read(type, points, players).points, points, type);
+    assert.deepEqual(fm.readFormat(fm.newFormat(type, { players: players || 4, points }), { players: players || 4, holes: 18 }), read(type, points, players), type);
+    assert.equal(fm.writePoints(type, Object.values(fm.pointsOf({ type, points }))), points);
+  }
+  const bad = [undefined, null, 5, {}, [], [2, 3, 4, 1, 8, 2], '', 'x', '2,3,4,1,8', '2,3,6,1,8,2,2', '2,3,-1,1,8,2', '2,3,100,1,8,2', '2,3,4.5,1,8,2', '2,3,04,1,8,2', '2,3, 5,1,8,2', '2,3,1e1,1,8,2', '2,3,,1,8,2', '2,3,NaN,1,8,2', '2,3,-0,1,8,2', '2,3,4,1,8,2'];
+  for (const points of bad) {
+    assert.deepEqual(read('wolf', points), fm.newFormat('wolf', { players: 4 }), JSON.stringify(points));
+    assert.deepEqual(fm.pointsOf({ type: 'wolf', points }), { pair: 2, againstPair: 3, alone: 4, againstAlone: 1, blind: 8, againstBlind: 2 });
+  }
+  assert.ok(!('points' in read('match', '1,1')) && !('points' in read('vegas', '1')));
+  assert.ok(!('points' in fm.newFormat('match', { players: 2, points: '1' })));
+});
+
+test('own points: every game pays them', () => {
+  const four = ['3', '4', '5', '6'];
+  assert.deepEqual(paid('stableford', four, '9,6,4,2,0,-2,-5'), [4, 2, 0, -2]);
+  assert.deepEqual(paid('par', ['3', '4', '6'], '3,1,-2'), [3, 1, -2]);
+  const wolf = (mark, scores) => paid('wolf', scores, '10,20,30,40,50,60', { format: { marks: [mark, ...Array(17).fill('')] } });
+  assert.deepEqual(wolf('1', four), [10, 10, 0, 0]);
+  assert.deepEqual(wolf('1', ['5', '5', '4', '6']), [0, 0, 20, 20]);
+  assert.deepEqual([wolf('x', four), wolf('x', ['6', '5', '4', '6'])], [[30, 0, 0, 0], [0, 40, 40, 40]]);
+  assert.deepEqual([wolf('xx', four), wolf('xx', ['6', '5', '4', '6'])], [[50, 0, 0, 0], [0, 60, 60, 60]]);
+  assert.deepEqual(wolf('x', ['4', '4', '5', '5']), [0, 0, 0, 0]);
+  assert.deepEqual(paid('highlow', ['4', '6', '5', '5'], '3,2'), [3, 3, 2, 2]);
+  assert.deepEqual(paid('bingo', ['4', '4', '4'], '1,2,5', { format: { marks: ['010', ...Array(17).fill('')] } }), [6, 2, 0]);
+  assert.deepEqual([['4', '5', '6'], ['4', '4', '6'], ['4', '5', '5'], ['4', '4', '4']].map((s) => paid('nines', s, '6,3,0').map(fm.number)), [['6', '3', '0'], ['4½', '4½', '0'], ['6', '1½', '1½'], ['3', '3', '3']]);
+});
+
+test('own points: thirds add up to whole points again', () => {
+  const s = stands('nines', ['444 4', '444 5', '444 6'], { format: { points: '5,2,1' } });
+  assert.deepEqual(s.holes.slice(0, 4).map((h) => h.points.map(fm.number).join()), ['2⅔,2⅔,2⅔', '2⅔,2⅔,2⅔', '2⅔,2⅔,2⅔', '5,2,1']);
+  assert.deepEqual(s.rows.map((r) => r.score), ['13', '10', '9']);
+  assert.equal(s.headline, 'Ann leads by 3 points');
+  assert.deepEqual([0, 0.5, 1 / 3, 2.5, -1, -0.5, -2.5, 12].map(fm.number), ['0', '½', '⅓', '2½', '−1', '−½', '−2½', '12']);
+});
+
+test('own points: matches and the rabbit', () => {
+  const nassau = (points) => stands('nassau', ['3' + '4'.repeat(17), '4'.repeat(9) + '33' + '4'.repeat(7)], { format: { points } });
+  assert.equal(nassau(undefined).result, 'Bob won 2–1');
+  assert.equal(nassau('5,1,2').result, 'Ann won 5–3');
+  assert.equal(nassau('3,1,2').result, 'Tied 3–3');
+  assert.equal(nassau('0,0,0').result, 'Nobody won a point');
+
+  const sixes = stands('sixes', ['3' + '4'.repeat(17), '4'.repeat(18), '4'.repeat(18), '4'.repeat(18)], { format: { points: '3,1.5' } });
+  assert.deepEqual(scoresOf(sixes), [['0', '6', true], ['1', '6', true], ['2', '3', false], ['3', '3', false]]);
+
+  const rabbit = (points, done = 18) => stands('rabbit', [('3' + '4'.repeat(17)).slice(0, done), ('4'.repeat(10) + '3' + '4'.repeat(7)).slice(0, done)], { format: { points } });
+  assert.equal(rabbit('2,5').result, 'Bob won with 5 points');
+  assert.equal(rabbit('2,5', 10).headline, 'Ann has the rabbit and 2 points');
+  assert.equal(rabbit('2,5', 12).headline, 'Bob has the rabbit, Ann has 2 points');
+  assert.equal(rabbit('0,5', 12).headline, 'Bob has the rabbit');
+  assert.equal(rabbit('0,0').result, 'Nobody won a point');
+});
+
+test('own points: a side that wins a hole of wolf for nothing still won it', () => {
+  const s = stands('wolf', ['6', '4', '4', '5'], { format: { points: '2,3,4,0,8,2', marks: ['x', ...Array(17).fill('')] } });
+  assert.deepEqual(s.holes[0].winners, [1, 2, 3]);
+  assert.deepEqual(s.holes[0].points, [0, 0, 0, 0]);
+});
+
+test('own points against par are told as points', () => {
+  const at = (...a) => stands('par', a, { format: { points: '3,1,-1' } });
+  assert.equal(at('34').headline, '4 points after 2 holes');
+  assert.equal(at('34', '44').headline, 'Ann leads by 2 points');
+  assert.deepEqual(at('34', '55').rows.map((r) => r.score), ['+4', '−2']);
+});
+
+test('what a group changed, in words', () => {
+  assert.equal(fm.ownPointsLine({ type: 'wolf', points: '3,3,4,1,12,2' }), 'Wolf and partner win 3 each, Blind wolf wins 12');
+  assert.equal(fm.ownPointsLine({ type: 'par', points: '1,0,-2' }), 'Over par −2');
+  assert.equal(fm.ownPointsLine({ type: 'wolf' }), '');
+  assert.equal(fm.ownPointsLine({ type: 'match' }), '');
 });

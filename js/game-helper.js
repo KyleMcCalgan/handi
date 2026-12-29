@@ -2,13 +2,13 @@
 // and why. Pure, no DOM (tests/game-helper.test.js); js/game-helper-view.js draws it. Every number comes from js/formats.js.
 // The texts hold the players' names and are NOT escaped. The plan is docs/game-helpers-plan.md.
 
-import { playGame, standing, shotsOn, net, wolfOn, wolfOrder, wolfAlone, BLIND, gameNames, listed, vegasNumber, stablefordPoints, decided, WOLF_POINTS } from './formats.js?v=20261228-3';
+import { playGame, standing, shotsOn, net, wolfOn, wolfKnown, wolfOrder, wolfAlone, BLIND, gameNames, listed, vegasNumber, stablefordPoints, decided, pointsOf, hasOwnPoints, number, sixths } from './formats.js?v=20261229-1';
 
 const MOST_STROKES = 15; // as in live.js, which this file does not need otherwise
 const range = (n) => Array.from({ length: n }, (_, i) => i);
 const sum = (a) => a.reduce((s, v) => s + v, 0);
-const count = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
-const signed = (n) => (n > 0 ? `+${n}` : String(n).replace('-', '−'));
+const count = (n, one) => `${number(n)} ${one}${Math.abs(n) === 1 ? '' : 's'}`;
+const signed = (n) => `${n > 0 ? '+' : ''}${number(n)}`;
 const holeNo = (card, i) => card.first + i;
 /** 'wins' for one player or side, 'win' for two. */
 const verb = (group, one, more) => (group.length > 1 ? more : one);
@@ -33,6 +33,7 @@ function look(card, i) {
   const shotsFor = (p, h = i) => (shots ? shotsOn(card, p, h) : 0);
   return {
     card, i, type, names, team, all, before, after, shotsFor,
+    pay: pointsOf(card.format), own: hasOwnPoints(card.format), // what each outcome is worth, and whether the group chose that
     no: holeNo(card, i), par: card.pars[i], left: card.holes - i,
     ready: before.at >= i, // the game is known up to this hole
     waits: holeNo(card, before.at),
@@ -82,21 +83,23 @@ const live = (x) => x.before.matches.filter((m) => m.from <= x.i && x.i < m.to &
 function chase(x, one, low = false) {
   const totals = x.groups.map(([p]) => x.before.totals[p]);
   const best = low ? Math.min(...totals) : Math.max(...totals);
-  const behind = x.groups.map((group, g) => ({ group, gap: Math.abs(totals[g] - best) })).sort((a, b) => a.gap - b.gap);
+  const behind = x.groups.map((group, g) => ({ group, gap: sixths(Math.abs(totals[g] - best)) })).sort((a, b) => a.gap - b.gap);
   const chasing = behind.filter((b) => b.gap);
   const front = `${count(x.left, 'hole')} left`;
   if (!chasing.length) return { text: `${front} and all level.`, chasing };
-  const gaps = chasing.map((b, n) => `${x.team(b.group)} ${n ? '' : `${verb(b.group, 'has', 'have')} `}${n ? b.gap : `${count(b.gap, one)} to make up`}`);
+  const gaps = chasing.map((b, n) => `${x.team(b.group)} ${n ? '' : `${verb(b.group, 'has', 'have')} `}${n ? number(b.gap) : `${count(b.gap, one)} to make up`}`);
   return { text: `${front}: ${gaps.join(', ')}.`, chasing, leaders: behind.filter((b) => !b.gap).flatMap((b) => b.group) };
 }
 
 /** 'Ben cannot catch up any more', where a hole can only make up `most`. */
 function outOfReach(x, chasing, most) {
   const out = chasing.filter((b) => b.gap > most * x.left);
-  return out.length ? `${x.team(out.flatMap((b) => b.group))} cannot catch up any more: a hole makes up at most ${most}.` : '';
+  return out.length ? `${x.team(out.flatMap((b) => b.group))} cannot catch up any more: a hole makes up at most ${number(most)}.` : '';
 }
 
-/** The strokes with which a player gets `points` on this hole. */
+/** The points of nines in their order: '5, 3 and 1'. */
+const placesOf = (x) => `${x.pay.first}, ${x.pay.second} and ${x.pay.third}`;
+/** The strokes with which a player gets `points` on this hole, as the usual points go: 3 is one under par. */
 const strokesFor = (x, p, points) => x.par + x.shotsFor(p) + 2 - points;
 
 const TEE = {
@@ -142,13 +145,13 @@ const TEE = {
   },
   stableford(x) {
     const table = pointsNeeded(x);
-    return table ? [`For 2 points: ${table.map((r) => `${x.names[r.p]} ${r.strokes[1]}`).join(', ')}.`] : [x.par === null ? 'Enter the par to see what each player needs.' : 'Enter the stroke index to see what each player needs.'];
+    return table ? [`For ${count(x.pay.par, 'point')}: ${table.map((r) => `${x.names[r.p]} ${r.strokes[1]}`).join(', ')}.`] : [x.par === null ? 'Enter the par to see what each player needs.' : 'Enter the stroke index to see what each player needs.'];
   },
   par(x) {
     if (x.par === null) return ['Enter the par to see what each player needs.'];
     if (x.all.some((p) => x.shotsFor(p) === null)) return ['Enter the stroke index to see what each player needs.'];
     const target = x.all.map((p) => strokesFor(x, p, 3));
-    return [target.every((v) => v === target[0]) ? `${target[0]} beats par here.` : `To beat par: ${x.all.map((p) => `${x.names[p]} ${target[p]}`).join(', ')}.`, 'One stroke more halves the hole. Any more than that loses it.'];
+    return [target.every((v) => v === target[0]) ? `${target[0]} beats par here.` : `To beat par: ${x.all.map((p) => `${x.names[p]} ${target[p]}`).join(', ')}.`, x.own ? `Under par counts ${signed(x.pay.under)}, par ${signed(x.pay.level)} and over par ${signed(x.pay.over)}.` : 'One stroke more halves the hole. Any more than that loses it.'];
   },
   stroke(x) {
     if (!x.ready) return [NEEDS_HOLE(x)];
@@ -164,17 +167,20 @@ const TEE = {
   highlow(x) {
     if (!x.ready) return [NEEDS_HOLE(x)];
     const { text, chasing } = chase(x, 'point');
-    return [text, '1 point for the best score, 1 for the lower of the worst scores.', outOfReach(x, chasing, 2)];
+    return [text, `${count(x.pay.best, 'point')} for the best score, ${x.pay.worst} for the lower of the worst scores.`, outOfReach(x, chasing, x.pay.best + x.pay.worst)];
   },
   nines(x) {
     if (!x.ready) return [NEEDS_HOLE(x)];
     const { text, chasing } = chase(x, 'point');
-    return [text, '5, 3 and 1 points, and ties share. The most you can gain on somebody is 4.', outOfReach(x, chasing, 4)];
+    const places = Object.values(x.pay);
+    const most = Math.max(...places) - Math.min(...places);
+    return [text, `${placesOf(x)} points, and ties share. The most you can gain on somebody is ${most}.`, outOfReach(x, chasing, most)];
   },
   bingo(x) {
     if (!x.ready) return [NEEDS_HOLE(x)];
     const { text, chasing } = chase(x, 'point');
-    return [text, 'Furthest from the hole plays first, to keep the three points fair.', outOfReach(x, chasing, 3)];
+    const { green, pin, hole } = x.pay;
+    return [text, x.own ? `First on the green ${green}, nearest the pin ${pin}, first in the hole ${hole}. Furthest from the hole plays first.` : 'Furthest from the hole plays first, to keep the three points fair.', outOfReach(x, chasing, green + pin + hole)];
   },
   vegas(x) {
     const at = (a, b) => vegasNumber([a, b]);
@@ -184,11 +190,11 @@ const TEE = {
   wolf(x) {
     const n = x.all.length;
     const order = wolfOrder(x.card, x.i);
-    const { pair, againstPair, alone, againstAlone, blind, againstBlind } = WOLF_POINTS;
+    const { pair, againstPair, alone, againstAlone, blind, againstBlind } = x.pay;
     return [
       `Tee order: ${order.map((p) => x.names[p]).join(', ')}.`,
-      `Partner: ${pair} points each if you win, ${againstPair} ${n === 3 ? 'to the other player' : 'to each of the others'} if you lose. Alone: ${alone}, or ${againstAlone} to each of the others. Blind: ${blind}, or ${againstBlind} each.`,
-      x.left > 1 ? `Next wolf: ${x.names[wolfOn(x.card, x.i + 1)]}, on hole ${x.no + 1}.` : 'This is the last hole.',
+      `Partner: ${count(pair, 'point')} each if you win, ${againstPair} ${n === 3 ? 'to the other player' : 'to each of the others'} if you lose. Alone: ${alone}, or ${againstAlone} to each of the others. Blind: ${blind}, or ${againstBlind} each.`,
+      x.left <= 1 ? 'This is the last hole.' : wolfKnown(cardBefore(x.card, x.i), x.i + 1) ? `Next wolf: ${x.names[wolfOn(x.card, x.i + 1)]}, on hole ${x.no + 1}.` : `Next wolf: whoever is last on points, on hole ${x.no + 1}.`,
     ];
   },
 };
@@ -207,10 +213,14 @@ function shotsToCome(x) {
   return `Shots still to come, with this hole: ${x.all.map((p) => `${x.names[p]} ${signed(sum(rest[p])).replace('+', '')}`).join(', ')}.`;
 }
 
-/** Stableford: the strokes for 3, 2 and 1 points and none, for each player, or null while the par or an index is missing. */
+/** Stableford: the strokes for a birdie, a par, a bogey and a double bogey (3, 2 and 1 points and none), for each player, or null while the par or an index is missing. */
 function pointsNeeded(x) {
   if (x.par === null || x.all.some((p) => x.shotsFor(p) === null)) return null;
   return x.all.map((p) => ({ p, name: x.names[p], strokes: [3, 2, 1, 0].map((n) => strokesFor(x, p, n)) }));
+}
+/** What stands above those strokes: the points. The last is where picking up costs nothing more. */
+function pointsHeads({ pay: { birdie, par, bogey, double, worse } }) {
+  return [birdie, par, bogey].map((n) => count(n, 'pt')).concat(double || worse ? count(double, 'pt') : 'Pick up');
 }
 
 /** Who gets a shot here, in the games where it is not in the text already. */
@@ -267,8 +277,8 @@ const OUTCOME = {
   },
   vegas(x, p) { const [a, b] = mineAndTheirs(x, p); return a ? `wins ${a}` : b ? `loses ${b}` : 'gives nobody points'; },
   highlow(x, p) { const [a, b] = mineAndTheirs(x, p); return a === b ? `shares it ${a}–${b}` : `${a > b ? 'wins' : 'loses'} it ${a}–${b}`; },
-  wolf(x, p) { const { points } = x.after.holes[x.i]; return points[p] ? `wins ${points[p]}` : points.some(Boolean) ? 'loses' : 'ties'; },
-  nines: (x, p) => `gets ${x.after.holes[x.i].points[p]}`,
+  wolf(x, p) { const { points, winners } = x.after.holes[x.i]; return winners.includes(p) ? `wins ${points[p]}` : winners.length ? 'loses' : 'ties'; },
+  nines: (x, p) => `gets ${number(x.after.holes[x.i].points[p])}`,
 };
 OUTCOME.nassau = OUTCOME.sixes = OUTCOME.match;
 const mineAndTheirs = (x, p) => { const { points } = x.after.holes[x.i]; return [points[p], points[x.groups.find((g) => !g.includes(p))[0]]]; };
@@ -307,9 +317,10 @@ function partnerToScore(x, open) {
     const p = group.find((q) => open.includes(q));
     const mate = group.find((q) => !open.includes(q));
     if (p === undefined || mate === undefined || x.shotsFor(p) === null || x.shotsFor(mate) === null) continue;
-    const points = (q, v) => stablefordPoints(v - x.shotsFor(q), x.par);
+    const points = (q, v) => stablefordPoints(v - x.shotsFor(q), x.par, x.card.format);
     const better = x.type === 'bestball' ? (v) => v - x.shotsFor(p) < x.netFor(mate) : (v) => points(p, v) > points(mate, x.card.players[mate].strokes[x.i]);
     const most = Math.max(0, ...range(MOST_STROKES).map((k) => k + 1).filter(better));
+    if (!range(most).every((k) => better(k + 1))) continue; // own points where a better score can be worth less: no one line says it
     lines.push(`${x.named(mate)} is in, so ${x.names[p]} ${most ? `counts with ${most} or better` : 'cannot improve it'}.`);
   }
   return lines.length ? told('Only the better score counts', lines) : null;
@@ -326,7 +337,7 @@ const WORD = {
   },
   vegas(x, p) { const [a, b] = mineAndTheirs(x, p); return a ? `+${a}` : b ? `−${b}` : 'Tie'; },
   highlow(x, p) { const [a, b] = mineAndTheirs(x, p); return `${a}–${b}`; },
-  wolf(x, p) { const { points } = x.after.holes[x.i]; return points[p] ? count(points[p], 'pt') : points.some(Boolean) ? 'Lose' : 'Tie'; },
+  wolf(x, p) { const { points, winners } = x.after.holes[x.i]; return winners.includes(p) ? count(points[p], 'pt') : winners.length ? 'Lose' : 'Tie'; },
   nines: (x, p) => count(x.after.holes[x.i].points[p], 'pt'),
 };
 WORD.nassau = WORD.sixes = WORD.match;
@@ -338,8 +349,11 @@ export function scoreWords(card, i, p, scores) {
   const n = x.shotsFor(p);
   if (n === null) return {};
   // against par nobody else matters
-  if (type === 'stableford') return par === null ? {} : Object.fromEntries(scores.map((v) => [v, count(stablefordPoints(v - n, par), 'pt')]));
-  if (type === 'par') return par === null ? {} : Object.fromEntries(scores.map((v) => [v, ['Lose', 'Halve', 'Win'][Math.sign(par + n - v) + 1]]));
+  if (type === 'stableford') return par === null ? {} : Object.fromEntries(scores.map((v) => [v, count(stablefordPoints(v - n, par, card.format), 'pt')]));
+  if (type === 'par') {
+    const say = x.own ? [x.pay.over, x.pay.level, x.pay.under].map((v) => count(v, 'pt')) : ['Lose', 'Halve', 'Win'];
+    return par === null ? {} : Object.fromEntries(scores.map((v) => [v, say[Math.sign(par + n - v) + 1]]));
+  }
   if (!WORD[type] || !x.ready || x.all.some((q) => q !== p && card.players[q].strokes[i] === null)) return {};
   return Object.fromEntries(scores.map((v) => {
     const tried = withStrokes(card, p, i, v);
@@ -354,7 +368,7 @@ const REL = (n) => (n === 0 ? 'par' : `${Math.abs(n)} ${n < 0 ? 'under' : 'over'
 /** 'Ann 4 beats Ben 5', for the best scores of two sides. */
 const beats = (x, won, lost) => { const a = x.lowest(won); return `${x.list(a)} ${verb(a, 'beats', 'beat')} ${x.list(x.lowest(lost))}.`; };
 /** The points of a hole, best first: 'Ben 3 points, Ann 2, Cat 0'. */
-const paid = (x, points) => x.all.slice().sort((a, b) => points[b] - points[a]).map((p, k) => `${x.names[p]} ${k ? points[p] : count(points[p], 'point')}`).join(', ');
+const paid = (x, points) => x.all.slice().sort((a, b) => points[b] - points[a]).map((p, k) => `${x.names[p]} ${k ? number(points[p]) : count(points[p], 'point')}`).join(', ');
 const everybody = (x) => x.all.map((p) => x.named(p)).join(', ');
 
 function afterMatch(x) {
@@ -380,7 +394,7 @@ const AFTER = {
   nassau: (x) => [...afterMatch(x), `${x.after.parts.filter((_, k) => { const m = x.after.matches[k]; return m.from <= x.i && x.i < m.to; }).map((q) => `${q.name}: ${q.text}`).join('. ')}.`],
   sixes(x) {
     const m = x.after.matches[Math.floor(x.i / 6)];
-    const state = m.over ? (m.best ? `${m.score}: 1 point each.` : 'This six is halved: half a point each.') : `This six: ${m.score}, ${m.left} to play.`;
+    const state = m.over ? (m.best ? `${m.score}: ${count(x.pay.win, 'point')} each.` : `This six is halved: ${x.pay.half === 0.5 ? 'half a point' : count(x.pay.half, 'point')} each.`) : `This six: ${m.score}, ${m.left} to play.`;
     return [...afterMatch(x), state];
   },
   skins(x) {
@@ -395,12 +409,12 @@ const AFTER = {
     const { holder } = x.after;
     const main = holder < 0 ? 'Nobody catches the rabbit' : holder === had ? `${x.names[holder]} keeps the rabbit` : `${x.names[holder]} takes the rabbit${had >= 0 ? ` from ${x.names[had]}` : ''}`;
     const pays = x.i % 9 === 8;
-    return [main, p === undefined ? best(x) : `${x.named(p)} is the best score, and nobody shares it.`, !pays ? '' : holder < 0 ? 'Nobody gets the point for this nine.' : `That is a point for ${x.names[holder]}.`];
+    return [main, p === undefined ? best(x) : `${x.named(p)} is the best score, and nobody shares it.`, !pays ? '' : holder < 0 ? 'Nobody gets the point for this nine.' : `That is ${x.own ? count(x.i < 9 ? x.pay.nine : x.pay.eighteen, 'point') : 'a point'} for ${x.names[holder]}.`];
   },
   stableford(x) {
     const { points } = x.after.holes[x.i];
-    const own = x.all.map((p) => stablefordPoints(x.netFor(p), x.par));
-    return [x.card.format.sides ? x.groups.map((g, k) => `${x.team(g)} ${k ? points[g[0]] : count(points[g[0]], 'point')}`).join(', ') : paid(x, points), ...x.all.map((p) => `${x.named(p)} is ${REL(x.netFor(p) - x.par)}: ${count(own[p], 'point')}.`)];
+    const own = x.all.map((p) => stablefordPoints(x.netFor(p), x.par, x.card.format));
+    return [x.card.format.sides ? x.groups.map((g, k) => `${x.team(g)} ${k ? number(points[g[0]]) : count(points[g[0]], 'point')}`).join(', ') : paid(x, points), ...x.all.map((p) => `${x.named(p)} is ${REL(x.netFor(p) - x.par)}: ${count(own[p], 'point')}.`)];
   },
   par(x) {
     const { points } = x.after.holes[x.i];
@@ -426,7 +440,8 @@ const AFTER = {
       const [w, l] = d < 0 ? [ga, gb] : [gb, ga];
       return `${name}: ${d ? `${x.named(w[k])} beats ${x.named(l[k])}` : `${x.named(ga[k])} ties ${x.named(gb[k])}, no point`}.`;
     };
-    const main = pa === pb ? (pa ? '1 point each' : 'No points') : `${x.team(pa > pb ? a : b)} ${Math.max(pa, pb) === 2 ? 'take both points' : 'take 1 point'}`;
+    const [most, least] = [Math.max(pa, pb), Math.min(pa, pb)];
+    const main = pa === pb ? (pa ? `${count(pa, 'point')} each` : 'No points') : `${x.team(pa > pb ? a : b)} take ${!x.own && most === 2 ? 'both points' : count(most, 'point')}${least ? ` to ${least}` : ''}`;
     return [main, point(0, 'Best scores'), point(1, 'Worst scores')];
   },
   vegas(x) {
@@ -437,13 +452,12 @@ const AFTER = {
       pa === pb ? `Both sides make ${number(a)}.` : `${number(won)} against ${number(lost)}, a difference of ${pa || pb}.`, `${everybody(x)}.`];
   },
   wolf(x) {
-    const { points } = x.after.holes[x.i];
+    const { points, winners: got } = x.after.holes[x.i];
     const mark = x.card.format.marks[x.i];
     const wolf = wolfOn(x.card, x.i);
     const solo = wolfAlone(mark);
     const pack = solo ? [wolf] : [wolf, Number(mark)];
     const others = x.all.filter((p) => !pack.includes(p));
-    const got = x.all.filter((p) => points[p]);
     if (!got.length) return ['Tied, no points', `${x.list(x.lowest(pack))} for the wolf’s side, ${x.list(x.lowest(others))} for the others.`];
     const won = got.includes(wolf);
     const n = count(points[got[0]], 'point');
@@ -454,7 +468,7 @@ const AFTER = {
   nines(x) {
     const { points } = x.after.holes[x.i];
     const same = x.all.filter((p) => x.all.some((q) => q !== p && x.netFor(q) === x.netFor(p)));
-    const why = !same.length ? 'All different: 5, 3 and 1.' : same.length === 3 ? 'All three tie, so everybody gets 3.' : points[same[0]] === 4 ? `${x.team(same)} tie for best and share 5 and 3: 4 each.` : `${x.team(same)} tie for last and share 3 and 1: 2 each.`;
+    const why = !same.length ? `All different: ${placesOf(x)}.` : same.length === 3 ? `All three tie, so everybody gets ${number(points[0])}.` : x.lowest(x.all).length === 2 ? `${x.team(same)} tie for best and share ${x.pay.first} and ${x.pay.second}: ${number(points[same[0]])} each.` : `${x.team(same)} tie for last and share ${x.pay.second} and ${x.pay.third}: ${number(points[same[0]])} each.`;
     return [paid(x, points), `${everybody(x)}.`, why];
   },
   bingo(x) {
@@ -486,7 +500,7 @@ function afterHole(x) {
 
 /**
  * The help for hole `i`, or null for a card without a game:
- *   tee      { main, lines, table }: from the holes before it only, so it does not change while the hole is scored
+ *   tee      { main, lines, table, heads }: from the holes before it only, so it does not change while the hole is scored
  *   now      null, or { main, lines } while some scores are missing
  *   result   null, or { main, lines } once everybody has a score
  */
@@ -500,7 +514,7 @@ export function gameHelp(card, i) {
   const open = x.all.filter((p) => card.players[p].strokes[i] === null);
   const pairs = card.format.sides && (x.type === 'bestball' || (x.type === 'stableford' && x.par !== null));
   return {
-    tee: { ...told(main, [...more, facts, previous ? `Hole ${x.no - 1}: ${previous.main}.` : '']), table: x.type === 'stableford' ? pointsNeeded(x) : null },
+    tee: { ...told(main, [...more, facts, previous ? `Hole ${x.no - 1}: ${previous.main}.` : '']), ...(x.type === 'stableford' ? { table: pointsNeeded(x), heads: pointsHeads(x) } : { table: null }) },
     now: !open.length || open.length === x.all.length ? null : pairs ? partnerToScore(x, open) : open.length === 1 ? lastToScore(x, open[0]) : null,
     result: open.length ? null : afterHole(x),
   };

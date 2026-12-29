@@ -13,16 +13,19 @@
 // data-live-balls="player:lost", data-live-more, data-live-more-putts, data-live-cur, data-live-fix, data-live-part, data-live-result,
 // data-live-wolf, data-live-pick, data-live-later, data-live-bingo + data-player.
 
-import { playGame, standing, gameNames, fullNames, listed, shotsOn, net, wolfOn, wolfOrder, wolfAlone, BLIND, WOLF_POINTS } from './formats.js?v=20261228-3';
-import { cardBefore, scoreWords } from './game-helper.js?v=20261228-3';
-import { helpHTML } from './game-helper-view.js?v=20261228-3';
-import { avatar } from './avatar.js?v=20261228-3';
-import { totals, resultName, holeNumber, MOST_STROKES } from './live.js?v=20261228-3';
-import { markHTML } from './marks.js?v=20261228-3';
+import { playGame, standing, gameNames, fullNames, listed, shotsOn, net, wolfOn, wolfKnown, markOn, wolfOrder, wolfAlone, BLIND, pointsOf, hasOwnPoints, number } from './formats.js?v=20261229-1';
+import { cardBefore, scoreWords } from './game-helper.js?v=20261229-1';
+import { helpHTML } from './game-helper-view.js?v=20261229-1';
+import { avatar } from './avatar.js?v=20261229-1';
+import { totals, resultName, holeNumber, MOST_STROKES } from './live.js?v=20261229-1';
+import { markHTML } from './marks.js?v=20261229-1';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const range = (n) => Array.from({ length: n }, (_, i) => i);
 const many = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
+/** Points on a button or beside a name: '2 pts', '1 pt', '2½ pts'. */
+const pts = (n) => `${number(n)} ${Math.abs(n) === 1 ? 'pt' : 'pts'}`;
+const plus = (n) => `${n > 0 ? '+' : ''}${number(n)}`;
 /** Against par, as golfers write it. */
 export const toPar = (n) => (n === 0 ? 'E' : n > 0 ? `+${n}` : `−${-n}`);
 export const WOLF = '<svg class="hb-wolf" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M3 2l6 5h6l6-5-1 11-4 4-4 5-4-5-4-4zM7.5 11.5l3 1.8v-1zM16.5 11.5l-3 1.8v-1z"/></svg>';
@@ -41,7 +44,7 @@ export function setEntryStyle(style) {
 export const newUi = () => ({ cur: null, part: 'strokes', more: null, morePutts: null, edit: false, pick: false, later: false });
 export const everybodyIn = (card, i) => card.players.every((x) => x.strokes[i] !== null);
 /** Is the wolf asked now? Not once the scores are in: then the hole only points it out. */
-const picking = (card, i, ui) => card.format?.type === 'wolf' && (ui.pick || (!card.format.marks[i] && !ui.later && !everybodyIn(card, i)));
+const picking = (card, i, ui) => card.format?.type === 'wolf' && (ui.pick || (!markOn(card, i) && !ui.later && !everybodyIn(card, i)));
 export const showsResult = (card, i, ui) => everybodyIn(card, i) && !ui.edit && !picking(card, i, ui);
 
 /* ---------------------------------------------------------------- facts */
@@ -49,10 +52,11 @@ export const showsResult = (card, i, ui) => everybodyIn(card, i) && !ui.edit && 
 /** The two sides on hole `i`, or null when everybody plays alone. */
 export function sidesOn(card, i) {
   const all = range(card.players.length);
-  const { type, sides, marks } = card.format || {};
+  const { type, sides } = card.format || {};
   if (type === 'wolf') {
-    if (!marks[i]) return null;
-    const pack = wolfAlone(marks[i]) ? [wolfOn(card, i)] : [wolfOn(card, i), Number(marks[i])];
+    const mark = markOn(card, i);
+    if (!mark) return null;
+    const pack = wolfAlone(mark) ? [wolfOn(card, i)] : [wolfOn(card, i), Number(mark)];
     return [pack, all.filter((p) => !pack.includes(p))];
   }
   if (type === 'sixes') return playGame(card).matches[Math.floor(i / 6)].sides;
@@ -64,7 +68,6 @@ export const current = (card, i, ui) => ui.cur ?? order(card, i).find((p) => car
 
 const shotsFor = (card, p, i) => (card.format?.shots ? shotsOn(card, p, i) || 0 : 0);
 const MATCHES = ['match', 'nassau'];
-const UNIT = { skins: 'skin', bestball: '', stroke: '' };
 
 /** The net total against par over the holes that count, or null while a par is missing. */
 export function netToPar(card, p, at) {
@@ -83,8 +86,7 @@ function hasSoFar(game, p) {
   if (row.score === '–') return '';
   if (type === 'stroke') { const n = netToPar(game, p, now.counted); return n === null ? row.score : `${toPar(n)}${game.format.shots ? ' net' : ''}`; }
   if (type === 'par' || type === 'bestball') return row.score;
-  if (type === 'sixes') return `${row.score} ${row.score === '1' ? 'pt' : 'pts'}`;
-  return many(Number(row.score), UNIT[type] || 'pt');
+  return type === 'skins' ? many(Number(row.score), 'skin') : `${row.score} ${/^−?1$/.test(row.score) ? 'pt' : 'pts'}`; // the score can be 2½
 }
 
 /* ------------------------------------------------------------ the game */
@@ -128,14 +130,14 @@ function gameHTML(card, i, done, help, style) {
   }
   if (type === 'wolf') {
     const wolf = esc(names[wolfOn(card, i)]);
-    const mark = marks[i];
+    const mark = markOn(card, i);
     const others = card.players.length > 3 ? 'the others get' : 'they get';
     const change = `<button type="button" class="link-btn" data-live-pick>${mark ? 'Change' : 'Pick the partner'}</button>`;
     const top = (main, small, cls = '') => `<div class="hb-game${cls}">${cls ? WOLF : ''}<div><div class="hb-line"><strong>${main}</strong>${change}${help ? help.button : ''}</div><small>${small}</small></div></div>`;
     if (!mark) return top(`${wolf} is the wolf`, 'Counts once the wolf’s pick is in');
-    const { pair, againstPair, alone, againstAlone, blind, againstBlind } = WOLF_POINTS;
-    if (wolfAlone(mark)) return top(`${wolf} ${mark === BLIND ? 'went blind' : 'plays alone'}`, done ? said : mark === BLIND ? `Win ${blind} points, or ${others} ${againstBlind} each` : `Win ${alone} points, or ${others} ${againstAlone} each`, ' solo');
-    return top(`${wolf} and ${esc(names[Number(mark)])} together`, done ? said : `Win ${pair} points each, or ${card.players.length > 3 ? `the others get ${againstPair} each` : `the other gets ${againstPair}`}`);
+    const { pair, againstPair, alone, againstAlone, blind, againstBlind } = pointsOf(card.format);
+    if (wolfAlone(mark)) return top(`${wolf} ${mark === BLIND ? 'went blind' : 'plays alone'}`, done ? said : mark === BLIND ? `Win ${many(blind, 'point')}, or ${others} ${againstBlind} each` : `Win ${many(alone, 'point')}, or ${others} ${againstAlone} each`, ' solo');
+    return top(`${wolf} and ${esc(names[Number(mark)])} together`, done ? said : `Win ${many(pair, 'point')} each, or ${card.players.length > 3 ? `the others get ${againstPair} each` : `the other gets ${againstPair}`}`);
   }
   // every other game: how it stands, and the one thing to know about this hole
   return said ? box(said, guide.startsWith(`${said}. `) ? guide.slice(said.length + 2) : guide) : box(guide || esc(now.name), done ? '' : esc(help?.lines[0] || ''));
@@ -147,12 +149,12 @@ function wolfPickHTML(card, i, ui) {
   const full = fullNames(card);
   const wolf = wolfOn(card, i);
   const first = card.format.wolfFirst;
-  const mark = card.format.marks[i];
+  const mark = markOn(card, i);
   const others = wolfOrder(card, i).filter((p) => p !== wolf);
   const on = (value) => `aria-pressed="${mark === value}" data-live-wolf="${value}"`;
   const worth = (a, b) => `<span class="worth"><b>Win ${a}</b>or lose ${b}</span>`;
   const against = others.length > 2 ? 'all three' : 'both';
-  const { pair, againstPair, alone, againstAlone, blind, againstBlind } = WOLF_POINTS;
+  const { pair, againstPair, alone, againstAlone, blind, againstBlind } = pointsOf(card.format);
   const place = ['1st', '2nd', '3rd', '4th'].slice(first ? 1 : 0);
   return `<section class="hb-pick" aria-label="The wolf’s pick"><h3>${WOLF}<span>${esc(names[wolf])} is the wolf</span></h3>
     <h4>Before anyone tees off</h4><button type="button" class="way blind" ${on(BLIND)}><span><b>Go blind</b>${esc(names[wolf])} tees off first, alone against ${against}</span>${worth(blind, `${againstBlind} each`)}</button>
@@ -276,12 +278,13 @@ export function bingoHTML(card, i) {
   const mark = card.format.marks[i] || '---';
   const names = fullNames(card);
   const short = letters(card.players.map((x) => x.name));
+  const worth = hasOwnPoints(card.format) ? Object.values(pointsOf(card.format)) : null; // only said when it is not 1 each
   const rows = POINTS.map((what, k) => {
     const buttons = card.players.map((_, p) => {
       const on = mark[k] === String(p);
       return `<button type="button" class="${on ? 'on' : ''}" aria-pressed="${on}" data-live-bingo="${k}" data-player="${p}" aria-label="${esc(names[p])}"><span class="lv-avatar p${p}" aria-hidden="true">${esc(short[p])}</span></button>`;
     });
-    return `<div class="gm-point${mark[k] === '-' ? '' : ' given'}" role="group" aria-label="${what}"><span>${what}</span><div>${buttons.join('')}</div></div>`;
+    return `<div class="gm-point${mark[k] === '-' ? '' : ' given'}" role="group" aria-label="${what}"><span>${what}${worth ? `, ${pts(worth[k])}` : ''}</span><div>${buttons.join('')}</div></div>`;
   });
   return `<section class="gm-marks gm-bingo">${rows.join('')}</section>`;
 }
@@ -302,9 +305,9 @@ function gained(card, i, p, hole) {
   const got = hole.points?.[p];
   if (type === 'skins') return hole.winners.includes(p) ? many(playGame(cardBefore(card, i)).carried + 1, 'skin') : '';
   if (type === 'rabbit') return playGame(cardBefore(card, i + 1)).holder === p ? 'Rabbit' : '';
-  if (type === 'par') return got > 0 ? '+1' : got < 0 ? '−1' : '0';
-  if (['stableford', 'nines'].includes(type)) return many(got, 'pt');
-  if (['wolf', 'bingo', 'highlow', 'vegas'].includes(type)) return got ? `+${many(got, 'pt')}` : '';
+  if (type === 'par') return plus(got);
+  if (['stableford', 'nines'].includes(type)) return pts(got);
+  if (['wolf', 'bingo', 'highlow', 'vegas'].includes(type)) return got ? `+${pts(got)}` : '';
   return shots ? `net ${net(card, p, i)}` : '';
 }
 /** The lines of the explanation that the rows do not say already. */
@@ -335,7 +338,7 @@ function resultHTML(card, i, help) {
     const small = stats || (card.extras ? `Add putts${card.pars[i] === 3 ? '' : ' and fairway'}` : '');
     return `<li class="${hole?.winners.includes(p) ? 'won' : ''}"><button type="button" data-live-fix="${p}" aria-label="Change ${esc(names[p])}, ${x.strokes[i]}">${avatar(x.name, p)}<span class="n"><b>${esc(names[p])}</b>${small ? `<small>${small}</small>` : ''}</span>${markHTML(x.strokes[i], card.pars[i])}${format ? `<span class="gain">${esc(gained(card, i, p, hole))}</span>` : ''}</button></li>`;
   });
-  const next = format?.type === 'wolf' && i < card.holes - 1 ? `Next wolf: ${esc(names[wolfOn(card, i + 1)])}` : 'Tap a player to change something';
+  const next = format?.type === 'wolf' && i < card.holes - 1 ? `Next wolf: ${wolfKnown(card, i + 1) ? esc(names[wolfOn(card, i + 1)]) : 'whoever is last on points'}` : 'Tap a player to change something';
   return `<section class="hb-res gh-result${hole ? ' done' : ''}"><h3 tabindex="-1">${esc(title)}</h3>${lines.map((x) => `<p>${esc(x)}</p>`).join('')}${bingoHTML(card, i)}<ul>${rows.join('')}</ul></section>
     <div class="hb-under"><span>${next}</span><button type="button" class="link-btn" data-live-clear>Clear this hole</button></div>${hole ? lastHoles(card, i) : ''}`;
 }
@@ -352,7 +355,7 @@ function lastHoles(card, i) {
     if (type === 'skins') return many(playGame(cardBefore(card, h)).carried + 1, 'skin');
     if (!points) return 'Won';
     if (type === 'stroke' || type === 'bestball') return String(points[winners[0]]);
-    return type === 'par' ? toPar(points[winners[0]]).replace('E', '0') : many(points[winners[0]], 'pt');
+    return type === 'par' ? plus(points[winners[0]]) : pts(points[winners[0]]);
   };
   return `<section class="hb-last"><h4>Last holes</h4><div>${list.map((h) => `<button type="button" data-live-go="${holeNumber(card, h)}" aria-label="Hole ${holeNumber(card, h)}: ${esc(holes[h].winners.length ? listed(holes[h].winners.map((p) => gameNames(card)[p])) : word(h))}"><span>${holeNumber(card, h)}</span><span class="ws">${holes[h].winners.length ? holes[h].winners.map((p) => avatar(card.players[p].name, p)).join('') : '='}</span><span>${word(h)}</span></button>`).join('')}${'<i></i>'.repeat(5 - list.length)}</div></section>`;
 }
@@ -363,7 +366,7 @@ function lastHoles(card, i) {
 export function boardHTML(card, i, ui, help, style = entryStyle()) {
   if (picking(card, i, ui)) return wolfPickHTML(card, i, ui);
   const done = showsResult(card, i, ui);
-  const more = help && helpHTML(help, card.format.type);
+  const more = help && helpHTML(help, card.format.type, card.format.points);
   const top = gameHTML(card, i, done, help && { button: more.button, main: help.tee.main, lines: help.tee.lines, now: help.now }, style) + (more?.panel || '');
   return top + (done ? resultHTML(card, i, help) : style === 'all' ? allPad(card, i, ui) : tabsHTML(card, i, ui) + onePad(card, i, ui));
 }

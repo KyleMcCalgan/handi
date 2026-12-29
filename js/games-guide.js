@@ -6,7 +6,7 @@
 //   show   the holes (counted from 0) in its table; without it, every hole that has a score
 //   rest   said under the table about the holes left out: 'halved' | 'tied'. 'before' says how it stood before the first shown
 
-import { newFormat } from './formats.js?v=20261228-3';
+import { newFormat } from './formats.js?v=20261229-1';
 
 const NAMES = ['Ann', 'Ben', 'Cat', 'Dan'];
 // one made-up course for every example
@@ -284,6 +284,7 @@ export const GUIDE = {
     idea: 'One player on each hole is the wolf. The wolf chooses whether to take a partner or take everybody on.',
     scoring: [
       'The wolf changes every hole, in the order of the card: player 1 on the first hole, player 2 on the next, and round again.',
+      'On the last two holes the wolf is whoever is last on points at that moment. If players are level in last place, it is the one whose turn would come first.',
       'Before anyone tees off, the wolf can go blind: alone against everybody, and tee off first.',
       'If not, the others tee off, and the wolf picks a partner or says “alone”.',
       'The lower score on each side counts.',
@@ -296,7 +297,7 @@ export const GUIDE = {
       'Mark the wolf’s pick on every hole. The game waits at a hole with no pick.',
       'With three players the wolf and partner play against one.',
       'The wolf tees off last, to see the other shots first. If your group plays it the other way, choose “First” when you set up the game. A blind wolf always tees off first.',
-      'The order does not change for the last holes. If the holes do not divide evenly, the first players get one more turn.',
+      'If a score before the last two holes is corrected, the wolf there can change, and the game may ask for the pick again.',
       PICK_UP,
     ],
     tips: ['Going alone is worth double. Do it when your tee shot is good or theirs are in trouble.', 'Going blind is worth double again. Keep it for a hole you like, or when you are far behind.'],
@@ -437,6 +438,10 @@ export const BASICS = [
   {
     title: 'Net and gross',
     text: ['Gross is the strokes you took. Net is the gross score minus your shots on that hole. With shots switched off, the two are the same.', 'In the examples a dot marks a shot, with the net score underneath.'],
+  },
+  {
+    title: 'Your own points',
+    text: ['In a game of points, tap Customise points before you start to choose what each result is worth. Everybody on the card sees what you changed. You can still change it during the round, under Change game on the scorecard: every hole is then worked out again.'],
   },
   {
     title: 'Pairs',

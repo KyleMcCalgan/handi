@@ -1150,7 +1150,8 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     await tap('[data-live-start]');
     await page.waitForSelector('#livePage .hb-pick');
     for (let i = 0; i < 18; i++) {
-      if (i !== 4) await tap(`[data-live-wolf="${i % 2 ? 'x' : (i + 1) % 3}"]`);
+      // on the last two holes the wolf goes by points, so anybody can be it: alone is always there
+      if (i !== 4) await tap(`[data-live-wolf="${i % 2 || i > 15 ? 'x' : (i + 1) % 3}"]`);
       for (let p = 0; p < 3; p++) await score(page, p, ((i + p) % 3) + 1);
       if (i === 6) {
         assert.match(await gameText(page, '.gm-wait'), /Wolf needs a pick on hole 5/);
@@ -1181,7 +1182,7 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     await context.setOffline(false);
     gameId = (await wait(async () => (await list('scorecards')).find((c) => !had.has(c.id) && c.status === 'finished'), 'the card')).id;
     const { format } = await at('scorecards/' + gameId);
-    assert.deepEqual([Object.keys(format).sort(), format.shots[1], format.marks[4]], [['marks', 'shots', 'type'], 7, 'x']);
+    assert.deepEqual([Object.keys(format).sort(), format.shots[1], format.marks[4]], [['lastWolf', 'marks', 'shots', 'type'], 7, 'x']);
     await wait(() => at(`users/${cat.id}/scorecards/${gameId}`), 'the invite');
     await cat.open();
     await cat.page.click('#liveHome [data-join=accept]');

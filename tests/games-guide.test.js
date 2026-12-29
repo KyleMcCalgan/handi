@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FORMATS, readFormat, standing, shotsOn } from '../js/formats.js';
+import { FORMATS, OUTCOMES, readFormat, standing, shotsOn } from '../js/formats.js';
 import { GUIDE, BASICS, INTRO } from '../js/games-guide.js';
 import { guideHTML, gamesHelpHTML } from '../js/games-view.js';
 
@@ -18,7 +18,7 @@ test('every game has complete content and an example', () => {
     assert.ok(g.idea && g.shots && g.scoring.length >= 3 && g.know.length >= 2 && g.examples.length, type);
     for (const x of g.examples) assert.ok(x.title && x.text && x.card.format.type === type, type);
   }
-  assert.ok(INTRO.length && BASICS.length === 5);
+  assert.ok(INTRO.length && BASICS.length === 6);
 });
 
 test('every example is a card the app accepts, with nothing missing', () => {
@@ -174,4 +174,22 @@ test('Help has every game with its rules and a button for the rest', () => {
     assert.ok(html.includes(`data-game-rules="${type}"`), type);
   }
   assert.match(html, /<strong>On your own:<\/strong> Stableford and Against par\./);
+});
+
+test('the rules opened from a round with its own points show those first', () => {
+  const html = guideHTML('wolf', '2,3,6,1,12,2');
+  assert.match(html, /Points in this round.*<th scope="row">Wolf alone wins<\/th><td>6<\/td><td class="gg-usual">4<\/td>.*The idea/s);
+  for (const points of ['', undefined, '2,3,4,1,8,2', '<img>']) assert.equal(guideHTML('wolf', points), guideHTML('wolf'));
+  assert.ok(!/Points in this round/.test(guideHTML('wolf')));
+  assert.match(guideHTML('wolf'), /Customise points/);
+  assert.ok(!/Customise points/.test(guideHTML('vegas')));
+});
+
+test('the tables of the guide have the usual points', () => {
+  const values = (type) => OUTCOMES[type].map((x) => x.value);
+  const inTable = (type) => GUIDE[type].points.rows.map(([, b]) => Number(b.replace('−', '-').match(/-?\d+/)[0]));
+  assert.deepEqual(inTable('wolf'), values('wolf'));
+  assert.deepEqual(inTable('par'), values('par'));
+  assert.deepEqual(inTable('stableford'), values('stableford').slice(0, 6));
+  assert.equal(GUIDE.nines.points.rows[0][1], '5, 3 and 1');
 });
