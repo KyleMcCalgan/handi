@@ -123,7 +123,8 @@ function days(n) {
 
 // The games people mostly play.
 const GAME_ODDS = { stableford: 30, match: 20, skins: 12, stroke: 12, bestball: 8, nassau: 4, wolf: 3, bingo: 2 };
-const games = FORMATS.filter((f) => f.type !== 'scramble').flatMap( // a scramble is nobody's round(f) => Array(GAME_ODDS[f.type] || 1).fill(f));
+// a scramble is nobody's round
+const games = FORMATS.filter((f) => f.type !== 'scramble').flatMap((f) => Array(GAME_ODDS[f.type] || 1).fill(f));
 
 function cardNote() {
   const x = rand();
