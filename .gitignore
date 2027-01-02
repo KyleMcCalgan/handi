@@ -19,3 +19,6 @@ firebase.check-*.json
 .dev.vars*
 handi-golf-*.json
 *service-account*.json
+
+# What the README's pictures are made from (tools/readme)
+tools/readme/raw/
