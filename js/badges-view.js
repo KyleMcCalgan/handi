@@ -8,9 +8,10 @@
 
 import {
   BADGES, GROUPS, GRADES, MAX_PINS, badgeOf, needsText, topGrade, topCount, spokenBadge, cleanPins, pinsToShow, hardestFirst,
-} from './badge-list.js?v=20261229-6';
-import { badgeHTML, tierArtHTML, TICK, LOCK } from './badge-art.js?v=20261229-6';
-import { wake, playBadge } from './sound.js?v=20261229-6';
+} from './badge-list.js?v=20270102-1';
+import { badgeHTML, tierArtHTML, TICK, LOCK } from './badge-art.js?v=20270102-1';
+import { wake, playBadge } from './sound.js?v=20270102-1';
+import { backLabel } from './trail.js?v=20270102-1';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const SHOWN_ROUNDS = 10;
@@ -204,7 +205,7 @@ function oneHTML(host, result, b, limit, picked, others) {
     const why = !host.loaded() ? 'Your picks are still loading.' : !on && picks.length >= MAX_PINS ? 'You have three already. Stop showing one first.' : '';
     pin = `<button type="button" class="btn" data-bp="pin"${why ? ' aria-disabled="true" aria-describedby="bdWhy"' : ''}>${on ? 'Stop showing beside my name' : 'Show beside my name'}</button>${why ? `<p class="hint" id="bdWhy">${why}</p>` : ''}`;
   }
-  return `<div class="bd"><a class="link-btn back-link" href="#badges">‹ Badges</a>
+  return `<div class="bd"><a class="link-btn back-link" href="#badges">‹ ${esc(backLabel('Badges'))}</a>
     <section class="panel bd-hero"><h2>${esc(b.name)}</h2><p>${esc(b.line)}</p>${needs ? `<p class="hint">${esc(needs)}</p>` : ''}${tiersHTML(host, b, data, open)}${next ? `<p class="bd-next">Next: ${GRADES[next]}, ${esc(lowerFirst(b.takes[next - 1]))}</p>` : ''}${pin}</section>
     ${roundsHTML(host, b, data, open, limit, others)}</div>`;
 }

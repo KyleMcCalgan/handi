@@ -1,10 +1,10 @@
 // The stats of strokeplay, on a scorecard and in the Games tab. What the parts of the object are is in js/stats/index.js.
 // Who is ahead goes by the strokes that count, less any handicap shots. Birdies, pars and everything against par are gross.
 
-import { ENOUGH, ENOUGH_HOLES, range, sum, at, each, none, add, tallyOf, values } from './tools.js?v=20261229-6';
-import { count, times, part, factsHTML, tableHTML, esc } from './card-html.js?v=20261229-6';
-import { plural, part as partOf, dec, meter, bar, panel, note, line, row, list, hero, columns, share, roundsWon, tallyText } from './record-html.js?v=20261229-6';
-import { stackHTML, PARS, parKind, minus } from './stableford.js?v=20261229-6';
+import { ENOUGH, ENOUGH_HOLES, range, sum, at, each, none, add, tallyOf, values } from './tools.js?v=20270102-1';
+import { count, times, part, factsHTML, tableHTML, esc } from './card-html.js?v=20270102-1';
+import { plural, part as partOf, dec, meter, bar, panel, note, line, row, list, hero, columns, share, roundsWon, tallyText } from './record-html.js?v=20270102-1';
+import { stackHTML, PARS, parKind, minus } from './stableford.js?v=20270102-1';
 
 /** Birdie or better, par, bogey, double or worse. */
 const KINDS = 4;

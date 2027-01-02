@@ -22,10 +22,10 @@
 //   older, newer   ids of the neighbouring rounds, or ''
 //   backLabel, readOnly, esc, signed, dateShort
 
-import { scoreBehind } from './hole-limit.js?v=20261229-6';
-import { readSections } from './played.js?v=20261229-6';
-import { sectionNames } from './pace.js?v=20261229-6';
-import { partsHTML } from './pace-view.js?v=20261229-6';
+import { scoreBehind } from './hole-limit.js?v=20270102-1';
+import { readSections } from './played.js?v=20270102-1';
+import { sectionNames } from './pace.js?v=20270102-1';
+import { partsHTML } from './pace-view.js?v=20270102-1';
 
 const WEEKDAY = (date) => {
   const [y, m, d] = String(date).split('-').map(Number);

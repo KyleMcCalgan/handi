@@ -12,17 +12,18 @@
 // profile or round by its address, status() of the connection, and playing (js/playing-now.js) and
 // sharing (js/playing-share.js) for friends who are playing now.
 
-import * as social from './social.js?v=20261229-6';
-import { decodeCounts } from './badge-list.js?v=20261229-6';
-import { friendBadgesHTML, pinsHTML } from './badges-view.js?v=20261229-6';
-import { confirmDialog } from './dialog.js?v=20261229-6';
-import { company, friendHTML, switchHTML } from './playing.js?v=20261229-6';
-import { esc, avatar, listHTML, playingHTML, checkHTML, checkedText, cardsHTML } from './friends-list.js?v=20261229-6';
-import { timeAgo, liveDailyStreak, signedOver, comparable, fromShared } from './profile.js?v=20261229-6';
-import { roundGroups } from './round-list.js?v=20261229-6';
-import { roundDetailHTML } from './round-detail.js?v=20261229-6';
-import { scoreRecord } from './stats.js?v=20261229-6';
-import { lineChart } from './charts.js?v=20261229-6';
+import * as social from './social.js?v=20270102-1';
+import { decodeCounts } from './badge-list.js?v=20270102-1';
+import { friendBadgesHTML, pinsHTML } from './badges-view.js?v=20270102-1';
+import { confirmDialog } from './dialog.js?v=20270102-1';
+import { company, friendHTML, switchHTML } from './playing.js?v=20270102-1';
+import { esc, avatar, listHTML, playingHTML, checkHTML, checkedText, cardsHTML } from './friends-list.js?v=20270102-1';
+import { timeAgo, liveDailyStreak, signedOver, comparable, fromShared } from './profile.js?v=20270102-1';
+import { roundGroups } from './round-list.js?v=20270102-1';
+import { roundDetailHTML } from './round-detail.js?v=20270102-1';
+import { scoreRecord } from './stats.js?v=20270102-1';
+import { lineChart } from './charts.js?v=20270102-1';
+import { backLabel } from './trail.js?v=20270102-1';
 
 const $ = (id) => document.getElementById(id);
 const todayUtc = () => new Date().toISOString().slice(0, 10);
@@ -297,7 +298,7 @@ function roundPageHTML(f, s, rounds) {
   const r = rounds.find((x) => x.id === viewingRound);
   const name = (s && s.name) || f.name;
   if (!r) {
-    return `<button class="link-btn back-link" type="button" data-act="open-friend" data-id="${esc(f.uid)}">‹ ${esc(name)}</button><div class="panel"><div class="empty">That round is not available.</div></div>`;
+    return `<button class="link-btn back-link" type="button" data-act="open-friend" data-id="${esc(f.uid)}">‹ ${esc(backLabel(name))}</button><div class="panel"><div class="empty">That round is not available.</div></div>`;
   }
   const here = r.holes !== 9 ? scoreRecord(rounds.filter((x) => x.courseId === r.courseId && x.teeId === r.teeId), r) : null;
   const q = rounds.filter((x) => x.qualifying && x.holes !== 9 && Number.isFinite(x.after));
@@ -315,7 +316,7 @@ function roundPageHTML(f, s, rounds) {
   return roundDetailHTML({
     round: r,
     readOnly: true,
-    backLabel: name,
+    backLabel: backLabel(name),
     ratingMode: s.mode === 'differential',
     value: r.value,
     ratingLine: Number.isFinite(r.rating) ? `${r.ratingSet === 'women' ? "Women's" : "Men's"} ${r.rating} / ${r.slope}` : '',
@@ -341,7 +342,7 @@ function profileHTML(f) {
     return `<div data-friend-round>${roundPageHTML(f, s, rounds)}</div>`;
   }
   const head = `
-    <button class="link-btn back-link" type="button" data-act="back">‹ All friends</button>
+    <button class="link-btn back-link" type="button" data-act="back">‹ ${esc(backLabel('All friends'))}</button>
     <div class="profile-head">
       ${avatar(f.uid, name, 'xl')}
       <div>
@@ -456,7 +457,7 @@ async function onClick(evt) {
   const roundGo = evt.target.closest('[data-round-go]');
   if (roundGo && viewing) {
     evt.stopPropagation();
-    host.go({ friend: viewing, round: roundGo.dataset.roundGo });
+    host.go({ friend: viewing, round: roundGo.dataset.roundGo }, 'replace'); // Back returns to where you were, not through every round
     return;
   }
   if (evt.target.closest('[data-round-back]') && viewing) {

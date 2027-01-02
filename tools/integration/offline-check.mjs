@@ -1609,7 +1609,7 @@ for (const [screen, options] of Object.entries(SCREENS)) {
       const { from, to, line } = await seen(p);
       took = Math.round(to - from);
       assert.ok(took > 1000 && took < 3600, `it was there for ${took} ms`);
-      assert.match(line, /^(Handicap -?\d+\.\d(, down \d+\.\d this month)?|Best round this year: \d+|\d rounds? to go before your \d+ drops out)$/);
+      assert.match(line, /^(Handicap -?\d+\.\d(, down \d+\.\d this month)?|Best round (this year|so far): \d+|\d rounds? to go before your \d+ drops out)$/);
       lines.push(line);
       if (!i) {
         await shell(p);

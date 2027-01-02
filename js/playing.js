@@ -12,9 +12,9 @@
 //
 // Names and courses come from other people, so all of them are escaped here.
 
-import { totals, holeNumber, resultName } from './live.js?v=20261229-6';
-import { teamScore } from './formats.js?v=20261229-6';
-import { avatarColors, initial } from './profile.js?v=20261229-6';
+import { totals, holeNumber, resultName } from './live.js?v=20270102-1';
+import { teamScore } from './formats.js?v=20270102-1';
+import { avatarColors, initial } from './profile.js?v=20270102-1';
 
 const HOUR = 60 * 60 * 1000;
 export const FRESH_MS = 3 * HOUR; // a summary that is older no longer counts. firestore.rules has it as well

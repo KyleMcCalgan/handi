@@ -1,7 +1,7 @@
 // What the stats of all games are counted with (js/game-card-stats.js, js/games-record.js and the files next to this one). Pure, no DOM.
 
-import { ENOUGH } from '../versus.js?v=20261229-6';
-import { pointsOf, hasOwnPoints } from '../formats.js?v=20261229-6';
+import { ENOUGH } from '../versus.js?v=20270102-1';
+import { pointsOf, hasOwnPoints } from '../formats.js?v=20270102-1';
 
 export { ENOUGH }; // games before somebody is named the best or the toughest
 export const ENOUGH_HOLES = 8; // holes before a rate per hole is ranked or named

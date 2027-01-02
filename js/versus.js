@@ -11,8 +11,8 @@
 //             pairs you play together, and it is that side which won or lost
 // In a scramble the strokes are the team's, so only a game of two against two counts there.
 
-import { GONE } from './live.js?v=20261229-6';
-import { standing, teamScore } from './formats.js?v=20261229-6';
+import { GONE } from './live.js?v=20270102-1';
+import { standing, teamScore } from './formats.js?v=20270102-1';
 
 export const ENOUGH = 3; // rounds before anything is said about who is tough or who you play most with
 

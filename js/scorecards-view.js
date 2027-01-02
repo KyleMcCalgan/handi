@@ -7,15 +7,16 @@
 //   esc, signed, dateShort
 // Its buttons (data-live-continue, data-live-correct, data-card-delete, data-round-go) are heard by js/app.js.
 
-import { totals, countsLost, holeNumber, lastHolePlayed, roundIdFor, roundMinutes, sectionMinutes, SECTION, durationText } from './live.js?v=20261229-6';
-import { markHTML } from './marks.js?v=20261229-6';
-import { ballsText } from './lost-balls.js?v=20261229-6';
-import { greensHit } from './hole-stats.js?v=20261229-6';
-import { partsHTML } from './pace-view.js?v=20261229-6';
-import { sheetHTML, gameName } from './format-view.js?v=20261229-6';
-import { teamScore, teamsOn, shotsUsed, gameNames, listed } from './formats.js?v=20261229-6';
-import { faces } from './scramble-view.js?v=20261229-6';
-import { avatar } from './avatar.js?v=20261229-6';
+import { totals, countsLost, holeNumber, lastHolePlayed, roundIdFor, roundMinutes, sectionMinutes, SECTION, durationText } from './live.js?v=20270102-1';
+import { markHTML } from './marks.js?v=20270102-1';
+import { ballsText } from './lost-balls.js?v=20270102-1';
+import { greensHit } from './hole-stats.js?v=20270102-1';
+import { partsHTML } from './pace-view.js?v=20270102-1';
+import { sheetHTML, gameName } from './format-view.js?v=20270102-1';
+import { teamScore, teamsOn, shotsUsed, gameNames, listed } from './formats.js?v=20270102-1';
+import { faces } from './scramble-view.js?v=20270102-1';
+import { avatar } from './avatar.js?v=20270102-1';
+import { backLabel } from './trail.js?v=20270102-1';
 
 const SHOWS = [['strokes', 'Strokes'], ['putts', 'Putts'], ['fairways', 'Fairways'], ['lost', 'Lost']];
 let host = null;
@@ -121,7 +122,7 @@ function listHTML(cards) {
 
 function cardHTML(card) {
   const e = host.esc;
-  const back = '<div class="rd-bar"><button type="button" class="link-btn back-link" data-view="scorecards">‹ Scorecards</button>';
+  const back = `<div class="rd-bar"><button type="button" class="link-btn back-link" data-view="scorecards">‹ ${e(backLabel('Scorecards'))}</button>`;
   if (!card) return `${back}</div><div class="panel stack welcome"><h2>This scorecard is no longer available</h2><p>Whoever scored it may have deleted it, or removed you from it. A round you added from it stays in your rounds.</p></div>`;
   const { entry } = card;
   const playing = card.status === 'playing';

@@ -3,8 +3,8 @@
 // A hole of standing() does not say which match it was for, and one that is decided early can have holes after it that only count
 // for another. So each match is walked from its first hole until it was over.
 
-import { playGame, net, decided } from '../formats.js?v=20261229-6';
-import { sum } from './tools.js?v=20261229-6';
+import { playGame, net, decided } from '../formats.js?v=20270102-1';
+import { sum } from './tools.js?v=20270102-1';
 
 /**
  * The matches of a card, with only the holes that counted for each:

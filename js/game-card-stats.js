@@ -2,10 +2,10 @@
 // (tests/game-card-stats.test.js). js/game-card-stats-view.js draws them. Players are places on the card (0 to 3), and `hole` is the
 // number on the card. Points can be anything a group chose, also 0, so who won a hole always comes from the winners.
 
-import { gameFacts } from './game-facts.js?v=20261229-6';
-import { net } from './formats.js?v=20261229-6';
-import { STATS } from './stats/index.js?v=20261229-6';
-import { FEWEST, sum, each, most, wonWith, longest } from './stats/tools.js?v=20261229-6';
+import { gameFacts } from './game-facts.js?v=20270102-1';
+import { net } from './formats.js?v=20270102-1';
+import { STATS } from './stats/index.js?v=20270102-1';
+import { FEWEST, sum, each, most, wonWith, longest } from './stats/tools.js?v=20270102-1';
 
 /** The stats of a card: { type, counted, … } with what its game adds below. null for the other games, and after too few holes. */
 export function cardStats(card) {

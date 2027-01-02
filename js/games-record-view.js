@@ -9,11 +9,11 @@
 // Names and courses are other people's words: they are escaped where they go into HTML and nowhere else. Buttons have an id,
 // by which draw() gives the focus back.
 
-import { YOU, ENOUGH, ENOUGH_HOLES, HOWS, SOURCES, SCORES, readGames, overall, recordOf, ranked } from './games-record.js?v=20261229-6';
-import { formatOf, listed } from './formats.js?v=20261229-6';
-import { TOLD } from './game-facts.js?v=20261229-6';
-import { STATS } from './stats/index.js?v=20261229-6';
-import { isMatch, plural, part, dec, times, tallyText, wonOf, bar, meter, info, panel, note, line, row, list, hero, columns, resultOf, boxes, share, roundsWon } from './stats/record-html.js?v=20261229-6';
+import { YOU, ENOUGH, ENOUGH_HOLES, HOWS, SOURCES, SCORES, readGames, overall, recordOf, ranked } from './games-record.js?v=20270102-1';
+import { formatOf, listed } from './formats.js?v=20270102-1';
+import { TOLD } from './game-facts.js?v=20270102-1';
+import { STATS } from './stats/index.js?v=20270102-1';
+import { isMatch, plural, part, dec, times, tallyText, wonOf, bar, meter, info, panel, note, line, row, list, hero, columns, resultOf, boxes, share, roundsWon } from './stats/record-html.js?v=20270102-1';
 
 const $ = (id) => document.getElementById(id);
 const SHOWN = 5; // rows of a list before "Show all"

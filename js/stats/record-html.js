@@ -1,7 +1,7 @@
 // The parts the Games tab is drawn with (js/games-record-view.js and the files next to this one). The looks are in css/styles.css
 // (.gr-*). Nothing here escapes: names and courses have to be escaped before they go in.
 
-import { ENOUGH } from './tools.js?v=20261229-6';
+import { ENOUGH } from './tools.js?v=20270102-1';
 
 export const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
 export const pct = (share) => `${Math.round(share * 100)}%`;

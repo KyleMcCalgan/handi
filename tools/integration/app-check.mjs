@@ -242,6 +242,42 @@ await t('every page has its own address, and Back returns to the page before', a
   await until(() => q('.view.active').id === 'courses', 'Courses again');
 });
 
+await t('the link at the top of a page goes back to the page that led there, and so does Back after an edit', async () => {
+  const backLink = () => q('.view.active .back-link');
+  const on = (hash, what) => until(() => window.location.hash === hash, what + ', not ' + window.location.hash);
+  click(q('.sidebar [data-view=rounds]'));
+  click(q('#historyTable .round-row[data-round=a2] .rr-main'));
+  assert.equal(text(backLink()), '‹ Rounds');
+  click(q('.sidebar [data-view=analysis]'));
+  click(q('.analysis-tabs [data-view=insights]'));
+  // what a tap on a chart shows there: a button for one round
+  const id = 'a2';
+  const tap = (name) => {
+    const button = document.createElement('button');
+    button.dataset[name] = id;
+    $('insights').append(button);
+    click(button);
+    button.remove();
+  };
+  tap('edit');
+  await on(`#rounds/${id}/edit`, 'the edit page');
+  click($('flowClose'));
+  await on('#analysis/statistics', 'Statistics after closing the edit');
+  tap('roundGo');
+  assert.equal(text(backLink()), '‹ Statistics');
+  click(q('#roundDetail [data-round-go]'));
+  assert.equal(text(backLink()), '‹ Statistics', 'another round keeps the way back');
+  const other = window.location.hash;
+  click(q('#roundDetail [data-edit]'));
+  await on(other + '/edit', 'the edit page');
+  click($('flowClose'));
+  await on(other, 'the round');
+  assert.equal(text(backLink()), '‹ Statistics');
+  click(backLink());
+  await on('#analysis/statistics', 'Statistics, past the edit that was closed');
+  assert.ok($('insights').hidden === false);
+});
+
 await t('the account menu holds Account, Settings, Help and Sign out', async () => {
   assert.equal($('accountMenu').hidden, true);
   click($('accountToggle'));
@@ -681,10 +717,11 @@ await t('a tee set has its own page, which goes back to the course and then to t
   await until(() => window.location.hash === '#courses/royaldurbangolfclub/tees' && onTab('tees'), 'the Tees tab');
   window.history.back();
   await until(() => window.location.hash === '#courses', 'the list');
-  window.location.hash = '#courses/royaldurbangolfclub/tees/white'; // opened from a link: there is no tab to go back to
+  window.location.hash = '#courses/royaldurbangolfclub/tees/white'; // opened from a link: it goes back to the page with the link
   await until(() => q('[data-edit-form]', P), 'the tee set');
+  assert.equal(text(q('[data-cp-up]', P)), '‹ Courses');
   click(q('[data-cp-up]', P));
-  await until(() => window.location.hash === '#courses/royaldurbangolfclub/tees' && onTab('tees'), 'the Tees tab');
+  await until(() => window.location.hash === '#courses', 'the list again');
   window.location.hash = '#courses/royaldurbangolfclub/tees/nosuchtee';
   await until(() => qa('[data-open-tee]', P).length === 2, 'an unknown tee set shows the tees');
 });
@@ -1185,7 +1222,7 @@ await t('putts and fairways: entered hole by hole, checked against the score, sh
 });
 
 await t('the Prince of Wales tab: the latest four rounds by default, then a course, then a hand-picked set', async () => {
-  const day = (n) => '2027-01-0' + n;
+  const day = (n) => `${new Date().getFullYear() + 1}-01-0${n}`; // after the rounds that other checks add today
   const ph = (...v) => v;
   const sheet = [
     ['p1', 1, 'Royal Durban Golf Club', 'royaldurbangolfclub', 109, ph(1, 1, 2, 4, 3, 2, 2, 0, 2, 4, 2, 1, 2, 3, 2, 1, 2, 3)],
@@ -1821,7 +1858,7 @@ await t('friends: tapping a friend\'s round opens that round', async () => {
   click(q('#friendsPage [data-round-go=f2]'));
   assert.equal(window.location.hash, '#friends/u8/f2');
   click(q('#friendsPage [data-round-back]'));
-  assert.equal(window.location.hash, '#friends/u8');
+  await until(() => window.location.hash === '#friends/u8', 'the friend, in one step');
   globalThis.__shared = before;
   delete globalThis.__sharedRounds;
   goTo('#dashboard');

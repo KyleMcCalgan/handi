@@ -1,5 +1,5 @@
-import * as fb from './firebase.js?v=20261229-6';
-import * as cd from './course-data.js?v=20261229-6';
+import * as fb from './firebase.js?v=20270102-1';
+import * as cd from './course-data.js?v=20270102-1';
 import {
   teeKey,
   myRatingKey,
@@ -14,72 +14,73 @@ import {
   sourceLabel,
   sourceClass,
   cardFor,
-} from './courses.js?v=20261229-6';
-import { createRoundSheet } from './round-sheet.js?v=20261229-6';
-import { createLibrary } from './course-library.js?v=20261229-6';
-import { createCoursePage } from './course-page.js?v=20261229-6';
-import { createAdmin } from './admin.js?v=20261229-6';
-import { showPlay, hidePlay, resetPlay } from './play.js?v=20261229-6';
-import { initAuth, showAuth, showApp, showInvite } from './auth-ui.js?v=20261229-6';
-import { startSocial, stopSocial, subscribeFriends, getFriends, updateRounds, fetchShared, peekShared, pausePublishing, resumePublishing, getProfile, getBackend, subscribeProfile } from './social.js?v=20261229-6';
-import { initFriends, setFriends, showFriends, resetFriends, renderFriends } from './friends.js?v=20261229-6';
-import { initAccount, renderAccountPage, resetAccount } from './account.js?v=20261229-6';
-import { acceptTerms, askTerms, showLegal, showSignedOutLegal } from './legal-view.js?v=20261229-6';
-import { initHelpPage } from './help-page.js?v=20261229-6';
-import { initImportGuide } from './import-guide.js?v=20261229-6';
-import { renderStats, initStats } from './insights.js?v=20261229-6';
-import { createEstimator } from './estimator.js?v=20261229-6';
-import { roundList, roundGroups } from './round-list.js?v=20261229-6';
-import { countedScores, countsAs } from './hole-limit.js?v=20261229-6';
-import { roundDetailHTML } from './round-detail.js?v=20261229-6';
-import { durationText } from './live.js?v=20261229-6';
-import * as hc from './handicap.js?v=20261229-6';
-import { scoreRecord } from './stats.js?v=20261229-6';
-import { createHome } from './home.js?v=20261229-6';
-import { normalizeGoals, goalMode, usualCourses } from './home-stats.js?v=20261229-6';
-import { initPopover } from './popover.js?v=20261229-6';
-import { helpFor } from './help.js?v=20261229-6';
-import { createFormatPicker } from './format-picker.js?v=20261229-6';
-import { formatOf } from './formats.js?v=20261229-6';
-import { modeSwitch } from './mode-switch.js?v=20261229-6';
-import { validHoleScores, holesMatchScore } from './prince.js?v=20261229-6';
-import { validPutts, validFairways, puttsProblem, roundHoleStats } from './hole-stats.js?v=20261229-6';
-import { createConnection, createFreshStart, isRefused, barText, savedText, backText } from './connection.js?v=20261229-6';
-import { scorecardTable } from './scorecard.js?v=20261229-6';
-import { ENTRY_STYLES, entryStyle, setEntryStyle } from './hole-view.js?v=20261229-6';
-import { isScorecardFile, planScorecards } from './scorecard-import.js?v=20261229-6';
-import { initPrince, renderPrince } from './prince-view.js?v=20261229-6';
-import { initHoles, renderHoles } from './holes-view.js?v=20261229-6';
-import { initPace, renderPace } from './pace-view.js?v=20261229-6';
-import { createVersus } from './versus-view.js?v=20261229-6';
-import { createGameStats } from './games-record-view.js?v=20261229-6';
-import { lostFields, lostOf } from './lost-balls.js?v=20261229-6';
-import { initYardage, renderYardage, resetYardage } from './yardage-view.js?v=20261229-6';
-import { normalizeClub, validUnit, UNIT_NAMES, MAX_CLUBS } from './yardage.js?v=20261229-6';
-import { createLive } from './live-view.js?v=20261229-6';
-import { readCode } from './joining.js?v=20261229-6';
-import { createPlayerPicker } from './player-picker.js?v=20261229-6';
-import { createJoining } from './join-view.js?v=20261229-6';
-import { initScorecards, showScorecards, renderScorecards } from './scorecards-view.js?v=20261229-6';
-import { initMobile, showBottomNav, showPanel } from './mobile.js?v=20261229-6';
-import { initOffline } from './offline.js?v=20261229-6';
-import { initInstall } from './install-view.js?v=20261229-6';
-import { initUpdate } from './update-view.js?v=20261229-6';
-import { initNotify, startNotify, stopNotify, leaveNotify, notifyInvite, notifyStarted, notifyRound, notifyReady, notifyFriend } from './notify-view.js?v=20261229-6';
-import { keepSplash, forgetSplash } from './splash.js?v=20261229-6';
-import { showToast, confirmDialog, alertDialog, withUndo } from './dialog.js?v=20261229-6';
-import { createCelebration } from './celebrate-view.js?v=20261229-6';
-import { createSharing } from './playing-share.js?v=20261229-6';
-import { createPlayingNow } from './playing-now.js?v=20261229-6';
-import { fetchPlaying } from './playing-firebase.js?v=20261229-6';
-import { homeHTML as playingHomeHTML } from './playing.js?v=20261229-6';
-import { evaluateSafely } from './badges.js?v=20261229-6';
-import { encodeCounts, cleanPins } from './badge-list.js?v=20261229-6';
-import { validPlayed } from './played.js?v=20261229-6';
-import { createKeeper } from './played-keeper.js?v=20261229-6';
-import { createBadgesPage, roundBadgesHTML } from './badges-view.js?v=20261229-6';
-import { createBadgeMoment } from './badges-moment.js?v=20261229-6';
-import { gamesHelpHTML, guideHTML } from './games-view.js?v=20261229-6';
+} from './courses.js?v=20270102-1';
+import { createRoundSheet } from './round-sheet.js?v=20270102-1';
+import { createLibrary } from './course-library.js?v=20270102-1';
+import { createCoursePage } from './course-page.js?v=20270102-1';
+import { createAdmin } from './admin.js?v=20270102-1';
+import { showPlay, hidePlay, resetPlay } from './play.js?v=20270102-1';
+import { initAuth, showAuth, showApp, showInvite } from './auth-ui.js?v=20270102-1';
+import { startSocial, stopSocial, subscribeFriends, getFriends, updateRounds, fetchShared, peekShared, pausePublishing, resumePublishing, getProfile, getBackend, subscribeProfile } from './social.js?v=20270102-1';
+import { initFriends, setFriends, showFriends, resetFriends, renderFriends } from './friends.js?v=20270102-1';
+import { initAccount, renderAccountPage, resetAccount } from './account.js?v=20270102-1';
+import { acceptTerms, askTerms, showLegal, showSignedOutLegal } from './legal-view.js?v=20270102-1';
+import { initHelpPage } from './help-page.js?v=20270102-1';
+import { initImportGuide } from './import-guide.js?v=20270102-1';
+import { renderStats, initStats } from './insights.js?v=20270102-1';
+import { createEstimator } from './estimator.js?v=20270102-1';
+import { roundList, roundGroups } from './round-list.js?v=20270102-1';
+import { countedScores, countsAs } from './hole-limit.js?v=20270102-1';
+import { roundDetailHTML } from './round-detail.js?v=20270102-1';
+import { durationText } from './live.js?v=20270102-1';
+import * as hc from './handicap.js?v=20270102-1';
+import { scoreRecord } from './stats.js?v=20270102-1';
+import { createHome } from './home.js?v=20270102-1';
+import { normalizeGoals, goalMode, usualCourses } from './home-stats.js?v=20270102-1';
+import { initPopover } from './popover.js?v=20270102-1';
+import { helpFor } from './help.js?v=20270102-1';
+import { createFormatPicker } from './format-picker.js?v=20270102-1';
+import { formatOf } from './formats.js?v=20270102-1';
+import { modeSwitch } from './mode-switch.js?v=20270102-1';
+import { validHoleScores, holesMatchScore } from './prince.js?v=20270102-1';
+import { validPutts, validFairways, puttsProblem, roundHoleStats } from './hole-stats.js?v=20270102-1';
+import { createConnection, createFreshStart, isRefused, barText, savedText, backText } from './connection.js?v=20270102-1';
+import { scorecardTable } from './scorecard.js?v=20270102-1';
+import { ENTRY_STYLES, entryStyle, setEntryStyle } from './hole-view.js?v=20270102-1';
+import { isScorecardFile, planScorecards } from './scorecard-import.js?v=20270102-1';
+import { initPrince, renderPrince } from './prince-view.js?v=20270102-1';
+import { initHoles, renderHoles } from './holes-view.js?v=20270102-1';
+import { initPace, renderPace } from './pace-view.js?v=20270102-1';
+import { createVersus } from './versus-view.js?v=20270102-1';
+import { createGameStats } from './games-record-view.js?v=20270102-1';
+import { lostFields, lostOf } from './lost-balls.js?v=20270102-1';
+import { initYardage, renderYardage, resetYardage } from './yardage-view.js?v=20270102-1';
+import { normalizeClub, validUnit, UNIT_NAMES, MAX_CLUBS } from './yardage.js?v=20270102-1';
+import { createLive } from './live-view.js?v=20270102-1';
+import { readCode } from './joining.js?v=20270102-1';
+import { createPlayerPicker } from './player-picker.js?v=20270102-1';
+import { createJoining } from './join-view.js?v=20270102-1';
+import { initScorecards, showScorecards, renderScorecards } from './scorecards-view.js?v=20270102-1';
+import { initMobile, showBottomNav, showPanel } from './mobile.js?v=20270102-1';
+import { initOffline } from './offline.js?v=20270102-1';
+import { initInstall } from './install-view.js?v=20270102-1';
+import { initUpdate } from './update-view.js?v=20270102-1';
+import { initNotify, startNotify, stopNotify, leaveNotify, notifyInvite, notifyStarted, notifyRound, notifyReady, notifyFriend } from './notify-view.js?v=20270102-1';
+import { keepSplash, forgetSplash } from './splash.js?v=20270102-1';
+import { showToast, confirmDialog, alertDialog, withUndo } from './dialog.js?v=20270102-1';
+import { createCelebration } from './celebrate-view.js?v=20270102-1';
+import { createSharing } from './playing-share.js?v=20270102-1';
+import { createPlayingNow } from './playing-now.js?v=20270102-1';
+import { fetchPlaying } from './playing-firebase.js?v=20270102-1';
+import { homeHTML as playingHomeHTML } from './playing.js?v=20270102-1';
+import { evaluateSafely } from './badges.js?v=20270102-1';
+import { encodeCounts, cleanPins } from './badge-list.js?v=20270102-1';
+import { validPlayed } from './played.js?v=20270102-1';
+import { createKeeper } from './played-keeper.js?v=20270102-1';
+import { createBadgesPage, roundBadgesHTML } from './badges-view.js?v=20270102-1';
+import { createBadgeMoment } from './badges-moment.js?v=20270102-1';
+import { gamesHelpHTML, guideHTML } from './games-view.js?v=20270102-1';
+import { startTrail, resetTrail, pushPage, replacePage, stayOn, arrived, pageBefore, backLabel, keepScroll, scrollHere } from './trail.js?v=20270102-1';
 
 let rounds = []; // derived: this user's rounds
 let settings = {
@@ -93,9 +94,9 @@ let settings = {
 };
 let currentView = 'dashboard';
 let currentHash = '#home';
+let currentParam = null; // the extra part of its address
 let detailId = ''; // the round open on its own page
 let courseAt = { id: '' }; // the course open on its own page: { id, tab?, tee? }
-let coursesScroll = 0; // how far down the Courses list was when a course was opened
 let flowFrom = { view: 'rounds', param: null }; // where Add round was opened from, to go back there
 let analysisTab = 'forecast';
 let estimators = []; // the Forecast tab's and the pop-up's
@@ -135,7 +136,6 @@ const cameFrom = {}; // what had the focus when one of those was opened
 let badgeCache = null; // what evaluate() gave, until the rounds, their courses or their cards change
 let roundsConfirmed = false; // the server has answered with the rounds, not only this device's copy
 let settingsConfirmed = false; // and with the settings
-let badgesScroll = 0; // how far down the Badges page was when a badge was opened
 const connection = createConnection({
   onChange: ({ status, waiting, back }) => {
     const text = session ? barText({ status, waiting }) : '';
@@ -251,6 +251,7 @@ function onDataChange() {
   if (!sessionReady) {
     sessionReady = true;
     openWaitingJoin();
+    startTrail(isOver); // a link may have been followed on the sign-in screen
     goToHash({ history: 'replace' });
     showApp();
   }
@@ -478,7 +479,6 @@ function stopSession() {
   badgeCache = null;
   roundsConfirmed = false;
   settingsConfirmed = false;
-  badgesScroll = 0;
   live?.stop();
   joining?.stop();
   sharing.stop();
@@ -548,12 +548,12 @@ function forgetJoin() {
 function openWaitingJoin() {
   const code = waitingJoin();
   forgetJoin();
-  if (code && routeFromHash().view === 'dashboard') window.history.replaceState(null, '', '#' + hashFor('join', { code }));
+  if (code && routeFromHash().view === 'dashboard') replacePage('#' + hashFor('join', { code }));
 }
 function endSession() {
   // After signing out the next player starts on Home. An address opened while signed out is kept, and so is a scorecard
   // link that has not opened yet: another tab may just have been opened with it.
-  if (session) window.history.replaceState(null, '', window.location.pathname + window.location.search);
+  if (session) resetTrail(window.location.pathname + window.location.search);
   stopSession();
   forgetSplash();
   stopNotify();
@@ -1072,6 +1072,7 @@ function roundInfo(r) {
     limited: r.counted?.[settings.useCourseRatings ? 'rating' : 'overPar']?.holes || [],
     waiting: connection.isWaiting(r.id),
     scorecard: r.scorecardId,
+    backLabel: backLabel('Rounds'),
     older: i > 0 ? all[i - 1].id : '',
     newer: i >= 0 && i < all.length - 1 ? all[i + 1].id : '',
     esc: escapeHTML,
@@ -1335,6 +1336,26 @@ const routeFromHash = () => {
   const view = Object.keys(ROUTES).find((x) => ROUTES[x] === hash && x !== 'roundDetail' && x !== 'courseDetail' && x !== 'roundFlow');
   return { view: view || 'dashboard', param: null };
 };
+const TAB_NAMES = { forecast: 'Forecast', insights: 'Statistics', prince: 'Prince of Wales', holes: 'Holes', pace: 'Pace', versus: 'Head to head', gameStats: 'Games' };
+// The page that is open: to come back to, and as a back link names it.
+const here = () => ({ view: currentView, param: currentView === 'join' ? null : currentParam });
+function hereNamed() {
+  const { friend, id } = currentParam || {};
+  const name =
+    (currentView === 'courseDetail' && cd.getVenue(courseAt.id)?.name) ||
+    (currentView === 'friends' && friend && nameOfFriend(friend)) ||
+    (currentView === 'scorecards' && id && 'Scorecard') ||
+    (currentView === 'badges' && id && 'Badge');
+  return { hash: currentHash, label: name || TAB_NAMES[currentView] || TITLES[currentView] };
+}
+// A form that was finished or left: Back passes over its address.
+function isOver(hash) {
+  if (/^#live\/./.test(hash)) return !live?.open();
+  const edit = /^#rounds\/([^/]+)\/edit$/.exec(hash);
+  if (edit) return !(sheet?.active() && sheet.mode() === 'edit' && encodeURIComponent(sheet.editId()) === edit[1]);
+  return /^#add(\/|$)/.test(hash) && !(sheet?.active() && sheet.mode() === 'add');
+}
+startTrail(isOver);
 function switchView(v, { history: record = 'push', param = null } = {}) {
   if (v === 'analysis') v = analysisTab;
   if (!ROUTES[v] || (v === 'admin' && role !== 'admin')) v = 'dashboard';
@@ -1360,23 +1381,24 @@ function switchView(v, { history: record = 'push', param = null } = {}) {
   if (v === 'courseDetail') {
     if (param?.id) courseAt = param;
     param = courseAt;
-    if (currentView === 'courses') coursesScroll = window.scrollY;
   }
   const section = ANALYSIS.includes(v) ? 'analysis' : isLegal(v) ? 'legal' : v;
   if (section === 'analysis') analysisTab = v;
   setMobileMenu(false);
   setAccountMenu(false);
-  const backToCourses = v === 'courses' && currentView === 'courseDetail';
-  // back from one badge to the list, where it was
   const badge = v === 'badges' ? param?.id || '' : '';
-  const wasList = currentView === 'badges' && !/^#badges\//.test(currentHash);
-  const backToBadges = v === 'badges' && !badge && currentView === 'badges' && !wasList;
-  if (badge && wasList) badgesScroll = window.scrollY;
   if (currentView === 'badges' && v !== 'badges') safely(() => badgesPage.leave());
-  currentView = v;
   const hash = '#' + hashFor(v, param);
+  if (v === 'live' && currentView !== 'live' && record === 'push') liveFrom = currentView === 'roundFlow' ? flowFrom : here();
+  if (record && window.location.hash !== hash) {
+    if (record === 'push') {
+      keepScroll();
+      pushPage(hash, hereNamed());
+    } else replacePage(hash);
+  }
+  currentView = v;
   currentHash = hash;
-  if (record && window.location.hash !== hash) window.history[record + 'State'](null, '', hash);
+  currentParam = param;
   document.querySelectorAll('.view').forEach((x) => x.classList.toggle('active', x.id === section));
   document.querySelectorAll('.atab').forEach((x) => (x.hidden = x.id !== analysisTab));
   const navView = NAV_OF[v] || v;
@@ -1406,6 +1428,7 @@ function switchView(v, { history: record = 'push', param = null } = {}) {
   if (v === 'account') renderAccountPage();
   if (isLegal(v)) showLegal(v);
   if (v === 'dashboard' && session) home.refreshDaily();
+  if (v === 'importGuide') $('importGuide').querySelector('.back-link').textContent = `‹ ${backLabel('Help')}`;
   if (v === 'courses') library?.refresh();
   if (v === 'admin') admin?.show();
   if (v === 'roundFlow') sheet.show(param?.edit ? 'course' : param?.step);
@@ -1420,7 +1443,7 @@ function switchView(v, { history: record = 'push', param = null } = {}) {
     renderOmittedNotice();
     renderCharts();
   }
-  window.scrollTo({ top: backToCourses ? coursesScroll : backToBadges ? badgesScroll : 0, behavior: 'instant' });
+  window.scrollTo({ top: record ? 0 : scrollHere(), behavior: 'instant' });
   // last, because these can go straight on to another address
   lookAtFriends();
   if (v === 'live') live.show(param?.part);
@@ -1436,14 +1459,14 @@ function goToHash(options = {}) {
 // Add round: the pages are only reachable while the sheet holds a round in progress.
 function startAddRound(preset = null) {
   if (!sessionReady) return;
-  flowFrom = currentView === 'roundFlow' ? flowFrom : { view: currentView, param: currentView === 'roundDetail' ? { id: detailId } : currentView === 'courseDetail' ? courseAt : null };
+  flowFrom = currentView === 'roundFlow' ? flowFrom : here();
   sheet.open({ ...(preset || {}) });
   switchView('roundFlow', { param: { step: 'course' } });
 }
 function editRound(id, openHoles = false) {
   const r = rounds.find((x) => x.id === id);
   if (!r) return;
-  flowFrom = openHoles && (currentView === 'prince' || currentView === 'holes') ? { view: currentView, param: null } : { view: 'roundDetail', param: { id } };
+  if (currentView !== 'roundFlow') flowFrom = here();
   sheet.open({ round: r, openHoles });
   switchView('roundFlow', { param: { edit: id } });
 }
@@ -1514,7 +1537,6 @@ function syncLiveButton() {
 // Score it live: opens the round in progress, or the form that starts one.
 function startLive() {
   if (!sessionReady) return;
-  if (currentView !== 'live') liveFrom = { view: currentView === 'roundFlow' ? flowFrom.view : currentView, param: null };
   if (currentView === 'roundFlow') sheet.reset();
   if (live.playing()) live.carryOn();
   else switchView('live');
@@ -1664,11 +1686,25 @@ window.addEventListener('popstate', () => {
     const top = topWindow();
     if (top) close(top);
     else openModals.forEach((m) => close(m.id));
-    window.history.pushState(null, '', currentHash);
+    stayOn(currentHash);
     return;
   }
+  keepScroll();
+  if (!arrived(hereNamed())) return;
   goToHash({ history: null });
 });
+// "‹ Rounds" at the top of a page goes back to where you were. A page opened by its address has nothing before it: its link
+// then goes to the page it belongs under.
+document.addEventListener(
+  'click',
+  (evt) => {
+    if (!sessionReady || !evt.target.closest('.back-link') || !pageBefore()) return;
+    evt.preventDefault();
+    evt.stopPropagation();
+    window.history.back();
+  },
+  true,
+);
 document.addEventListener('click', (evt) => {
   const hit = (selector) => evt.target.closest(selector);
   let el;
@@ -1679,7 +1715,7 @@ document.addEventListener('click', (evt) => {
   else if ((el = hit('[data-rate]'))) rateRoundTee(el.dataset.rate);
   else if ((el = hit('[data-edit]'))) editRound(el.dataset.edit);
   else if ((el = hit('[data-delete-round]'))) deleteRoundById(el.dataset.deleteRound);
-  else if ((el = hit('[data-round-go]'))) switchView('roundDetail', { param: { id: el.dataset.roundGo } });
+  else if ((el = hit('[data-round-go]'))) switchView('roundDetail', { history: currentView === 'roundDetail' ? 'replace' : 'push', param: { id: el.dataset.roundGo } });
   else if (hit('[data-round-back]')) switchView('rounds');
   else if ((el = hit('[data-view]'))) switchView(el.dataset.view);
   else if ((el = hit('[data-go]'))) switchView(el.dataset.go);
@@ -1895,7 +1931,7 @@ function boot() {
     status: () => connection.status(),
     openHit: () => open('hitOverlay'),
     go: (part, how = 'push') => switchView('live', { history: how, param: { part } }),
-    leave: () => switchView(liveFrom?.view || 'dashboard', { history: 'replace' }),
+    leave: () => switchView(liveFrom?.view || 'dashboard', { history: 'replace', param: liveFrom?.param }),
     openCard: (id, how = 'push') => switchView('scorecards', { history: how, param: { id } }),
     friends: getFriends,
     adding,
@@ -2015,7 +2051,10 @@ function boot() {
     idToken: () => fb.idToken(),
     openAt: (hash) => {
       if (sessionReady) document.querySelectorAll('.modal-backdrop.show').forEach((m) => close(m.id));
-      if (window.location.hash !== hash) window.history.pushState(null, '', hash);
+      if (window.location.hash !== hash) {
+        keepScroll();
+        pushPage(hash, hereNamed());
+      }
       if (sessionReady) {
         moment.reset();
         goToHash({ history: null });
@@ -2046,7 +2085,7 @@ function boot() {
   initFriends({
     toast: showToast,
     goAccount: () => switchView('account'),
-    go: (param) => switchView('friends', { param }),
+    go: (param, history = 'push') => switchView('friends', { history, param }),
     playing: playingNow,
     sharing,
     status: () => connection.status(),

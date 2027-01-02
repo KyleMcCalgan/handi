@@ -4,7 +4,7 @@
 // holes and `players` for how many were on the card. A round without `minutes` takes no part. Every answer says how many
 // rounds it rests on, and nothing is called a pattern before it has been seen ENOUGH times.
 
-import { readSections } from './played.js?v=20261229-6';
+import { readSections } from './played.js?v=20270102-1';
 
 export const ENOUGH = 2; // rounds behind each side of a comparison
 const RECENT = 5; // "lately"

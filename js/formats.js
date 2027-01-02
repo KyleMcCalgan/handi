@@ -18,8 +18,8 @@
 // No names, account numbers or handicaps go in it, because everybody on the card can read it. Results are never stored:
 // standing() works them out from the card every time. Its texts hold players' names and are NOT escaped.
 
-import { courseHandicap } from './courses.js?v=20261229-6';
-import { NOT_TOLD, partsOf, teamShots, validShots } from './scramble.js?v=20261229-6';
+import { courseHandicap } from './courses.js?v=20270102-1';
+import { NOT_TOLD, partsOf, teamShots, validShots } from './scramble.js?v=20270102-1';
 
 export const LEAST_SHOTS = -10;
 export const MOST_SHOTS = 54;
